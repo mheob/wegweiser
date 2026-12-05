@@ -5,7 +5,7 @@ Internal, non-public web app of the Verwaltungsbeirat (advisory board) of a WEG 
 ## Source of truth
 
 - Design: `docs/superpowers/specs/2026-12-01-wegweiser-design.md` (approved). Read it before any work. Section 9 lists the open decisions; do not guess them, ask Alex.
-- Plans: `docs/superpowers/plans/`. The work is split into six stages (foundation, tasks, appointments, meetings and protocols, approval flows, long-term planning), each with its own plan.
+- Plans: `docs/superpowers/plans/`. The work is split into six stages (foundation, tasks, appointments, meetings and protocols, approval flows, long-term planning), each with its own plan. Stage 1 is split into 1a (skeleton and tests), 1b (sign-in, invitation, roles) and 1c (history, notifications, scheduling).
 
 ## Language
 
@@ -14,8 +14,13 @@ Internal, non-public web app of the Verwaltungsbeirat (advisory board) of a WEG 
 
 ## Stack and constraints
 
-- TypeScript on Cloudflare (Workers, D1, R2, Cron Triggers). Framework and libraries are chosen in the stage 1 plan.
-- Keep schema and data access behind a thin layer so the app can move to an EU managed host if Cloudflare cannot meet EU residency or the data processing agreement (decided by Alex).
+- TypeScript on Cloudflare (Workers, D1, R2, Cron Triggers), decided with Alex on 2026-12-02:
+  - Frontend: Angular SPA (standalone, zoneless, signals), no SSR.
+  - API: Hono, with Zod validation on every route; the web app calls it via the typed RPC client `hc<AppType>`.
+  - Database: Drizzle on D1, created with the EU jurisdiction.
+  - Hosting: one Worker serves `/api/*` and the Angular build as static assets.
+  - Layout: npm workspaces with `apps/api`, `apps/web`, `packages/shared`, `tools`, `e2e`.
+- Keep schema and data access behind a thin layer (`apps/api/src/db/`) so the app can move to an EU managed host if Cloudflare cannot meet EU residency or the data processing agreement (decided by Alex). Hono also runs on Node.
 - Budget: under 25 EUR per month, aim for about 5 EUR. Prefer low maintenance.
 - Two-factor authentication is mandatory. Sign-in only by admin invitation.
 - Amounts (costs, reserve) are visible only to the roles Beirat and HV.
@@ -47,4 +52,15 @@ Internal, non-public web app of the Verwaltungsbeirat (advisory board) of a WEG 
 ## Working rules
 
 - Test first, small commits, Conventional Commits.
+- Testing (Alex wants all layers from the start):
+  - Every API route has Vitest tests running in workerd.
+  - Every UI component has a Storybook story with a `play` function. Its axe check runs in light and dark.
+  - Every user flow has a Playwright test, including axe in light and dark.
+  - Web logic has Vitest unit tests via `ng test`.
+  - `npm run ci` runs exactly what CI runs. After each deploy, the Playwright tests tagged `@smoke` run end to end against the deployed app.
+- The repository is public on GitHub. Storybook runs as its own Worker `wegweiser-storybook` behind Cloudflare Access (one-time PIN to listed e-mail addresses), and its workflow refuses to deploy while Access is off:
+  - No secrets in the repository; local values go in `.dev.vars`.
+  - Fixtures, stories and tests use invented example data only: no real names of owners, residents or HV staff, no real amounts.
+  - Workflows use minimal `permissions` and never `pull_request_target`.
+  - The app itself stays non-public behind sign-in.
 - Ask Alex before deciding anything listed in section 9 of the design.

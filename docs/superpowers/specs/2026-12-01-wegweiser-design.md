@@ -57,6 +57,8 @@ WEGweiser ist eine gemeinsame, geschützte Web-App für Beirat und HV, die Aufga
 
 **Gewählt: Ansatz 2 (Cloudflare)**, entschieden von Alex wegen Preis und geringer Wartung. Folgen (meine Entscheidungen): D1 (SQLite) statt Postgres mit einer sauberen Trennschicht für Schema und Zugriff; R2 für Dateien; Cron Triggers für Löschfristen, Erinnerungen und Zusammenfassungs-Mails; E-Mail-Versand über einen externen Versanddienst mit eigener Absenderdomain (EU-Anbieter bevorzugt, *Annahme*).
 
+**Technik** (von Alex am 02.12.2026 entschieden): Angular als reine Single-Page-App ohne Server-Rendering, Hono als API auf Cloudflare Workers, Drizzle auf D1. Hono läuft auch auf Node, damit bleibt der Wechsel zu Ansatz 3 möglich. **Tests** von Anfang an (Wunsch von Alex): Vitest für API und Logik, Storybook mit Komponententests und Barrierefreiheitsprüfung in hell und dunkel, Playwright für Abläufe im Browser. Stufe 1 wird in drei Pläne geteilt: 1a Gerüst und Tests, 1b Anmeldung, Einladung und Rollen, 1c Verlauf, Benachrichtigungen und Zeitsteuerung. Kommentare und Anhänge mit Löschfristen wandern in Stufe 2, wo sie mit den Aufgaben zum ersten Mal gebraucht werden.
+
 **Aufteilung in Stufen** (Reihenfolge von Alex bestätigt, jede Stufe bekommt eine eigene Planung und ist einzeln nutzbar):
 1. Fundament
 2. Projekte und Aufgaben
@@ -135,8 +137,8 @@ Dienstleister- und Kontaktverwaltung in voller Breite, Mängel und Schäden (mit
 
 ## 10. Dem Builder überlassen
 
-- Wahl von Framework, Bibliotheken und Aufbau der TypeScript-Anwendung auf Cloudflare (Alex hat noch keine Vorlieben genannt; Entscheidung in der Planung).
-- Datenmodell, Schema, Migrationen, Testaufbau.
+- Wahl der Bibliotheken und Aufbau der TypeScript-Anwendung auf Cloudflare. Framework und Testaufbau hat Alex am 02.12.2026 festgelegt (siehe Abschnitt 5).
+- Datenmodell, Schema, Migrationen.
 - Auswahl von Versanddienst für E-Mail (EU-Anbieter bevorzugt), Passkey- und SSO-Bibliotheken.
 - Genaue Felder der Dienstleister-Stammdaten.
 - Prüfung, was Cloudflare im gewählten Plan zu Datenstandort EU und Auftragsverarbeitungsvertrag hergibt.
@@ -144,6 +146,7 @@ Dienstleister- und Kontaktverwaltung in voller Breite, Mängel und Schäden (mit
 ## 11. Einrichtung des Repositories
 
 - `git init` im Projektordner, `design/` in `.gitignore`.
+- Öffentliches Repository auf GitHub mit GitHub Actions für Prüfungen und Auslieferung (Alex, 02.12.2026). Storybook läuft auf Cloudflare hinter Cloudflare Access (Alex, 02.12.2026): Zugang per Einmal-Code an freigegebene E-Mail-Adressen, kostenlos bis 50 Nutzer. Weil der Code öffentlich ist, enthalten Stories, Tests und Testdaten trotzdem nur erfundene Beispieldaten. Die App selbst bleibt hinter der Anmeldung.
 - `CLAUDE.md` wird vor dem ersten Commit auf Englisch neu geschrieben und mit diesem Dokument abgeglichen. Sie nennt den Zweck, die Pflicht zum Design-System (Verweis auf die lokale Kopie unter `design/`, nicht im Repo), die Sprachregeln (Code Englisch, Oberfläche Deutsch), Barrierefreiheit, Tonalität nach Rolle und die offenen Entscheidungen.
 
 ## 12. Festlegungen des Autors nach der Prüfung (Annahmen, nicht von Alex entschieden)
