@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-01-wegweiser-design.md`
 
-**Model repositories** (read them when a task says "as in vereinsbote"): `/Users/ab/dev/tools/vereinsbote` (root config, hooks, workflows, README sections "Security scanning", "Releases", "Supply-chain security", "Contributing and merging"), `/Users/ab/dev/customer/tsg/tsg-irlich-web` (`.editorconfig`), `/Users/ab/dev/customer/itsb/kurze-url` (secret scan). Copy structure, not project-specific content.
+**Model repositories** (read them when a task says "as in vereinsbote"): the `vereinsbote` repository (root config, hooks, workflows, README sections "Security scanning", "Releases", "Supply-chain security", "Contributing and merging"), the `tsg-irlich-web` repository (`.editorconfig`), the `kurze-url` repository (secret scan). These repositories are checked out next to this one. Copy structure, not project-specific content.
 
 **Order:** This plan runs before plan 1a. Plan 1a is then reduced: it no longer sets up npm, ESLint, Prettier, Dependabot or a CI of its own (see "Effects on plan 1a").
 
@@ -38,7 +38,7 @@
 2. **A commit message that bypasses the hook.** A pull request with a bad commit message fails the CI Commitlint step (the hook can be skipped with `--no-verify`).
 3. **A dependency outside the catalog.** `check:catalog` fails for a `package.json` with a literal version range, a `^` in a workspace dependency, or a missing `catalog:`.
 4. **A freshly published malicious version.** `minimumReleaseAge` and `trustPolicy` are set; `pnpm install --frozen-lockfile` is the only install CI runs.
-5. **Release without review.** The ruleset requires code-owner review, and the `mheob-helper` app is not on the bypass list. Checked by reading the ruleset back from the API in Task 9.
+5. **Release without review.** The ruleset requires code-owner review, and the `mheob-helper` app is not on the bypass list. Checked by reading the ruleset back from the API in Task 10.
 
 ---
 
@@ -121,7 +121,31 @@ This task decides Alex's toolchain answer. It produces a decision record and no 
 - [ ] **Step 4: Run the test again.** Expected: PASS. Then run `pnpm prepare` and make a trial commit with a bad message; expected: the hook refuses it.
 - [ ] **Step 5: Commit.** `chore: add git hooks and commitlint`
 
-### Task 5: Changesets
+### Task 5: Spell check and editor settings
+
+**Files:**
+- Create: `.cspell.json`, `codebook.toml`, `scripts/spell-words.ts`, `scripts/sync-spell-words.ts`, `.openidea/.gitignore`, `.openidea/settings.toml`
+- Modify: `package.json` (`cspell`: `node scripts/sync-spell-words.ts --check && cspell .`, `cspell:sync`: `node scripts/sync-spell-words.ts && vp fmt .cspell.json codebook.toml`; catalog entries `cspell`, `@cspell/dict-de-de`, `smol-toml`)
+- Test: `scripts/spell-words.test.ts`
+
+**Interfaces:**
+- Produces:
+  - `mergeWords(...lists: readonly (readonly string[])[]): string[]` in `spell-words.ts`: merges the lists, matches case-insensitively with the first spelling winning, sorted with `localeCompare(…, 'en')`.
+  - `findMissingWords(known: readonly string[], merged: readonly string[]): string[]`: the words of `merged` that `known` lacks (case-insensitive).
+  - `sync-spell-words.ts` (as in the `mheob/config` repo, file `scripts/sync-spell-words.ts`) keeps the `words` of `.cspell.json` (cspell, used by CI) and `codebook.toml` (Codebook, used by the editor) identical. It merges, never replaces, because both editor integrations add words to their own file. `--check` only reports drift and exits 1.
+- `.cspell.json`: `language` `en,de,lorem`, `import` `@cspell/dict-de-de/cspell-ext.json`, `ignorePaths` for `.git`, lock files, `**/node_modules`, `**/dist`, `**/.angular`, `**/coverage`, `codebook.toml`, copied design files (`apps/web/src/design/**`) and font license texts. `codebook.toml`: `dictionaries = ["de", "en_us"]`.
+- `.openidea/.gitignore`: `/shelf/` and `/changelists.json` (per-user IDE state), so the rest of the folder is committed. `.openidea/settings.toml` is copied from the one in the `tsg-irlich-web` repository (oxfmt on save, the oxlint and oxfmt language servers through `vp`, and the `codebook-lsp` spelling server). If the Task 3 spike falls back from Vite+, the two `vp` servers change to the plain `oxlint` and `oxfmt` servers.
+
+- [ ] **Step 1: Write the failing test** `scripts/spell-words.test.ts`:
+  - "keeps the first spelling of a word": `mergeWords(['Beirat'], ['beirat'])` gives `['Beirat']`.
+  - "sorts and removes duplicates across lists": `mergeWords(['b', 'a'], ['a', 'c'])` gives `['a', 'b', 'c']`.
+  - "finds words missing from a list": `findMissingWords(['a'], ['a', 'B'])` gives `['B']`; the match is case-insensitive (`findMissingWords(['b'], ['B'])` gives `[]`).
+- [ ] **Step 2: Run the test.** Expected: FAIL (module missing).
+- [ ] **Step 3: Implement** `spell-words.ts` and the CLI. Create `.cspell.json` and `codebook.toml` with the same starter `words` (the tool names from the model repository: `commitlint`, `czg`, `kodiak`, `mheob`, `oxc`, `oxfmt`, `oxlint`, `pnpm`, `ruleset`, `vite`, plus `WEGweiser`, `Hausverwaltung` only if the German dictionary lacks it). Create the `.openidea` files.
+- [ ] **Step 4: Run the test again, then the spell check.** `pnpm exec vp test run scripts/spell-words.test.ts` expects PASS. `pnpm cspell` on the repository, including `docs/` and the README, may report words. Add each legitimate word with `pnpm cspell:sync` after putting it in one of the two files, and fix real typos. Never silence a finding by ignoring a path that holds prose.
+- [ ] **Step 5: Commit.** `chore: add cspell, codebook and editor settings`
+
+### Task 6: Changesets
 
 **Files:**
 - Create: `.changeset/config.json`, `.changeset/README.md`
@@ -135,18 +159,18 @@ This task decides Alex's toolchain answer. It produces a decision record and no 
 - [ ] **Step 2: Verify.** `pnpm exec changeset status --since=origin/main` exits 0 on a branch without package changes. Expected: PASS.
 - [ ] **Step 3: Commit.** `chore: add changesets`
 
-### Task 6: CI and release workflows
+### Task 7: CI and release workflows
 
 **Files:**
 - Create: `.github/workflows/ci.yml`, `.github/workflows/release.yml`
 
 **Interfaces:**
-- `ci.yml` job `check` (15 minutes): checkout with `fetch-depth: 0`, `voidzero-dev/setup-vp` (Node from `.node-version`, cache, `pnpm install --frozen-lockfile`), then `vp check`, `pnpm check:catalog`, `pnpm cve`, and on pull requests Commitlint over `base.sha..head.sha`. Concurrency cancels superseded runs except on `main`. Trigger `push` (all branches except `changesets-ghcommit-temp/**`) and `pull_request`. Env `VP_GIT_HOOKS: "0"`.
+- `ci.yml` job `check` (15 minutes): checkout with `fetch-depth: 0`, `voidzero-dev/setup-vp` (Node from `.node-version`, cache, `pnpm install --frozen-lockfile`), then `vp check`, `pnpm check:catalog`, `pnpm cspell`, `pnpm cve`, and on pull requests Commitlint over `base.sha..head.sha`. Concurrency cancels superseded runs except on `main`. Trigger `push` (all branches except `changesets-ghcommit-temp/**`) and `pull_request`. Env `VP_GIT_HOOKS: "0"`.
 - Plan 1a adds the jobs `test`, `build`, `e2e`; the SonarQube scan step moves into `test` (it needs coverage).
 - `release.yml`: as in vereinsbote. A token from the GitHub App `mheob-helper` (`vars.BOT_CLIENT_ID`, `secrets.BOT_PRIVATE_KEY`, permissions `contents: write` and `pull-requests: write` only), `changesets/action` with commit message and PR title `chore(release): version packages`, `create-github-releases: true`, Git identity of the app's bot user. Runs on `push` to `main` with paths `.changeset/**`, `apps/**`, `pnpm-lock.yaml`, `.github/workflows/release.yml`, plus `workflow_dispatch`.
 
 - [ ] **Step 1: Write a failing workflow test** `scripts/workflows.test.ts` that reads both files as text and asserts:
-  - `ci.yml` contains `vp check`, `check:catalog`, `pnpm cve` and `commitlint --from`;
+  - `ci.yml` contains `vp check`, `check:catalog`, `pnpm cspell`, `pnpm cve` and `commitlint --from`;
   - every `uses:` line in both files matches `@[0-9a-f]{40} # v`;
   - neither file contains `pull_request_target`;
   - both contain `permissions:` with `contents: read` at the top level.
@@ -155,7 +179,7 @@ This task decides Alex's toolchain answer. It produces a decision record and no 
 - [ ] **Step 4: Run the test again.** Expected: PASS.
 - [ ] **Step 5: Commit.** `ci: add check and release workflows`
 
-### Task 7: Renovate, CODEOWNERS and security files
+### Task 8: Renovate, CODEOWNERS and security files
 
 **Files:**
 - Create: `.github/renovate.json`, `.github/CODEOWNERS`, `SECURITY.md`, `.snyk`, `sonar-project.properties`, `LICENSE`
@@ -176,14 +200,14 @@ This task decides Alex's toolchain answer. It produces a decision record and no 
 - [ ] **Step 4: Run the test again.** Expected: PASS.
 - [ ] **Step 5: Commit.** `chore: add renovate, codeowners and security files`
 
-### Task 8: Docs and agent rules
+### Task 9: Docs and agent rules
 
 **Files:**
 - Create: `README.md` (replaces the minimal one), `CONTRIBUTING.md`, `AGENTS.md`
 - Modify: `CLAUDE.md` (becomes `@AGENTS.md` plus the Claude-specific lines, as in vereinsbote; the content of today's `CLAUDE.md` moves to `AGENTS.md`)
 
 **Interfaces:**
-- `README.md`: purpose, setup (Node, pnpm, `pnpm install`, hooks), commands, CI jobs, "Security scanning" (cve-lite, SonarQube Cloud, Snyk, Socket), "Releases" (Changesets, `mheob-helper`, the code owner's approval as the release gate), "Supply-chain security" (pins, pnpm settings), "Contributing and merging" (Kodiak squash with PR title, `major ⚠️` blocks Kodiak, code-owner review). Each section follows the structure in vereinsbote, with WEGweiser's own names.
+- `README.md`: purpose, setup (Node, pnpm, `pnpm install`, hooks), commands, CI jobs, "Spell check" (cspell in CI, Codebook in the editor, `pnpm cspell:sync`), "Security scanning" (cve-lite, SonarQube Cloud, Snyk, Socket), "Releases" (Changesets, `mheob-helper`, the code owner's approval as the release gate), "Supply-chain security" (pins, pnpm settings), "Contributing and merging" (Kodiak squash with PR title, `major ⚠️` blocks Kodiak, code-owner review). Each section follows the structure in vereinsbote, with WEGweiser's own names.
 - `CONTRIBUTING.md`: prerequisites, workflow (branch from `main`, test first, `vp check` and tests, changeset for user-facing changes, `pnpm commit`, pull request), commit style, pull request rules. Commit and pull request skills are global (Alex creates them outside this repository), so the repository has no `.claude/skills`. CONTRIBUTING describes the commit style only, and says nothing about co-author trailers.
 - `AGENTS.md`: everything `CLAUDE.md` says now, plus the toolchain rules (Vite+ is the toolchain, catalog rules, always newest stable) and the "Keeping the docs current" rule.
 
@@ -191,7 +215,7 @@ This task decides Alex's toolchain answer. It produces a decision record and no 
 - [ ] **Step 2: Run `pnpm check`.** Expected: PASS, with README, CONTRIBUTING and AGENTS formatted by oxfmt.
 - [ ] **Step 3: Commit.** `docs: add readme, contributing guide and agent rules`
 
-### Task 9: Repository settings and the first pull request
+### Task 10: Repository settings and the first pull request
 
 **Files:** none (GitHub settings and the pull request).
 
@@ -205,7 +229,7 @@ This task decides Alex's toolchain answer. It produces a decision record and no 
   - blocks deletion and force pushes;
   - bypass list: the repository admin role with `bypass_mode: pull_request` only, so the owner merges own pull requests but cannot push directly; **`mheob-helper` is not on the list**.
 - [ ] **Step 3: Read the ruleset back** (`gh api repos/mheob/wegweiser/rulesets/<id>`) and check that it says exactly that, in particular the bypass mode and the missing app. Expected: matches.
-- [ ] **Step 4: Open the pull request** for Tasks 1–8. Expected: `check` and `sonar` pass; Snyk, Socket and Sonar comment; Kodiak merges after green.
+- [ ] **Step 4: Open the pull request** for Tasks 1–9. Expected: `check` and `sonar` pass; Snyk, Socket and Sonar comment; Kodiak merges after green.
 - [ ] **Step 5: Check the release flow once.** Merge a trivial pull request that carries a changeset for a placeholder package (or wait for plan 1a), and see that `mheob-helper[bot]` opens "chore(release): version packages" and that it needs a code owner's approval. If there is no versioned package yet, record this check as pending in the README of plan 1a.
 
 ## Effects on plan 1a

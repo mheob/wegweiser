@@ -21,7 +21,7 @@ Internal, non-public web app of the Verwaltungsbeirat (advisory board) of a WEG 
   - Hosting: one Worker serves `/api/*` and the Angular build as static assets.
   - Layout: pnpm workspace (strict catalog, plan 0) with `apps/api`, `apps/web`, `packages/shared`, `tools`, `e2e`.
 - Keep schema and data access behind a thin layer (`apps/api/src/db/`) so the app can move to an EU managed host if Cloudflare cannot meet EU residency or the data processing agreement (decided by Alex). Hono also runs on Node.
-- Repository tooling (plan 0, modeled on the `vereinsbote` repo): Node 26, pnpm with a strict catalog, Vite+ (oxlint, oxfmt) for the repository and the Angular CLI for the app, git hooks, Commitlint, Changesets, Renovate, Kodiak, CODEOWNERS, Snyk, Socket Security, SonarQube Cloud, cve-lite. If the Angular and Vite+ spike fails, fall back to oxlint, oxfmt and classic Vitest. License: MIT. Sentry is decided later.
+- Repository tooling (plan 0, modeled on the `vereinsbote` repo): Node 26, pnpm with a strict catalog, Vite+ (oxlint, oxfmt) for the repository and the Angular CLI for the app, git hooks, Commitlint, cspell and Codebook, Changesets, Renovate, Kodiak, CODEOWNERS, Snyk, Socket Security, SonarQube Cloud, cve-lite. If the Angular and Vite+ spike fails, fall back to oxlint, oxfmt and classic Vitest. License: MIT. Sentry is decided later.
 - Budget: under 25 EUR per month, aim for about 5 EUR. Prefer low maintenance.
 - Two-factor authentication is mandatory. Sign-in only by admin invitation.
 - Amounts (costs, reserve) are visible only to the roles Beirat and HV.
