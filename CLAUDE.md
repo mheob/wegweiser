@@ -5,7 +5,7 @@ Internal, non-public web app of the Verwaltungsbeirat (advisory board) of a WEG 
 ## Source of truth
 
 - Design: `docs/superpowers/specs/2026-12-01-wegweiser-design.md` (approved). Read it before any work. Section 9 lists the open decisions; do not guess them, ask Alex.
-- Plans: `docs/superpowers/plans/`. The work is split into six stages (foundation, tasks, appointments, meetings and protocols, approval flows, long-term planning), each with its own plan. Stage 1 is split into 1a (skeleton and tests), 1b (sign-in, invitation, roles) and 1c (history, notifications, scheduling).
+- Plans: `docs/superpowers/plans/`. The work is split into six stages (foundation, tasks, appointments, meetings and protocols, approval flows, long-term planning), each with its own plan. Stage 1 is split into 1a (skeleton and tests), 1b (sign-in, invitation, roles) and 1c (history, notifications, scheduling). Plan 0 (`2026-12-05-stage-0-repository-foundation.md`) runs first and sets up the repository tooling.
 
 ## Language
 
@@ -19,8 +19,9 @@ Internal, non-public web app of the Verwaltungsbeirat (advisory board) of a WEG 
   - API: Hono, with Zod validation on every route; the web app calls it via the typed RPC client `hc<AppType>`.
   - Database: Drizzle on D1, created with the EU jurisdiction.
   - Hosting: one Worker serves `/api/*` and the Angular build as static assets.
-  - Layout: npm workspaces with `apps/api`, `apps/web`, `packages/shared`, `tools`, `e2e`.
+  - Layout: pnpm workspace (strict catalog, plan 0) with `apps/api`, `apps/web`, `packages/shared`, `tools`, `e2e`.
 - Keep schema and data access behind a thin layer (`apps/api/src/db/`) so the app can move to an EU managed host if Cloudflare cannot meet EU residency or the data processing agreement (decided by Alex). Hono also runs on Node.
+- Repository tooling (plan 0, modeled on the `vereinsbote` repo): Node 26, pnpm with a strict catalog, Vite+ (oxlint, oxfmt) for the repository and the Angular CLI for the app, git hooks, Commitlint, cspell and Codebook, Changesets, Renovate, Kodiak, CODEOWNERS, Snyk, Socket Security, SonarQube Cloud, cve-lite. If the Angular and Vite+ spike fails, fall back to oxlint, oxfmt and classic Vitest. License: MIT. Sentry is decided later.
 - Budget: under 25 EUR per month, aim for about 5 EUR. Prefer low maintenance.
 - Two-factor authentication is mandatory. Sign-in only by admin invitation.
 - Amounts (costs, reserve) are visible only to the roles Beirat and HV.
@@ -58,7 +59,7 @@ Internal, non-public web app of the Verwaltungsbeirat (advisory board) of a WEG 
   - Every UI component has a Storybook story with a `play` function. Its axe check runs in light and dark.
   - Every user flow has a Playwright test, including axe in light and dark.
   - Web logic has Vitest unit tests via `ng test`.
-  - `npm run ci` runs exactly what CI runs. After each deploy, the Playwright tests tagged `@smoke` run end to end against the deployed app.
+  - `pnpm run ci` runs what the CI test jobs run (the PR-only and network checks stay in the CI `check` job). After each deploy, the Playwright tests tagged `@smoke` run end to end against the deployed app.
 - The repository is public on GitHub. Storybook runs as its own Worker `wegweiser-storybook` behind Cloudflare Access (one-time PIN to listed e-mail addresses), and its workflow refuses to deploy while Access is off:
   - No secrets in the repository; local values go in `.dev.vars`.
   - Fixtures, stories and tests use invented example data only: no real names of owners, residents or HV staff, no real amounts.
