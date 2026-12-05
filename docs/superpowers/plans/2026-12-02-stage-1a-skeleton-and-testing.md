@@ -4,20 +4,22 @@
 
 **Goal:** A deployable WEGweiser skeleton on Cloudflare (Angular SPA plus Hono API in one Worker, design system wired in, theme and text size switchable) with all four test layers running locally and in CI from the start.
 
-**Architecture:** An npm workspaces monorepo. `apps/api` is a Hono Worker. It answers `/api/*` and serves the Angular build from `apps/web` as Workers Static Assets with SPA fallback, so everything runs on one origin and there is no CORS. `packages/shared` holds Zod schemas and types used by both sides. The web app calls the API through Hono's typed RPC client `hc<AppType>`. Database access goes through Drizzle on D1, and only code under `apps/api/src/db/` touches it (portability to an EU host, spec §12.10).
+**Architecture:** The pnpm workspace from plan 0 (stage 0), extended with the apps. `apps/api` is a Hono Worker. It answers `/api/*` and serves the Angular build from `apps/web` as Workers Static Assets with SPA fallback, so everything runs on one origin and there is no CORS. `packages/shared` holds Zod schemas and types used by both sides. The web app calls the API through Hono's typed RPC client `hc<AppType>`. Database access goes through Drizzle on D1, and only code under `apps/api/src/db/` touches it (portability to an EU host, spec §12.10).
 
 **Tech Stack:**
-- Runtime and language: Node 24 LTS, npm workspaces, TypeScript in strict mode everywhere.
+- Runtime and language: Node 26 (as in plan 0), pnpm workspace with a strict catalog, TypeScript in strict mode everywhere.
 - Frontend: Angular (current stable, at least 21: standalone, zoneless, signals, CSS, no SSR).
 - API: Hono 4, Zod, Drizzle ORM with drizzle-kit for D1, Wrangler 4.
 - Unit tests: Vitest 4.1.x, one version for the whole workspace. API tests run in workerd via the Cloudflare Vitest integration. Web unit tests use the Angular unit-test builder (Vitest, jsdom).
 - Component tests: Storybook 10 with `@storybook/angular-vite`, `@storybook/addon-a11y` and `@storybook/addon-vitest` (Vitest browser mode, Playwright Chromium).
 - End-to-end tests: `@playwright/test` with `@axe-core/playwright`.
-- Lint and formatting: ESLint (typescript-eslint, angular-eslint), Stylelint, Prettier.
+- Lint and formatting: the toolchain from plan 0 (`vp check`: oxlint and oxfmt; if the plan 0 spike falls back, oxlint and oxfmt without the Vite+ wrapper and classic Vitest), Angular template and component rules through `angular-eslint`, run via oxlint `jsPlugins` or plain ESLint as the decision record says, and Stylelint for CSS.
 - Tooling: `@resvg/resvg-js` for app icons.
-- CI: GitHub Actions.
+- CI and repository tooling: GitHub Actions, Changesets, Renovate and the other tools from plan 0.
 
 **Spec:** `docs/superpowers/specs/2026-12-01-wegweiser-design.md`
+
+**Depends on:** plan 0 (`2026-12-05-stage-0-repository-foundation.md`) is merged first. It provides the workspace, quality gate, hooks, Commitlint, Changesets, CI base, Renovate, CODEOWNERS and the repository ruleset, and its Task 3 records how Angular and Vite+ fit together. Where this plan says "decision record", it means `docs/superpowers/decisions/2026-12-05-angular-with-vite-plus.md`.
 
 **Place in stage 1:** Stage 1 (Fundament) is split into three plans so the test setup is proven before the security-critical work. This is plan 1a.
 - **1a (this plan):** skeleton, design system and tests.
@@ -28,20 +30,12 @@ Comments and attachments with retention periods move to stage 2, where tasks giv
 
 ## Prerequisites (Alex, before Task 9)
 
-Tasks 1–8 run entirely locally. Task 9 needs these steps, which only Alex can do:
+Plan 0 is done, including the repository settings and the ruleset. Tasks 1–8 run entirely locally. Task 9 needs these steps, which only Alex can do:
 
 1. **Cloudflare account and DPA.** Create the account, accept the Data Processing Addendum in the dashboard, and confirm the gate in spec §12.10.
-2. **D1 database.** Create it with the EU jurisdiction, which cannot be changed later: `npx wrangler d1 create wegweiser --jurisdiction eu`. Give the printed `database_id` to the implementer.
+2. **D1 database.** Create it with the EU jurisdiction, which cannot be changed later: `pnpm exec wrangler d1 create wegweiser --jurisdiction eu`. Give the printed `database_id` to the implementer.
 3. **Public content check.** Already done for the repository history: commits use the GitHub noreply address, and the docs contain no local paths or surname. Still open before the first push of logos in Task 3: may the WEG and WEGweiser logos be public?
-4. **GitHub repository.** Create a **public** repository `wegweiser` and add it as `origin`. Then set it up:
-   - Secret scanning with push protection on.
-   - Dependabot alerts on.
-   - Ruleset for `main`, with no bypass for anyone including the owner:
-     - Direct pushes are blocked. Changes arrive only through pull requests.
-     - Required approvals: 0, because a solo owner cannot approve their own pull request.
-     - Force pushes and branch deletion are blocked.
-     - Add the status check `ci` as required after its first run on the first pull request, when GitHub lists it.
-   - Actions: approval required for workflows from outside contributors.
+4. **Where the WEG identity lives.** `WEG_IDENTITY` (street address, contact e-mail, logo alt text) holds example values in 1a. Decide before the first deploy whether the real values go into a committed constant (the address is public on the public website anyway) or into Worker variables.
 5. **Deploy secrets.** Create a Cloudflare API token with the permissions "Workers Scripts: Edit" and "D1: Edit". Store it as the GitHub secret `CLOUDFLARE_API_TOKEN`, and the account ID as `CLOUDFLARE_ACCOUNT_ID`.
 6. **Cloudflare Zero Trust for the Storybook.**
    - In the dashboard, open Zero Trust, choose a team name and the Free plan (up to 50 users). Cloudflare asks for payment details even on the Free plan, but charges nothing.
@@ -72,10 +66,10 @@ Tasks 1–8 run entirely locally. Task 9 needs these steps, which only Alex can 
   - The code is public. The Storybook sits behind Cloudflare Access, and its workflow refuses to deploy when the Storybook URL answers without sign-in (Task 9).
   - Secrets never enter the repository; local values live in `.dev.vars`, which is ignored.
   - Fixtures, stories and tests use only invented example data: no real names of owners, residents or HV staff, no real amounts.
-  - Workflows declare minimal `permissions`, never use `pull_request_target`, and deploy only on `push` to `main` with `if: github.repository_owner == '<owner>'`.
+  - Workflows declare minimal `permissions`, pin actions by commit SHA, never use `pull_request_target`, and deploy only on `push` to `main` with `if: github.repository_owner == '<owner>'`.
 - **Pull requests only:** `main` accepts no direct pushes. All of this plan is implemented on the branch `feat/stage-1a-skeleton` and merged by one pull request (or several, split along task boundaries). Commit messages follow Conventional Commits.
-- **Working rules:** Test first. Small commits in Conventional Commits format, each ending with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- **Dependency versions:** Pin with `^` on the version that is current at install time. After every install, `npm ls vitest` must show exactly one Vitest version.
+- **Working rules:** Test first. Small commits in Conventional Commits format, checked by the hooks and CI from plan 0. Trailers follow the repository's contributing guide.
+- **Dependency versions:** Every external dependency is `"catalog:"`; versions live in `pnpm-workspace.yaml` (newest stable, see plan 0). After every install, `pnpm why vitest` must show exactly one Vitest version.
 
 ## Review Focus
 
@@ -87,11 +81,12 @@ Tasks 1–8 run entirely locally. Task 9 needs these steps, which only Alex can 
 
 ---
 
-### Task 1: Workspace and shared package
+### Task 1: Shared package
+
+The workspace root, `tsconfig.base.json`, the quality gate and the hooks exist from plan 0. This task adds the first package.
 
 **Files:**
-- Create: `package.json`, `.nvmrc`, `tsconfig.base.json`, `.prettierrc.json`, `.prettierignore`, `eslint.config.mjs`
-- Modify: `.gitignore` (add `.angular/`, `coverage/`, `test-results/`, `playwright-report/`, `storybook-static/`, `apps/web/public/app-icons/`, `apps/api/dist-types/`)
+- Modify: `.gitignore` (add `apps/web/public/app-icons/`, `apps/api/dist-types/` if missing)
 - Create: `packages/shared/package.json`, `packages/shared/tsconfig.json`, `packages/shared/src/index.ts`, `packages/shared/src/api.ts`
 - Test: `packages/shared/test/api.test.ts`
 
@@ -100,22 +95,12 @@ Tasks 1–8 run entirely locally. Task 9 needs these steps, which only Alex can 
   - `healthResponseSchema` (Zod) and its type `HealthResponse = { status: 'ok' | 'degraded'; db: 'ok' | 'error'; version: string }`
   - `apiErrorSchema` and its type `ApiError = { error: string }`
   - Both exported from the package `@wegweiser/shared`.
-- Root scripts used by later tasks: `lint`, `format:check`, `typecheck`, `test`, `ci`.
+- Root scripts used by later tasks (added here to the plan 0 root `package.json`): `typecheck` (`pnpm -r --if-present run typecheck`), `test` (`pnpm -r --if-present run test`), `lint:css` (`pnpm -r --if-present run lint:css`). `check` from plan 0 stays the lint and format gate.
 
-- [ ] **Step 1: Create the workspace files.**
-  - `package.json`:
-    - `"private": true`
-    - `"type": "module"`
-    - `"workspaces": ["apps/*", "packages/*", "tools"]`
-    - `"engines": { "node": ">=24" }`
-  - Root scripts:
-    - `test`: `npm run test --workspaces --if-present`
-    - `typecheck`: `npm run typecheck --workspaces --if-present`
-    - `lint`: `eslint . && npm run lint:css --workspaces --if-present`
-    - `format:check`: `prettier --check .`
-  - `.nvmrc`: `24`.
-  - `tsconfig.base.json` sets `strict`, `noUncheckedIndexedAccess`, `"moduleResolution": "bundler"` and `"target": "ES2022"`.
-  - `packages/shared/package.json` exports its TypeScript source (`"exports": { ".": "./src/index.ts" }`). Wrangler and Vitest bundle it directly; the Angular app maps it with tsconfig `paths` (Task 7).
+- [ ] **Step 1: Create the package files.**
+  - `packages/shared/package.json`: name `@wegweiser/shared`, `"private": true`, `"type": "module"`, all dependencies `"catalog:"` (`zod`, `vitest`, `typescript`).
+  - It exports its TypeScript source (`"exports": { ".": "./src/index.ts" }`). Wrangler and Vitest bundle it directly; the Angular app maps it with tsconfig `paths` (Task 7).
+  - `packages/shared/tsconfig.json` extends `tsconfig.base.json`.
 - [ ] **Step 2: Write the failing test** `packages/shared/test/api.test.ts`:
 
 ```ts
@@ -140,15 +125,10 @@ describe('apiErrorSchema', () => {
 });
 ```
 
-- [ ] **Step 3: Run the test.** `npm install && npm test -w @wegweiser/shared`. Expected: FAIL, because `../src/index` does not exist.
-- [ ] **Step 4: Implement** both schemas in `packages/shared/src/api.ts` and re-export them from `src/index.ts`. The package scripts are `test` (`vitest run`) and `typecheck` (`tsc --noEmit`).
-- [ ] **Step 5: Run the test again.** `npm test -w @wegweiser/shared && npm run typecheck`. Expected: PASS.
-- [ ] **Step 6: Set up ESLint and Prettier.**
-  - ESLint flat config with typescript-eslint, recommended and type-checked rules.
-  - Ignore `**/dist*`, `.angular`, `storybook-static`, `design/`.
-  - `.prettierignore` lists the same paths plus `apps/web/src/design/` and `apps/web/public/` (copied and generated files stay byte-identical).
-  - Verify with `npm run lint && npm run format:check`, both PASS.
-- [ ] **Step 7: Commit.** `git add -A && git commit -m "build: set up npm workspace and shared api schemas"`
+- [ ] **Step 3: Run the test.** `pnpm install && pnpm --filter @wegweiser/shared test`. Expected: FAIL, because `../src/index` does not exist.
+- [ ] **Step 4: Implement** both schemas in `packages/shared/src/api.ts` and re-export them from `src/index.ts`. The package scripts are `test` (`vitest run`, or `vp test run` if the decision record keeps Vite+ for tests) and `typecheck` (`tsc --noEmit`).
+- [ ] **Step 5: Run the checks.** `pnpm --filter @wegweiser/shared test && pnpm run typecheck && pnpm run check && pnpm run check:catalog`. Expected: PASS.
+- [ ] **Step 6: Commit.** `feat(shared): add health and error schemas`
 
 ### Task 2: API Worker with health endpoint and D1
 
@@ -193,7 +173,7 @@ describe('apiErrorSchema', () => {
   - `d1_databases`: binding `DB`, `database_name` `wegweiser`, `database_id` `00000000-0000-0000-0000-000000000000` (placeholder until the prerequisites are done), `migrations_dir` `migrations`.
   - `vars`: `{ "APP_VERSION": "dev" }`.
 - [ ] **Step 2: Configure the tests.**
-  - Install Vitest `^4.1` and the Cloudflare Vitest integration. Check `npm view @cloudflare/vitest-pool-workers deprecated`: if it names `@cloudflare/vitest-plugin` as the successor, use that; otherwise use `@cloudflare/vitest-pool-workers` with its `cloudflareTest()` Vite plugin.
+  - Add the Cloudflare Vitest integration to the catalog (Vitest itself is already there). Check `pnpm view @cloudflare/vitest-pool-workers deprecated`: if it names `@cloudflare/vitest-plugin` as the successor, use that; otherwise use `@cloudflare/vitest-pool-workers` with its `cloudflareTest()` Vite plugin.
   - Point it to `wrangler.jsonc`. If the test runtime refuses the missing assets directory, turn assets off in the test config only.
   - Apply local migrations in the test setup with the integration's `applyD1Migrations` helper.
 - [ ] **Step 3: Write the failing tests.**
@@ -240,7 +220,7 @@ it('answers unknown api paths with a JSON 404', async () => {
 });
 ```
 
-- [ ] **Step 4: Run the tests.** `npm test -w @wegweiser/api`. Expected: FAIL, because `../src/index` does not exist.
+- [ ] **Step 4: Run the tests.** `pnpm --filter @wegweiser/api test`. Expected: FAIL, because `../src/index` does not exist.
 - [ ] **Step 5: Implement the API.**
   - `createApp()`:
     - `new Hono<AppEnv>()`
@@ -251,7 +231,7 @@ it('answers unknown api paths with a JSON 404', async () => {
   - `pingDb` runs ``db.run(sql`select 1`)`` and returns `false` on any thrown error.
   - `schema.ts` is empty except for a comment: the tables arrive in 1b.
   - `index.ts` exports `type AppType` from the chained route value and `export default app`.
-- [ ] **Step 6: Run the tests again.** `npm test -w @wegweiser/api && npm run typecheck -w @wegweiser/api && npm run build:types -w @wegweiser/api`. Expected: PASS, and `apps/api/dist-types/index.d.ts` exists.
+- [ ] **Step 6: Run the tests again.** `pnpm --filter @wegweiser/api test && pnpm --filter @wegweiser/api run typecheck && pnpm --filter @wegweiser/api run build:types`. Expected: PASS, and `apps/api/dist-types/index.d.ts` exists.
 - [ ] **Step 7: Commit.** `git commit -m "feat(api): add hono worker with health check and d1 access"`
 
 ### Task 3: Design tooling and style guard
@@ -267,7 +247,7 @@ it('answers unknown api paths with a JSON 404', async () => {
   - `syncDesign(sourceDir: string, webDir: string): Promise<string[]>`, which returns the written paths relative to `webDir`
   - `renderAppIcons(svg: string, outDir: string): Promise<void>`, which writes `icon-32.png`, `icon-180.png`, `icon-192.png` and `icon-512.png`
   - The shared Stylelint config `tools/stylelint.config.mjs`
-- CLI entry points, run with Node 24 type stripping:
+- CLI entry points, run with Node 26 type stripping:
   - `node tools/src/sync-design.ts [sourceDir]`: default `design`, target `apps/web`
   - `node tools/src/app-icons.ts`: reads `apps/web/public/logos/WEGweiser-App-Icon-hell.svg` and writes to `apps/web/public/app-icons/`
 
@@ -301,11 +281,12 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
     - `a { color: #fff; }` reports rule `color-no-hex`.
     - `a { padding: 4px; }` reports rule `unit-disallowed-list`.
     - `a { padding: var(--space-2); color: var(--text); }` reports no warnings.
-- [ ] **Step 2: Run the tests.** `npm test -w @wegweiser/tools`. Expected: FAIL, because the modules are missing.
+- [ ] **Step 2: Run the tests.** `pnpm --filter @wegweiser/tools test`. Expected: FAIL, because the modules are missing.
 - [ ] **Step 3: Implement the tooling.**
   - `buildSprite`: the sprite header is `<svg xmlns="http://www.w3.org/2000/svg">`. Extract `viewBox` and the inner markup with one regex over the root `<svg>` element.
   - The Stylelint config: `color-no-hex: true`, `unit-disallowed-list: ['px']`, `color-named: 'never'`.
-- [ ] **Step 4: Run the tests again.** `npm test -w @wegweiser/tools`. Expected: PASS.
+  - Add `stylelint` to the catalog, and add `'**/*.css': 'stylelint --config tools/stylelint.config.mjs'` for files under `apps/web/src/app/` to the `staged` block of `vite.config.ts`, so the hook enforces the token rule too. `design/` copies and `app-tokens.css` are excluded.
+- [ ] **Step 4: Run the tests again.** `pnpm --filter @wegweiser/tools test`. Expected: PASS.
 - [ ] **Step 5: Commit.** `git commit -m "build(tools): add design sync, icon sprite, app icons and style guard"`
 
 ### Task 4: Angular app with the design system
@@ -332,12 +313,13 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
     - `prebuild` and `prestart` (`node ../../tools/src/app-icons.ts`)
 
 - [ ] **Step 1: Generate the app.**
-  - Run `npx @angular/cli@latest new web --directory apps/web --style css --routing --ssr false --skip-git --skip-install`.
+  - Run `pnpm dlx @angular/cli@latest new web --directory apps/web --style css --routing --ssr false --skip-git --skip-install --package-manager pnpm`.
   - Keep the CLI defaults: standalone, zoneless, Vitest test runner. If the installed CLI asks for other flags, choose the same options.
-  - Then run `npm install` from the root and verify with `npm ls vitest` (one version).
+  - Move every dependency version the CLI wrote into the `pnpm-workspace.yaml` catalog and replace it with `"catalog:"` in `apps/web/package.json`. Apply the exact catalog, override and config lines from the decision record (including the `angular-eslint` setup for templates and any `fmt` option for Angular). Then run `pnpm install` from the root and verify with `pnpm why vitest` (one version).
+  - Add `"fixed": [["@wegweiser/api", "@wegweiser/web"]]` to `.changeset/config.json` and a changeset `.changeset/skeleton.md` (`minor` for both packages, summary "Add the app skeleton").
 - [ ] **Step 2: Copy the design system.** Run `node tools/src/sync-design.ts`. `app-tokens.css` defines `--logo-min-w: 15rem;`, which is at least 240 px at any root size.
 - [ ] **Step 3: Write the failing test** `app.spec.ts`: "renders the WEGweiser wordmark". The element `.wg-wordmark` has text `WEGweiser`, and `.wg-wordmark__weiser` has text `weiser`. The `lang` attribute lives in `index.html`, so Playwright checks it in Task 8.
-- [ ] **Step 4: Run the test.** `npm test -w @wegweiser/web`. Expected: FAIL, because the default CLI template has no wordmark.
+- [ ] **Step 4: Run the test.** `pnpm --filter @wegweiser/web test`. Expected: FAIL, because the default CLI template has no wordmark.
 - [ ] **Step 5: Implement the app shell basics.** `App` renders the wordmark span and a `<router-outlet />`. The shell follows in Task 7.
 - [ ] **Step 6: Update `index.html`.**
   - `<html lang="de">`, title `WEGweiser`.
@@ -352,7 +334,7 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
   - The icons 192 and 512
   - `theme_color` and `background_color` copied from the token values `--brand` and `--bg`. A manifest cannot reference CSS variables, so this is the one documented hex exception; it gets a comment in the README.
 - [ ] **Step 8: Write `_headers`.** For `/*`: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`.
-- [ ] **Step 9: Run all checks.** `npm test -w @wegweiser/web && npm run build -w @wegweiser/web && npm run lint:css -w @wegweiser/web`. Expected: PASS, and `apps/web/dist/web/browser/index.html` exists.
+- [ ] **Step 9: Run all checks.** `pnpm --filter @wegweiser/web test && pnpm --filter @wegweiser/web run build && pnpm --filter @wegweiser/web run lint:css`. Expected: PASS, and `apps/web/dist/web/browser/index.html` exists.
 - [ ] **Step 10: Commit.** `git commit -m "feat(web): add angular app with design system, boot theme script and manifest"`
 
 ### Task 5: UI primitives with Storybook and component tests
@@ -401,7 +383,7 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
   - Script `build-storybook`.
 
 - [ ] **Step 1: Set up Storybook.**
-  - Run `npx storybook@latest init` in `apps/web` and choose `@storybook/angular-vite`.
+  - Run `pnpm dlx storybook@latest init` in `apps/web` and choose `@storybook/angular-vite`.
   - Add `@storybook/addon-a11y` and `@storybook/addon-vitest`.
   - `main.ts`: `staticDirs: ['../public']`.
   - `preview.ts`:
@@ -420,9 +402,9 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
     - `Labelled` with `label: 'Suchen'`: `canvas.getByRole('img', { name: 'Suchen' })` exists.
   - `wordmark.stories.ts`: `.wg-wordmark` has text `WEGweiser`, its first text node is `WEG`, and `em.wg-wordmark__weiser` has text `weiser`. The computed `font-size` of `.wg-wordmark` is at least 1.375 × the root font size.
   - `weg-logo.stories.ts`: exactly one `img` is visible: the one with `-hell.svg` in light, with `-dunkel.svg` in dark.
-- [ ] **Step 3: Run the stories.** `npm run test:stories -w @wegweiser/web`. Expected: FAIL, because the imports do not resolve.
+- [ ] **Step 3: Run the stories.** `pnpm --filter @wegweiser/web run test:stories`. Expected: FAIL, because the imports do not resolve.
 - [ ] **Step 4: Implement** the four components and `status.ts`. Each is a standalone component with `ChangeDetectionStrategy.OnPush` and signal inputs.
-- [ ] **Step 5: Run all checks again.** `npm run test:stories -w @wegweiser/web && npm run lint:css -w @wegweiser/web`. Expected: PASS in both projects, with no axe violations.
+- [ ] **Step 5: Run all checks again.** `pnpm --filter @wegweiser/web run test:stories && pnpm --filter @wegweiser/web run lint:css`. Expected: PASS in both projects, with no axe violations.
 - [ ] **Step 6: Commit.** `git commit -m "feat(web): add icon, wordmark, status chip and logo with storybook tests"`
 
 ### Task 6: Settings for theme and text size
@@ -458,10 +440,10 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
   - "resolves system to dark when the media query matches": `dataset.theme === 'dark'`.
   - "follows a system change while on system": the fake fires `change` with `matches: false`, then `dataset.theme === 'light'`.
   - "sets data-textsize only for large": after `setTextSize('large')` it is `'large'`; after `'normal'` the attribute is absent.
-- [ ] **Step 3: Run the tests.** `npm test -w @wegweiser/web`. Expected: FAIL.
+- [ ] **Step 3: Run the tests.** `pnpm --filter @wegweiser/web test`. Expected: FAIL.
 - [ ] **Step 4: Implement** `SettingsStore`, `ThemeApplier` and `SettingsPage`. The page binds the radios to the store, with native inputs and labels so they work by keyboard.
 - [ ] **Step 5: Write the story** `settings-page.stories.ts`. Its `play` function clicks the label `Dunkel` and asserts `document.documentElement.dataset.theme === 'dark'`; then it clicks `Groß` and asserts `dataset.textsize === 'large'`.
-- [ ] **Step 6: Run all tests.** `npm test -w @wegweiser/web && npm run test:stories -w @wegweiser/web`. Expected: PASS.
+- [ ] **Step 6: Run all tests.** `pnpm --filter @wegweiser/web test && pnpm --filter @wegweiser/web run test:stories`. Expected: PASS.
 - [ ] **Step 7: Commit.** `git commit -m "feat(web): add per-device theme and text size settings"`
 
 ### Task 7: App shell, routing and typed API client
@@ -469,7 +451,7 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
 **Files:**
 - Create: `apps/web/src/app/shell/shell.ts`, `apps/web/src/app/shell/shell.html`, `apps/web/src/app/shell/shell.css`, `apps/web/src/app/shell/nav-items.ts`
 - Create: `apps/web/src/app/pages/overview-page.ts`, `apps/web/src/app/pages/not-found-page.ts`
-- Create: `apps/web/src/app/api/api-client.ts`, `apps/web/src/app/api/app-version.ts`
+- Create: `apps/web/src/app/api/api-client.ts`, `apps/web/src/app/api/app-version.ts`, `apps/web/src/app/weg-identity.ts`
 - Modify: `apps/web/src/app/app.routes.ts`, `apps/web/src/app/app.ts`, `apps/web/tsconfig.json` (`strict: true`, `skipLibCheck: true`)
 - Test: `apps/web/src/app/api/app-version.spec.ts`, `apps/web/src/app/shell/shell.stories.ts`
 
@@ -485,6 +467,7 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
     - `version: Signal<string | null>`, loaded once with Angular `resource()` from `client.api.health.$get()`
     - parses the body with `healthResponseSchema`
     - on network or parse errors the value is `null`, and nothing throws
+  - `WEG_IDENTITY: { address: string; contactEmail: string; logoAlt: string }` in `weg-identity.ts`. In 1a it holds invented example values (`Musterstraße 1, 12345 Musterstadt`, `beirat@example.org`, `Logo der WEG Musterstraße 1`), because the repository is public. Where the real values live is decided before the first deploy (see Prerequisites). `WegLogoComponent` (Task 5) imports it too.
   - `NAV_ITEMS: readonly { path: string; label: string; icon: IconName }[]` = `[{ path: '', label: 'Übersicht', icon: 'home' }, { path: 'einstellungen', label: 'Einstellungen', icon: 'user' }]`
   - Routes:
     - `''` gives `OverviewPage`, `einstellungen` gives `SettingsPage`, `**` gives `NotFoundPage`
@@ -511,11 +494,11 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
     - `canvas.getByRole('navigation', { name: 'Hauptnavigation' })` contains the links `Übersicht` and `Einstellungen`
     - the active link has `aria-current="page"`
     - the footer shows `Version abc1234`
-- [ ] **Step 3: Run the tests.** `npm run build:types -w @wegweiser/api && npm test -w @wegweiser/web && npm run test:stories -w @wegweiser/web`. Expected: FAIL.
+- [ ] **Step 3: Run the tests.** `pnpm --filter @wegweiser/api run build:types && pnpm --filter @wegweiser/web test && pnpm --filter @wegweiser/web run test:stories`. Expected: FAIL.
 - [ ] **Step 4: Implement** the client, `AppVersion`, the shell, the pages and the routes.
   - In `apps/web/tsconfig.json`, map `@wegweiser/shared` to `../../packages/shared/src/index.ts` via `paths`.
-  - Add a web script `gen` (`npm run build:types -w @wegweiser/api && node ../../tools/src/app-icons.ts`), and call it from `prestart`, `prebuild`, `pretest`, `pretest:stories` and `pretypecheck`. This replaces the Task 4 `prebuild`/`prestart` hooks, so no web command ever sees stale API types or missing icons.
-- [ ] **Step 5: Run all checks.** `npm test -w @wegweiser/web && npm run test:stories -w @wegweiser/web && npm run typecheck && npm run lint`. Expected: PASS.
+  - Add a web script `gen` (`pnpm --filter @wegweiser/api run build:types && node ../../tools/src/app-icons.ts`), and call it from `prestart`, `prebuild`, `pretest`, `pretest:stories` and `pretypecheck`. This replaces the Task 4 `prebuild`/`prestart` hooks, so no web command ever sees stale API types or missing icons.
+- [ ] **Step 5: Run all checks.** `pnpm --filter @wegweiser/web test && pnpm --filter @wegweiser/web run test:stories && pnpm run typecheck && pnpm run lint`. Expected: PASS.
 - [ ] **Step 6: Commit.** `git commit -m "feat(web): add app shell, routes and typed api client"`
 
 ### Task 8: End-to-end tests with Playwright
@@ -530,7 +513,7 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
 - Produces: the script `test:e2e` (`playwright test`), used by CI.
 
 - [ ] **Step 1: Write `playwright.config.ts`.**
-  - `webServer.command`: `npm run build -w @wegweiser/web && npm run db:migrate:local -w @wegweiser/api && npm run dev -w @wegweiser/api -- --port 8787`
+  - `webServer.command`: `pnpm --filter @wegweiser/web run build && pnpm --filter @wegweiser/api run db:migrate:local && pnpm --filter @wegweiser/api run dev --port 8787`
   - `url`: `http://localhost:8787/api/health`
   - `reuseExistingServer: !process.env.CI`
   - `use.baseURL`: `process.env.BASE_URL ?? 'http://localhost:8787'`. The `webServer` block is set only when `BASE_URL` is unset, so the same tests run as end-to-end tests against the deployed app (Task 9).
@@ -558,30 +541,30 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
     - "no request leaves the origin" `@smoke`: collect `page.on('request')` URLs while loading `/` and `/einstellungen`; each URL's origin equals the origin of `baseURL`.
     - "fonts are self-hosted and load" `@smoke`: `document.fonts.check('1rem Lato')` and `document.fonts.check('italic 700 1rem "EB Garamond"')` are both `true` after `document.fonts.ready`.
     - "health reports ok" `@smoke`: `request.get('/api/health')`, status 200, body matches `healthResponseSchema` with `status: 'ok'`.
-- [ ] **Step 3: Run the tests.** `npx playwright install chromium && npm run test:e2e -w @wegweiser/e2e`. Expected: FAIL only where behavior is missing. Fix the app code, never by weakening a test. Then all tests PASS in both projects.
+- [ ] **Step 3: Run the tests.** `pnpm exec playwright install chromium && pnpm --filter @wegweiser/e2e run test:e2e`. Expected: FAIL only where behavior is missing. Fix the app code, never by weakening a test. Then all tests PASS in both projects.
 - [ ] **Step 4: Commit.** `git commit -m "test(e2e): add playwright tests for shell, settings, a11y and platform"`
 
-### Task 9: CI, deploy and README
+### Task 9: CI jobs, deploy and README
 
 **Files:**
-- Create: `.github/workflows/ci.yml`, `.github/workflows/deploy.yml`, `.github/workflows/storybook.yml`, `.github/dependabot.yml`, `apps/web/wrangler.storybook.jsonc`, `README.md`
+- Create: `.github/workflows/deploy.yml`, `.github/workflows/storybook.yml`, `apps/web/wrangler.storybook.jsonc`
 - Create: `apps/web/src/design/fonts/OFL-EBGaramond.txt`, `apps/web/src/design/fonts/OFL-Lato.txt`. Both fonts are under the SIL Open Font License, which requires the license text next to redistributed font files, and a public repository redistributes them.
-- Modify: `package.json` (root script `ci`), `apps/api/wrangler.jsonc` (real `database_id`)
+- Modify: `.github/workflows/ci.yml` (jobs `test`, `build`, `e2e`), `package.json` (root script `ci`), `apps/api/wrangler.jsonc` (real `database_id`), `sonar-project.properties` (sources, tests, coverage report path), `README.md` (sections for the app)
 
 **Interfaces:**
 - Consumes: all package scripts above, and the prerequisites from Alex.
 - Produces:
-  - `npm run ci` runs, in order: `format:check`, `lint`, `typecheck`, `test`, `test:stories -w @wegweiser/web`, `build -w @wegweiser/web`, `test:e2e -w @wegweiser/e2e`. CI calls this exact script, so a local `npm run ci` reproduces CI.
-  - `ci.yml`:
-    - runs on `push` and `pull_request`, on `ubuntu-latest` with Node from `.nvmrc`
-    - steps: `npm ci`, `npx playwright install --with-deps chromium`, `npm run ci`
-    - uploads `playwright-report/` and `test-results/` as artifacts on failure
-    - declares `permissions: contents: read`
+  - Root script `ci` runs, in order: `check`, `check:catalog`, `typecheck`, `test`, the `test:stories`, `build` and `test:e2e` scripts of their workspaces. The jobs of `ci.yml` call these same scripts, so a local `pnpm run ci` reproduces them. It leaves out the steps that need the network or the pull request (`cve`, Commitlint), which stay in the `check` job from plan 0.
+  - `ci.yml` (extends the file from plan 0; every new job follows its pinned actions, `permissions: contents: read` and `persist-credentials: false`):
+    - job `test`: `typecheck`, `test` with coverage, `test:stories`; uploads the coverage report and then runs the SonarQube scan step that plan 0 added as the `sonar` job (move it here, since it needs coverage)
+    - job `build`: `build` of the web workspace
+    - job `e2e`: `pnpm exec playwright install --with-deps chromium`, then `test:e2e`; uploads `playwright-report/` and `test-results/` as artifacts on failure
+    - the ruleset's required checks grow to `check`, `test`, `build`, `e2e`
   - `deploy.yml`:
     - runs on `push` to `main` after `ci` succeeds (`workflow_run`)
-    - steps: `npm ci`, `npm run build -w @wegweiser/web`, `npx wrangler d1 migrations apply DB --remote`, `npx wrangler deploy --var APP_VERSION:${GITHUB_SHA::7}` in `apps/api`
+    - steps: setup as in `ci.yml`, `pnpm --filter @wegweiser/web run build`, `pnpm exec wrangler d1 migrations apply DB --remote`, `pnpm exec wrangler deploy --var APP_VERSION:${GITHUB_SHA::7}` in `apps/api`
     - uses the secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`
-    - finally runs the end-to-end smoke tests against the deployed app: `npx playwright install --with-deps chromium && BASE_URL=https://wegweiser.<account>.workers.dev npm run test:e2e -w @wegweiser/e2e -- --grep @smoke`. A failure marks the deploy red. Wrangler can roll back with `wrangler rollback`.
+    - finally runs the end-to-end smoke tests against the deployed app: `pnpm exec playwright install --with-deps chromium && BASE_URL=https://wegweiser.<account>.workers.dev pnpm --filter @wegweiser/e2e run test:e2e --grep @smoke`. A failure marks the deploy red. Wrangler can roll back with `wrangler rollback`.
   - `apps/web/wrangler.storybook.jsonc`: a static-only Worker without `main`.
     - `"name": "wegweiser-storybook"`
     - `"assets": { "directory": "./storybook-static" }`
@@ -590,16 +573,16 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
     - runs on `push` to `main` after `ci` succeeds
     - `permissions: contents: read`
     - guard before deploying: `curl -s -o /dev/null -w '%{http_code}' https://wegweiser-storybook.<account>.workers.dev/` must not be `200`. Behind Access it answers with a redirect to `<team>.cloudflareaccess.com`. A `200` means Access is off, and the job fails without deploying.
-    - builds Storybook (`npm run build-storybook -w @wegweiser/web`), then deploys it with `npx wrangler deploy -c wrangler.storybook.jsonc` in `apps/web`
+    - builds Storybook (`pnpm --filter @wegweiser/web run build-storybook`), then deploys it with `pnpm exec wrangler deploy -c wrangler.storybook.jsonc` in `apps/web`
     - runs the same guard again after the deploy
-  - `dependabot.yml`: weekly updates for `npm` and `github-actions`.
+  - Renovate (plan 0) keeps dependencies and action pins current; there is no Dependabot version-update config.
 
-- [ ] **Step 1: Run the full suite locally.** Add the `ci` script and run `npm run ci`. Expected: PASS end to end.
-- [ ] **Step 2: Write the workflows and `dependabot.yml`.** Check them with `npx --yes actionlint` (no output means pass).
+- [ ] **Step 1: Run the full suite locally.** Add the `ci` script and run `pnpm run ci`. Expected: PASS end to end.
+- [ ] **Step 2: Write the workflows.** Check them with `pnpm dlx actionlint` (no output means pass).
 - [ ] **Step 3: Add the font licenses.** Take the OFL texts from the upstream font projects (EB Garamond: `github.com/octaviopardo/EBGaramond12`, Lato: `latofonts.com`). Verify that both files contain "SIL OPEN FONT LICENSE".
-- [ ] **Step 4: Write `README.md` (English).**
+- [ ] **Step 4: Extend `README.md` (English, created in plan 0).**
   - Purpose in two lines and a pointer to the spec.
-  - Setup: Node 24, `npm install`, `node tools/src/sync-design.ts` only when the design system changes.
+  - Setup: Node 26, pnpm, `pnpm install`, `node tools/src/sync-design.ts` only when the design system changes.
   - Scripts and the four test layers, saying which test type belongs to which change:
     - an API route gets a Vitest test in workerd
     - a component gets a story with a `play` function, checked by axe in light and dark
@@ -608,13 +591,13 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
   - The deploy flow, the smoke tests after each deploy, and the Storybook behind Cloudflare Access (who grants access and where).
   - The public-repository rules from the Global Constraints (no secrets, invented example data only).
 - [ ] **Step 5: Put the Storybook behind Access before any real content goes out.**
-  - Write a placeholder `apps/web/storybook-static/index.html` containing only `Storybook folgt.`, and deploy it once by hand: `npx wrangler deploy -c wrangler.storybook.jsonc` in `apps/web`.
+  - Write a placeholder `apps/web/storybook-static/index.html` containing only `Storybook folgt.`, and deploy it once by hand: `pnpm exec wrangler deploy -c wrangler.storybook.jsonc` in `apps/web`.
   - Alex enables Cloudflare Access for this Worker (Prerequisite 6).
   - Run the guard `curl` from `storybook.yml`. Expected: not `200`.
 - [ ] **Step 6: Insert the real `database_id`** from Alex, then commit, push the branch and open the pull request.
-  - `git commit -m "ci: add github actions for checks, deploy and storybook"`
+  - `git commit -m "ci: add test, build, e2e, deploy and storybook"`
   - `git push -u origin feat/stage-1a-skeleton` and `gh pr create`.
-  - Expected: `ci` is green on the pull request. Add it as a required check in the ruleset.
+  - Expected: all CI jobs are green on the pull request. Add `test`, `build` and `e2e` as required checks in the ruleset (Claude updates it after Alex's OK).
   - After merging, `deploy` (including the `@smoke` end-to-end tests against `wegweiser.<account>.workers.dev`) and `storybook` run on `main` and are green.
 - [ ] **Step 7: Check the published results by hand.**
   - The app opens in a browser in light and dark.
@@ -624,5 +607,6 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
 
 - Sign-in, roles and rights, CSP, custom domain: 1b.
 - Audit log, notifications, Cron Triggers, mail provider: 1c.
+- Sentry (error tracking): decided later; not part of the foundation or 1a.
 - Comments and attachments with R2 (EU jurisdiction) and retention periods: stage 2.
 - Service worker and push notifications: later extension.
