@@ -32,14 +32,15 @@ Tasks 1–8 run entirely locally. Task 9 needs these steps, which only Alex can 
 
 1. **Cloudflare account and DPA.** Create the account, accept the Data Processing Addendum in the dashboard, and confirm the gate in spec §12.10.
 2. **D1 database.** Create it with the EU jurisdiction, which cannot be changed later: `npx wrangler d1 create wegweiser --jurisdiction eu`. Give the printed `database_id` to the implementer.
-3. **Public content check.** Before the first push, decide whether the following may be public:
-   - Alex's name and local file paths in the spec and in `CLAUDE.md`.
-   - The author e-mail in every commit. A GitHub noreply address is possible.
-   - The WEG and WEGweiser logos.
+3. **Public content check.** Already done for the repository history: commits use the GitHub noreply address, and the docs contain no local paths or surname. Still open before the first push of logos in Task 3: may the WEG and WEGweiser logos be public?
 4. **GitHub repository.** Create a **public** repository `wegweiser` and add it as `origin`. Then set it up:
    - Secret scanning with push protection on.
    - Dependabot alerts on.
-   - Branch protection on `main`: the `ci` workflow must pass.
+   - Ruleset for `main`, with no bypass for anyone including the owner:
+     - Direct pushes are blocked. Changes arrive only through pull requests.
+     - Required approvals: 0, because a solo owner cannot approve their own pull request.
+     - Force pushes and branch deletion are blocked.
+     - Add the status check `ci` as required after its first run on the first pull request, when GitHub lists it.
    - Actions: approval required for workflows from outside contributors.
 5. **Deploy secrets.** Create a Cloudflare API token with the permissions "Workers Scripts: Edit" and "D1: Edit". Store it as the GitHub secret `CLOUDFLARE_API_TOKEN`, and the account ID as `CLOUDFLARE_ACCOUNT_ID`.
 6. **Cloudflare Zero Trust for the Storybook.**
@@ -72,6 +73,7 @@ Tasks 1–8 run entirely locally. Task 9 needs these steps, which only Alex can 
   - Secrets never enter the repository; local values live in `.dev.vars`, which is ignored.
   - Fixtures, stories and tests use only invented example data: no real names of owners, residents or HV staff, no real amounts.
   - Workflows declare minimal `permissions`, never use `pull_request_target`, and deploy only on `push` to `main` with `if: github.repository_owner == '<owner>'`.
+- **Pull requests only:** `main` accepts no direct pushes. All of this plan is implemented on the branch `feat/stage-1a-skeleton` and merged by one pull request (or several, split along task boundaries). Commit messages follow Conventional Commits.
 - **Working rules:** Test first. Small commits in Conventional Commits format, each ending with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 - **Dependency versions:** Pin with `^` on the version that is current at install time. After every install, `npm ls vitest` must show exactly one Vitest version.
 
@@ -609,10 +611,11 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
   - Write a placeholder `apps/web/storybook-static/index.html` containing only `Storybook folgt.`, and deploy it once by hand: `npx wrangler deploy -c wrangler.storybook.jsonc` in `apps/web`.
   - Alex enables Cloudflare Access for this Worker (Prerequisite 6).
   - Run the guard `curl` from `storybook.yml`. Expected: not `200`.
-- [ ] **Step 6: Insert the real `database_id`** from Alex, then commit and push.
+- [ ] **Step 6: Insert the real `database_id`** from Alex, then commit, push the branch and open the pull request.
   - `git commit -m "ci: add github actions for checks, deploy and storybook"`
-  - `git push -u origin main`
-  - Expected: `ci`, `deploy` (including the `@smoke` end-to-end tests against `wegweiser.<account>.workers.dev`) and `storybook` are green.
+  - `git push -u origin feat/stage-1a-skeleton` and `gh pr create`.
+  - Expected: `ci` is green on the pull request. Add it as a required check in the ruleset.
+  - After merging, `deploy` (including the `@smoke` end-to-end tests against `wegweiser.<account>.workers.dev`) and `storybook` run on `main` and are green.
 - [ ] **Step 7: Check the published results by hand.**
   - The app opens in a browser in light and dark.
   - The Storybook URL first asks for an e-mail address, then shows the stories after the one-time PIN. Icons and logos load.

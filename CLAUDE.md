@@ -52,6 +52,7 @@ Internal, non-public web app of the Verwaltungsbeirat (advisory board) of a WEG 
 ## Working rules
 
 - Test first, small commits, Conventional Commits.
+- `main` is protected: no direct pushes, by anyone. Every change, including docs, goes through a pull request from a branch (`feat/…`, `fix/…`, `docs/…`). Never push to `main` and never force-push shared branches.
 - Testing (Alex wants all layers from the start):
   - Every API route has Vitest tests running in workerd.
   - Every UI component has a Storybook story with a `play` function. Its axe check runs in light and dark.
