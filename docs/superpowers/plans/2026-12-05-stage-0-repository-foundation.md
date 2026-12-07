@@ -77,7 +77,7 @@
 
 - [ ] **Step 1: Write the failing check.** Create `scripts/example.ts` containing `export const x = {a:1}` (bad format) and run `pnpm exec vp check`. Expected: FAIL with a format error. This proves the gate catches problems.
 - [ ] **Step 2: Write `vite.config.ts`** as described above. Do not add `eslint`, `prettier`, `husky` or `lefthook`.
-- [ ] **Step 3: Run `pnpm exec vp check --fix`.** Expected: the example file is formatted and the run reports 0 errors and 0 warnings. Delete `scripts/example.ts`, run `pnpm check` again, expected PASS on the repository (docs are ignored per the config, `README.md` and `CLAUDE.md` are checked).
+- [ ] **Step 3: Run `pnpm exec vp check --fix`.** Expected: the example file is formatted and the run reports 0 errors and 0 warnings. Delete `scripts/example.ts`, run `pnpm check` again, expected PASS on the repository (docs are ignored per the config, `README.md`, `AGENTS.md` and `CLAUDE.md` are checked).
 - [ ] **Step 4: Commit.** `chore: add vite+ format and lint gate`
 
 ### Task 3: Spike – Angular CLI next to Vite+
@@ -203,13 +203,13 @@ This task decides Alex's toolchain answer. It produces a decision record and no 
 ### Task 9: Docs and agent rules
 
 **Files:**
-- Create: `README.md` (replaces the minimal one), `CONTRIBUTING.md`, `AGENTS.md`
-- Modify: `CLAUDE.md` (becomes `@AGENTS.md` plus the Claude-specific lines, as in vereinsbote; the content of today's `CLAUDE.md` moves to `AGENTS.md`)
+- Create: `README.md` (replaces the minimal one), `CONTRIBUTING.md`
+- Modify: `AGENTS.md` (already holds the agent rules; `CLAUDE.md` is already reduced to `@AGENTS.md`, as in kurze-url and vereinsbote)
 
 **Interfaces:**
 - `README.md`: purpose, setup (Node, pnpm, `pnpm install`, hooks), commands, CI jobs, "Spell check" (cspell in CI, Codebook in the editor, `pnpm cspell:sync`), "Security scanning" (cve-lite, SonarQube Cloud, Snyk, Socket), "Releases" (Changesets, `mheob-helper`, the code owner's approval as the release gate), "Supply-chain security" (pins, pnpm settings), "Contributing and merging" (Kodiak squash with PR title, `major ⚠️` blocks Kodiak, code-owner review). Each section follows the structure in vereinsbote, with WEGweiser's own names.
 - `CONTRIBUTING.md`: prerequisites, workflow (branch from `main`, test first, `vp check` and tests, changeset for user-facing changes, `pnpm commit`, pull request), commit style, pull request rules. Commit and pull request skills are global (Alex creates them outside this repository), so the repository has no `.claude/skills`. CONTRIBUTING describes the commit style only, and says nothing about co-author trailers.
-- `AGENTS.md`: everything `CLAUDE.md` says now, plus the toolchain rules (Vite+ is the toolchain, catalog rules, always newest stable) and the "Keeping the docs current" rule.
+- `AGENTS.md`: keeps everything it says now, plus the toolchain rules (Vite+ is the toolchain, catalog rules, always newest stable) and the "Keeping the docs current" rule.
 
 - [ ] **Step 1: Write the docs** as above. Check every command you name by running it once.
 - [ ] **Step 2: Run `pnpm check`.** Expected: PASS, with README, CONTRIBUTING and AGENTS formatted by oxfmt.

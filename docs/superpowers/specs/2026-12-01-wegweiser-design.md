@@ -43,7 +43,7 @@ WEGweiser ist eine gemeinsame, geschützte Web-App für Beirat und HV, die Aufga
 ## 4. Rahmenbedingungen
 
 - **Design-System** (verbindlich): `design/` im Projektordner, Quelle https://claude.ai/artifact/KcwzrdPQhbBCYGKfdABPyu. Farben, Größen, Abstände aus Tokens als CSS-Variablen, Komponenten `wg-*`, Themes hell/dunkel, Textgröße normal/groß, selbst gehostete Schriften (EB Garamond, Lato). Barrierefreiheit (Kontrast 4,5:1, 44-px-Ziele, Tastaturbedienung, Status mit Icon und Wort) ist Pflicht. Der Ordner `design/` hilft nur bei der Einrichtung und wird **nicht** Teil des Repositories (in `.gitignore`).
-- **Sprache:** Code, Kommentare, Commits, `CLAUDE.md` auf Englisch; alle sichtbaren Texte auf Deutsch. Anrede nach Rolle (Beirat Du, HV und andere Sie), siehe `design/30-Tonalitaet.md`.
+- **Sprache:** Code, Kommentare, Commits, `AGENTS.md` auf Englisch; alle sichtbaren Texte auf Deutsch. Anrede nach Rolle (Beirat Du, HV und andere Sie), siehe `design/30-Tonalitaet.md`.
 - **Datenschutz:** DSGVO. Daten und Speicher in der EU (soweit Cloudflare es im gewählten Plan zulässt, *Annahme: wird geprüft*), Auftragsverarbeitungsvertrag mit dem Hoster. Löschfristen je Dokumenttyp, automatische Löschung nach Ablauf.
 - **Budget:** Betrieb unter 25 € im Monat, angestrebt etwa 5 €. Geringer Wartungsaufwand für Alex.
 - **Geräte:** responsive Web-App, installierbar (PWA). Später Push-Benachrichtigungen (auch iOS, dort nur als installierte App).
@@ -147,7 +147,7 @@ Dienstleister- und Kontaktverwaltung in voller Breite, Mängel und Schäden (mit
 
 - `git init` im Projektordner, `design/` in `.gitignore`.
 - Öffentliches Repository auf GitHub mit GitHub Actions für Prüfungen und Auslieferung (Alex, 02.12.2026). Storybook läuft auf Cloudflare hinter Cloudflare Access (Alex, 02.12.2026): Zugang per Einmal-Code an freigegebene E-Mail-Adressen, kostenlos bis 50 Nutzer. Weil der Code öffentlich ist, enthalten Stories, Tests und Testdaten trotzdem nur erfundene Beispieldaten. Die App selbst bleibt hinter der Anmeldung.
-- `CLAUDE.md` wird vor dem ersten Commit auf Englisch neu geschrieben und mit diesem Dokument abgeglichen. Sie nennt den Zweck, die Pflicht zum Design-System (Verweis auf die lokale Kopie unter `design/`, nicht im Repo), die Sprachregeln (Code Englisch, Oberfläche Deutsch), Barrierefreiheit, Tonalität nach Rolle und die offenen Entscheidungen.
+- `AGENTS.md` (`CLAUDE.md` importiert sie nur) wird vor dem ersten Commit auf Englisch neu geschrieben und mit diesem Dokument abgeglichen. Sie nennt den Zweck, die Pflicht zum Design-System (Verweis auf die lokale Kopie unter `design/`, nicht im Repo), die Sprachregeln (Code Englisch, Oberfläche Deutsch), Barrierefreiheit, Tonalität nach Rolle und die offenen Entscheidungen.
 
 ## 12. Festlegungen des Autors nach der Prüfung (Annahmen, nicht von Alex entschieden)
 
