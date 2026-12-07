@@ -55,6 +55,7 @@ Internal, non-public web app of the Verwaltungsbeirat (advisory board) of a WEG 
 - Test first, small commits, Conventional Commits.
 - Every pull request needs an issue that exists before the PR (`Closes #n` in the PR description). If there is none, create it first; if you are unsure whether to create one, ask Alex. A brainstorming, a design (spec) or a plan that yields a sensible unit of work gets an issue too, without asking. Write issues in English.
 - Granularity: one issue and one pull request per plan. The plan's tasks are a checklist in the issue, never issues of their own. If a plan is split into sub-plans (for example plan 6 into 6a and 6b), each sub-plan gets its own issue and its own pull request. Owner steps and decisions that block a plan are separate issues (labels `ops 🛠️`, `decision ⚖️`).
+- When work on an issue starts, move it to "In Progress" on the project board (https://github.com/users/mheob/projects/4) before the first change. New issues arrive as "Todo" and closing sets "Done" automatically, so only the start is manual.
 - `main` is protected: no direct pushes, by anyone. Every change, including docs, goes through a pull request from a branch (`feat/…`, `fix/…`, `docs/…`). Never push to `main` and never force-push shared branches.
 - Testing (Alex wants all layers from the start):
   - Every API route has Vitest tests running in workerd.
