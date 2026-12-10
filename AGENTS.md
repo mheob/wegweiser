@@ -5,7 +5,7 @@ Internal, non-public web app of the Verwaltungsbeirat (advisory board) of a WEG 
 ## Source of truth
 
 - Design: `docs/superpowers/specs/2026-12-01-wegweiser-design.md` (approved). Read it before any work. Section 9 lists the open decisions; do not guess them, ask Alex.
-- Plans: `docs/superpowers/plans/`. The work is split into six stages (foundation, tasks, appointments, meetings and protocols, approval flows, long-term planning), each with its own plan. Stage 1 is split into 1a (skeleton and tests), 1b (sign-in, invitation, roles) and 1c (history, notifications, scheduling). Plan 0 (`2026-12-05-stage-0-repository-foundation.md`) runs first and sets up the repository tooling.
+- Plans: `docs/superpowers/plans/`, one per stage (stage 1 is split into 1a, 1b and 1c). Plan 0 (`2026-12-05-stage-0-repository-foundation.md`) runs first and sets up the repository tooling.
 
 ## Language
 
@@ -14,14 +14,14 @@ Internal, non-public web app of the Verwaltungsbeirat (advisory board) of a WEG 
 
 ## Stack and constraints
 
-- TypeScript on Cloudflare (Workers, D1, R2, Cron Triggers), decided with Alex on 2026-12-02:
+- TypeScript on Cloudflare (Workers, D1, R2, Cron Triggers):
   - Frontend: Angular SPA (standalone, zoneless, signals), no SSR.
   - API: Hono, with Zod validation on every route; the web app calls it via the typed RPC client `hc<AppType>`.
   - Database: Drizzle on D1, created with the EU jurisdiction.
   - Hosting: one Worker serves `/api/*` and the Angular build as static assets.
   - Layout: pnpm workspace (strict catalog, plan 0) with `apps/api`, `apps/web`, `packages/shared`, `tools`, `e2e`.
 - Keep schema and data access behind a thin layer (`apps/api/src/db/`) so the app can move to an EU managed host if Cloudflare cannot meet EU residency or the data processing agreement (decided by Alex). Hono also runs on Node.
-- Repository tooling (plan 0, modeled on the `vereinsbote` repo): Node 26, pnpm with a strict catalog, Vite+ (oxlint, oxfmt) for the repository and the Angular CLI for the app, git hooks, Commitlint, cspell and Codebook, Changesets, Renovate, Kodiak, CODEOWNERS, Snyk, Socket Security, SonarQube Cloud, cve-lite. If the Angular and Vite+ spike fails, fall back to oxlint, oxfmt and classic Vitest. License: MIT. Sentry is decided later.
+- Repository tooling (Vite+, hooks, Commitlint, CI, dependency and security services, license) is defined in plan 0.
 - Budget: under 25 EUR per month, aim for about 5 EUR. Prefer low maintenance.
 - Two-factor authentication is mandatory. Sign-in only by admin invitation.
 - Amounts (costs, reserve) are visible only to the roles Beirat and HV.
