@@ -31,6 +31,7 @@ Internal, non-public web app of the Verwaltungsbeirat (advisory board) of a WEG 
 ## Where to read more
 
 - Read [docs/agents/ui.md](docs/agents/ui.md) when you touch anything the user sees (components, styles, templates, logos, colors). Its design system, logo and accessibility rules are binding.
+- Read [docs/agents/testing.md](docs/agents/testing.md) when you add or change a route, a component, a user flow or a test setup, or touch Storybook.
 
 ## Working rules
 
@@ -39,13 +40,8 @@ Internal, non-public web app of the Verwaltungsbeirat (advisory board) of a WEG 
 - Granularity: one issue and one pull request per plan. The plan's tasks are a checklist in the issue, never issues of their own. If a plan is split into sub-plans (for example plan 6 into 6a and 6b), each sub-plan gets its own issue and its own pull request. Owner steps and decisions that block a plan are separate issues (labels `ops 🛠️`, `decision ⚖️`).
 - When work on an issue starts, move it to "In Progress" on the project board (https://github.com/users/mheob/projects/4) before the first change. New issues arrive as "Todo" and closing sets "Done" automatically, so only the start is manual.
 - `main` is protected: no direct pushes, by anyone. Every change, including docs, goes through a pull request from a branch (`feat/…`, `fix/…`, `docs/…`). Never push to `main` and never force-push shared branches.
-- Testing (Alex wants all layers from the start):
-  - Every API route has Vitest tests running in workerd.
-  - Every UI component has a Storybook story with a `play` function. Its axe check runs in light and dark.
-  - Every user flow has a Playwright test, including axe in light and dark.
-  - Web logic has Vitest unit tests via `ng test`.
-  - `pnpm run ci` runs what the CI test jobs run (the PR-only and network checks stay in the CI `check` job). After each deploy, the Playwright tests tagged `@smoke` run end to end against the deployed app.
-- The repository is public on GitHub. Storybook runs as its own Worker `wegweiser-storybook` behind Cloudflare Access (one-time PIN to listed e-mail addresses), and its workflow refuses to deploy while Access is off:
+- Testing: all layers from the start. Run `pnpm run ci` before you open a pull request.
+- The repository is public on GitHub:
   - No secrets in the repository; local values go in `.dev.vars`.
   - Fixtures, stories and tests use invented example data only: no real names of owners, residents or HV staff, no real amounts.
   - Workflows use minimal `permissions` and never `pull_request_target`.
