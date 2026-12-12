@@ -1,6 +1,6 @@
 # WEGweiser – Design
 
-Stand: 01.12.2026. Verfasst im Brainstorming mit Alex (Vorsitzender des Verwaltungsbeirats, Betreiber der App). Alles, was nicht als *Annahme* markiert ist, hat Alex so entschieden oder gesagt.
+Stand: 01.12.2026. Verfasst im Brainstorming mit Alex (Vorsitzender des Verwaltungsbeirats, Betreiber der App). Alles, was nicht als *Annahme* markiert ist, hat Alex so entschieden oder gesagt. Am 12.12.2026 hat Alex Hosting und Backend geändert (Abschnitt 5).
 
 ## 1. Zweck und Warum
 
@@ -44,20 +44,27 @@ WEGweiser ist eine gemeinsame, geschützte Web-App für Beirat und HV, die Aufga
 
 - **Design-System** (verbindlich): `design/` im Projektordner, Quelle https://claude.ai/artifact/KcwzrdPQhbBCYGKfdABPyu. Farben, Größen, Abstände aus Tokens als CSS-Variablen, Komponenten `wg-*`, Themes hell/dunkel, Textgröße normal/groß, selbst gehostete Schriften (EB Garamond, Lato). Barrierefreiheit (Kontrast 4,5:1, 44-px-Ziele, Tastaturbedienung, Status mit Icon und Wort) ist Pflicht. Der Ordner `design/` hilft nur bei der Einrichtung und wird **nicht** Teil des Repositories (in `.gitignore`).
 - **Sprache:** Code, Kommentare, Commits, `AGENTS.md` auf Englisch; alle sichtbaren Texte auf Deutsch. Anrede nach Rolle (Beirat Du, HV und andere Sie), siehe `design/30-Tonalitaet.md`.
-- **Datenschutz:** DSGVO. Daten und Speicher in der EU (soweit Cloudflare es im gewählten Plan zulässt, *Annahme: wird geprüft*), Auftragsverarbeitungsvertrag mit dem Hoster. Löschfristen je Dokumenttyp, automatische Löschung nach Ablauf.
-- **Budget:** Betrieb unter 25 € im Monat, angestrebt etwa 5 €. Geringer Wartungsaufwand für Alex.
+- **Datenschutz:** DSGVO. Daten und Speicher in der EU: Funktionen in der Vercel-Region Frankfurt (`fra1`), Datenbank und Dateien ebenfalls in Frankfurt (*Annahme: wird vor dem Bau geprüft*, siehe Abschnitt 12, Punkt 10). Auftragsverarbeitungsverträge mit Vercel und Neon. Löschfristen je Dokumenttyp, automatische Löschung nach Ablauf.
+- **Budget:** Betrieb unter 25 € im Monat. Vercel Pro kostet etwa 20 $ im Monat (Alex, 12.12.2026); Datenbank und Dateispeicher sollen im kostenlosen oder sehr günstigen Rahmen bleiben. Geringer Wartungsaufwand für Alex.
 - **Geräte:** responsive Web-App, installierbar (PWA). Später Push-Benachrichtigungen (auch iOS, dort nur als installierte App).
 - **Domain und Mail:** `weg-ths.de` liegt bei INWX (DNS), E-Mail läuft über Google Workspace. Absenderdomain für Benachrichtigungen mit SPF und DKIM wird eingerichtet.
 
 ## 5. Ansätze (Betrieb und Hosting)
 
-1. **Vercel mit Datenbank in der EU:** wartungsarm, aber teuer (Pro-Plan je Nutzer, Datenbank und Speicher extra) und US-Anbieter.
+1. **Vercel mit Datenbank in der EU:** wartungsarm, Pro-Plan etwa 20 $ im Monat, Datenbank und Speicher über den Vercel Marketplace, US-Anbieter.
 2. **Cloudflare (Workers, D1, R2):** etwa 5 $ im Monat, wartungsarm, US-Anbieter, App muss für die Workers-Umgebung gebaut werden.
-3. **Managed Hosting in der EU:** wartungsarm, Datenschutz einfach, aber etwa 10–25 € im Monat.
+3. **Managed Hosting in der EU (Docker-Container):** wartungsarm, Datenschutz einfach, aber etwa 10–25 € im Monat.
 
-**Gewählt: Ansatz 2 (Cloudflare)**, entschieden von Alex wegen Preis und geringer Wartung. Folgen (meine Entscheidungen): D1 (SQLite) statt Postgres mit einer sauberen Trennschicht für Schema und Zugriff; R2 für Dateien; Cron Triggers für Löschfristen, Erinnerungen und Zusammenfassungs-Mails; E-Mail-Versand über einen externen Versanddienst mit eigener Absenderdomain (EU-Anbieter bevorzugt, *Annahme*).
+**Gewählt: Ansatz 1 (Vercel, Pro-Plan von Anfang an)**, entschieden von Alex am 12.12.2026. Am 02.12.2026 war zunächst Ansatz 2 mit Hono gewählt; das ist damit ersetzt. Ansatz 3 bleibt als vorbereitete Alternative: Die App wird zusätzlich als Docker-Image gebaut und in der CI mit den Smoke-Tests geprüft (Alex, 12.12.2026), damit ein Umzug zu einem EU-Hoster jederzeit möglich ist.
 
-**Technik** (von Alex am 02.12.2026 entschieden): Angular als reine Single-Page-App ohne Server-Rendering, Hono als API auf Cloudflare Workers, Drizzle auf D1. Hono läuft auch auf Node, damit bleibt der Wechsel zu Ansatz 3 möglich. **Tests** von Anfang an (Wunsch von Alex): Vitest für API und Logik, Storybook mit Komponententests und Barrierefreiheitsprüfung in hell und dunkel, Playwright für Abläufe im Browser. Stufe 1 wird in drei Pläne geteilt: 1a Gerüst und Tests, 1b Anmeldung, Einladung und Rollen, 1c Verlauf, Benachrichtigungen und Zeitsteuerung. Kommentare und Anhänge mit Löschfristen wandern in Stufe 2, wo sie mit den Aufgaben zum ersten Mal gebraucht werden.
+Folgen (von Alex am 12.12.2026 entschieden, soweit nicht als *Annahme* markiert):
+- **Datenbank:** Postgres bei Neon in Frankfurt, angelegt über den Vercel Marketplace. Schema und Zugriff liegen hinter einer dünnen Schicht, damit dieselbe App im Docker-Betrieb mit jedem Postgres läuft. Drizzle als Werkzeug für Schema und Migrationen (*Annahme*).
+- **Dateien:** Vercel Blob in Frankfurt. Der Zugriff läuft über eine eigene Schnittstelle, damit im Docker-Betrieb ein S3-kompatibler EU-Speicher dahinter stehen kann (*Annahme*).
+- **Zeitsteuerung:** Vercel Cron Jobs rufen geschützte Endpunkte der API auf (Löschfristen, Erinnerungen, Zusammenfassungs-Mails). Im Docker-Betrieb ruft ein Scheduler dieselben Endpunkte auf (*Annahme*).
+- **E-Mail-Versand** über einen externen Versanddienst mit eigener Absenderdomain (EU-Anbieter bevorzugt, *Annahme*).
+- Ob Neon und Vercel Blob Frankfurt anbieten, ist noch nicht bestätigt und wird beim Anlegen geprüft. Gibt es Frankfurt nicht, entscheidet Alex über einen EU-Anbieter.
+
+**Technik** (von Alex am 12.12.2026 entschieden): Angular als reine Single-Page-App ohne Server-Rendering, NestJS als Backend. Die Angular-App spricht die API über einen typisierten Client; wie die Typen geteilt werden, legt der Plan fest. **Tests** von Anfang an (Wunsch von Alex): Vitest für API und Logik, Storybook mit Komponententests und Barrierefreiheitsprüfung in hell und dunkel, Playwright für Abläufe im Browser. Stufe 1 wird in drei Pläne geteilt: 1a Gerüst und Tests, 1b Anmeldung, Einladung und Rollen, 1c Verlauf, Benachrichtigungen und Zeitsteuerung. Kommentare und Anhänge mit Löschfristen wandern in Stufe 2, wo sie mit den Aufgaben zum ersten Mal gebraucht werden.
 
 **Aufteilung in Stufen** (Reihenfolge von Alex bestätigt, jede Stufe bekommt eine eigene Planung und ist einzeln nutzbar):
 1. Fundament
@@ -137,16 +144,16 @@ Dienstleister- und Kontaktverwaltung in voller Breite, Mängel und Schäden (mit
 
 ## 10. Dem Builder überlassen
 
-- Wahl der Bibliotheken und Aufbau der TypeScript-Anwendung auf Cloudflare. Framework und Testaufbau hat Alex am 02.12.2026 festgelegt (siehe Abschnitt 5).
+- Wahl der Bibliotheken und Aufbau der Angular-App und der NestJS-API, auch wie beide auf Vercel und im Docker-Image ausgeliefert werden. Hosting, Framework und Testaufbau hat Alex festgelegt (siehe Abschnitt 5).
 - Datenmodell, Schema, Migrationen.
 - Auswahl von Versanddienst für E-Mail (EU-Anbieter bevorzugt), Passkey- und SSO-Bibliotheken.
 - Genaue Felder der Dienstleister-Stammdaten.
-- Prüfung, was Cloudflare im gewählten Plan zu Datenstandort EU und Auftragsverarbeitungsvertrag hergibt.
+- Prüfung, was Vercel und Neon zu Datenstandort EU und Auftragsverarbeitungsvertrag hergeben.
 
 ## 11. Einrichtung des Repositories
 
 - `git init` im Projektordner, `design/` in `.gitignore`.
-- Öffentliches Repository auf GitHub mit GitHub Actions für Prüfungen und Auslieferung (Alex, 02.12.2026). Storybook läuft auf Cloudflare hinter Cloudflare Access (Alex, 02.12.2026): Zugang per Einmal-Code an freigegebene E-Mail-Adressen, kostenlos bis 50 Nutzer. Weil der Code öffentlich ist, enthalten Stories, Tests und Testdaten trotzdem nur erfundene Beispieldaten. Die App selbst bleibt hinter der Anmeldung.
+- Öffentliches Repository auf GitHub mit GitHub Actions für Prüfungen und Auslieferung (Alex, 02.12.2026). Storybook läuft als eigenes Vercel-Projekt hinter Vercel Authentication und ist nur für Alex sichtbar (Alex, 12.12.2026; vorher Cloudflare Access). Weil der Code öffentlich ist, enthalten Stories, Tests und Testdaten trotzdem nur erfundene Beispieldaten. Die App selbst bleibt hinter der Anmeldung.
 - `AGENTS.md` (`CLAUDE.md` importiert sie nur) wird vor dem ersten Commit auf Englisch neu geschrieben und mit diesem Dokument abgeglichen. Sie nennt den Zweck, die Pflicht zum Design-System (Verweis auf die lokale Kopie unter `design/`, nicht im Repo), die Sprachregeln (Code Englisch, Oberfläche Deutsch), Barrierefreiheit, Tonalität nach Rolle und die offenen Entscheidungen.
 
 ## 12. Festlegungen des Autors nach der Prüfung (Annahmen, nicht von Alex entschieden)
@@ -162,4 +169,4 @@ Diese Punkte hat der Autor selbst festgelegt, damit ein Builder planen kann. Ale
 7. **Freigabe-Engine:** Richtung (HV legt vor, Beirat entscheidet, oder umgekehrt) und Zahl der nötigen Zustimmungen (einer, N von M, alle) sind je Schritt einer Vorlage konfigurierbar. Die Standardwerte bleiben offen (Abschnitt 9).
 8. **Rücklagenprognose:** Einfache Rechnung mit einem Topf, ohne Zins und Inflation. Die Warnung erscheint, wenn der prognostizierte Stand in einem Jahr unter null (oder unter einer einstellbaren Schwelle) fällt. Eine beschlossene Sonderumlage zählt als Einnahme zum Beschlussdatum.
 9. **Umfang:** Wenige Nutzer und wenige Mails (grob unter 100 am Tag). Ein kostenloser oder sehr günstiger EU-Versanddienst genügt (Annahme).
-10. **Cloudflare-Prüfung als Tor:** Vor dem Bau von Stufe 1 wird geprüft, ob Datenstandort EU und Auftragsverarbeitungsvertrag im geplanten Plan möglich sind. Wenn nicht, wechselt das Projekt zu Ansatz 3 (Managed Hosting in der EU, etwa 10–25 € im Monat); das hat Alex als Ausweichlösung bestimmt. Deshalb bleibt die Anwendung portabel (Schema und Datenzugriff getrennt, nur Standardverfahren für Dateien).
+10. **Prüfung von Vercel und Neon als Tor:** Vor dem Bau von Stufe 1 wird geprüft, ob Funktionen, Datenbank und Dateien in Frankfurt laufen und ob die Auftragsverarbeitungsverträge von Vercel und Neon reichen. Wenn nicht, wechselt das Projekt zu Ansatz 3 (Docker-Container bei einem EU-Hoster, etwa 10–25 € im Monat); das hat Alex als Ausweichlösung bestimmt. Deshalb bleibt die Anwendung portabel (Schema, Datenzugriff und Dateispeicher hinter eigenen Schnittstellen, keine Vercel-eigenen Laufzeit-APIs in der Fachlogik), und das Docker-Image wird in der CI ständig mitgebaut.

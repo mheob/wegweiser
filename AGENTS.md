@@ -14,15 +14,17 @@ Internal, non-public web app of the Verwaltungsbeirat (advisory board) of a WEG 
 
 ## Stack and constraints
 
-- TypeScript on Cloudflare (Workers, D1, R2, Cron Triggers):
+- TypeScript, hosted on Vercel (Pro plan, functions in `fra1`), decided by Alex on 2026-12-12:
   - Frontend: Angular SPA (standalone, zoneless, signals), no SSR.
-  - API: Hono, with Zod validation on every route; the web app calls it via the typed RPC client `hc<AppType>`.
-  - Database: Drizzle on D1, created with the EU jurisdiction.
-  - Hosting: one Worker serves `/api/*` and the Angular build as static assets.
+  - API: NestJS, with validation on every route; the web app calls it through a typed client.
+  - Database: Postgres at Neon in Frankfurt (via the Vercel Marketplace), with Drizzle.
+  - Files: Vercel Blob in Frankfurt, behind the app's own storage interface.
+  - Scheduling: Vercel Cron Jobs call protected API endpoints.
+  - A Docker image of the app is built and smoke-tested in CI, so the app can move to an EU host at any time.
   - Layout: pnpm workspace (strict catalog, plan 0) with `apps/api`, `apps/web`, `packages/shared`, `tools`, `e2e`.
-- Keep schema and data access behind a thin layer (`apps/api/src/db/`) so the app can move to an EU managed host if Cloudflare cannot meet EU residency or the data processing agreement (decided by Alex). Hono also runs on Node.
+- Keep schema, data access and file storage behind thin layers (`apps/api/src/db/`, a storage interface) and use no Vercel-specific runtime APIs in business logic, so the app runs the same in the Docker image and can move to an EU host if Vercel or Neon cannot meet EU residency or the data processing agreement (decided by Alex).
 - Repository tooling (Vite+, hooks, Commitlint, CI, dependency and security services, license) is defined in plan 0.
-- Budget: under 25 EUR per month, aim for about 5 EUR. Prefer low maintenance.
+- Budget: under 25 EUR per month; Vercel Pro takes about 20 USD of it, so database and file storage stay on free or very cheap tiers. Prefer low maintenance.
 - Two-factor authentication is mandatory. Sign-in only by admin invitation.
 - Amounts (costs, reserve) are visible only to the roles Beirat and HV.
 - Audit history of costs, resolutions, approvals, rights and reserve corrections is append-only. Documents have retention periods with automatic deletion.
@@ -39,7 +41,7 @@ Internal, non-public web app of the Verwaltungsbeirat (advisory board) of a WEG 
 - `main` is protected: no direct pushes, by anyone. Every change, including docs, goes through a pull request from a branch (`feat/…`, `fix/…`, `docs/…`). Never push to `main` and never force-push shared branches.
 - Testing: all layers from the start. Run `pnpm run ci` before you open a pull request.
 - The repository is public on GitHub:
-  - No secrets in the repository; local values go in `.dev.vars`.
+  - No secrets in the repository; local values go in `.env` (ignored; `.env.example` lists the names).
   - Fixtures, stories and tests use invented example data only: no real names of owners, residents or HV staff, no real amounts.
   - Workflows use minimal `permissions` and never `pull_request_target`.
   - The app itself stays non-public behind sign-in.
