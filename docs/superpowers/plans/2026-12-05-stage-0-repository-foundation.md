@@ -20,7 +20,7 @@
 - **License:** MIT.
 - **Sentry:** decided later. It is not part of this plan or of plan 1a until Alex decides.
 - **Tools that need an owner step:** GitHub App `mheob-helper`, Renovate, Kodiak, Snyk, Socket Security, SonarQube Cloud.
-- **Root layout and tool packages (2026-12-12):** `oxlint` and `oxfmt` are not direct dependencies; `vite-plus` brings them and the peers of the `@mheob` configs resolve to its instances. Few config files in the root: `commitlint.config.ts`, `sonar-project.properties`, `.cspell.json` and `.codebook.toml` (hidden) stay there. `renovate.json` and `SECURITY.md` move to `.github/`, `CONTRIBUTING.md` to `.github/CONTRIBUTING.md`, `CLAUDE.md` to `.claude/CLAUDE.md` (importing `@../AGENTS.md`). There is no `.node-version`: the Node major lives in `engines.node` of `package.json`. There is no `.snyk` while it has nothing to ignore.
+- **Root layout and tool packages (2026-12-12):** `oxlint` and `oxfmt` are not direct dependencies; `vite-plus` brings them and the peers of the `@mheob` configs resolve to its instances. Few config files in the root: `commitlint.config.ts`, `sonar-project.properties`, `.cspell.json`, `.codebook.toml` (hidden) and `tsconfig.json` (type checks the root scripts and configs, Alex, 2026-12-12) stay there. `renovate.json` and `SECURITY.md` move to `.github/`, `CONTRIBUTING.md` to `.github/CONTRIBUTING.md`, `CLAUDE.md` to `.claude/CLAUDE.md` (importing `@../AGENTS.md`). There is no `.node-version`: the Node major lives in `engines.node` of `package.json`. There is no `.snyk` while it has nothing to ignore.
 
 ## Global Constraints
 
@@ -46,7 +46,7 @@
 ### Task 1: Workspace root
 
 **Files:**
-- Create: `package.json`, `pnpm-workspace.yaml`, `.editorconfig`, `tsconfig.base.json`, `scripts/check-catalog.ts`
+- Create: `package.json`, `pnpm-workspace.yaml`, `.editorconfig`, `tsconfig.base.json`, `tsconfig.json` (root scripts and configs, extends `tsconfig.base.json`), `scripts/check-catalog.ts`
 - Modify: `.gitignore` (add `node_modules`, `dist`, `.angular`, `.vercel`, `coverage`, `.cache`, `test-results`, `playwright-report`, `storybook-static`, `.env*` with `!.env.example`, `.superpowers/`, `.DS_Store`)
 - Test: `scripts/check-catalog.test.ts`
 

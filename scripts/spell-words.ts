@@ -15,10 +15,7 @@ export function mergeWords(...lists: readonly (readonly string[])[]): string[] {
 		}
 	}
 
-	// `sort` on a fresh copy: with no root tsconfig.json yet, type checking uses the default `lib`,
-	// which lacks `toSorted`.
-	// oxlint-disable-next-line unicorn/no-array-sort
-	return [...words.values()].sort((first, second) => first.localeCompare(second, 'en'));
+	return [...words.values()].toSorted((first, second) => first.localeCompare(second, 'en'));
 }
 
 /**
