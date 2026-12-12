@@ -9,7 +9,12 @@
 		"test": "vp test"
 	},
 	"devDependencies": {
+		"@mheob/oxfmt-config": "catalog:",
+		"@mheob/oxlint-config": "catalog:",
 		"@types/node": "catalog:",
+		"eslint-plugin-regexp": "catalog:",
+		"oxfmt": "catalog:",
+		"oxlint": "catalog:",
 		"typescript": "catalog:",
 		"vite-plus": "catalog:"
 	},

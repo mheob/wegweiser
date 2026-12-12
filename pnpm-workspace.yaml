@@ -7,7 +7,14 @@ packages:
 catalogMode: strict
 
 catalog:
+  "@mheob/oxfmt-config": ^1.3.3
+  "@mheob/oxlint-config": ^4.1.3
   "@types/node": ^26.6.12
+  # Peer dependency of `@mheob/oxlint-config`: its base rules use it.
+  eslint-plugin-regexp: ^3.3.3
+  # Pinned to the oxfmt and oxlint that vite-plus 1.10.0 bundles.
+  oxfmt: 0.82.0
+  oxlint: 1.97.0
   typescript: ^7.0.2
   vite-plus: ^1.10.0
 

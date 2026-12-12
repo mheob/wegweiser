@@ -7,8 +7,8 @@ type JsonObject = Readonly<Record<string, unknown>>;
 
 interface Manifest {
 	/** The path of the package.json, relative to the repository root. */
-	path: string;
-	json: unknown;
+	readonly path: string;
+	readonly json: unknown;
 }
 
 const DEPENDENCY_FIELDS = [
@@ -28,9 +28,11 @@ function isJsonObject(value: unknown): value is JsonObject {
 /**
  * Lists the dependencies whose version does not come from the catalog or the workspace.
  *
- * @param manifests The parsed package.json files.
+ * @param manifests - The parsed package.json files.
  * @returns One `<package>: <dependency> = <spec>` line per violation.
  */
+// A CLI script: the entry block at the end uses `checkCatalog`, so the export cannot come last.
+// oxlint-disable-next-line import/exports-last
 export function checkCatalog(manifests: readonly Manifest[]): string[] {
 	return manifests.flatMap(({ path, json }) => {
 		if (!isJsonObject(json)) return [];
@@ -64,12 +66,12 @@ function isMissingFile(error: unknown): boolean {
 /**
  * Reads a package.json relative to the repository root.
  *
- * @param path The path of the package.json.
+ * @param path - The path of the package.json.
  * @returns The manifest, or `null` when the file does not exist.
  */
 async function readManifest(path: string): Promise<Manifest | null> {
 	try {
-		return { path, json: JSON.parse(await readFile(new URL(path, rootUrl), 'utf8')) as unknown };
+		return { json: JSON.parse(await readFile(new URL(path, rootUrl), 'utf8')) as unknown, path };
 	} catch (error) {
 		if (isMissingFile(error)) return null;
 		throw error;
@@ -103,8 +105,11 @@ async function listManifestPaths(): Promise<string[]> {
 }
 
 if (import.meta.main) {
-	const manifests = await Promise.all((await listManifestPaths()).map(readManifest));
-	const violations = checkCatalog(manifests.filter((manifest) => manifest !== null));
+	const paths = await listManifestPaths();
+	const manifests = await Promise.all(paths.map(async (path) => readManifest(path)));
+	const violations = checkCatalog(
+		manifests.filter((manifest): manifest is Manifest => manifest !== null),
+	);
 
 	if (violations.length > 0) {
 		console.error(violations.join('\n'));
