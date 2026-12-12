@@ -1,0 +1,47 @@
+{
+	"name": "@wegweiser/api",
+	"private": true,
+	"files": [
+		"dist",
+		"drizzle"
+	],
+	"type": "module",
+	"scripts": {
+		"build": "nest build",
+		"db:generate": "drizzle-kit generate",
+		"db:migrate": "node dist/db/migrate.js",
+		"dev": "nest start --watch --exec \"node --env-file-if-exists=../../.env\"",
+		"gen": "node scripts/write-version.ts",
+		"prebuild": "pnpm run gen",
+		"predev": "pnpm run gen",
+		"pretest": "pnpm run gen",
+		"start": "node dist/main.js",
+		"test": "vp test run"
+	},
+	"dependencies": {
+		"@nestjs/common": "catalog:",
+		"@nestjs/core": "catalog:",
+		"@nestjs/platform-express": "catalog:",
+		"@wegweiser/shared": "workspace:*",
+		"drizzle-orm": "catalog:",
+		"helmet": "catalog:",
+		"pg": "catalog:",
+		"reflect-metadata": "catalog:",
+		"rxjs": "catalog:",
+		"zod": "catalog:"
+	},
+	"devDependencies": {
+		"@electric-sql/pglite": "catalog:",
+		"@nestjs/cli": "catalog:",
+		"@nestjs/schematics": "catalog:",
+		"@nestjs/testing": "catalog:",
+		"@types/express": "catalog:",
+		"@types/node": "catalog:",
+		"@types/pg": "catalog:",
+		"@types/supertest": "catalog:",
+		"drizzle-kit": "catalog:",
+		"supertest": "catalog:",
+		"typescript": "catalog:",
+		"vite-plus": "catalog:"
+	}
+}

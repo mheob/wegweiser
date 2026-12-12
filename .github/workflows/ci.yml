@@ -42,6 +42,9 @@ jobs:
           cache: true
           run-install: |
             - args: ['--frozen-lockfile']
+      # `vp check` type-checks apps/api/src, which imports the generated, git-ignored src/version.ts.
+      - name: Generate files
+        run: pnpm run gen
       # --deny-warnings: a lint warning fails the check ("0 errors and 0 warnings").
       - name: Format, lint and types
         run: vp check --deny-warnings

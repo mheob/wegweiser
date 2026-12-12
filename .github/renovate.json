@@ -12,6 +12,11 @@
 			],
 			"groupName": "vite-plus toolchain",
 			"separateMajorMinor": false
+		},
+		{
+			"description": "Angular 22, the Nest CLI and typescript-eslint need TypeScript 6.0 (see the typescript entry in the catalog of pnpm-workspace.yaml), so Renovate proposes 6.0 patches only.",
+			"matchPackageNames": ["typescript"],
+			"allowedVersions": "<6.1"
 		}
 	]
 }
