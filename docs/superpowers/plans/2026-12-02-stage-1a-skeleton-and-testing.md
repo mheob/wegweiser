@@ -1,5 +1,7 @@
 # Stage 1a: Skeleton, Design System and Test Pyramid – Implementation Plan
 
+> **Outdated (2026-12-12):** Alex moved the stack to Vercel, NestJS, Postgres at Neon and Vercel Blob, with a Docker image built in CI (design spec, section 5). Everything here about Cloudflare, Hono, D1, R2, Wrangler, workerd and Cloudflare Access no longer applies. Do not implement this plan; it is rewritten under the stage 1a issue first.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A deployable WEGweiser skeleton on Cloudflare (Angular SPA plus Hono API in one Worker, design system wired in, theme and text size switchable) with all four test layers running locally and in CI from the start.

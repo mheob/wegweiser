@@ -46,7 +46,7 @@
 
 **Files:**
 - Create: `package.json`, `pnpm-workspace.yaml`, `.node-version`, `.editorconfig`, `tsconfig.base.json`, `scripts/check-catalog.ts`
-- Modify: `.gitignore` (add `node_modules`, `dist`, `.angular`, `.wrangler`, `coverage`, `.cache`, `test-results`, `playwright-report`, `storybook-static`, `.env*` with `!.env.example`, `.dev.vars`, `.superpowers/`, `.DS_Store`)
+- Modify: `.gitignore` (add `node_modules`, `dist`, `.angular`, `.vercel`, `coverage`, `.cache`, `test-results`, `playwright-report`, `storybook-static`, `.env*` with `!.env.example`, `.superpowers/`, `.DS_Store`)
 - Test: `scripts/check-catalog.test.ts`
 
 **Interfaces:**
@@ -80,7 +80,7 @@
 - [ ] **Step 3: Run `pnpm exec vp check --fix`.** Expected: the example file is formatted and the run reports 0 errors and 0 warnings. Delete `scripts/example.ts`, run `pnpm check` again, expected PASS on the repository (docs are ignored per the config, `README.md`, `AGENTS.md` and `CLAUDE.md` are checked).
 - [ ] **Step 4: Commit.** `chore: add vite+ format and lint gate`
 
-### Task 3: Spike – Angular CLI next to Vite+
+### Task 3: Spike – Angular CLI and NestJS next to Vite+
 
 This task decides Alex's toolchain answer. It produces a decision record and no application code. Do it on a throwaway branch `spike/angular-vite-plus`, and merge only the record.
 
@@ -94,6 +94,7 @@ This task decides Alex's toolchain answer. It produces a decision record and no 
 4. `vp check` reports no errors for the Angular sources (decorators, signals) and `oxfmt` leaves the generated templates and styles stable on a second run (no endless diffs). If formatting fights the Angular style guide, set the needed `fmt` option (for example quote style) in the root config.
 5. Template linting works with one deliberate error in one `.html` template. Try oxlint first: load `angular-eslint` through oxlint's `jsPlugins` (alpha). Template rules need `@angular-eslint/template-parser`, and oxlint's docs do not say that custom parsers are supported, so this may fail. If oxlint cannot lint the template, use plain `eslint` with `angular-eslint` for `*.html` only (its config sits next to the app and pulls no TypeScript rules; oxlint covers those). Record which route works. If `jsPlugins` works for the TypeScript-side Angular rules (components, signals), enable those in oxlint as well.
 6. `vp staged` formats a changed `.ts` and a changed `.html` file.
+7. A minimal NestJS app in `apps/api` (generated with the Nest CLI, then catalog entries for its dependencies) builds with the Nest CLI, passes `vp check` (decorators), and one Vitest test that boots a module through Nest's dependency injection runs under `vp test`. Decorator metadata needs a compiler that emits it (for example `unplugin-swc`); record which one works. Node 26 must be inside NestJS's supported range too. This was added after Alex moved the backend to NestJS (2026-12-12).
 
 - [ ] **Step 1: Run the six checks** and write each result (pass, fail, workaround) into the decision record.
 - [ ] **Step 2: Decide.** If all pass or have a recorded workaround: the record says "Vite+ for the repository, Angular CLI for the app" and lists the exact catalog, override and config lines plan 1a must use. If criterion 3 or 4 fails without a workaround: the record says "no Vite+" and Task 2 and Task 4 are redone with oxlint, oxfmt and classic Vitest, without the Vite+ wrapper. Alex has already approved this fallback, so no further question is needed, but the record names what changed (hook runner, `staged` replacement, `vp test` replacement).
