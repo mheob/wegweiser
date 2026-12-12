@@ -1,0 +1,43 @@
+{
+	"name": "wegweiser",
+	"private": true,
+	"license": "MIT",
+	"type": "module",
+	"scripts": {
+		"changeset": "changeset",
+		"check": "vp check",
+		"check:catalog": "node scripts/check-catalog.ts",
+		"ci": "vp check --deny-warnings && pnpm check:catalog && pnpm cspell && vp test run",
+		"commit": "czg",
+		"cspell": "node scripts/sync-spell-words.ts --check && cspell .",
+		"cspell:sync": "node scripts/sync-spell-words.ts && vp fmt .cspell.json .codebook.toml",
+		"cve": "cve-lite . --fail-on high --verbose --cache-dir .cache/cve-lite",
+		"prepare": "vp config",
+		"release": "changeset git-tag",
+		"test": "vp test",
+		"version-packages": "changeset version && vp fmt --no-error-on-unmatched-pattern apps/api/package.json apps/web/package.json"
+	},
+	"devDependencies": {
+		"@changesets/cli": "catalog:",
+		"@commitlint/cli": "catalog:",
+		"@commitlint/lint": "catalog:",
+		"@commitlint/load": "catalog:",
+		"@cspell/dict-de-de": "catalog:",
+		"@mheob/changeset-changelog": "catalog:",
+		"@mheob/commitlint-config": "catalog:",
+		"@mheob/oxfmt-config": "catalog:",
+		"@mheob/oxlint-config": "catalog:",
+		"@types/node": "catalog:",
+		"cspell": "catalog:",
+		"cve-lite-cli": "catalog:",
+		"czg": "catalog:",
+		"eslint-plugin-regexp": "catalog:",
+		"smol-toml": "catalog:",
+		"typescript": "catalog:",
+		"vite-plus": "catalog:"
+	},
+	"engines": {
+		"node": "^26.0.0"
+	},
+	"packageManager": "pnpm@12.29.0"
+}

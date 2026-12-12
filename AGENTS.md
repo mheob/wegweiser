@@ -23,7 +23,7 @@ Internal, non-public web app of the Verwaltungsbeirat (advisory board) of a WEG 
   - A Docker image of the app is built and smoke-tested in CI, so the app can move to an EU host at any time.
   - Layout: pnpm workspace (strict catalog, plan 0) with `apps/api`, `apps/web`, `packages/shared`, `tools`, `e2e`.
 - Keep schema, data access and file storage behind thin layers (`apps/api/src/db/`, a storage interface) and use no Vercel-specific runtime APIs in business logic, so the app runs the same in the Docker image and can move to an EU host if Vercel or Neon cannot meet EU residency or the data processing agreement (decided by Alex).
-- Repository tooling (Vite+, hooks, Commitlint, CI, dependency and security services, license) is defined in plan 0.
+- Repository tooling (Vite+, hooks, Commitlint, CI, dependency and security services, license) is defined in plan 0; [README.md](README.md) explains how to use it.
 - Budget: under 25 EUR per month; Vercel Pro takes about 20 USD of it, so database and file storage stay on free or very cheap tiers. Prefer low maintenance.
 - Two-factor authentication is mandatory. Sign-in only by admin invitation.
 - Amounts (costs, reserve) are visible only to the roles Beirat and HV.
@@ -34,6 +34,7 @@ Internal, non-public web app of the Verwaltungsbeirat (advisory board) of a WEG 
 
 - Read [docs/agents/ui.md](docs/agents/ui.md) when you touch anything the user sees (components, styles, templates, logos, colors). Its design system, logo and accessibility rules are binding.
 - Read [docs/agents/testing.md](docs/agents/testing.md) when you add or change a route, a component, a user flow or a test setup, or touch Storybook.
+- Read [docs/agents/tooling.md](docs/agents/tooling.md) when you add or update a dependency, change a config file, a script, a Git hook or a workflow, or write a commit or a changeset.
 
 ## Working rules
 

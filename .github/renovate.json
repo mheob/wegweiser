@@ -1,0 +1,17 @@
+{
+	"$schema": "https://docs.renovatebot.com/renovate-schema.json",
+	"extends": ["github>mheob/renovate-config"],
+	"packageRules": [
+		{
+			"description": "From plan 1a, the overrides in pnpm-workspace.yaml force the catalog's vite (an npm: alias of @voidzero-dev/vite-plus-core), vitest and @vitest/coverage-v8 onto vite-plus's own dependencies, so these packages must move together with vite-plus. separateMajorMinor is off because the core's version follows the Vite it carries while vite-plus stays on 1.x; otherwise they would land in separate pull requests.",
+			"matchPackageNames": [
+				"vite-plus",
+				"@voidzero-dev/vite-plus-core",
+				"vitest",
+				"@vitest/coverage-v8"
+			],
+			"groupName": "vite-plus toolchain",
+			"separateMajorMinor": false
+		}
+	]
+}
