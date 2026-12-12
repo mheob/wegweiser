@@ -249,4 +249,4 @@ When this plan is done, plan 1a changes as follows (edit it after review of this
 
 - Commit and pull request skills: Alex writes them as global skills, so they are not copied into this repository.
 - Node version: 26. Task 3 checks it against Angular's range and asks Alex before changing it.
-- The WEG street address and the neighbourhood name are removed from the repository docs; the app's `WEG_IDENTITY` constant (plan 1a, Task 7) holds example values until Alex decides where the real ones live.
+- The WEG street address and the neighborhood name are removed from the repository docs; the app's `WEG_IDENTITY` constant (plan 1a, Task 7) holds example values until Alex decides where the real ones live.

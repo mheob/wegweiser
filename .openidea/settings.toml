@@ -27,7 +27,7 @@ languages = [
 ]
 rootMarkers = ["vite.config.ts"]
 
-# Spelling through codebook, which reads codebook.toml (de + en_us, project words).
+# Spelling through codebook, which reads .codebook.toml (de + en_us, project words).
 # Needs codebook-lsp on the PATH (`brew install codebook-lsp`).
 [languageServers.codebook]
 command = "codebook-lsp"
@@ -46,4 +46,4 @@ languages = [
 	"toml",
 	"plaintext",
 ]
-rootMarkers = ["codebook.toml"]
+rootMarkers = [".codebook.toml"]
