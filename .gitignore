@@ -1,5 +1,5 @@
 # Local copy of the design system, used only for setup
-design/
+/design/
 
 # Dependencies and build output
 node_modules
