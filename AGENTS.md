@@ -23,12 +23,22 @@ Internal, non-public web app of the Verwaltungsbeirat (advisory board) of a WEG 
   - A Docker image of the app is built and smoke-tested in CI, so the app can move to an EU host at any time.
   - Layout: pnpm workspace (strict catalog, plan 0) with `apps/api`, `apps/web`, `packages/shared`, `tools`, `e2e`.
 - Keep schema, data access and file storage behind thin layers (`apps/api/src/db/`, a storage interface) and use no Vercel-specific runtime APIs in business logic, so the app runs the same in the Docker image and can move to an EU host if Vercel or Neon cannot meet EU residency or the data processing agreement (decided by Alex).
-- Repository tooling (Vite+, hooks, Commitlint, CI, dependency and security services, license) is defined in plan 0.
+- Repository tooling (Vite+, hooks, Commitlint, CI, dependency and security services, license) is defined in plan 0; [README.md](README.md) explains how to use it and [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) the workflow.
 - Budget: under 25 EUR per month; Vercel Pro takes about 20 USD of it, so database and file storage stay on free or very cheap tiers. Prefer low maintenance.
 - Two-factor authentication is mandatory. Sign-in only by admin invitation.
 - Amounts (costs, reserve) are visible only to the roles Beirat and HV.
 - Audit history of costs, resolutions, approvals, rights and reserve corrections is append-only. Documents have retention periods with automatic deletion.
 - Deadlines are always concrete dates, never ranges.
+
+## Toolchain
+
+- Vite+ (`vp`) is the toolchain: `vp check` (format, lint, types), `vp test`, `vp staged`. Configure it only in `vite.config.ts`. Vite+ owns oxlint and oxfmt: do not add them as direct dependencies.
+- pnpm comes from `packageManager`, Node from `engines.node` in `package.json` (there is no `.node-version`).
+- `catalogMode: strict`: every dependency is `"catalog:"`, versions live only in `pnpm-workspace.yaml`. After touching dependencies run `pnpm check:catalog`.
+- Always use the newest stable version of Node, pnpm and every dependency. An older one needs a reason as a comment at its catalog entry.
+- Do not weaken `minimumReleaseAge`, `trustPolicy`, `strictDepBuilds` or `blockExoticSubdeps` in `pnpm-workspace.yaml`. GitHub Actions are pinned by commit SHA.
+- Root config files stay few: `commitlint.config.ts`, `sonar-project.properties`, `.cspell.json`, `.codebook.toml`, `tsconfig.json`. The rest lives in `.github/` and `.claude/`.
+- Prose is spell-checked (`pnpm cspell`). Add a legitimate word to `.cspell.json` or `.codebook.toml`, then run `pnpm cspell:sync`.
 
 ## Where to read more
 
@@ -37,7 +47,7 @@ Internal, non-public web app of the Verwaltungsbeirat (advisory board) of a WEG 
 
 ## Working rules
 
-- Test first, small commits, Conventional Commits.
+- Test first, small commits, Conventional Commits per `@mheob/commitlint-config`: lowercase type, optional scope, description at most 50 characters, starting lowercase, no period at the end, header at most 72 characters. `pnpm commit` starts czg; the Git hooks (`.vite-hooks/`) run `vp staged` and Commitlint. Never skip them.
 - `main` is protected: no direct pushes, by anyone. Every change, including docs, goes through a pull request from a branch (`feat/…`, `fix/…`, `docs/…`). Never push to `main` and never force-push shared branches.
 - Testing: all layers from the start. Run `pnpm run ci` before you open a pull request.
 - The repository is public on GitHub:
@@ -45,4 +55,9 @@ Internal, non-public web app of the Verwaltungsbeirat (advisory board) of a WEG 
   - Fixtures, stories and tests use invented example data only: no real names of owners, residents or HV staff, no real amounts.
   - Workflows use minimal `permissions` and never `pull_request_target`.
   - The app itself stays non-public behind sign-in.
+- Every user-facing change gets a changeset (`pnpm changeset`, English). Never edit a `version` or a `CHANGELOG.md` by hand.
 - Ask Alex before deciding anything listed in section 9 of the design.
+
+## Keeping the docs current
+
+A change to commands, setup, conventions, architecture or operations updates `README.md`, `AGENTS.md` and `.github/CONTRIBUTING.md` in the same pull request. The spec and the plans are in `docs/superpowers/`.
