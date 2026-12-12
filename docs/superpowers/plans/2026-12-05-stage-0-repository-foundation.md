@@ -167,9 +167,9 @@ This task decides Alex's toolchain answer. It produces a decision record and no 
 - Create: `.github/workflows/ci.yml`, `.github/workflows/release.yml`
 
 **Interfaces:**
-- `ci.yml` job `check` (15 minutes): checkout with `fetch-depth: 0`, `voidzero-dev/setup-vp` (Node from `engines.node` in `package.json`, cache, `pnpm install --frozen-lockfile`), then `vp check`, `pnpm check:catalog`, `pnpm cspell`, `pnpm cve`, and on pull requests Commitlint over `base.sha..head.sha`. Concurrency cancels superseded runs except on `main`. Trigger `push` (all branches except `changesets-ghcommit-temp/**`) and `pull_request`. Env `VP_GIT_HOOKS: "0"`.
+- `ci.yml` job `check` (15 minutes): checkout with `fetch-depth: 0`, `voidzero-dev/setup-vp` (Node from `engines.node` in `package.json`, cache, `pnpm install --frozen-lockfile`), then `vp check`, `pnpm check:catalog`, `pnpm cspell`, `pnpm cve`, and on pull requests Commitlint over `base.sha..head.sha`. Concurrency cancels superseded runs except on `main`. Trigger `push` on `main` and `pull_request` (a branch with a pull request is checked once, by its pull_request run). Env `VP_GIT_HOOKS: "0"`.
 - Plan 1a adds the jobs `test`, `build`, `e2e`; the SonarQube scan step moves into `test` (it needs coverage).
-- `release.yml`: as in vereinsbote. A token from the GitHub App `mheob-helper` (`vars.BOT_CLIENT_ID`, `secrets.BOT_PRIVATE_KEY`, permissions `contents: write` and `pull-requests: write` only), `changesets/action` with commit message and PR title `chore(release): version packages`, `create-github-releases: true`, Git identity of the app's bot user. Runs on `push` to `main` with paths `.changeset/**`, `apps/**`, `pnpm-lock.yaml`, `.github/workflows/release.yml`, plus `workflow_dispatch`.
+- `release.yml`: as in vereinsbote. A token from the GitHub App `mheob-helper` (`vars.BOT_CLIENT_ID`, `secrets.BOT_PRIVATE_KEY`, permissions `contents: write` and `pull-requests: write` only), `changesets/action` with `version-script: pnpm version-packages`, `publish-script: pnpm release`, commit message and PR title `chore(release): version packages`, `create-github-releases: true`, Git identity of the app's bot user. Runs on `push` to `main` with paths `.changeset/**`, `apps/**`, `pnpm-lock.yaml`, `.github/workflows/release.yml`, plus `workflow_dispatch`.
 
 - [ ] **Step 1: Write a failing workflow test** `scripts/workflows.test.ts` that reads both files as text and asserts:
   - `ci.yml` contains `vp check`, `check:catalog`, `pnpm cspell`, `pnpm cve` and `commitlint --from`;
@@ -177,7 +177,7 @@ This task decides Alex's toolchain answer. It produces a decision record and no 
   - neither file contains `pull_request_target`;
   - both contain `permissions:` with `contents: read` at the top level.
 - [ ] **Step 2: Run it.** Expected: FAIL (files missing).
-- [ ] **Step 3: Write both workflows.** Take action SHAs from vereinsbote's workflows and confirm each is still the newest stable release (`gh api repos/<owner>/<repo>/releases/latest`); update the pins if not. Run `npx --yes actionlint`.
+- [ ] **Step 3: Write both workflows.** Take action SHAs from vereinsbote's workflows and confirm each is still the newest stable release (`gh api repos/<owner>/<repo>/releases/latest`); update the pins if not. Run `go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 .github/workflows/ci.yml .github/workflows/release.yml` (the upstream tool; the npm package `actionlint` is an outdated third-party wrapper).
 - [ ] **Step 4: Run the test again.** Expected: PASS.
 - [ ] **Step 5: Commit.** `ci: add check and release workflows`
 

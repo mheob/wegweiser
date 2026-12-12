@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  # A branch with a pull request is checked by the pull_request run alone; a push run beside it
+  # would check the same commit twice. Only main needs push runs: its commits have no pull request.
+  push:
+    branches: [main]
+  pull_request:
+
+# Read-only token for every job; no job needs more.
+permissions:
+  contents: read
+
+# A newer push supersedes a running check of the same ref; on main every commit keeps its own run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  # `vp install` runs `prepare` (`vp config`); CI needs no Git hooks.
+  VP_GIT_HOOKS: "0"
+
+# Every action is pinned to the commit of its release (Renovate updates the pins, see README).
+# setup-vp installs Vite+, Node from `engines.node` in package.json and pnpm from `packageManager`,
+# restores the dependency cache and installs with the lockfile as it is.
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # commitlint reads the commits of the pull request.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+        with:
+          node-version-file: package.json
+          cache: true
+          run-install: |
+            - args: ['--frozen-lockfile']
+      - name: Format, lint and types
+        run: vp check
+      - name: Catalog versions
+        run: pnpm check:catalog
+      - name: Spelling
+        run: pnpm cspell
+      # Fails on a high or critical advisory in pnpm-lock.yaml (OSV and npm advisories).
+      - name: Dependency advisories
+        run: pnpm cve
+      # The hook can be skipped with --no-verify; this step cannot.
+      - name: Commit messages
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: pnpm exec commitlint --from "$BASE_SHA" --to "$HEAD_SHA" --verbose
