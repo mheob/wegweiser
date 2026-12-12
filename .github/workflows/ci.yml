@@ -55,3 +55,23 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: pnpm exec commitlint --from "$BASE_SHA" --to "$HEAD_SHA" --verbose
+
+  # Scans the repository scripts for now. Plan 1a moves the scan into the job that runs the tests
+  # (`test`), after the coverage report exists. Needs the repository secret SONAR_TOKEN and
+  # Automatic Analysis switched off in SonarQube Cloud (it can't import coverage reports).
+  # Pushes (main only, see the trigger) and pull requests of this repository only: pull requests
+  # from forks get no secrets.
+  sonar:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # SonarQube Cloud needs the history to detect new code and to assign issues.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: SonarQube Cloud scan
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

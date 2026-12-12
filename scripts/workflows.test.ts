@@ -18,6 +18,33 @@ describe('ci.yml', () => {
 	);
 });
 
+describe('ci.yml sonar job', () => {
+	it('exists and runs for pushes and same-repository pull requests only', () => {
+		const text = workflows['ci.yml'];
+
+		expect(text).toMatch(/^ {2}sonar:$/mu);
+		expect(text).toContain(
+			"if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository",
+		);
+	});
+});
+
+describe('repository files', () => {
+	it('names @mheob as the owner of everything in CODEOWNERS', async () => {
+		const codeowners = await readFile(new URL('../.github/CODEOWNERS', import.meta.url), 'utf8');
+
+		expect(codeowners).toMatch(/^\* @mheob$/mu);
+	});
+
+	it('extends the shared Renovate preset in .github/renovate.json', async () => {
+		const renovate: unknown = JSON.parse(
+			await readFile(new URL('../.github/renovate.json', import.meta.url), 'utf8'),
+		);
+
+		expect(renovate).toHaveProperty('extends', ['github>mheob/renovate-config']);
+	});
+});
+
 describe('ci.yml trigger', () => {
 	it('runs push only on main', () => {
 		expect(workflows['ci.yml']).toMatch(/^ {2}push:\n {4}branches: \[main\]$/mu);
