@@ -2,7 +2,7 @@
 
 Internal web app of the Verwaltungsbeirat (advisory board) of a WEG (Wohnungseigentümergemeinschaft - homeowners' association). It brings tasks, appointments, meetings and long-term planning for the board and the property management into one place.
 
-The app itself is not public. This repository is. Work happens through pull requests. The design and the plans are in `docs/superpowers/`; [AGENTS.md](AGENTS.md) holds the rules for coding agents.
+The app itself is not public. This repository is. Work happens through pull requests. The design and the plans are in `docs/superpowers/`; [AGENTS.md](AGENTS.md) holds the rules for coding agents and [docs/agents/tooling.md](docs/agents/tooling.md) the toolchain rules.
 
 So far the repository holds only its tooling (plan 0). The Angular app and the NestJS API arrive with plan 1a, which also adds their commands, environment variables and deployment to this file.
 
@@ -18,7 +18,7 @@ So far the repository holds only its tooling (plan 0). The Angular app and the N
 pnpm install
 ```
 
-`pnpm install` also installs the Git hooks (`.vite-hooks/`) through `vp config`. The `pre-commit` hook runs `vp staged`, the `commit-msg` hook runs Commitlint, and the `pre-push` hook runs `pnpm exec changeset status --since=origin/main` and `pnpm cve`. The `pre-push` hook is skipped when `CI` is set, because CI runs every check itself.
+`pnpm install` also installs the Git hooks (`.vite-hooks/`) through `vp config`. The `pre-commit` hook runs `vp staged`, the `commit-msg` hook runs Commitlint, and the `pre-push` hook runs `pnpm exec changeset status --since=origin/main` and `pnpm cve`. The `pre-push` hook is skipped when `CI` is set: CI runs `pnpm cve` itself and has no changeset check.
 
 Run these from the repository root:
 
@@ -26,6 +26,7 @@ Run these from the repository root:
 | --- | --- |
 | Format, lint and types | `pnpm check` (`vp check`; `vp check --fix` fixes what it can) |
 | Unit tests | `pnpm test` (`vp test`) |
+| Everything CI's `check` job runs, except the network and pull-request-only steps | `pnpm run ci` (always with `run`: `pnpm ci` without it is pnpm's built-in clean install) |
 | Dependencies are all from `catalog:` | `pnpm check:catalog` |
 | Spell check | `pnpm cspell` |
 | Share new words between the editor and CI | `pnpm cspell:sync` |
@@ -37,7 +38,7 @@ Run these from the repository root:
 
 A change is done when `vp check` reports 0 errors and 0 warnings and the tests pass.
 
-The root keeps only `commitlint.config.ts`, `sonar-project.properties`, `.cspell.json`, `.codebook.toml` and `tsconfig.json` (it type-checks the root scripts and configs). Everything else lives in `.github/` (`renovate.json`, `SECURITY.md`, `CONTRIBUTING.md`, `CODEOWNERS`, the workflows) or `.claude/`. Dependencies are declared as `catalog:`, and their versions live only in `pnpm-workspace.yaml`.
+Besides the workspace, TypeScript, Vite+ and editor files, the root holds only these tool configs: `commitlint.config.ts`, `sonar-project.properties`, `.cspell.json`, `.codebook.toml`. A tool config that can live in `.github/` or `.claude/` goes there (`renovate.json`, `SECURITY.md`, `CONTRIBUTING.md`, `CODEOWNERS`, the workflows). The toolchain rules for agents are in [docs/agents/tooling.md](docs/agents/tooling.md). Dependencies are declared as `catalog:`, and their versions live only in `pnpm-workspace.yaml`.
 
 ## Spell check
 
@@ -53,7 +54,7 @@ Fix a real typo instead of adding it to the list.
 
 `.github/workflows/ci.yml` runs on every pull request and on every push to `main`. A branch with a pull request is checked once, by the pull request run; a push run beside it would check the same commit twice. A branch without a pull request is not checked (the hooks are its check).
 
-- `check`: `vp check`, `pnpm check:catalog`, `pnpm cspell`, `pnpm cve` (dependency advisories) and, on pull requests, Commitlint over all commits of the pull request
+- `check`: `vp check --deny-warnings`, `vp test run`, `pnpm check:catalog`, `pnpm cspell`, `pnpm cve` (dependency advisories) and, on pull requests, Commitlint over all commits and over the pull request title (the squash commit on `main` takes the title). `pnpm run ci` runs the same checks locally, without `pnpm cve` and the pull-request-only steps.
 - `sonar`: the SonarQube Cloud scan, on `main` and on pull requests from this repository (not from forks, they get no secrets). It needs the repository secret `SONAR_TOKEN`.
 
 Plan 1a adds the jobs `test`, `build` and `e2e` and moves the scan into `test`, after the coverage report exists.
@@ -102,7 +103,7 @@ Versions, the changelog, git tags and GitHub Releases come from [Changesets](htt
   - The owner's own pull requests bypass the review (see "Contributing and merging"). That is why the release pull request must never be opened with the owner's token.
 - **Release app:** the workflow creates a short-lived installation token of the GitHub App `mheob-helper` with [`actions/create-github-app-token`](https://github.com/actions/create-github-app-token), limited to `contents: write` and `pull-requests: write` and revoked when the job ends. A `GITHUB_TOKEN` would not trigger CI on the release pull request. Its commits and tags carry the app's bot user as Git identity.
   - Setup by the owner: install the app on the repository with the repository permissions Contents and Pull requests (read and write), then create (Settings, Secrets and variables, Actions) the variable `BOT_CLIENT_ID` (the app's client ID) and the secret `BOT_PRIVATE_KEY` (a private key of the app).
-- The workflow's `GITHUB_TOKEN` is read-only (`permissions: contents: read`) like in every other workflow; only the app token writes. It is the only workflow with persisted checkout credentials (`changeset git-tag` checks existing tags with an authenticated `git ls-remote`); it runs only on `main`, never code from pull requests.
+- The workflow's `GITHUB_TOKEN` is read-only (`permissions: contents: read`) like in every other workflow; only the app token writes. It is the only workflow with persisted checkout credentials (`changeset git-tag` checks existing tags with an authenticated `git ls-remote`); the job runs only on `main` (it refuses any other ref, also when started by hand), never code from pull requests.
 
 ## Supply-chain security
 
@@ -121,10 +122,10 @@ Versions, the changelog, git tags and GitHub Releases come from [Changesets](htt
 
 The [Renovate GitHub App](https://github.com/apps/renovate) must be installed for the repository. It reads `.github/renovate.json`, which extends `github>mheob/renovate-config`. Do not add a `renovate.json` at the root (the onboarding pull request creates one): Renovate reads it first and would ignore the rules in `.github/renovate.json`.
 
-- That preset includes `config:best-practices`, which sets and updates the SHA pins of the actions.
-- Renovate also updates the versions in the pnpm catalog and `packageManager`, and the Node range in `engines.node`.
-- Updates come once a week, with non-major updates grouped.
-- `vite-plus`, its core (`@voidzero-dev/vite-plus-core`), `vitest` and `@vitest/coverage-v8` come together in one pull request, because the overrides in `pnpm-workspace.yaml` tie them to the versions that Vite+ bundles.
+- That preset extends `config:recommended`. Its `pin-github-actions` preset sets and updates the SHA pins of the actions; its `security` preset puts updates of third-party actions (not `actions/*`, `github/*`, `pnpm/*` and a few other owners) behind approval in the Dependency Dashboard.
+- Renovate also updates the versions in the pnpm catalog and `packageManager`, and the Node range in `engines.node`. The preset's `node-lts` rule caps `node` at `<=24`, so Renovate does not propose newer Node majors; this repository's `engines.node` is raised by hand.
+- Schedule from the preset: devDependencies, `engines` and `packageManager` monthly, dependencies weekly (Monday). Non-major updates are grouped.
+- From plan 1a: `vite-plus`, its core (`@voidzero-dev/vite-plus-core`), `vitest` and `@vitest/coverage-v8` come together in one pull request, because the overrides in `pnpm-workspace.yaml` tie them to the versions that Vite+ bundles.
 - `oxlint` and `oxfmt` get no updates of their own: they follow Vite+.
 
 ## Contributing and merging

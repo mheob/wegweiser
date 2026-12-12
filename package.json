@@ -7,6 +7,7 @@
 		"changeset": "changeset",
 		"check": "vp check",
 		"check:catalog": "node scripts/check-catalog.ts",
+		"ci": "vp check --deny-warnings && pnpm check:catalog && pnpm cspell && vp test run",
 		"commit": "czg",
 		"cspell": "node scripts/sync-spell-words.ts --check && cspell .",
 		"cspell:sync": "node scripts/sync-spell-words.ts && vp fmt .cspell.json .codebook.toml",
