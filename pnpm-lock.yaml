@@ -195,12 +195,6 @@ catalogs:
     eslint-plugin-regexp:
       specifier: ^3.3.3
       version: 3.3.3
-    oxfmt:
-      specifier: 0.82.0
-      version: 0.82.0
-    oxlint:
-      specifier: 1.97.0
-      version: 1.97.0
     typescript:
       specifier: ^7.0.2
       version: 7.0.2
@@ -224,12 +218,6 @@ importers:
       eslint-plugin-regexp:
         specifier: 'catalog:'
         version: 3.3.3(eslint@10.16.0)
-      oxfmt:
-        specifier: 'catalog:'
-        version: 0.82.0(vite-plus@1.10.0(@types/node@26.6.12)(@vitest/ui@5.1.2)(typescript@7.0.2))
-      oxlint:
-        specifier: 'catalog:'
-        version: 1.97.0(vite-plus@1.10.0(@types/node@26.6.12)(@vitest/ui@5.1.2)(typescript@7.0.2))
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
