@@ -228,7 +228,7 @@ This task decides Alex's toolchain answer. It produces a decision record and no 
   1. Install the GitHub App `mheob-helper` on `mheob/wegweiser` with repository permissions Contents and Pull requests (read and write). Create the Actions variable `BOT_CLIENT_ID` and the secret `BOT_PRIVATE_KEY`.
   2. Install Renovate, Kodiak, Snyk and Socket Security on the repository. In Snyk, import the repository.
   3. In SonarQube Cloud, import `mheob/wegweiser` into the organization `mheob` (key `mheob_wegweiser`), switch Automatic Analysis off, create a token and store it as the secret `SONAR_TOKEN`.
-- [ ] **Step 2: Repository settings (Claude does these with `gh api`, after Alex's OK):** private vulnerability reporting on, secret scanning and push protection on, Dependabot security updates on (alerts only, Renovate does the version updates), and the ruleset "main: pull requests only" updated to:
+- [ ] **Step 2: Repository settings (Claude does these with `gh api`, after Alex's OK):** private vulnerability reporting on, secret scanning and push protection on, Dependabot alerts on and Dependabot security updates off (Renovate opens the security and version updates; Dependabot's "Bump …" commits would fail Commitlint and its runs get no `SONAR_TOKEN`; Alex, 2026-12-12), and the ruleset "main: pull requests only" updated to:
   - require a pull request, required approvals 0, **require review from code owners**, dismiss stale approvals on push, require approval of the most recent reviewable push;
   - required status checks `check` (the other jobs join in plan 1a);
   - blocks deletion and force pushes;
