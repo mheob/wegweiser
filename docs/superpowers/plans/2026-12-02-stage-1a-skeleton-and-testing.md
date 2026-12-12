@@ -52,7 +52,7 @@ Plan 0 is done, including the repository settings and the ruleset. Tasks 1–9 r
 - **Theme and text size:**
   - `data-theme="light|dark"` sits on `<html>` and follows the system by default. `tokens.css` has no `prefers-color-scheme` rule, so the app sets the attribute itself.
   - `data-textsize="large"` sets 20 px text instead of 17 px.
-- **Spelling:** German UI texts and docs pass `pnpm cspell`. A new legitimate word goes into `.cspell.json` and `codebook.toml` via `pnpm cspell:sync`; typos are fixed, never ignored.
+- **Spelling:** German UI texts and docs pass `pnpm cspell`. A new legitimate word goes into `.cspell.json` and `.codebook.toml` via `pnpm cspell:sync`; typos are fixed, never ignored.
 - **Fonts and external services:** EB Garamond and Lato are self-hosted. No request goes to any host other than the app's own origin (no Google Fonts or CDNs).
 - **Wordmark:** Markup exactly `<span class="wg-wordmark">WEG<em class="wg-wordmark__weiser">weiser</em></span>`, never smaller than 1.375 rem.
 - **Logos:**

@@ -20,6 +20,7 @@
 - **License:** MIT.
 - **Sentry:** decided later. It is not part of this plan or of plan 1a until Alex decides.
 - **Tools that need an owner step:** GitHub App `mheob-helper`, Renovate, Kodiak, Snyk, Socket Security, SonarQube Cloud.
+- **Root layout and tool packages (2026-12-12):** `oxlint` and `oxfmt` are not direct dependencies; `vite-plus` brings them and the peers of the `@mheob` configs resolve to its instances. Few config files in the root: `commitlint.config.ts`, `sonar-project.properties`, `.cspell.json` and `.codebook.toml` (hidden) stay there. `renovate.json` and `SECURITY.md` move to `.github/`, `CONTRIBUTING.md` to `.github/CONTRIBUTING.md`, `CLAUDE.md` to `.claude/CLAUDE.md` (importing `@../AGENTS.md`). There is no `.node-version`: the Node major lives in `engines.node` of `package.json`. There is no `.snyk` while it has nothing to ignore.
 
 ## Global Constraints
 
@@ -45,14 +46,14 @@
 ### Task 1: Workspace root
 
 **Files:**
-- Create: `package.json`, `pnpm-workspace.yaml`, `.node-version`, `.editorconfig`, `tsconfig.base.json`, `scripts/check-catalog.ts`
+- Create: `package.json`, `pnpm-workspace.yaml`, `.editorconfig`, `tsconfig.base.json`, `scripts/check-catalog.ts`
 - Modify: `.gitignore` (add `node_modules`, `dist`, `.angular`, `.vercel`, `coverage`, `.cache`, `test-results`, `playwright-report`, `storybook-static`, `.env*` with `!.env.example`, `.superpowers/`, `.DS_Store`)
 - Test: `scripts/check-catalog.test.ts`
 
 **Interfaces:**
 - Produces: `checkCatalog(manifests: { path: string; json: unknown }[]): string[]`, which returns one line per violation; `scripts/check-catalog.ts` run directly prints them and exits 1 when any exist. Allowed specs: `catalog:`, `catalog:<name>`, `workspace:*`.
 - Root scripts used by later tasks: `check` (`vp check`), `check:catalog`, `cve`, `test`, `changeset`, `version-packages`, `release`, `commit`, `prepare` (`vp config`).
-- Root `package.json` is `private`, `type: module`, `engines.node` set to the Node major in `.node-version`, `packageManager` set to the pnpm version in use, `license: MIT`.
+- Root `package.json` is `private`, `type: module`, `engines.node` set to the Node major (`^26.0.0`; there is no `.node-version`), `packageManager` set to the pnpm version in use, `license: MIT`.
 
 - [ ] **Step 1: Write the failing test** `scripts/check-catalog.test.ts` with these cases:
   - "accepts catalog and workspace specs": `{ dependencies: { zod: 'catalog:', '@wegweiser/shared': 'workspace:*' } }` gives `[]`.
@@ -69,7 +70,7 @@
 
 **Files:**
 - Create: `vite.config.ts`
-- Modify: `package.json`, `pnpm-workspace.yaml` (catalog: `@mheob/oxlint-config`, `@mheob/oxfmt-config`, `oxlint`, `oxfmt`)
+- Modify: `package.json`, `pnpm-workspace.yaml` (catalog: `@mheob/oxlint-config`, `@mheob/oxfmt-config`; oxlint and oxfmt come with vite-plus)
 
 **Interfaces:**
 - Consumes: Task 1 workspace.
@@ -89,7 +90,7 @@ This task decides Alex's toolchain answer. It produces a decision record and no 
 
 **Pass criteria (all must hold):**
 1. `pnpm install` works with the catalog, strict builds and `minimumReleaseAge`, with a generated Angular app in `apps/web` (`ng new web --directory apps/web --style css --routing --ssr false --skip-git --skip-install`, then catalog entries for its dependencies).
-2. Node 26 (Alex's preference, `.node-version`) is inside Angular's supported range (`@angular/core` `engines`) and works for `ng build` and `ng test`. If not, record the newest Node that does, and **stop and ask Alex** before lowering the repository's Node version.
+2. Node 26 (Alex's preference, `engines.node`) is inside Angular's supported range (`@angular/core` `engines`) and works for `ng build` and `ng test`. If not, record the newest Node that does, and **stop and ask Alex** before lowering the repository's Node version.
 3. `ng build` and `ng test --watch=false` pass **with** the `vite@*`/`vitest@*` overrides that Vite+ needs. If they only pass without overrides, record which override is skipped and what that costs (`check:vite-plus` then does not apply).
 4. `vp check` reports no errors for the Angular sources (decorators, signals) and `oxfmt` leaves the generated templates and styles stable on a second run (no endless diffs). If formatting fights the Angular style guide, set the needed `fmt` option (for example quote style) in the root config.
 5. Template linting works with one deliberate error in one `.html` template. Try oxlint first: load `angular-eslint` through oxlint's `jsPlugins` (alpha). Template rules need `@angular-eslint/template-parser`, and oxlint's docs do not say that custom parsers are supported, so this may fail. If oxlint cannot lint the template, use plain `eslint` with `angular-eslint` for `*.html` only (its config sits next to the app and pulls no TypeScript rules; oxlint covers those). Record which route works. If `jsPlugins` works for the TypeScript-side Angular rules (components, signals), enable those in oxlint as well.
@@ -125,16 +126,16 @@ This task decides Alex's toolchain answer. It produces a decision record and no 
 ### Task 5: Spell check and editor settings
 
 **Files:**
-- Create: `.cspell.json`, `codebook.toml`, `scripts/spell-words.ts`, `scripts/sync-spell-words.ts`, `.openidea/.gitignore`, `.openidea/settings.toml`
-- Modify: `package.json` (`cspell`: `node scripts/sync-spell-words.ts --check && cspell .`, `cspell:sync`: `node scripts/sync-spell-words.ts && vp fmt .cspell.json codebook.toml`; catalog entries `cspell`, `@cspell/dict-de-de`, `smol-toml`)
+- Create: `.cspell.json`, `.codebook.toml`, `scripts/spell-words.ts`, `scripts/sync-spell-words.ts`, `.openidea/.gitignore`, `.openidea/settings.toml`
+- Modify: `package.json` (`cspell`: `node scripts/sync-spell-words.ts --check && cspell .`, `cspell:sync`: `node scripts/sync-spell-words.ts && vp fmt .cspell.json .codebook.toml`; catalog entries `cspell`, `@cspell/dict-de-de`, `smol-toml`)
 - Test: `scripts/spell-words.test.ts`
 
 **Interfaces:**
 - Produces:
   - `mergeWords(...lists: readonly (readonly string[])[]): string[]` in `spell-words.ts`: merges the lists, matches case-insensitively with the first spelling winning, sorted with `localeCompare(…, 'en')`.
   - `findMissingWords(known: readonly string[], merged: readonly string[]): string[]`: the words of `merged` that `known` lacks (case-insensitive).
-  - `sync-spell-words.ts` (as in the `mheob/config` repo, file `scripts/sync-spell-words.ts`) keeps the `words` of `.cspell.json` (cspell, used by CI) and `codebook.toml` (Codebook, used by the editor) identical. It merges, never replaces, because both editor integrations add words to their own file. `--check` only reports drift and exits 1.
-- `.cspell.json`: `language` `en,de,lorem`, `import` `@cspell/dict-de-de/cspell-ext.json`, `ignorePaths` for `.git`, lock files, `**/node_modules`, `**/dist`, `**/.angular`, `**/coverage`, `codebook.toml`, copied design files (`apps/web/src/design/**`) and font license texts. `codebook.toml`: `dictionaries = ["de", "en_us"]`.
+  - `sync-spell-words.ts` (as in the `mheob/config` repo, file `scripts/sync-spell-words.ts`) keeps the `words` of `.cspell.json` (cspell, used by CI) and `.codebook.toml` (Codebook, used by the editor) identical. It merges, never replaces, because both editor integrations add words to their own file. `--check` only reports drift and exits 1.
+- `.cspell.json`: `language` `en,de,lorem`, `import` `@cspell/dict-de-de/cspell-ext.json`, `ignorePaths` for `.git`, lock files, `**/node_modules`, `**/dist`, `**/.angular`, `**/coverage`, `.codebook.toml`, copied design files (`apps/web/src/design/**`) and font license texts. `.codebook.toml`: `dictionaries = ["de", "en_us"]`.
 - `.openidea/.gitignore`: `/shelf/` and `/changelists.json` (per-user IDE state), so the rest of the folder is committed. `.openidea/settings.toml` is copied from the one in the `tsg-irlich-web` repository (oxfmt on save, the oxlint and oxfmt language servers through `vp`, and the `codebook-lsp` spelling server). If the Task 3 spike falls back from Vite+, the two `vp` servers change to the plain `oxlint` and `oxfmt` servers.
 
 - [ ] **Step 1: Write the failing test** `scripts/spell-words.test.ts`:
@@ -142,7 +143,7 @@ This task decides Alex's toolchain answer. It produces a decision record and no 
   - "sorts and removes duplicates across lists": `mergeWords(['b', 'a'], ['a', 'c'])` gives `['a', 'b', 'c']`.
   - "finds words missing from a list": `findMissingWords(['a'], ['a', 'B'])` gives `['B']`; the match is case-insensitive (`findMissingWords(['b'], ['B'])` gives `[]`).
 - [ ] **Step 2: Run the test.** Expected: FAIL (module missing).
-- [ ] **Step 3: Implement** `spell-words.ts` and the CLI. Create `.cspell.json` and `codebook.toml` with the same starter `words` (the tool names from the model repository: `commitlint`, `czg`, `kodiak`, `mheob`, `oxc`, `oxfmt`, `oxlint`, `pnpm`, `ruleset`, `vite`, plus `WEGweiser`, `Hausverwaltung` only if the German dictionary lacks it). Create the `.openidea` files.
+- [ ] **Step 3: Implement** `spell-words.ts` and the CLI. Create `.cspell.json` and `.codebook.toml` with the same starter `words` (the tool names from the model repository: `commitlint`, `czg`, `kodiak`, `mheob`, `oxc`, `oxfmt`, `oxlint`, `pnpm`, `ruleset`, `vite`, plus `WEGweiser`, `Hausverwaltung` only if the German dictionary lacks it). Create the `.openidea` files.
 - [ ] **Step 4: Run the test again, then the spell check.** `pnpm exec vp test run scripts/spell-words.test.ts` expects PASS. `pnpm cspell` on the repository, including `docs/` and the README, may report words. Add each legitimate word with `pnpm cspell:sync` after putting it in one of the two files, and fix real typos. Never silence a finding by ignoring a path that holds prose.
 - [ ] **Step 5: Commit.** `chore: add cspell, codebook and editor settings`
 
@@ -166,7 +167,7 @@ This task decides Alex's toolchain answer. It produces a decision record and no 
 - Create: `.github/workflows/ci.yml`, `.github/workflows/release.yml`
 
 **Interfaces:**
-- `ci.yml` job `check` (15 minutes): checkout with `fetch-depth: 0`, `voidzero-dev/setup-vp` (Node from `.node-version`, cache, `pnpm install --frozen-lockfile`), then `vp check`, `pnpm check:catalog`, `pnpm cspell`, `pnpm cve`, and on pull requests Commitlint over `base.sha..head.sha`. Concurrency cancels superseded runs except on `main`. Trigger `push` (all branches except `changesets-ghcommit-temp/**`) and `pull_request`. Env `VP_GIT_HOOKS: "0"`.
+- `ci.yml` job `check` (15 minutes): checkout with `fetch-depth: 0`, `voidzero-dev/setup-vp` (Node from `engines.node` in `package.json`, cache, `pnpm install --frozen-lockfile`), then `vp check`, `pnpm check:catalog`, `pnpm cspell`, `pnpm cve`, and on pull requests Commitlint over `base.sha..head.sha`. Concurrency cancels superseded runs except on `main`. Trigger `push` (all branches except `changesets-ghcommit-temp/**`) and `pull_request`. Env `VP_GIT_HOOKS: "0"`.
 - Plan 1a adds the jobs `test`, `build`, `e2e`; the SonarQube scan step moves into `test` (it needs coverage).
 - `release.yml`: as in vereinsbote. A token from the GitHub App `mheob-helper` (`vars.BOT_CLIENT_ID`, `secrets.BOT_PRIVATE_KEY`, permissions `contents: write` and `pull-requests: write` only), `changesets/action` with commit message and PR title `chore(release): version packages`, `create-github-releases: true`, Git identity of the app's bot user. Runs on `push` to `main` with paths `.changeset/**`, `apps/**`, `pnpm-lock.yaml`, `.github/workflows/release.yml`, plus `workflow_dispatch`.
 
@@ -183,15 +184,16 @@ This task decides Alex's toolchain answer. It produces a decision record and no 
 ### Task 8: Renovate, CODEOWNERS and security files
 
 **Files:**
-- Create: `.github/renovate.json`, `.github/CODEOWNERS`, `SECURITY.md`, `.snyk`, `sonar-project.properties`, `LICENSE`
+- Create: `.github/renovate.json`, `.github/CODEOWNERS`, `.github/SECURITY.md`, `sonar-project.properties`, `LICENSE`
+- Delete: `renovate.json` (root)
 - Modify: `.github/workflows/ci.yml` (job `sonar`)
 - Test: `scripts/workflows.test.ts` (extended)
 
 **Interfaces:**
-- `renovate.json` extends `github>mheob/renovate-config` and adds a group "vite-plus toolchain" for `vite-plus`, `@voidzero-dev/vite-plus-core`, `vitest`, `@vitest/coverage-v8` (with `separateMajorMinor: false`) and disables `oxfmt` and `oxlint` updates on their own. If the spike shows that the overrides are skipped, drop the group.
+- `renovate.json` extends `github>mheob/renovate-config` and adds a group "vite-plus toolchain" for `vite-plus`, `@voidzero-dev/vite-plus-core`, `vitest`, `@vitest/coverage-v8` (with `separateMajorMinor: false`). The group follows the Task 3 decision record, which keeps it.
 - `CODEOWNERS`: `* @mheob`.
-- `SECURITY.md`: as in vereinsbote, pointing to GitHub's private vulnerability reporting, supported versions "latest commit on `main`".
-- `.snyk`: policy file with `ignore: {}`, same header comment as vereinsbote.
+- `.github/SECURITY.md`: as in vereinsbote, pointing to GitHub's private vulnerability reporting, supported versions "latest commit on `main`".
+- No `.snyk` while nothing is ignored. The README says how to add one when Snyk needs an exception.
 - `sonar-project.properties`: `sonar.organization=mheob`, `sonar.projectKey=mheob_wegweiser`, sources and exclusions to be extended by plan 1a. CI scan runs on pushes to `main` and on pull requests from this repository only (forks get no secrets), needs `SONAR_TOKEN`, and needs Automatic Analysis switched off.
 - `LICENSE`: MIT, `Copyright (c) 2026 WEGweiser contributors`.
 
@@ -204,12 +206,13 @@ This task decides Alex's toolchain answer. It produces a decision record and no 
 ### Task 9: Docs and agent rules
 
 **Files:**
-- Create: `README.md` (replaces the minimal one), `CONTRIBUTING.md`
-- Modify: `AGENTS.md` (already holds the agent rules; `CLAUDE.md` is already reduced to `@AGENTS.md`, as in kurze-url and vereinsbote)
+- Create: `README.md` (replaces the minimal one), `.github/CONTRIBUTING.md`
+- Move: `CLAUDE.md` -> `.claude/CLAUDE.md` (content `@../AGENTS.md`); `.gitignore` ignores `.claude/settings.local.json` and `.claude/worktrees/`
+- Modify: `AGENTS.md` (already holds the agent rules), `.gitignore`
 
 **Interfaces:**
 - `README.md`: purpose, setup (Node, pnpm, `pnpm install`, hooks), commands, CI jobs, "Spell check" (cspell in CI, Codebook in the editor, `pnpm cspell:sync`), "Security scanning" (cve-lite, SonarQube Cloud, Snyk, Socket), "Releases" (Changesets, `mheob-helper`, the code owner's approval as the release gate), "Supply-chain security" (pins, pnpm settings), "Contributing and merging" (Kodiak squash with PR title, `major ⚠️` blocks Kodiak, code-owner review). Each section follows the structure in vereinsbote, with WEGweiser's own names.
-- `CONTRIBUTING.md`: prerequisites, workflow (branch from `main`, test first, `vp check` and tests, changeset for user-facing changes, `pnpm commit`, pull request), commit style, pull request rules. Commit and pull request skills are global (Alex creates them outside this repository), so the repository has no `.claude/skills`. CONTRIBUTING describes the commit style only, and says nothing about co-author trailers.
+- `.github/CONTRIBUTING.md`: prerequisites, workflow (branch from `main`, test first, `vp check` and tests, changeset for user-facing changes, `pnpm commit`, pull request), commit style, pull request rules. Commit and pull request skills are global (Alex creates them outside this repository), so the repository has no `.claude/skills`. CONTRIBUTING describes the commit style only, and says nothing about co-author trailers.
 - `AGENTS.md`: keeps everything it says now, plus the toolchain rules (Vite+ is the toolchain, catalog rules, always newest stable) and the "Keeping the docs current" rule.
 
 - [ ] **Step 1: Write the docs** as above. Check every command you name by running it once.
