@@ -20,7 +20,7 @@ All newest stable on 2026-12-12 and at least one day old (`minimumReleaseAge: 14
 
 | Package | Version | Note |
 |---|---|---|
-| Node | 26.15.0 | major from root `package.json` `engines.node: "^26.0.0"` (R15) |
+| Node | 26.15.0 | major from root `package.json` `engines.node: "^26.0.0"` (Alex decided on 2026-12-12 to keep few root config files) |
 | pnpm | 12.29.0 | |
 | vite-plus | 1.10.0 | bundles `@voidzero-dev/vite-plus-core` 8.4.2000 (Vite 8.4.2, Rolldown 1.4.0), vitest 5.1.2, oxlint 1.97.0, oxfmt 0.82.0, tsrs 7.1.0-rc.1 |
 | @angular/core, common, compiler, compiler-cli, forms, platform-browser, router | 22.3.3 | |
@@ -599,11 +599,11 @@ Additions to the existing config (everything else stays):
 
 ## Consequences for plan 0
 
-- **Tasks 2 and 4:** unchanged by the fallback question; the fallback without Vite+ is not needed (R14 changed Task 2's catalog separately). No root config change on the plan branch now (R9): `associations`, `jsPlugins`, the overrides, `test.projects` and the staged `.html` entry arrive with the apps in plan 1a.
+- **Tasks 2 and 4:** unchanged by the fallback question; the fallback without Vite+ is not needed (R14 changed Task 2's catalog separately). No root config change on the plan branch now (decided in the fix round: root config stays untouched until the apps exist): `associations`, `jsPlugins`, the overrides, `test.projects` and the staged `.html` entry arrive with the apps in plan 1a.
 - **R14:** confirmed in the spike: with `oxlint` and `oxfmt` removed from the root `devDependencies` and the catalog, `pnpm install` resolves the peers of `@mheob/oxlint-config` and `@mheob/oxfmt-config` to vite-plus's `oxlint@1.97.0` and `oxfmt@0.82.0` (`pnpm why oxlint` → `Found 1 version of oxlint`), and `vp check` and `vp test` give the same results.
 - **Task 5 (`.openidea/settings.toml`):** keep the two `vp` language servers (`vp lint --lsp`, `vp fmt --lsp`); no switch to plain oxlint/oxfmt servers. When the Angular app exists, add `"html"` and `"css"` to the languages of the oxfmt server so templates and styles format on save (not tried in an editor during the spike).
 - **Task 8 (Renovate):** keep the group "vite-plus toolchain" (`vite-plus`, `@voidzero-dev/vite-plus-core`, `vitest`, `@vitest/coverage-v8`), because the overrides apply; plan 1a adds the `@vitest/coverage-v8: 5.1.2` catalog entry it covers. Add `@vitest/browser-playwright` to it when plan 1a adds Storybook's browser tests (vite-plus declares it as a peer at exactly `5.1.2`). The rule that disables solo `oxfmt` and `oxlint` updates is unnecessary (R14: they are no longer dependencies). Plan 1a adds an `allowedVersions: "<6.1"` rule for `typescript` together with the catalog change, so Renovate does not propose TypeScript 7.
-- **Task 3 itself:** `check:vite-plus` stays out of plan 0 (R8); plan 1a adds it.
+- **Task 3 itself:** `check:vite-plus` stays out of plan 0 (a decision of the plan 0 review); plan 1a adds it.
 
 ## Changes to the plan 1a text
 

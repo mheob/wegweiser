@@ -4,7 +4,7 @@
 
 **Goal:** A public repository with the same tooling, review gates and supply-chain protection as Alex's other repositories (`vereinsbote` is the closest model), in place before any application code exists.
 
-**Architecture:** A pnpm workspace with a strict catalog. Vite+ (`vp`) runs format, lint and staged checks for the whole repository. Git hooks, Commitlint and Changesets control commits and versions. GitHub Actions run one `check` job on every push and pull request. Renovate keeps dependencies and action pins current, and Kodiak merges green pull requests. Snyk, Socket Security, SonarQube Cloud, cve-lite and GitHub secret scanning watch the code and the dependencies. The Angular app itself arrives in plan 1a; this plan only proves that the Angular CLI and Vite+ work side by side (Task 3).
+**Architecture:** A pnpm workspace with a strict catalog. Vite+ (`vp`) runs format, lint and staged checks for the whole repository. Git hooks, Commitlint and Changesets control commits and versions. GitHub Actions run the jobs `check` and `sonar` on every pull request and on every push to `main`. Renovate keeps dependencies and action pins current, and Kodiak merges green pull requests. Snyk, Socket Security, SonarQube Cloud, cve-lite and GitHub secret scanning watch the code and the dependencies. The Angular app itself arrives in plan 1a; this plan only proves that the Angular CLI and Vite+ work side by side (Task 3).
 
 **Tech Stack:** Node 26, pnpm 12, Vite+ with oxlint and oxfmt and the `@mheob/oxlint-config` and `@mheob/oxfmt-config` presets, TypeScript, Changesets with `@mheob/changeset-changelog`, Commitlint with `@mheob/commitlint-config`, czg, cve-lite, GitHub Actions, Renovate with `github>mheob/renovate-config`, Kodiak (shared config in `mheob/.github`).
 
@@ -78,7 +78,7 @@
 
 - [ ] **Step 1: Write the failing check.** Create `scripts/example.ts` containing `export const x = {a:1}` (bad format) and run `pnpm exec vp check`. Expected: FAIL with a format error. This proves the gate catches problems.
 - [ ] **Step 2: Write `vite.config.ts`** as described above. Do not add `eslint`, `prettier`, `husky` or `lefthook`.
-- [ ] **Step 3: Run `pnpm exec vp check --fix`.** Expected: the example file is formatted and the run reports 0 errors and 0 warnings. Delete `scripts/example.ts`, run `pnpm check` again, expected PASS on the repository (docs are ignored per the config, `README.md`, `AGENTS.md` and `CLAUDE.md` are checked).
+- [ ] **Step 3: Run `pnpm exec vp check --fix`.** Expected: the example file is formatted and the run reports 0 errors and 0 warnings. Delete `scripts/example.ts`, run `pnpm check` again, expected PASS on the repository (docs are ignored per the config, `README.md`, `AGENTS.md` and `.claude/CLAUDE.md` are checked).
 - [ ] **Step 4: Commit.** `chore: add vite+ format and lint gate`
 
 ### Task 3: Spike – Angular CLI and NestJS next to Vite+
@@ -190,14 +190,14 @@ This task decides Alex's toolchain answer. It produces a decision record and no 
 - Test: `scripts/workflows.test.ts` (extended)
 
 **Interfaces:**
-- `renovate.json` extends `github>mheob/renovate-config` and adds a group "vite-plus toolchain" for `vite-plus`, `@voidzero-dev/vite-plus-core`, `vitest`, `@vitest/coverage-v8` (with `separateMajorMinor: false`). The group follows the Task 3 decision record, which keeps it.
+- `.github/renovate.json` extends `github>mheob/renovate-config` and adds a group "vite-plus toolchain" for `vite-plus`, `@voidzero-dev/vite-plus-core`, `vitest`, `@vitest/coverage-v8` (with `separateMajorMinor: false`). The group follows the Task 3 decision record, which keeps it.
 - `CODEOWNERS`: `* @mheob`.
 - `.github/SECURITY.md`: as in vereinsbote, pointing to GitHub's private vulnerability reporting, supported versions "latest commit on `main`".
 - No `.snyk` while nothing is ignored. The README says how to add one when Snyk needs an exception.
 - `sonar-project.properties`: `sonar.organization=mheob`, `sonar.projectKey=mheob_wegweiser`, sources and exclusions to be extended by plan 1a. CI scan runs on pushes to `main` and on pull requests from this repository only (forks get no secrets), needs `SONAR_TOKEN`, and needs Automatic Analysis switched off.
 - `LICENSE`: MIT, `Copyright (c) 2026 WEGweiser contributors`.
 
-- [ ] **Step 1: Extend the workflow test:** `ci.yml` contains a `sonar` job guarded by the same-repository condition; `CODEOWNERS` contains `* @mheob`; `renovate.json` extends `github>mheob/renovate-config`.
+- [ ] **Step 1: Extend the workflow test:** `ci.yml` contains a `sonar` job guarded by the same-repository condition; `CODEOWNERS` contains `* @mheob`; `.github/renovate.json` extends `github>mheob/renovate-config`.
 - [ ] **Step 2: Run it.** Expected: FAIL.
 - [ ] **Step 3: Create the files** as listed. Validate Renovate with `npx --yes --package renovate -- renovate-config-validator .github/renovate.json`.
 - [ ] **Step 4: Run the test again.** Expected: PASS.
@@ -206,14 +206,15 @@ This task decides Alex's toolchain answer. It produces a decision record and no 
 ### Task 9: Docs and agent rules
 
 **Files:**
-- Create: `README.md` (replaces the minimal one), `.github/CONTRIBUTING.md`
+- Create: `README.md` (replaces the minimal one), `.github/CONTRIBUTING.md`, `docs/agents/tooling.md`
 - Move: `CLAUDE.md` -> `.claude/CLAUDE.md` (content `@../AGENTS.md`); `.gitignore` ignores `.claude/settings.local.json` and `.claude/worktrees/`
-- Modify: `AGENTS.md` (already holds the agent rules), `.gitignore`
+- Modify: `AGENTS.md` (one pointer line to `docs/agents/tooling.md`, nothing else), `.gitignore`
 
 **Interfaces:**
 - `README.md`: purpose, setup (Node, pnpm, `pnpm install`, hooks), commands, CI jobs, "Spell check" (cspell in CI, Codebook in the editor, `pnpm cspell:sync`), "Security scanning" (cve-lite, SonarQube Cloud, Snyk, Socket), "Releases" (Changesets, `mheob-helper`, the code owner's approval as the release gate), "Supply-chain security" (pins, pnpm settings), "Contributing and merging" (Kodiak squash with PR title, `major ⚠️` blocks Kodiak, code-owner review). Each section follows the structure in vereinsbote, with WEGweiser's own names.
 - `.github/CONTRIBUTING.md`: prerequisites, workflow (branch from `main`, test first, `vp check` and tests, changeset for user-facing changes, `pnpm commit`, pull request), commit style, pull request rules. Commit and pull request skills are global (Alex creates them outside this repository), so the repository has no `.claude/skills`. CONTRIBUTING describes the commit style only, and says nothing about co-author trailers.
-- `AGENTS.md`: keeps everything it says now, plus the toolchain rules (Vite+ is the toolchain, catalog rules, always newest stable) and the "Keeping the docs current" rule.
+- `docs/agents/tooling.md`: the toolchain rules (Vite+ is the toolchain, catalog rules, always newest stable, root config files), the commit-style and changeset rules and the "Keeping the docs current" rule, which names `README.md`, `AGENTS.md`, `docs/agents/` and CONTRIBUTING.
+- `AGENTS.md`: stays as it is plus one pointer line under "Where to read more" (Alex, 2026-12-12: area rules live in `docs/agents/`, AGENTS.md stays small).
 
 - [ ] **Step 1: Write the docs** as above. Check every command you name by running it once.
 - [ ] **Step 2: Run `pnpm check`.** Expected: PASS, with README, CONTRIBUTING and AGENTS formatted by oxfmt.
@@ -243,7 +244,11 @@ When this plan is done, plan 1a changes as follows (edit it after review of this
 - Task 3's Stylelint guard stays; Stylelint joins the catalog and `vp staged` runs it for CSS.
 - Task 4 adds angular-eslint for templates as decided in Task 3 of this plan.
 - Task 9 shrinks to the deploy and Storybook workflows; Dependabot is dropped (Renovate), CI jobs `test`, `build` and `e2e` join the existing `ci.yml`, and the required checks of the ruleset grow accordingly.
-- The `ci` npm script of plan 1a becomes `pnpm ci`-style root scripts that call `vp` and the workspace scripts.
+- The `ci` npm script of plan 1a becomes `pnpm run ci` (the root `ci` script from plan 0, extended by plan 1a): root scripts that call `vp` and the workspace scripts.
+- R20: plan 1a's `pnpm dlx actionlint` becomes `go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12`.
+- CI's `vp test run` step in the `check` job moves into plan 1a's `test` job.
+- `version-packages` must format every versioned `package.json`.
+- Re-check with a deliberate type error that `vp check` still type-checks the app sources now that the root `tsconfig.json` exists (R18).
 
 ## Decided open questions
 
