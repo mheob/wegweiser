@@ -1,6 +1,6 @@
 # Contributing to WEGweiser
 
-Thank you for helping. This guide covers the workflow; the [README](../README.md) has setup and operations, and [AGENTS.md](../AGENTS.md) holds the full rules for code (agents and humans alike).
+Thank you for helping. This guide covers the workflow; the [README](../README.md) has setup and operations, and [AGENTS.md](../AGENTS.md) holds the full rules for code (agents and humans alike); the toolchain, commit and docs rules are in [docs/agents/tooling.md](../docs/agents/tooling.md).
 
 ## Prerequisites
 
@@ -20,7 +20,7 @@ pnpm install
 
 1. Find or open the issue for the work (in English), then create a branch from `main` (`feat/…`, `fix/…`, `docs/…`, `chore/…`). `main` accepts no direct pushes.
 2. Write the failing test first, then the code.
-3. Run `vp check` (format, lint, types; it must report 0 errors and 0 warnings) and `vp test`. After a dependency change also run `pnpm check:catalog` and `pnpm cve` (dependency advisories; the `pre-push` hook and CI run it too). After editing prose run `pnpm cspell`.
+3. Run `pnpm run ci` (format, lint and types with 0 errors and 0 warnings, catalog, spelling, tests). After a dependency change also run `pnpm check:catalog` and `pnpm cve` (dependency advisories; the `pre-push` hook and CI run it too). After editing prose run `pnpm cspell`.
 4. For a user-facing change, add a changeset: `pnpm changeset`, choose the bump (`patch` for a fix, `minor` for a feature, `major` for a breaking change) and write the changelog text in English. Commit the file in `.changeset/` with the change. Docs, tests, CI and dependency updates need none; for them `pnpm changeset --empty` satisfies the `pre-push` hook.
 5. Commit with `pnpm commit` and open a pull request.
 
@@ -38,7 +38,7 @@ Run `pnpm commit` (czg) for a Conventional Commit. The `commit-msg` hook checks 
 
 Example: `feat(tasks): add a due date`.
 
-The `pre-commit` hook runs `vp staged`, which fixes and checks the staged files. The `pre-push` hook runs `pnpm exec changeset status --since=origin/main` (it refuses a push of changed packages without a changeset) and `pnpm cve` (it refuses a push while the lockfile has a high or critical advisory); both are skipped in CI. CI runs the same checks and Commitlint over every commit of a pull request, so skipping a hook does not get a commit past it.
+The `pre-commit` hook runs `vp staged`, which fixes and checks the staged files. The `pre-push` hook runs `pnpm exec changeset status --since=origin/main` (it refuses a push of changed packages without a changeset) and `pnpm cve` (it refuses a push while the lockfile has a high or critical advisory); both are skipped in CI. CI runs the same checks except the changeset check, and Commitlint over every commit and the title of a pull request, so skipping a hook does not get a commit past it.
 
 Releases are automatic: after a merge to `main`, the Release workflow opens a pull request "chore(release): version packages" that raises the versions and writes the changelogs. The code owner's approval of that pull request is the release step. Do not edit a version or a changelog by hand. See the [README](../README.md#releases).
 
@@ -58,4 +58,4 @@ Do not open a public issue. Use GitHub's private vulnerability reporting, see [S
 
 ## Keeping the docs current
 
-A change to commands, setup, conventions, architecture or operations updates `README.md`, `AGENTS.md` and this file in the same pull request. The spec and the plans are in `docs/superpowers/`.
+A change to commands, setup, conventions, architecture or operations updates `README.md`, `AGENTS.md`, `docs/agents/` and this file in the same pull request; the rule is in [docs/agents/tooling.md](../docs/agents/tooling.md#keeping-the-docs-current). The spec and the plans are in `docs/superpowers/`.
