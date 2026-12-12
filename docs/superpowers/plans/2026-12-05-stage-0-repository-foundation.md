@@ -96,8 +96,8 @@ This task decides Alex's toolchain answer. It produces a decision record and no 
 6. `vp staged` formats a changed `.ts` and a changed `.html` file.
 7. A minimal NestJS app in `apps/api` (generated with the Nest CLI, then catalog entries for its dependencies) builds with the Nest CLI, passes `vp check` (decorators), and one Vitest test that boots a module through Nest's dependency injection runs under `vp test`. Decorator metadata needs a compiler that emits it (for example `unplugin-swc`); record which one works. Node 26 must be inside NestJS's supported range too. This was added after Alex moved the backend to NestJS (2026-12-12).
 
-- [ ] **Step 1: Run the six checks** and write each result (pass, fail, workaround) into the decision record.
-- [ ] **Step 2: Decide.** If all pass or have a recorded workaround: the record says "Vite+ for the repository, Angular CLI for the app" and lists the exact catalog, override and config lines plan 1a must use. If criterion 3 or 4 fails without a workaround: the record says "no Vite+" and Task 2 and Task 4 are redone with oxlint, oxfmt and classic Vitest, without the Vite+ wrapper. Alex has already approved this fallback, so no further question is needed, but the record names what changed (hook runner, `staged` replacement, `vp test` replacement).
+- [ ] **Step 1: Run the seven checks** and write each result (pass, fail, workaround) into the decision record.
+- [ ] **Step 2: Decide.** If all pass or have a recorded workaround: the record says "Vite+ for the repository, Angular CLI for the app" and lists the exact catalog, override and config lines plan 1a must use, including the NestJS compiler, module format and Vitest setup for `apps/api`. If criterion 3 or 4 fails without a workaround: the record says "no Vite+" and Task 2 and Task 4 are redone with oxlint, oxfmt and classic Vitest, without the Vite+ wrapper. Alex has already approved this fallback, so no further question is needed, but the record names what changed (hook runner, `staged` replacement, `vp test` replacement).
 - [ ] **Step 3: Commit only the record.** `docs: record angular and vite+ decision`
 
 ### Task 4: Hooks and commit style

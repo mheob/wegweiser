@@ -1,48 +1,48 @@
 # Stage 1a: Skeleton, Design System and Test Pyramid – Implementation Plan
 
-> **Outdated (2026-12-12):** Alex moved the stack to Vercel, NestJS, Postgres at Neon and Vercel Blob, with a Docker image built in CI (design spec, section 5). Everything here about Cloudflare, Hono, D1, R2, Wrangler, workerd and Cloudflare Access no longer applies. Do not implement this plan; it is rewritten under the stage 1a issue first.
-
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A deployable WEGweiser skeleton on Cloudflare (Angular SPA plus Hono API in one Worker, design system wired in, theme and text size switchable) with all four test layers running locally and in CI from the start.
+**Goal:** A deployable WEGweiser skeleton on Vercel (Angular SPA plus NestJS API, Postgres, design system wired in, theme and text size switchable), also shipped as a Docker image, with all four test layers running locally and in CI from the start.
 
-**Architecture:** The pnpm workspace from plan 0 (stage 0), extended with the apps. `apps/api` is a Hono Worker. It answers `/api/*` and serves the Angular build from `apps/web` as Workers Static Assets with SPA fallback, so everything runs on one origin and there is no CORS. `packages/shared` holds Zod schemas and types used by both sides. The web app calls the API through Hono's typed RPC client `hc<AppType>`. Database access goes through Drizzle on D1, and only code under `apps/api/src/db/` touches it (portability to an EU host, spec §12.10).
+**Architecture:** The pnpm workspace from plan 0, extended with the apps. `apps/api` is a NestJS app; all its routes live under `/api`. On Vercel it is one project with the Root Directory `apps/api`: NestJS runs as one Vercel Function in `fra1`, and the Angular build from `apps/web` is copied into the project's `public/` folder, so Vercel's CDN serves it from the same origin (no CORS). In the Docker image the same NestJS app serves the Angular build itself. `packages/shared` holds the Zod schemas that are the API contract: the API validates input with them, and the web app parses every response with them. Database access goes through Drizzle on Postgres, and only code under `apps/api/src/db/` touches it (portability, spec §12.10).
 
 **Tech Stack:**
 - Runtime and language: Node 26 (as in plan 0), pnpm workspace with a strict catalog, TypeScript in strict mode everywhere.
-- Frontend: Angular (current stable, at least 21: standalone, zoneless, signals, CSS, no SSR).
-- API: Hono 4, Zod, Drizzle ORM with drizzle-kit for D1, Wrangler 4.
-- Unit tests: Vitest 4.1.x, one version for the whole workspace. API tests run in workerd via the Cloudflare Vitest integration. Web unit tests use the Angular unit-test builder (Vitest, jsdom).
+- Frontend: Angular (current stable, at least 22, with TypeScript 6: standalone, zoneless, signals, `httpResource`, CSS, no SSR).
+- API: NestJS 12 (ESM), validated with Nest's built-in `StandardSchemaValidationPipe` and Zod 4 schemas (`nestjs-zod` does not support Nest 12 yet), `helmet`, Drizzle ORM (current stable 0.45.x, not the 1.0 release candidate) with `pg` (node-postgres) and drizzle-kit, `@nestjs/serve-static` 12 for the Docker image.
+- Unit tests: Vitest, one version for the whole workspace; the decision record picks it (Vitest 5 if `unplugin-swc`, Storybook and Vite+ support it, else 4.1.x). API tests boot the Nest module with `@nestjs/testing` and `supertest` against PGlite (Postgres compiled to WebAssembly, in process, through `drizzle-orm/pglite`), so they need no database server. Decorator metadata comes from the compiler the decision record names (plan 0 Task 3, for example `unplugin-swc`). Web unit tests use the Angular unit-test builder (Vitest, jsdom).
 - Component tests: Storybook 10 with `@storybook/angular-vite`, `@storybook/addon-a11y` and `@storybook/addon-vitest` (Vitest browser mode, Playwright Chromium).
-- End-to-end tests: `@playwright/test` with `@axe-core/playwright`.
+- End-to-end tests: `@playwright/test` with `@axe-core/playwright`, run against the Docker image with Postgres 18 (Docker Compose), and as smoke tests against the deployed app.
 - Lint and formatting: the toolchain from plan 0 (`vp check`: oxlint and oxfmt; if the plan 0 spike falls back, oxlint and oxfmt without the Vite+ wrapper and classic Vitest), Angular template and component rules through `angular-eslint`, run via oxlint `jsPlugins` or plain ESLint as the decision record says, and Stylelint for CSS.
-- Tooling: `@resvg/resvg-js` for app icons.
+- Tooling: `@resvg/resvg-js` for app icons, the Vercel CLI (`vercel`, a catalog dev dependency) for deploys.
 - CI and repository tooling: GitHub Actions, Changesets, Renovate and the other tools from plan 0.
 
 **Spec:** `docs/superpowers/specs/2026-12-01-wegweiser-design.md`
 
-**Depends on:** plan 0 (`2026-12-05-stage-0-repository-foundation.md`) is merged first. It provides the workspace, quality gate, hooks, Commitlint, Changesets, CI base, Renovate, CODEOWNERS and the repository ruleset, and its Task 3 records how Angular and Vite+ fit together. Where this plan says "decision record", it means `docs/superpowers/decisions/2026-12-05-angular-with-vite-plus.md`.
+**Depends on:** plan 0 (`2026-12-05-stage-0-repository-foundation.md`) is merged first. It provides the workspace, quality gate, hooks, Commitlint, Changesets, CI base, Renovate, CODEOWNERS and the repository ruleset, and its Task 3 records how Angular, NestJS and Vite+ fit together. Where this plan says "decision record", it means `docs/superpowers/decisions/2026-12-05-angular-with-vite-plus.md`.
+
+**History:** This plan was first written for Cloudflare Workers, Hono and D1. Alex moved the stack to Vercel, NestJS, Neon and Vercel Blob on 2026-12-12 (spec §5); this version replaces the old one.
 
 **Place in stage 1:** Stage 1 (Fundament) is split into three plans so the test setup is proven before the security-critical work. This is plan 1a.
 - **1a (this plan):** skeleton, design system and tests.
 - **1b:** sign-in, invitation and roles. It covers Better Auth with passkeys, TOTP and SSO, admin invitation and reset, the role and rights model, a CSP, and the custom domain `beirat.weg-ths.de`.
-- **1c:** history, notifications and scheduling. It covers the append-only audit log, e-mail notifications (immediate, daily, off), Cron Triggers and the EU mail provider.
+- **1c:** history, notifications and scheduling. It covers the append-only audit log, e-mail notifications (immediate, daily, off), Vercel Cron Jobs (and a scheduler for the Docker image) and the EU mail provider.
 
-Comments and attachments with retention periods move to stage 2, where tasks give them a parent.
+Comments and attachments with retention periods (Vercel Blob) move to stage 2, where tasks give them a parent.
 
-## Prerequisites (Alex, before Task 9)
+## Prerequisites (Alex, before Task 10)
 
-Plan 0 is done, including the repository settings and the ruleset. Tasks 1–8 run entirely locally. Task 9 needs these steps, which only Alex can do:
+Plan 0 is done, including the repository settings and the ruleset. Tasks 1–9 run entirely locally; Tasks 8 and 9 need Docker on the machine. Task 10 needs these steps, which only Alex can do (each is a sub-issue of the stage 1a epic):
 
-1. **Cloudflare account and DPA.** Create the account, accept the Data Processing Addendum in the dashboard, and confirm the gate in spec §12.10.
-2. **D1 database.** Create it with the EU jurisdiction, which cannot be changed later: `pnpm exec wrangler d1 create wegweiser --jurisdiction eu`. Give the printed `database_id` to the implementer.
-3. **Public content check.** Already done for the repository history: commits use the GitHub noreply address, and the docs contain no local paths or surname. Still open before the first push of logos in Task 3: may the WEG and WEGweiser logos be public?
-4. **Where the WEG identity lives.** `WEG_IDENTITY` (street address, contact e-mail, logo alt text) holds example values in 1a. Decide before the first deploy whether the real values go into a committed constant (the address is public on the public website anyway) or into Worker variables.
-5. **Deploy secrets.** Create a Cloudflare API token with the permissions "Workers Scripts: Edit" and "D1: Edit". Store it as the GitHub secret `CLOUDFLARE_API_TOKEN`, and the account ID as `CLOUDFLARE_ACCOUNT_ID`.
-6. **Cloudflare Zero Trust for the Storybook.**
-   - In the dashboard, open Zero Trust, choose a team name and the Free plan (up to 50 users). Cloudflare asks for payment details even on the Free plan, but charges nothing.
-   - In Task 9 Step 5, once the placeholder Worker `wegweiser-storybook` exists, open Settings → Domains & Routes and choose "Enable Cloudflare Access" for its `workers.dev` URL ([Cloudflare docs](https://developers.cloudflare.com/workers/configuration/cloudflare-access/)).
-   - Under "Manage Cloudflare Access", list the e-mail addresses that may sign in. They receive a one-time PIN by e-mail.
+1. **Gate (#39).** Vercel Pro team, Vercel's and Neon's DPAs accepted, `fra1` and Frankfurt confirmed for functions, database and Blob store.
+2. **Database (#40).** Neon Postgres in Frankfurt through the Vercel Marketplace, connected to the app project. The integration sets `DATABASE_URL` (pooled; the app uses it) and `DATABASE_URL_UNPOOLED` (direct) as sensitive variables that cannot be read back, so Alex copies the direct connection string from the Neon console into the GitHub secret `DATABASE_URL_UNPOOLED`; the deploy workflow runs the migrations with it. The Blob store is created now for the region check, but 1a does not use it.
+3. **Logos (#43).** Before the first push of logos in Task 3: may the WEG and WEGweiser logos be public?
+4. **WEG identity (#44).** `WEG_IDENTITY` (street address, contact e-mail, logo alt text) holds example values in 1a. Decide before the first deploy whether the real values go into a committed constant or into environment variables.
+5. **Vercel projects and deploy credentials (#41).**
+   - Project `wegweiser`: Root Directory `apps/api`, framework preset NestJS, function region `fra1`, **not** connected to the Git repository (only the workflows deploy).
+   - Project `wegweiser-storybook`: framework preset "Other", no build command, not connected to Git.
+   - GitHub secrets: `VERCEL_TOKEN`, `DATABASE_URL_UNPOOLED`. GitHub variables (not secret): `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `VERCEL_STORYBOOK_PROJECT_ID`, `APP_URL` (the production URL of `wegweiser`, `https://….vercel.app` until 1b moves it to the custom domain), `STORYBOOK_URL`.
+6. **Storybook protection (#42).** In Task 10 Step 7, once the placeholder Storybook exists, Alex turns on Vercel Authentication for all deployments of `wegweiser-storybook`, production included.
 
 ## Global Constraints
 
@@ -64,23 +64,27 @@ Plan 0 is done, including the repository settings and the ruleset. Tasks 1–8 r
   - Status always shows icon and word.
   - Controls are at least 44 px high.
   - Focus is always visible, and everything works by keyboard.
-- **Data access:** Only `apps/api/src/db/` imports Drizzle or touches `D1Database`. Cloudflare-specific APIs stay in `apps/api/src/index.ts` and `apps/api/src/env.ts`.
+- **API contract:** Every `@Body`, `@Query` and `@Param` declares a Zod schema (`@Body({ schema })`), checked by the global `StandardSchemaValidationPipe`. Every response the web app reads is parsed with the schema from `@wegweiser/shared`. Error bodies are always JSON `{ error: '<code>' }`.
+- **Portability (spec §12.10):**
+  - Only `apps/api/src/db/` imports Drizzle, `pg` or PGlite (plus the test helpers in `apps/api/test/support/`).
+  - Nothing under `apps/api/src/` imports a `@vercel/*` package or reads a `VERCEL_*` variable. Vercel specifics live only in `apps/api/vercel.json` and the workflows; Docker specifics only in `Dockerfile`, `compose.yaml` and the `WEB_DIST_DIR` switch in `app.module.ts`.
+  - The app reads its configuration only through `readConfig` (Task 2).
 - **Public repository:**
-  - The code is public. The Storybook sits behind Cloudflare Access, and its workflow refuses to deploy when the Storybook URL answers without sign-in (Task 9).
-  - Secrets never enter the repository; local values live in `.dev.vars`, which is ignored.
+  - The code is public. The Storybook sits behind Vercel Authentication, and its workflow refuses to deploy when the Storybook URL answers without sign-in (Task 10).
+  - Secrets never enter the repository. Local values live in `.env` (ignored); `.env.example` lists the names. `compose.yaml` holds only throwaway credentials for the local Postgres container.
   - Fixtures, stories and tests use only invented example data: no real names of owners, residents or HV staff, no real amounts.
-  - Workflows declare minimal `permissions`, pin actions by commit SHA, never use `pull_request_target`, and deploy only on `push` to `main` with `if: github.repository_owner == '<owner>'`.
-- **Pull requests only:** `main` accepts no direct pushes. All of this plan is implemented on the branch `feat/stage-1a-skeleton` and merged by one pull request (or several, split along task boundaries). Commit messages follow Conventional Commits.
+  - Workflows declare minimal `permissions`, pin actions by commit SHA, never use `pull_request_target`, and deploy only after CI on `main` with `if: github.repository_owner == 'mheob'`.
+- **Pull requests only:** `main` accepts no direct pushes. All of this plan is implemented on the branch `feat/9-stage-1a-skeleton` and merged by one pull request (or several, split along task boundaries). Commit messages follow Conventional Commits.
 - **Working rules:** Test first. Small commits in Conventional Commits format, checked by the hooks and CI from plan 0. Trailers follow the repository's contributing guide.
-- **Dependency versions:** Every external dependency is `"catalog:"`; versions live in `pnpm-workspace.yaml` (newest stable, see plan 0). After every install, `pnpm why vitest` must show exactly one Vitest version.
+- **Dependency versions:** Every external dependency is `"catalog:"`; versions live in `pnpm-workspace.yaml` (newest stable, see plan 0). After every install, `pnpm why vitest` must show exactly one Vitest version. Docker base images are pinned by digest, with the tag in a comment.
 
 ## Review Focus
 
-1. **No light flash on dark systems.** A first visit on a system set to dark shows dark from the first paint (inline boot script, Task 4). Playwright checks this in Task 8.
+1. **No light flash on dark systems.** A first visit on a system set to dark shows dark from the first paint (inline boot script, Task 4). Playwright checks this in Task 9.
 2. **Blocked browser storage.** In private mode or with storage blocked, settings fall back to the defaults and nothing throws. Covered by a unit test in Task 6.
-3. **Unknown API paths.** An unknown `/api/...` path returns a JSON 404 and never the SPA's `index.html`, while a reload on `/einstellungen` returns the app. Covered in Task 2 and Task 8.
-4. **Large text on a phone.** At 375 px width the shell has no horizontal scrolling. Covered in Task 8.
-5. **No external requests.** Loading the app makes no request to another host. Covered in Task 8.
+3. **Unknown API paths.** An unknown `/api/...` path returns a JSON 404 and never the SPA's `index.html`, while a reload on `/einstellungen` returns the app. This must hold on both delivery paths: in the Docker image (Task 8 test, Task 9) and on Vercel (`vercel.json` test in Task 10, smoke test after deploy).
+4. **Database unreachable.** When Postgres is down or slow to answer, the app still serves its pages and `/api/health` answers 503 `degraded` instead of a 500 or a hanging request. A missing or malformed `DATABASE_URL` stops the start with a message that names the variable but never prints its value. Covered in Task 2.
+5. **No external requests.** Loading the app makes no request to another host. Covered in Task 9.
 
 ---
 
@@ -89,26 +93,25 @@ Plan 0 is done, including the repository settings and the ruleset. Tasks 1–8 r
 The workspace root, `tsconfig.base.json`, the quality gate and the hooks exist from plan 0. This task adds the first package.
 
 **Files:**
-- Modify: `.gitignore` (add `apps/web/public/app-icons/`, `apps/api/dist-types/` if missing)
-- Create: `packages/shared/package.json`, `packages/shared/tsconfig.json`, `packages/shared/src/index.ts`, `packages/shared/src/api.ts`
+- Modify: `.gitignore` (add `apps/web/public/app-icons/`, `apps/api/public/` if missing), `tsconfig.base.json` (`"customConditions": ["@wegweiser/source"]`)
+- Create: `packages/shared/package.json`, `packages/shared/tsconfig.json`, `packages/shared/tsconfig.build.json`, `packages/shared/src/index.ts`, `packages/shared/src/api.ts`
 - Test: `packages/shared/test/api.test.ts`
 
 **Interfaces:**
 - Produces:
   - `healthResponseSchema` (Zod) and its type `HealthResponse = { status: 'ok' | 'degraded'; db: 'ok' | 'error'; version: string }`
   - `apiErrorSchema` and its type `ApiError = { error: string }`
-  - Both exported from the package `@wegweiser/shared`.
-- Root scripts used by later tasks (added here to the plan 0 root `package.json`): `typecheck` (`pnpm -r --if-present run typecheck`), `test` (`pnpm -r --if-present run test`), `lint:css` (`pnpm -r --if-present run lint:css`). `check` from plan 0 stays the lint and format gate.
+  - `API_PATHS = { health: '/api/health' } as const`
+  - All exported from the package `@wegweiser/shared`.
+- Package shape: `"type": "module"`, `"private": true`. It is compiled to `dist/` (ESM with declarations) by its `build` script, because Node does not strip types inside `node_modules` and the API runs it in production. `exports` is `{ ".": { "@wegweiser/source": "./src/index.ts", "types": "./dist/index.d.ts", "default": "./dist/index.js" } }`, in that order: TypeScript (through `customConditions`) and Vitest (through Vite's resolve conditions) read the source, so no test needs a build first; Node at runtime reads `dist/`. Relative imports inside the package end in `.js`.
+- Root scripts used by later tasks (added here to the plan 0 root `package.json`): `typecheck` (`pnpm -r --if-present run typecheck`), `test` (`pnpm -r --if-present run test`), `build` (`pnpm -r --if-present run build`, which builds `shared` before its dependents), `lint:css` (`pnpm -r --if-present run lint:css`). `check` from plan 0 stays the lint and format gate.
 
-- [ ] **Step 1: Create the package files.**
-  - `packages/shared/package.json`: name `@wegweiser/shared`, `"private": true`, `"type": "module"`, all dependencies `"catalog:"` (`zod`, `vitest`, `typescript`).
-  - It exports its TypeScript source (`"exports": { ".": "./src/index.ts" }`). Wrangler and Vitest bundle it directly; the Angular app maps it with tsconfig `paths` (Task 7).
-  - `packages/shared/tsconfig.json` extends `tsconfig.base.json`.
+- [ ] **Step 1: Create the package files.** All dependencies `"catalog:"` (`zod`, `vitest`, `typescript`). `tsconfig.json` extends `tsconfig.base.json`; `tsconfig.build.json` emits `src/` to `dist/`.
 - [ ] **Step 2: Write the failing test** `packages/shared/test/api.test.ts`:
 
 ```ts
 import { describe, expect, it } from 'vitest';
-import { apiErrorSchema, healthResponseSchema } from '../src/index';
+import { API_PATHS, apiErrorSchema, healthResponseSchema } from '../src/index.js';
 
 describe('healthResponseSchema', () => {
   it('accepts a healthy response', () => {
@@ -126,116 +129,129 @@ describe('apiErrorSchema', () => {
     expect(() => apiErrorSchema.parse({})).toThrow();
   });
 });
+
+it('keeps all api paths under /api', () => {
+  for (const path of Object.values(API_PATHS)) expect(path.startsWith('/api/')).toBe(true);
+});
 ```
 
-- [ ] **Step 3: Run the test.** `pnpm install && pnpm --filter @wegweiser/shared test`. Expected: FAIL, because `../src/index` does not exist.
-- [ ] **Step 4: Implement** both schemas in `packages/shared/src/api.ts` and re-export them from `src/index.ts`. The package scripts are `test` (`vitest run`, or `vp test run` if the decision record keeps Vite+ for tests) and `typecheck` (`tsc --noEmit`).
-- [ ] **Step 5: Run the checks.** `pnpm --filter @wegweiser/shared test && pnpm run typecheck && pnpm run check && pnpm run check:catalog`. Expected: PASS.
+- [ ] **Step 3: Run the test.** `pnpm install && pnpm --filter @wegweiser/shared test`. Expected: FAIL, because `../src/index.js` does not exist.
+- [ ] **Step 4: Implement** the schemas and `API_PATHS` in `packages/shared/src/api.ts` and re-export them from `src/index.ts`. The package scripts are `build` (`tsc -p tsconfig.build.json`), `test` (`vitest run`, or `vp test run` if the decision record keeps Vite+ for tests) and `typecheck` (`tsc --noEmit`).
+- [ ] **Step 5: Run the checks.** `pnpm --filter @wegweiser/shared test && pnpm --filter @wegweiser/shared build && pnpm run typecheck && pnpm run check && pnpm run check:catalog`. Expected: PASS, and `packages/shared/dist/index.js` exists.
 - [ ] **Step 6: Commit.** `feat(shared): add health and error schemas`
 
-### Task 2: API Worker with health endpoint and D1
+### Task 2: NestJS API with health check and Postgres
 
 **Files:**
-- Create: `apps/api/package.json`, `apps/api/tsconfig.json`, `apps/api/tsconfig.types.json`, `apps/api/wrangler.jsonc`, `apps/api/vitest.config.ts`
-- Create: `apps/api/src/env.ts`, `apps/api/src/app.ts`, `apps/api/src/index.ts`, `apps/api/src/routes/health.ts`
-- Create: `apps/api/src/db/client.ts`, `apps/api/src/db/schema.ts`, `apps/api/src/db/ping.ts`, `apps/api/drizzle.config.ts`, `apps/api/migrations/.gitkeep`
-- Test: `apps/api/test/health.test.ts`, `apps/api/test/errors.test.ts`
+- Create with the Nest CLI, then trim to what is listed: `apps/api/package.json`, `apps/api/nest-cli.json`, `apps/api/tsconfig.json`, `apps/api/tsconfig.build.json`, `apps/api/vitest.config.ts`
+- Create: `apps/api/src/main.ts`, `apps/api/src/configure-app.ts`, `apps/api/src/app.module.ts`, `apps/api/src/config.ts`, `apps/api/src/health/health.controller.ts`, `apps/api/src/common/api-exception.filter.ts`
+- Create: `apps/api/src/db/schema.ts`, `apps/api/src/db/client.ts`, `apps/api/src/db/db.module.ts`, `apps/api/src/db/ping.ts`, `apps/api/src/db/migrate.ts`, `apps/api/drizzle.config.ts`, `apps/api/drizzle/` (baseline migration and journal)
+- Create: `apps/api/scripts/write-version.ts`, `.env.example`; modify `.gitignore` (add `apps/api/src/version.ts`)
+- Test: `apps/api/test/support/test-app.ts`, `apps/api/test/health.test.ts`, `apps/api/test/errors.test.ts`, `apps/api/test/config.test.ts`, `apps/api/test/migrate.test.ts`, `apps/api/test/write-version.test.ts`
 
 **Interfaces:**
-- Consumes: `healthResponseSchema` and `ApiError` from `@wegweiser/shared`.
+- Consumes: `healthResponseSchema`, `API_PATHS` and `ApiError` from `@wegweiser/shared`.
 - Produces:
-  - `interface Env { DB: D1Database; ASSETS: Fetcher; APP_VERSION: string }` and `type AppEnv = { Bindings: Env }` in `env.ts`
-  - `createApp()` in `app.ts`, which returns the chained Hono value with all routes mounted under `/api`. Return the chain itself, not a widened `Hono` type, or the RPC types are lost.
-  - `type AppType = ReturnType<typeof createApp>` in `index.ts`, used by `hc` in Task 7
-  - `export default app` in `index.ts`: the Worker
-  - `createDb(d1: D1Database)` and `type Db` in `db/client.ts`
-  - `pingDb(db: Db): Promise<boolean>` in `db/ping.ts`
-  - `GET /api/health`:
+  - `readConfig(env: Record<string, string | undefined>, appVersion: string = BUILD_VERSION): AppConfig` in `config.ts`, with `AppConfig = { databaseUrl: string; appVersion: string; port: number; webDistDir: string | undefined }`. It reads `DATABASE_URL` (required, a `postgres://` or `postgresql://` URL), `PORT` (default `3000`) and `WEB_DIST_DIR` (optional), checked with a Zod schema. On invalid input it throws `Error('Invalid configuration: <NAMES>')`, listing the variable names and never a value.
+  - The version is fixed at build time, the same way on Vercel and in Docker: `scripts/write-version.ts` writes the ignored file `src/version.ts` with `export const BUILD_VERSION = '<value>';`, taking `APP_VERSION` from the build environment or `dev`. It exports `formatVersionModule(version: string | undefined): string` and refuses any value outside `^[0-9A-Za-z._-]{1,40}$` with `Error('Invalid APP_VERSION')`.
+  - `APP_CONFIG` injection token for `AppConfig`, provided in `AppModule` from `readConfig(process.env)`.
+  - `type Db = PgDatabase<PgQueryResultHKT, typeof schema>` in `db/client.ts`. Both the node-postgres and the PGlite database extend this type, so production and tests share it.
+  - `DB` injection token and `createDb(databaseUrl: string): Db` in `db/client.ts`: a node-postgres `Pool` on the pooled Neon URL with `connectionTimeoutMillis: 5000`, `idleTimeoutMillis: 5000` and `max: 5`. Vercel's `attachDatabasePool` is left out on purpose, because it would put `@vercel/functions` into `src/`; with Neon's pooler and a handful of users the short idle timeout is enough. `DbModule` (global) provides `DB` from `APP_CONFIG`.
+  - `pingDb(db: Db): Promise<boolean>` in `db/ping.ts`.
+  - `MIGRATIONS_FOLDER` (absolute path of `apps/api/drizzle`) and `migrateDatabase(databaseUrl: string): Promise<void>` (`migrate` from `drizzle-orm/node-postgres/migrator` with `migrationsFolder`) in `db/migrate.ts`. Run directly (`node dist/db/migrate.js`, detected with `import.meta.main`), it migrates `readConfig(process.env).databaseUrl` and exits 0, or prints the error and exits 1.
+  - `configureApp(app: INestApplication): void` in `configure-app.ts`: global prefix `api`, `helmet({ contentSecurityPolicy: false })` (the CSP arrives in 1b), `app.useGlobalPipes(new StandardSchemaValidationPipe())`, the global `ApiExceptionFilter`, shutdown hooks.
+  - `main.ts`: creates the app from `AppModule`, calls `configureApp`, listens on `config.port`. It is both the Vercel entrypoint and the Docker start file.
+  - `GET /api/health` (path from `API_PATHS.health`):
     - returns 200 `{ status: 'ok', db: 'ok', version }`
-    - returns 503 `{ status: 'degraded', db: 'error', version }` when the database is down
-  - Every unknown `/api/*` path returns 404 `{ error: 'not_found' }`.
-  - Every uncaught error returns 500 `{ error: 'internal_error' }`.
-  - Every `/api` response carries Hono's `secureHeaders()` headers.
+    - returns 503 `{ status: 'degraded', db: 'error', version }` when the database fails or does not answer within 3 seconds
+  - `ApiExceptionFilter` (catches everything):
+    - 404 → `{ error: 'not_found' }`
+    - 400 (also from the validation pipe, whose message lists the failing fields) → `{ error: 'invalid_request' }`, without the field messages, so no input is echoed
+    - any other `HttpException` → its status with `{ error: 'request_failed' }`
+    - anything else → 500 `{ error: 'internal_error' }`, logged with Nest's `Logger`
+  - Every `/api` response carries helmet's headers and no `x-powered-by`.
+  - `createTestApp(options?: { db?: Db; controllers?: Type[]; config?: Partial<AppConfig> }): Promise<INestApplication>` in `test/support/test-app.ts`: builds `AppModule` with `Test.createTestingModule`, overrides `DB` (default: a fresh in-memory PGlite database, migrated from `MIGRATIONS_FOLDER`) and `APP_CONFIG` (default `{ databaseUrl: 'postgres://unused', appVersion: 'test', port: 0, webDistDir: undefined }`), adds the extra controllers, calls `configureApp` and `init()`.
 - Package scripts:
-  - `dev`: `wrangler dev`
+  - `gen`: `node scripts/write-version.ts`, called from `prebuild`, `predev`, `pretest` and `pretypecheck`
+  - `build`: `nest build` (outputs `dist/main.js` and `dist/db/migrate.js`)
+  - `dev`: `nest start --watch`, with the root `.env` loaded by Node's `--env-file-if-exists` (no dotenv dependency)
+  - `start`: `node dist/main.js`
   - `test`: `vitest run`
   - `typecheck`: `tsc --noEmit`
-  - `build:types`: `tsc -p tsconfig.types.json`, which emits declarations to `dist-types/`; `package.json` `"types"` points to `./dist-types/index.d.ts`
   - `db:generate`: `drizzle-kit generate`
-  - `db:migrate:local`: `wrangler d1 migrations apply DB --local`
+  - `db:migrate`: `node dist/db/migrate.js`
+- `.env.example` lists `DATABASE_URL=postgres://wegweiser:wegweiser@localhost:5432/wegweiser` (the local Compose database from Task 8), `PORT`, `WEB_DIST_DIR`, and `APP_VERSION` with the comment that it is read at build time only.
 
-- [ ] **Step 1: Write `wrangler.jsonc`.**
-  - `"name": "wegweiser"`, `"main": "src/index.ts"`.
-  - `compatibility_date`: today's date.
-  - `"compatibility_flags": ["nodejs_compat"]`. Better Auth in 1b needs native scrypt, see the Workers CPU limit research.
-  - `assets`:
-    - `"directory": "../web/dist/web/browser"`
-    - `"binding": "ASSETS"`
-    - `"not_found_handling": "single-page-application"`
-    - `"run_worker_first": ["/api/*"]`
-  - `d1_databases`: binding `DB`, `database_name` `wegweiser`, `database_id` `00000000-0000-0000-0000-000000000000` (placeholder until the prerequisites are done), `migrations_dir` `migrations`.
-  - `vars`: `{ "APP_VERSION": "dev" }`.
-- [ ] **Step 2: Configure the tests.**
-  - Add the Cloudflare Vitest integration to the catalog (Vitest itself is already there). Check `pnpm view @cloudflare/vitest-pool-workers deprecated`: if it names `@cloudflare/vitest-plugin` as the successor, use that; otherwise use `@cloudflare/vitest-pool-workers` with its `cloudflareTest()` Vite plugin.
-  - Point it to `wrangler.jsonc`. If the test runtime refuses the missing assets directory, turn assets off in the test config only.
-  - Apply local migrations in the test setup with the integration's `applyD1Migrations` helper.
-- [ ] **Step 3: Write the failing tests.**
+- [ ] **Step 1: Generate and trim the app.** Run `pnpm dlx @nestjs/cli@latest new api --directory apps/api --package-manager pnpm --skip-git --skip-install --strict`. Remove the generated sample controller, service and Jest setup. Move every dependency into the catalog (`"catalog:"`), add `@wegweiser/shared` as `workspace:*`, and apply the compiler, module format (ESM) and Vitest lines from the decision record (decorator metadata through `unplugin-swc`, as in the NestJS SWC recipe). Relative imports end in `.js`. Vite must resolve the `@wegweiser/source` condition. `pnpm install` from the root, then `pnpm why vitest` shows one version.
+- [ ] **Step 2: Write the failing tests.**
 
 ```ts
 // apps/api/test/health.test.ts
-import { env } from 'cloudflare:test';
-import { describe, expect, it } from 'vitest';
-import { healthResponseSchema } from '@wegweiser/shared';
-import app from '../src/index';
+import type { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { API_PATHS, healthResponseSchema } from '@wegweiser/shared';
+import type { Db } from '../src/db/client.js';
+import { createTestApp } from './support/test-app.js';
+
+let app: INestApplication;
+afterEach(async () => app?.close());
 
 describe('GET /api/health', () => {
   it('reports ok when the database answers', async () => {
-    const res = await app.request('/api/health', {}, env);
+    app = await createTestApp();
+    const res = await request(app.getHttpServer()).get(API_PATHS.health);
     expect(res.status).toBe(200);
-    expect(healthResponseSchema.parse(await res.json())).toEqual({ status: 'ok', db: 'ok', version: 'dev' });
+    expect(healthResponseSchema.parse(res.body)).toEqual({ status: 'ok', db: 'ok', version: 'test' });
   });
 
   it('reports degraded with 503 when the database fails', async () => {
-    const brokenDb = { prepare: () => { throw new Error('down'); } } as unknown as D1Database;
-    const res = await app.request('/api/health', {}, { ...env, DB: brokenDb });
+    const brokenDb = { execute: () => Promise.reject(new Error('down')) } as unknown as Db;
+    app = await createTestApp({ db: brokenDb });
+    const res = await request(app.getHttpServer()).get(API_PATHS.health);
     expect(res.status).toBe(503);
-    expect(await res.json()).toEqual({ status: 'degraded', db: 'error', version: 'dev' });
+    expect(res.body).toEqual({ status: 'degraded', db: 'error', version: 'test' });
+  });
+
+  it('reports degraded when the database does not answer in time', async () => {
+    const hangingDb = { execute: () => new Promise(() => {}) } as unknown as Db;
+    app = await createTestApp({ db: hangingDb });
+    const res = await request(app.getHttpServer()).get(API_PATHS.health).timeout(5000);
+    expect(res.status).toBe(503);
   });
 
   it('sets secure headers', async () => {
-    const res = await app.request('/api/health', {}, env);
-    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    app = await createTestApp();
+    const res = await request(app.getHttpServer()).get(API_PATHS.health);
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
+    expect(res.headers['x-powered-by']).toBeUndefined();
   });
 });
 ```
 
-```ts
-// apps/api/test/errors.test.ts
-import { env } from 'cloudflare:test';
-import { expect, it } from 'vitest';
-import app from '../src/index';
-
-it('answers unknown api paths with a JSON 404', async () => {
-  const res = await app.request('/api/does-not-exist', {}, env);
-  expect(res.status).toBe(404);
-  expect(res.headers.get('content-type')).toContain('application/json');
-  expect(await res.json()).toEqual({ error: 'not_found' });
-});
-```
-
-- [ ] **Step 4: Run the tests.** `pnpm --filter @wegweiser/api test`. Expected: FAIL, because `../src/index` does not exist.
-- [ ] **Step 5: Implement the API.**
-  - `createApp()`:
-    - `new Hono<AppEnv>()`
-    - `secureHeaders()` middleware
-    - `notFound` and `onError` handlers that return the JSON bodies above (`onError` also logs the error with `console.error`)
-    - `basePath('/api').route('/health', health)`
-  - The health route builds `createDb(c.env.DB)`, calls `pingDb` and sets the status code.
-  - `pingDb` runs ``db.run(sql`select 1`)`` and returns `false` on any thrown error.
+  - `errors.test.ts` registers a test-only `ProbeController` (`@Controller('probe')`: `GET fail` throws `new Error('boom')`, `POST echo` takes `@Body({ schema: z.object({ name: z.string().min(1) }) })` and returns it):
+    - "answers unknown api paths with a JSON 404": `GET /api/does-not-exist` gives 404, `content-type` contains `application/json`, body `{ error: 'not_found' }`.
+    - "rejects an invalid body with a JSON 400": `POST /api/probe/echo` with `{ name: '' }` gives 400 with exactly the body `{ error: 'invalid_request' }`.
+    - "accepts a valid body": `{ name: 'Beispiel' }` gives 201 `{ name: 'Beispiel' }`.
+    - "hides internal errors": `GET /api/probe/fail` gives 500 `{ error: 'internal_error' }`, and the body does not contain `boom`.
+  - `config.test.ts`:
+    - "reads a complete configuration": `readConfig({ DATABASE_URL: 'postgres://u:p@h:5432/d', PORT: '8080', WEB_DIST_DIR: '/app/web' }, 'abc1234')` equals `{ databaseUrl: 'postgres://u:p@h:5432/d', appVersion: 'abc1234', port: 8080, webDistDir: '/app/web' }`.
+    - "uses defaults": with only `DATABASE_URL`, `port` is `3000` and `webDistDir` is `undefined`.
+    - "names a missing variable": `readConfig({})` throws a message containing `DATABASE_URL`.
+    - "never prints the value": `readConfig({ DATABASE_URL: 'mysql://u:secret@h/d' })` throws, and the message does not contain `secret`.
+  - `migrate.test.ts`, "applies the migrations to an empty database": a fresh PGlite database migrated from `MIGRATIONS_FOLDER` with `drizzle-orm/pglite/migrator` has one row in `drizzle.__drizzle_migrations`.
+  - `write-version.test.ts`:
+    - "writes the given version": `formatVersionModule('abc1234')` contains `export const BUILD_VERSION = 'abc1234';`.
+    - "defaults to dev": `formatVersionModule(undefined)` contains `'dev'`.
+    - "refuses unsafe values": `formatVersionModule("x'; process.exit(1); '")` throws `Invalid APP_VERSION`.
+- [ ] **Step 3: Run the tests.** `pnpm --filter @wegweiser/api test`. Expected: FAIL, because the modules do not exist.
+- [ ] **Step 4: Implement the API.**
   - `schema.ts` is empty except for a comment: the tables arrive in 1b.
-  - `index.ts` exports `type AppType` from the chained route value and `export default app`.
-- [ ] **Step 6: Run the tests again.** `pnpm --filter @wegweiser/api test && pnpm --filter @wegweiser/api run typecheck && pnpm --filter @wegweiser/api run build:types`. Expected: PASS, and `apps/api/dist-types/index.d.ts` exists.
-- [ ] **Step 7: Commit.** `git commit -m "feat(api): add hono worker with health check and d1 access"`
+  - Create the baseline migration with `pnpm --filter @wegweiser/api exec drizzle-kit generate --custom --name=baseline`: an empty SQL file plus the journal, so the migrator has a journal from day one. `drizzle.config.ts`: dialect `postgresql`, schema `src/db/schema.ts`, out `drizzle`, credentials from `DATABASE_URL`.
+  - `pingDb` runs ``db.execute(sql`select 1`)`` and returns `false` on any thrown error; the health controller races it against a 3-second timer and sets the status through the response object in passthrough mode.
+  - `MIGRATIONS_FOLDER` resolves `../../drizzle` relative to `import.meta.dirname`, which works for the compiled `dist/db/migrate.js` and for `src/db/migrate.ts` in tests alike (both sit two levels below `apps/api`). `apps/api/package.json` lists `"files": ["dist", "drizzle"]`, so `pnpm deploy` (Task 8) ships both.
+- [ ] **Step 5: Run the tests again.** `pnpm --filter @wegweiser/api test && pnpm --filter @wegweiser/api run typecheck && pnpm --filter @wegweiser/shared build && pnpm --filter @wegweiser/api build`. Expected: PASS, and `apps/api/dist/main.js` and `apps/api/dist/db/migrate.js` exist.
+- [ ] **Step 6: Commit.** `feat(api): add nestjs api with health check and postgres`
 
 ### Task 3: Design tooling and style guard
 
@@ -290,13 +306,13 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
   - The Stylelint config: `color-no-hex: true`, `unit-disallowed-list: ['px']`, `color-named: 'never'`.
   - Add `stylelint` to the catalog, and add `'**/*.css': 'stylelint --config tools/stylelint.config.mjs'` for files under `apps/web/src/app/` to the `staged` block of `vite.config.ts`, so the hook enforces the token rule too. `design/` copies and `app-tokens.css` are excluded.
 - [ ] **Step 4: Run the tests again.** `pnpm --filter @wegweiser/tools test`. Expected: PASS.
-- [ ] **Step 5: Commit.** `git commit -m "build(tools): add design sync, icon sprite, app icons and style guard"`
+- [ ] **Step 5: Commit.** `build(tools): add design sync, icon sprite, app icons and style guard`
 
 ### Task 4: Angular app with the design system
 
 **Files:**
 - Create via the CLI: `apps/web/` with `angular.json`, `src/main.ts`, `src/app/app.ts`, `src/app/app.config.ts`, `src/app/app.routes.ts`
-- Create: `apps/web/src/design/app-tokens.css`, `apps/web/src/styles.css`, `apps/web/public/manifest.webmanifest`, `apps/web/public/_headers`
+- Create: `apps/web/src/design/app-tokens.css`, `apps/web/src/styles.css`, `apps/web/public/manifest.webmanifest`
 - Modify: `apps/web/src/index.html`
 - Generated by Task 3 and committed: `apps/web/src/design/*`, `apps/web/public/logos/*`, `apps/web/public/icons.svg`
 - Test: `apps/web/src/app/app.spec.ts`
@@ -314,6 +330,7 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
     - `typecheck`
     - `lint:css` (`stylelint "src/app/**/*.css" --config ../../tools/stylelint.config.mjs`)
     - `prebuild` and `prestart` (`node ../../tools/src/app-icons.ts`)
+  - Security headers for the static files are set by the delivery path, not by the app: `vercel.json` (Task 10) and helmet in the Docker image (Task 8).
 
 - [ ] **Step 1: Generate the app.**
   - Run `pnpm dlx @angular/cli@latest new web --directory apps/web --style css --routing --ssr false --skip-git --skip-install --package-manager pnpm`.
@@ -321,7 +338,7 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
   - Move every dependency version the CLI wrote into the `pnpm-workspace.yaml` catalog and replace it with `"catalog:"` in `apps/web/package.json`. Apply the exact catalog, override and config lines from the decision record (including the `angular-eslint` setup for templates and any `fmt` option for Angular). Then run `pnpm install` from the root and verify with `pnpm why vitest` (one version).
   - Add `"fixed": [["@wegweiser/api", "@wegweiser/web"]]` to `.changeset/config.json` and a changeset `.changeset/skeleton.md` (`minor` for both packages, summary "Add the app skeleton").
 - [ ] **Step 2: Copy the design system.** Run `node tools/src/sync-design.ts`. `app-tokens.css` defines `--logo-min-w: 15rem;`, which is at least 240 px at any root size.
-- [ ] **Step 3: Write the failing test** `app.spec.ts`: "renders the WEGweiser wordmark". The element `.wg-wordmark` has text `WEGweiser`, and `.wg-wordmark__weiser` has text `weiser`. The `lang` attribute lives in `index.html`, so Playwright checks it in Task 8.
+- [ ] **Step 3: Write the failing test** `app.spec.ts`: "renders the WEGweiser wordmark". The element `.wg-wordmark` has text `WEGweiser`, and `.wg-wordmark__weiser` has text `weiser`. The `lang` attribute lives in `index.html`, so Playwright checks it in Task 9.
 - [ ] **Step 4: Run the test.** `pnpm --filter @wegweiser/web test`. Expected: FAIL, because the default CLI template has no wordmark.
 - [ ] **Step 5: Implement the app shell basics.** `App` renders the wordmark span and a `<router-outlet />`. The shell follows in Task 7.
 - [ ] **Step 6: Update `index.html`.**
@@ -336,9 +353,8 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
   - `"name": "WEGweiser"`, `"lang": "de"`, `"display": "standalone"`
   - The icons 192 and 512
   - `theme_color` and `background_color` copied from the token values `--brand` and `--bg`. A manifest cannot reference CSS variables, so this is the one documented hex exception; it gets a comment in the README.
-- [ ] **Step 8: Write `_headers`.** For `/*`: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`.
-- [ ] **Step 9: Run all checks.** `pnpm --filter @wegweiser/web test && pnpm --filter @wegweiser/web run build && pnpm --filter @wegweiser/web run lint:css`. Expected: PASS, and `apps/web/dist/web/browser/index.html` exists.
-- [ ] **Step 10: Commit.** `git commit -m "feat(web): add angular app with design system, boot theme script and manifest"`
+- [ ] **Step 8: Run all checks.** `pnpm --filter @wegweiser/web test && pnpm --filter @wegweiser/web run build && pnpm --filter @wegweiser/web run lint:css`. Expected: PASS, and `apps/web/dist/web/browser/index.html` exists.
+- [ ] **Step 9: Commit.** `feat(web): add angular app with design system, boot theme script and manifest`
 
 ### Task 5: UI primitives with Storybook and component tests
 
@@ -408,7 +424,7 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
 - [ ] **Step 3: Run the stories.** `pnpm --filter @wegweiser/web run test:stories`. Expected: FAIL, because the imports do not resolve.
 - [ ] **Step 4: Implement** the four components and `status.ts`. Each is a standalone component with `ChangeDetectionStrategy.OnPush` and signal inputs.
 - [ ] **Step 5: Run all checks again.** `pnpm --filter @wegweiser/web run test:stories && pnpm --filter @wegweiser/web run lint:css`. Expected: PASS in both projects, with no axe violations.
-- [ ] **Step 6: Commit.** `git commit -m "feat(web): add icon, wordmark, status chip and logo with storybook tests"`
+- [ ] **Step 6: Commit.** `feat(web): add icon, wordmark, status chip and logo with storybook tests`
 
 ### Task 6: Settings for theme and text size
 
@@ -447,30 +463,28 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
 - [ ] **Step 4: Implement** `SettingsStore`, `ThemeApplier` and `SettingsPage`. The page binds the radios to the store, with native inputs and labels so they work by keyboard.
 - [ ] **Step 5: Write the story** `settings-page.stories.ts`. Its `play` function clicks the label `Dunkel` and asserts `document.documentElement.dataset.theme === 'dark'`; then it clicks `Groß` and asserts `dataset.textsize === 'large'`.
 - [ ] **Step 6: Run all tests.** `pnpm --filter @wegweiser/web test && pnpm --filter @wegweiser/web run test:stories`. Expected: PASS.
-- [ ] **Step 7: Commit.** `git commit -m "feat(web): add per-device theme and text size settings"`
+- [ ] **Step 7: Commit.** `feat(web): add per-device theme and text size settings`
 
 ### Task 7: App shell, routing and typed API client
 
 **Files:**
 - Create: `apps/web/src/app/shell/shell.ts`, `apps/web/src/app/shell/shell.html`, `apps/web/src/app/shell/shell.css`, `apps/web/src/app/shell/nav-items.ts`
 - Create: `apps/web/src/app/pages/overview-page.ts`, `apps/web/src/app/pages/not-found-page.ts`
-- Create: `apps/web/src/app/api/api-client.ts`, `apps/web/src/app/api/app-version.ts`, `apps/web/src/app/weg-identity.ts`
-- Modify: `apps/web/src/app/app.routes.ts`, `apps/web/src/app/app.ts`, `apps/web/tsconfig.json` (`strict: true`, `skipLibCheck: true`)
+- Create: `apps/web/src/app/api/app-version.ts`, `apps/web/src/app/weg-identity.ts`, `apps/web/proxy.conf.json`
+- Modify: `apps/web/src/app/app.routes.ts`, `apps/web/src/app/app.ts`, `apps/web/src/app/app.config.ts` (`provideHttpClient(withFetch())`), `apps/web/tsconfig.json` (`strict: true`, `skipLibCheck: true`), `apps/web/angular.json` (dev server proxy)
 - Test: `apps/web/src/app/api/app-version.spec.ts`, `apps/web/src/app/shell/shell.stories.ts`
 
 **Interfaces:**
 - Consumes:
-  - `type AppType` from `@wegweiser/api` (the declarations from `build:types`, Task 2)
-  - `healthResponseSchema` (Task 1)
+  - `healthResponseSchema`, `HealthResponse` and `API_PATHS` (Task 1)
   - `IconComponent`, `WordmarkComponent`, `WegLogoComponent` (Task 5)
   - `SettingsPage` (Task 6)
 - Produces:
-  - `API_CLIENT: InjectionToken<ReturnType<typeof hc<AppType>>>`, with factory `hc<AppType>('/', { fetch: globalThis.fetch.bind(globalThis) })`
+  - The typed client rule for every later stage: the web app reads the API only with Angular's `httpResource` (or `HttpClient` for writes), the URL from `API_PATHS` and the response parsed with the shared schema (`parse: schema.parse`). No response is used unparsed.
   - `AppVersion`, root injectable:
-    - `version: Signal<string | null>`, loaded once with Angular `resource()` from `client.api.health.$get()`
-    - parses the body with `healthResponseSchema`
-    - on network or parse errors the value is `null`, and nothing throws
-  - `WEG_IDENTITY: { address: string; contactEmail: string; logoAlt: string }` in `weg-identity.ts`. In 1a it holds invented example values (`Musterstraße 1, 12345 Musterstadt`, `beirat@example.org`, `Logo der WEG Musterstraße 1`), because the repository is public. Where the real values live is decided before the first deploy (see Prerequisites). `WegLogoComponent` (Task 5) imports it too.
+    - `version: Signal<string | null>`, loaded once with `httpResource(() => API_PATHS.health, { parse: healthResponseSchema.parse })`
+    - on network errors, error statuses (including the 503 of a degraded health check) and parse errors the value is `null`, and nothing throws
+  - `WEG_IDENTITY: { address: string; contactEmail: string; logoAlt: string }` in `weg-identity.ts`. In 1a it holds invented example values (`Musterstraße 1, 12345 Musterstadt`, `beirat@example.org`, `Logo der WEG Musterstraße 1`), because the repository is public. Where the real values live is decided before the first deploy (#44). `WegLogoComponent` (Task 5) imports it too.
   - `NAV_ITEMS: readonly { path: string; label: string; icon: IconName }[]` = `[{ path: '', label: 'Übersicht', icon: 'home' }, { path: 'einstellungen', label: 'Einstellungen', icon: 'user' }]`
   - Routes:
     - `''` gives `OverviewPage`, `einstellungen` gives `SettingsPage`, `**` gives `NotFoundPage`
@@ -485,10 +499,11 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
     - overline `WEGweiser`, title `Übersicht`
     - text `Hier entstehen Aufgaben, Termine und Sitzungen. Die ersten Bereiche folgen mit den nächsten Ausbaustufen.`
   - `NotFoundPage`: title `Seite nicht gefunden`, text `Diese Adresse gibt es nicht.`, link `Zur Übersicht`.
+  - `proxy.conf.json`: `/api` to `http://localhost:3000`, so `ng serve` and `nest start --watch` work together in development.
 
-- [ ] **Step 1: Write the failing test** `app-version.spec.ts`, with a stub client injected through `API_CLIENT`:
-  - "exposes the version from the health endpoint": the stub `$get` resolves `new Response(JSON.stringify({ status: 'ok', db: 'ok', version: 'abc1234' }))`. After `await TestBed.inject(ApplicationRef).whenStable()`, `version() === 'abc1234'`.
-  - "is null when the request fails": the stub rejects, and `version() === null`.
+- [ ] **Step 1: Write the failing test** `app-version.spec.ts`, with `provideHttpClient()` and `provideHttpClientTesting()`, answering through `HttpTestingController.expectOne(API_PATHS.health)`:
+  - "exposes the version from the health endpoint": flush `{ status: 'ok', db: 'ok', version: 'abc1234' }`. After `await TestBed.inject(ApplicationRef).whenStable()`, `version() === 'abc1234'`.
+  - "is null when the request fails": flush with status 503, and `version() === null`.
   - "is null when the body does not match the schema": the body is `{ foo: 1 }`, and `version() === null`.
 - [ ] **Step 2: Write the failing story** `shell.stories.ts`:
   - It renders the shell with the router (`provideRouter` with the real routes) and a stubbed `AppVersion`.
@@ -497,29 +512,71 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
     - `canvas.getByRole('navigation', { name: 'Hauptnavigation' })` contains the links `Übersicht` and `Einstellungen`
     - the active link has `aria-current="page"`
     - the footer shows `Version abc1234`
-- [ ] **Step 3: Run the tests.** `pnpm --filter @wegweiser/api run build:types && pnpm --filter @wegweiser/web test && pnpm --filter @wegweiser/web run test:stories`. Expected: FAIL.
-- [ ] **Step 4: Implement** the client, `AppVersion`, the shell, the pages and the routes.
-  - In `apps/web/tsconfig.json`, map `@wegweiser/shared` to `../../packages/shared/src/index.ts` via `paths`.
-  - Add a web script `gen` (`pnpm --filter @wegweiser/api run build:types && node ../../tools/src/app-icons.ts`), and call it from `prestart`, `prebuild`, `pretest`, `pretest:stories` and `pretypecheck`. This replaces the Task 4 `prebuild`/`prestart` hooks, so no web command ever sees stale API types or missing icons.
-- [ ] **Step 5: Run all checks.** `pnpm --filter @wegweiser/web test && pnpm --filter @wegweiser/web run test:stories && pnpm run typecheck && pnpm run lint`. Expected: PASS.
-- [ ] **Step 6: Commit.** `git commit -m "feat(web): add app shell, routes and typed api client"`
+- [ ] **Step 3: Run the tests.** `pnpm --filter @wegweiser/web test && pnpm --filter @wegweiser/web run test:stories`. Expected: FAIL.
+- [ ] **Step 4: Implement** `AppVersion`, the shell, the pages, the routes and the proxy.
+  - In `apps/web/tsconfig.json`, map `@wegweiser/shared` to `../../packages/shared/src/index.ts` via `paths`, so the Angular build compiles the source.
+  - Add a web script `gen` (`node ../../tools/src/app-icons.ts`), and call it from `prestart`, `prebuild`, `pretest`, `pretest:stories` and `pretypecheck`. This replaces the Task 4 `prebuild`/`prestart` hooks, so no web command ever sees missing icons.
+- [ ] **Step 5: Run all checks.** `pnpm --filter @wegweiser/web test && pnpm --filter @wegweiser/web run test:stories && pnpm run typecheck && pnpm run check`. Expected: PASS.
+- [ ] **Step 6: Commit.** `feat(web): add app shell, routes and typed api client`
 
-### Task 8: End-to-end tests with Playwright
+### Task 8: Docker image
 
 **Files:**
-- Create: `e2e/package.json` (`@wegweiser/e2e`), `e2e/playwright.config.ts`
-- Modify: `package.json` (add `"e2e"` to `workspaces`)
+- Create: `Dockerfile`, `.dockerignore`, `compose.yaml`
+- Modify: `apps/api/src/app.module.ts` (serve the web build when `WEB_DIST_DIR` is set)
+- Test: `apps/api/test/web-serving.test.ts`
+
+**Interfaces:**
+- Consumes: `createTestApp` and `AppConfig` (Task 2), the web build (Task 4).
+- Produces:
+  - When `webDistDir` is set, `AppModule` imports `ServeStaticModule.forRoot({ rootPath: webDistDir, exclude: ['/api/{*path}'] })`, so every non-API path without a file returns `index.html`, and `/api/*` keeps the JSON 404 from Task 2. When it is unset (Vercel, tests), nothing is served from disk.
+  - The image `wegweiser` (local tag `wegweiser:local`):
+    - build stage on `node:26-alpine` (pinned by digest): installs pnpm at the version in the root `packageManager` field (Node 26 no longer ships Corepack), `pnpm install --frozen-lockfile`, `pnpm run build`, then `pnpm deploy --filter @wegweiser/api --prod /out/api` (set `injectWorkspacePackages: true` in `pnpm-workspace.yaml` if the installed pnpm requires it for `deploy`)
+    - `ARG APP_VERSION=dev` is set as `ENV` in the build stage before `pnpm run build`, so `write-version.ts` bakes it in
+    - runtime stage on the same base: `/app/api` (the deployed package with `dist/` and `drizzle/`) and `/app/web` (the Angular `browser` output), `USER node`, `ENV NODE_ENV=production PORT=8080 WEB_DIST_DIR=/app/web`, `EXPOSE 8080`
+    - `HEALTHCHECK` with `node -e "fetch('http://localhost:8080/api/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"`
+    - `CMD`: `node dist/db/migrate.js && node dist/main.js` in `/app/api` (a single instance migrates before it starts; Vercel migrates in the deploy workflow instead)
+  - `compose.yaml`:
+    - service `db`: `postgres:18-alpine` (pinned by digest), user, password and database `wegweiser`, port `5432:5432`, health check `pg_isready -U wegweiser`
+    - service `app`: built from `Dockerfile`, `depends_on: db` with `condition: service_healthy`, `DATABASE_URL=postgres://wegweiser:wegweiser@db:5432/wegweiser`, port `8080:8080`
+    - `docker compose up db` is also the local database for `pnpm --filter @wegweiser/api dev`.
+  - `.dockerignore`: `node_modules`, `**/dist`, `.angular`, `.git`, `design`, `.env*`, `coverage`, `test-results`, `playwright-report`, `storybook-static`.
+
+- [ ] **Step 1: Write the failing test** `web-serving.test.ts`. It builds a temp directory with `index.html` (containing `<p>web-marker</p>`) and `app.js`, and creates the app with `createTestApp({ config: { webDistDir: dir } })`:
+  - "serves index.html for a deep link": `GET /einstellungen` gives 200, `content-type` contains `text/html`, body contains `web-marker`.
+  - "serves static files": `GET /app.js` gives 200.
+  - "keeps the JSON 404 for unknown api paths": `GET /api/nope` gives 404 `{ error: 'not_found' }`.
+  - "sends security headers with static files": `GET /` has `x-content-type-options: nosniff`.
+  - "serves no files without WEB_DIST_DIR": with the default test config, `GET /` gives 404 `{ error: 'not_found' }`.
+- [ ] **Step 2: Run the test.** `pnpm --filter @wegweiser/api test`. Expected: FAIL in the first four cases.
+- [ ] **Step 3: Implement** the static serving in `app.module.ts` (add `@nestjs/serve-static` to the catalog). helmet from `configureApp` must also cover the static responses; if `ServeStaticModule` registers its middleware before helmet, move helmet into a Nest middleware applied to all routes.
+- [ ] **Step 4: Run the test again.** Expected: PASS.
+- [ ] **Step 5: Write `Dockerfile`, `.dockerignore` and `compose.yaml`** as above. Take the digests from `docker buildx imagetools inspect node:26-alpine` and `postgres:18-alpine`.
+- [ ] **Step 6: Check the image.**
+  - `docker compose up --build --wait`. Expected: both services healthy.
+  - `curl -s localhost:8080/api/health` gives `{"status":"ok","db":"ok","version":"dev"}`; `curl -s localhost:8080/einstellungen` contains `<app-root`; `curl -s localhost:8080/api/nope` gives `{"error":"not_found"}`.
+  - `docker compose exec app id -u` does not print `0`.
+  - `docker compose down -v`.
+- [ ] **Step 7: Commit.** `build(docker): add docker image that serves api and web`
+
+### Task 9: End-to-end tests with Playwright
+
+**Files:**
+- Create: `e2e/package.json` (`@wegweiser/e2e`, depends on `@wegweiser/shared` as `workspace:*` for the schema checks), `e2e/playwright.config.ts`, `e2e/tsconfig.json`
 - Test: `e2e/tests/shell.spec.ts`, `e2e/tests/settings.spec.ts`, `e2e/tests/a11y.spec.ts`, `e2e/tests/platform.spec.ts`
 
 **Interfaces:**
-- Consumes: everything above, served by `wrangler dev` on port 8787.
-- Produces: the script `test:e2e` (`playwright test`), used by CI.
+- Consumes: everything above, served by the Docker Compose stack from Task 8 on port 8080.
+- Produces: the script `test:e2e` (`playwright test`), used by CI and by the deploy workflow.
 
 - [ ] **Step 1: Write `playwright.config.ts`.**
-  - `webServer.command`: `pnpm --filter @wegweiser/web run build && pnpm --filter @wegweiser/api run db:migrate:local && pnpm --filter @wegweiser/api run dev --port 8787`
-  - `url`: `http://localhost:8787/api/health`
-  - `reuseExistingServer: !process.env.CI`
-  - `use.baseURL`: `process.env.BASE_URL ?? 'http://localhost:8787'`. The `webServer` block is set only when `BASE_URL` is unset, so the same tests run as end-to-end tests against the deployed app (Task 9).
+  - `webServer` (set only when `BASE_URL` is unset):
+    - `command`: `docker compose up --build` with `cwd: '..'` (the repository root), in the foreground, so Playwright stops it
+    - `url`: `http://localhost:8080/api/health`
+    - `timeout`: 300 000 ms (the first image build is slow)
+    - `gracefulShutdown`: `{ signal: 'SIGTERM', timeout: 15000 }`
+    - `reuseExistingServer: !process.env.CI`
+  - `use.baseURL`: `process.env.BASE_URL ?? 'http://localhost:8080'`. The same tests run against the deployed app (Task 10).
   - Tests tagged `@smoke` are the ones that are safe against production: read-only, no settings left behind.
   - Projects:
     - `desktop`: Chromium, 1280×800
@@ -543,73 +600,88 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
     - "unknown api path returns JSON 404" `@smoke`: `request.get('/api/nope')`, status 404, body `{ error: 'not_found' }`.
     - "no request leaves the origin" `@smoke`: collect `page.on('request')` URLs while loading `/` and `/einstellungen`; each URL's origin equals the origin of `baseURL`.
     - "fonts are self-hosted and load" `@smoke`: `document.fonts.check('1rem Lato')` and `document.fonts.check('italic 700 1rem "EB Garamond"')` are both `true` after `document.fonts.ready`.
-    - "health reports ok" `@smoke`: `request.get('/api/health')`, status 200, body matches `healthResponseSchema` with `status: 'ok'`.
+    - "health reports ok" `@smoke`: `request.get('/api/health')`, status 200, body matches `healthResponseSchema` with `status: 'ok'`; when `EXPECTED_VERSION` is set, `version` equals it (proves the new build is live).
+    - "static files carry security headers" `@smoke`: the response of `page.goto('/')` has `x-content-type-options: nosniff`.
 - [ ] **Step 3: Run the tests.** `pnpm exec playwright install chromium && pnpm --filter @wegweiser/e2e run test:e2e`. Expected: FAIL only where behavior is missing. Fix the app code, never by weakening a test. Then all tests PASS in both projects.
-- [ ] **Step 4: Commit.** `git commit -m "test(e2e): add playwright tests for shell, settings, a11y and platform"`
+- [ ] **Step 4: Commit.** `test(e2e): add playwright tests for shell, settings, a11y and platform`
 
-### Task 9: CI jobs, deploy and README
+### Task 10: Vercel, CI jobs, deploy and README
 
 **Files:**
-- Create: `.github/workflows/deploy.yml`, `.github/workflows/storybook.yml`, `apps/web/wrangler.storybook.jsonc`
+- Create: `apps/api/vercel.json`, `.github/workflows/deploy.yml`, `.github/workflows/storybook.yml`
 - Create: `apps/web/src/design/fonts/OFL-EBGaramond.txt`, `apps/web/src/design/fonts/OFL-Lato.txt`. Both fonts are under the SIL Open Font License, which requires the license text next to redistributed font files, and a public repository redistributes them.
-- Modify: `.github/workflows/ci.yml` (jobs `test`, `build`, `e2e`), `package.json` (root script `ci`), `apps/api/wrangler.jsonc` (real `database_id`), `sonar-project.properties` (sources, tests, coverage report path), `README.md` (sections for the app)
+- Modify: `.github/workflows/ci.yml` (jobs `test`, `build`, `e2e`), `scripts/workflows.test.ts` (from plan 0), `package.json` (root script `ci`, catalog dev dependency `vercel`), `apps/api/package.json` (script `vercel-build`), `sonar-project.properties` (sources, tests, coverage report path), `README.md` (sections for the app)
+- Test: `apps/api/test/vercel-config.test.ts`
 
 **Interfaces:**
 - Consumes: all package scripts above, and the prerequisites from Alex.
 - Produces:
-  - Root script `ci` runs, in order: `check`, `check:catalog`, `typecheck`, `test`, the `test:stories`, `build` and `test:e2e` scripts of their workspaces. The jobs of `ci.yml` call these same scripts, so a local `pnpm run ci` reproduces them. It leaves out the steps that need the network or the pull request (`cve`, Commitlint), which stay in the `check` job from plan 0.
+  - `apps/api/vercel.json`:
+    - `"regions": ["fra1"]`
+    - `"buildCommand": "pnpm run vercel-build"`; the api script `vercel-build` builds the workspace (`pnpm --dir ../.. run build`) and copies `apps/web/dist/web/browser/` into `apps/api/public/`, where Vercel's CDN serves it
+    - `"rewrites": [{ "source": "/((?!api(?:/|$)).*)", "destination": "/index.html" }]`: Vercel checks the filesystem before rewrites, so a path that is neither a file nor `/api` or below gets the SPA
+    - `"headers"` for `/(.*)`: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`
+    - `"git": { "deploymentEnabled": false }`, so nothing deploys around the workflows even if someone connects the repository
+  - Root script `ci` runs, in order: `check`, `check:catalog`, `typecheck`, `test`, `build`, the `test:stories` script of the web workspace and `test:e2e`. The jobs of `ci.yml` call these same scripts, so a local `pnpm run ci` reproduces them. It leaves out the steps that need the network or the pull request (`cve`, Commitlint), which stay in the `check` job from plan 0.
   - `ci.yml` (extends the file from plan 0; every new job follows its pinned actions, `permissions: contents: read` and `persist-credentials: false`):
     - job `test`: `typecheck`, `test` with coverage, `test:stories`; uploads the coverage report and then runs the SonarQube scan step that plan 0 added as the `sonar` job (move it here, since it needs coverage)
-    - job `build`: `build` of the web workspace
-    - job `e2e`: `pnpm exec playwright install --with-deps chromium`, then `test:e2e`; uploads `playwright-report/` and `test-results/` as artifacts on failure
+    - job `build`: `build` (shared, web, api)
+    - job `e2e`: `pnpm exec playwright install --with-deps chromium`, then `test:e2e`, which builds the Docker image and runs the whole suite against it; uploads `playwright-report/` and `test-results/` as artifacts on failure
     - the ruleset's required checks grow to `check`, `test`, `build`, `e2e`
   - `deploy.yml`:
-    - runs on `push` to `main` after `ci` succeeds (`workflow_run`)
-    - steps: setup as in `ci.yml`, `pnpm --filter @wegweiser/web run build`, `pnpm exec wrangler d1 migrations apply DB --remote`, `pnpm exec wrangler deploy --var APP_VERSION:${GITHUB_SHA::7}` in `apps/api`
-    - uses the secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`
-    - finally runs the end-to-end smoke tests against the deployed app: `pnpm exec playwright install --with-deps chromium && BASE_URL=https://wegweiser.<account>.workers.dev pnpm --filter @wegweiser/e2e run test:e2e --grep @smoke`. A failure marks the deploy red. Wrangler can roll back with `wrangler rollback`.
-  - `apps/web/wrangler.storybook.jsonc`: a static-only Worker without `main`.
-    - `"name": "wegweiser-storybook"`
-    - `"assets": { "directory": "./storybook-static" }`
-    - `"workers_dev": true`
+    - runs after `ci` succeeds on `main` (`workflow_run`, checkout of `github.event.workflow_run.head_sha`), `permissions: contents: read`, `concurrency: deploy` without cancelling
+    - job env: `APP_VERSION` = the first 7 characters of the deployed commit
+    - steps: setup as in `ci.yml`; `pnpm run build`; `pnpm --filter @wegweiser/api run db:migrate` with `DATABASE_URL: ${{ secrets.DATABASE_URL_UNPOOLED }}`; then from the repository root (the CLI applies the project's Root Directory `apps/api`) with `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` from `vars`: `pnpm exec vercel pull --yes --environment=production --token=$VERCEL_TOKEN`, `pnpm exec vercel build --prod --token=$VERCEL_TOKEN`, `pnpm exec vercel deploy --prebuilt --prod --token=$VERCEL_TOKEN`
+    - migrations stay backward compatible with the running version (add first, remove in a later release), because they run before the new version goes live
+    - finally the end-to-end smoke tests against the deployed app: `pnpm exec playwright install --with-deps chromium && BASE_URL=${{ vars.APP_URL }} EXPECTED_VERSION=$APP_VERSION pnpm --filter @wegweiser/e2e run test:e2e --grep @smoke`. A failure marks the deploy red; `vercel rollback` restores the previous production deployment.
   - `storybook.yml`:
-    - runs on `push` to `main` after `ci` succeeds
-    - `permissions: contents: read`
-    - guard before deploying: `curl -s -o /dev/null -w '%{http_code}' https://wegweiser-storybook.<account>.workers.dev/` must not be `200`. Behind Access it answers with a redirect to `<team>.cloudflareaccess.com`. A `200` means Access is off, and the job fails without deploying.
-    - builds Storybook (`pnpm --filter @wegweiser/web run build-storybook`), then deploys it with `pnpm exec wrangler deploy -c wrangler.storybook.jsonc` in `apps/web`
+    - runs after `ci` succeeds on `main`, `permissions: contents: read`
+    - guard before deploying: `curl -s -o /dev/null -w '%{http_code}' ${{ vars.STORYBOOK_URL }}` must be `302` or `401`. Behind Vercel Authentication an anonymous browser-like request is redirected to `vercel.com/sso-api` (302) and a JSON request gets 401 (observed on 2026-12-12, not documented by Vercel); any other code, `200` above all, means the protection is off or the URL is wrong, and the job fails without deploying.
+    - builds Storybook (`pnpm --filter @wegweiser/web run build-storybook`), then deploys the static folder with `pnpm exec vercel deploy apps/web/storybook-static --prod --yes --token=$VERCEL_TOKEN`, with `VERCEL_PROJECT_ID` set to `vars.VERCEL_STORYBOOK_PROJECT_ID`
     - runs the same guard again after the deploy
-  - Renovate (plan 0) keeps dependencies and action pins current; there is no Dependabot version-update config.
+  - The Docker image is built and tested in the `e2e` job, but not published; publishing it to a registry waits until the project actually moves to an EU host.
+  - Renovate (plan 0) keeps dependencies, action pins and the image digests current; there is no Dependabot version-update config.
 
-- [ ] **Step 1: Run the full suite locally.** Add the `ci` script and run `pnpm run ci`. Expected: PASS end to end.
-- [ ] **Step 2: Write the workflows.** Check them with `pnpm dlx actionlint` (no output means pass).
-- [ ] **Step 3: Add the font licenses.** Take the OFL texts from the upstream font projects (EB Garamond: `github.com/octaviopardo/EBGaramond12`, Lato: `latofonts.com`). Verify that both files contain "SIL OPEN FONT LICENSE".
-- [ ] **Step 4: Extend `README.md` (English, created in plan 0).**
+- [ ] **Step 1: Write the failing test** `vercel-config.test.ts`, reading `apps/api/vercel.json`:
+  - "runs functions in Frankfurt only": `regions` equals `['fra1']`.
+  - "sends deep links to the SPA but never api paths": the rewrite's `source` as a regex (`new RegExp('^' + source + '$')`) matches `/einstellungen`, `/` and `/apix`, and does not match `/api`, `/api/health` or `/api/nope`.
+  - "sets the security headers": the headers for `/(.*)` contain the three keys and values above.
+  - "does not deploy from git": `git.deploymentEnabled` is `false`.
+- [ ] **Step 2: Extend `scripts/workflows.test.ts`:** `ci.yml` has the jobs `test`, `build` and `e2e`; `deploy.yml` and `storybook.yml` contain `workflow_run`, `github.repository_owner == 'mheob'`, no `pull_request_target`, and pinned actions; `storybook.yml` runs the guard both before and after `vercel deploy`.
+- [ ] **Step 3: Run the tests.** Expected: FAIL.
+- [ ] **Step 4: Write `vercel.json`, the `vercel-build` script and the workflows.** Check the workflows with `pnpm dlx actionlint` (no output means pass). Run the tests again. Expected: PASS.
+- [ ] **Step 5: Run the full suite locally.** Add the `ci` script and run `pnpm run ci`. Expected: PASS end to end. Also run `pnpm --filter @wegweiser/api run vercel-build` once and check that `apps/api/public/index.html` exists.
+- [ ] **Step 6: Check the Vercel delivery on a preview before merging.** The NestJS preset adds its own catch-all route to the function, and Vercel does not document how it orders against `vercel.json` rewrites. From the branch, with Alex's projects in place, run `vercel pull`, `vercel build` and `vercel deploy --prebuilt` without `--prod`. Alex opens the preview URL in his signed-in browser (previews are protected) and checks: `/einstellungen` shows the app after a reload, `/api/health` shows `ok`, `/api/nope` shows `{"error":"not_found"}`, and the response headers of `/` contain `x-content-type-options: nosniff`. If deep links return the JSON 404 instead of the app, **stop and ask Alex**: the fallback is a second Vercel project for the web app that rewrites `/api/:path*` to the API project, which changes the setup in #41.
+- [ ] **Step 7: Put the Storybook behind protection before any real content goes out.**
+  - Write a placeholder folder with an `index.html` containing only `Storybook folgt.`, and deploy it once by hand to `wegweiser-storybook` (`vercel deploy <folder> --prod`).
+  - Alex turns on Vercel Authentication for all deployments of this project (#42).
+  - Run the guard `curl` from `storybook.yml`. Expected: `302` or `401`.
+- [ ] **Step 8: Add the font licenses.** Take the OFL texts from the upstream font projects (EB Garamond: `github.com/octaviopardo/EBGaramond12`, Lato: `latofonts.com`). Verify that both files contain "SIL OPEN FONT LICENSE".
+- [ ] **Step 9: Extend `README.md` (English, created in plan 0).**
   - Purpose in two lines and a pointer to the spec.
-  - Setup: Node 26, pnpm, `pnpm install`, `node tools/src/sync-design.ts` only when the design system changes.
+  - Setup: Node 26, pnpm, Docker, `pnpm install`, `cp .env.example .env`, `docker compose up db`, then `pnpm --filter @wegweiser/api dev` and `pnpm --filter @wegweiser/web start`; `node tools/src/sync-design.ts` only when the design system changes.
   - Scripts and the four test layers, saying which test type belongs to which change:
-    - an API route gets a Vitest test in workerd
+    - an API route gets a Vitest test with the Nest testing module (PGlite)
     - a component gets a story with a `play` function, checked by axe in light and dark
-    - a user flow gets a Playwright test
+    - a user flow gets a Playwright test, run against the Docker image
   - The manifest hex exception.
-  - The deploy flow, the smoke tests after each deploy, and the Storybook behind Cloudflare Access (who grants access and where).
+  - The two delivery paths: Vercel (deploy workflow, migrations, smoke tests, rollback) and the Docker image (`docker compose up --build`, environment variables).
+  - The Storybook behind Vercel Authentication (who grants access and where).
   - The public-repository rules from the Global Constraints (no secrets, invented example data only).
-- [ ] **Step 5: Put the Storybook behind Access before any real content goes out.**
-  - Write a placeholder `apps/web/storybook-static/index.html` containing only `Storybook folgt.`, and deploy it once by hand: `pnpm exec wrangler deploy -c wrangler.storybook.jsonc` in `apps/web`.
-  - Alex enables Cloudflare Access for this Worker (Prerequisite 6).
-  - Run the guard `curl` from `storybook.yml`. Expected: not `200`.
-- [ ] **Step 6: Insert the real `database_id`** from Alex, then commit, push the branch and open the pull request.
+- [ ] **Step 10: Commit, push the branch and open the pull request.**
   - `git commit -m "ci: add test, build, e2e, deploy and storybook"`
-  - `git push -u origin feat/stage-1a-skeleton` and `gh pr create`.
+  - Push `feat/9-stage-1a-skeleton` and open the pull request with `Closes #9`.
   - Expected: all CI jobs are green on the pull request. Add `test`, `build` and `e2e` as required checks in the ruleset (Claude updates it after Alex's OK).
-  - After merging, `deploy` (including the `@smoke` end-to-end tests against `wegweiser.<account>.workers.dev`) and `storybook` run on `main` and are green.
-- [ ] **Step 7: Check the published results by hand.**
-  - The app opens in a browser in light and dark.
-  - The Storybook URL first asks for an e-mail address, then shows the stories after the one-time PIN. Icons and logos load.
+  - After merging, `deploy` (including the `@smoke` end-to-end tests against `APP_URL`) and `storybook` run on `main` and are green.
+- [ ] **Step 11: Check the published results by hand.**
+  - The app opens in a browser in light and dark, and `/api/health` reports the commit as version.
+  - The Storybook URL first asks for a Vercel sign-in, then shows the stories. Icons and logos load.
 
 ## Out of scope for 1a
 
-- Sign-in, roles and rights, CSP, custom domain: 1b.
-- Audit log, notifications, Cron Triggers, mail provider: 1c.
-- Sentry (error tracking): decided later; not part of the foundation or 1a.
-- Comments and attachments with R2 (EU jurisdiction) and retention periods: stage 2.
+- Sign-in, roles and rights, CSP, custom domain: 1b. Until then the production URL shows only the empty shell with example data.
+- Audit log, notifications, Vercel Cron Jobs and the Docker scheduler, mail provider: 1c.
+- Sentry (error tracking): decided later (#45); not part of the foundation or 1a.
+- Comments and attachments with Vercel Blob (behind the app's own storage interface) and retention periods: stage 2.
+- Publishing the Docker image to a registry: when the project moves to an EU host.
 - Service worker and push notifications: later extension.
