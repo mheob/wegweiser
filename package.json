@@ -4,6 +4,7 @@
 	"license": "MIT",
 	"type": "module",
 	"scripts": {
+		"changeset": "changeset",
 		"check": "vp check",
 		"check:catalog": "node scripts/check-catalog.ts",
 		"commit": "czg",
@@ -11,13 +12,17 @@
 		"cspell:sync": "node scripts/sync-spell-words.ts && vp fmt .cspell.json .codebook.toml",
 		"cve": "cve-lite . --fail-on high --verbose --cache-dir .cache/cve-lite",
 		"prepare": "vp config",
-		"test": "vp test"
+		"release": "changeset git-tag",
+		"test": "vp test",
+		"version-packages": "changeset version && vp fmt --no-error-on-unmatched-pattern apps/api/package.json apps/web/package.json"
 	},
 	"devDependencies": {
+		"@changesets/cli": "catalog:",
 		"@commitlint/cli": "catalog:",
 		"@commitlint/lint": "catalog:",
 		"@commitlint/load": "catalog:",
 		"@cspell/dict-de-de": "catalog:",
+		"@mheob/changeset-changelog": "catalog:",
 		"@mheob/commitlint-config": "catalog:",
 		"@mheob/oxfmt-config": "catalog:",
 		"@mheob/oxlint-config": "catalog:",
