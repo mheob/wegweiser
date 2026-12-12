@@ -10,12 +10,34 @@ async function read(name: string): Promise<string> {
 const workflows = { 'ci.yml': await read('ci.yml'), 'release.yml': await read('release.yml') };
 
 describe('ci.yml', () => {
-	it.each(['vp check', 'check:catalog', 'pnpm cspell', 'pnpm cve', 'commitlint --from'])(
-		'runs %s',
-		(command) => {
-			expect(workflows['ci.yml']).toContain(command);
-		},
-	);
+	it.each([
+		'vp check --deny-warnings',
+		'vp test run',
+		'check:catalog',
+		'pnpm cspell',
+		'pnpm cve',
+		'commitlint --from',
+	])('runs %s', (command) => {
+		expect(workflows['ci.yml']).toContain(command);
+	});
+
+	it('lints the pull request title, passed through env', () => {
+		const text = workflows['ci.yml'];
+
+		expect(text).toContain(`PR_TITLE: \${{ github.event.pull_request.title }}`);
+		expect(text).toContain('"$PR_TITLE" | pnpm exec commitlint');
+		expect(text).toContain('types: [opened, synchronize, reopened, edited]');
+	});
+
+	it('uses the pull request title only in the env entry, never inline in a run command', () => {
+		const lines = workflows['ci.yml']
+			.split('\n')
+			.filter((line) => line.includes('github.event.pull_request.title'));
+
+		expect(lines.map((line) => line.trim())).toStrictEqual([
+			`PR_TITLE: \${{ github.event.pull_request.title }}`,
+		]);
+	});
 });
 
 describe('ci.yml sonar job', () => {
@@ -42,6 +64,12 @@ describe('repository files', () => {
 		);
 
 		expect(renovate).toHaveProperty('extends', ['github>mheob/renovate-config']);
+	});
+});
+
+describe('release.yml', () => {
+	it('runs only on main, also when dispatched by hand', () => {
+		expect(workflows['release.yml']).toContain("if: github.ref == 'refs/heads/main'");
 	});
 });
 

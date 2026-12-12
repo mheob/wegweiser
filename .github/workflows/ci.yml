@@ -6,6 +6,9 @@ on:
   push:
     branches: [main]
   pull_request:
+    # `edited` re-runs the check when the title changes: Kodiak squashes with the PR title, so the
+    # title lint below must see the final title.
+    types: [opened, synchronize, reopened, edited]
 
 # Read-only token for every job; no job needs more.
 permissions:
@@ -39,8 +42,12 @@ jobs:
           cache: true
           run-install: |
             - args: ['--frozen-lockfile']
+      # --deny-warnings: a lint warning fails the check ("0 errors and 0 warnings").
       - name: Format, lint and types
-        run: vp check
+        run: vp check --deny-warnings
+      # Plan 1a moves the tests into its `test` job.
+      - name: Unit tests
+        run: vp test run
       - name: Catalog versions
         run: pnpm check:catalog
       - name: Spelling
@@ -55,6 +62,13 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: pnpm exec commitlint --from "$BASE_SHA" --to "$HEAD_SHA" --verbose
+      # Kodiak squash-merges with the PR title as the commit message on main, so the title is
+      # linted too. The title reaches the shell through `env`, never inline in `run`.
+      - name: Pull request title
+        if: github.event_name == 'pull_request'
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: printf '%s\n' "$PR_TITLE" | pnpm exec commitlint
 
   # Scans the repository scripts for now. Plan 1a moves the scan into the job that runs the tests
   # (`test`), after the coverage report exists. Needs the repository secret SONAR_TOKEN and

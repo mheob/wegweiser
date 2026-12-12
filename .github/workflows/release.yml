@@ -28,6 +28,8 @@ env:
 jobs:
   release:
     name: Release
+    # workflow_dispatch can pick any branch; the app token must never run code that is not on main.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
