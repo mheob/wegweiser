@@ -2,14 +2,24 @@
 design/
 
 # Dependencies and build output
-node_modules/
-dist/
-.wrangler/
+node_modules
+dist
+.angular
+.vercel
+storybook-static
 
-# Local secrets and environment
-.env
-.env.*
-.dev.vars
+# Test and coverage output, and the cve-lite advisory cache
+coverage
+.cache
+test-results
+playwright-report
+
+# Local secrets and environment, only the example is committed
+.env*
+!.env.example
+
+# Local workspace of the SDD tooling
+.superpowers/
 
 # OS and editor files
 .DS_Store

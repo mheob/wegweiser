@@ -1,0 +1,29 @@
+packages:
+  - apps/*
+  - packages/*
+  - e2e
+  - tools
+
+catalogMode: strict
+
+catalog:
+  "@types/node": ^26.6.12
+  typescript: ^7.0.2
+  vite-plus: ^1.10.0
+
+# Supply-chain protection, all supported by pnpm 12:
+# A dependency's install script runs only when `allowBuilds` lists it; any other fails the install.
+strictDepBuilds: true
+allowBuilds: {}
+
+# Transitive dependencies come from the registry only, never from Git or tarball URLs.
+blockExoticSubdeps: true
+
+# Refuses a version that is published with less trust than an earlier one (e.g. without provenance).
+trustPolicy: no-downgrade
+
+# Installs only versions that are at least a day (1440 minutes) old, so a compromised release is
+# usually unpublished before it arrives here. The exceptions are pinned on purpose.
+minimumReleaseAge: 1440
+minimumReleaseAgeExclude:
+  - "@mheob/*"
