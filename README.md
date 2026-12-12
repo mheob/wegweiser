@@ -122,9 +122,9 @@ Versions, the changelog, git tags and GitHub Releases come from [Changesets](htt
 
 The [Renovate GitHub App](https://github.com/apps/renovate) must be installed for the repository. It reads `.github/renovate.json`, which extends `github>mheob/renovate-config`. Do not add a `renovate.json` at the root (the onboarding pull request creates one): Renovate reads it first and would ignore the rules in `.github/renovate.json`.
 
-- That preset extends `config:recommended`. Its `pin-github-actions` preset sets and updates the SHA pins of the actions; its `security` preset puts updates of third-party actions (not `actions/*`, `github/*`, `pnpm/*` and a few other owners) behind approval in the Dependency Dashboard.
-- Renovate also updates the versions in the pnpm catalog and `packageManager`, and the Node range in `engines.node`. The preset's `node-lts` rule caps `node` at `<=24`, so Renovate does not propose newer Node majors; this repository's `engines.node` is raised by hand.
-- Schedule from the preset: devDependencies, `engines` and `packageManager` monthly, dependencies weekly (Monday). Non-major updates are grouped.
+- That preset extends `config:best-practices`, which sets and updates the SHA pins of the actions. Its `security` preset puts updates of third-party actions (not `actions/*`, `github/*`, `pnpm/*` and a few other owners) behind approval in the Dependency Dashboard, holds npm releases for three days and raises fixes for OSV vulnerabilities.
+- Renovate also updates the versions in the pnpm catalog and `packageManager`, and the Node range in `engines.node`. It proposes a new Node major once that release has reached LTS; the preset sets no cap.
+- Schedule from the preset: one weekly window early on Monday (Europe/Berlin) for every update. Non-major updates are grouped into one pull request. Lock file maintenance runs on the first day of the month, after approval in the Dependency Dashboard.
 - From plan 1a: `vite-plus`, its core (`@voidzero-dev/vite-plus-core`), `vitest` and `@vitest/coverage-v8` come together in one pull request, because the overrides in `pnpm-workspace.yaml` tie them to the versions that Vite+ bundles.
 - `oxlint` and `oxfmt` get no updates of their own: they follow Vite+.
 
