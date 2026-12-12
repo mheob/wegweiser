@@ -7,21 +7,21 @@
 **Architecture:** The pnpm workspace from plan 0, extended with the apps. `apps/api` is a NestJS app; all its routes live under `/api`. On Vercel it is one project with the Root Directory `apps/api`: NestJS runs as one Vercel Function in `fra1`, and the Angular build from `apps/web` is copied into the project's `public/` folder, so Vercel's CDN serves it from the same origin (no CORS). In the Docker image the same NestJS app serves the Angular build itself. `packages/shared` holds the Zod schemas that are the API contract: the API validates input with them, and the web app parses every response with them. Database access goes through Drizzle on Postgres, and only code under `apps/api/src/db/` touches it (portability, spec §12.10).
 
 **Tech Stack:**
-- Runtime and language: Node 26 (as in plan 0), pnpm workspace with a strict catalog, TypeScript in strict mode everywhere.
-- Frontend: Angular (current stable, at least 22, with TypeScript 6: standalone, zoneless, signals, `httpResource`, CSS, no SSR).
-- API: NestJS 12 (ESM), validated with Nest's built-in `StandardSchemaValidationPipe` and Zod 4 schemas (`nestjs-zod` does not support Nest 12 yet), `helmet`, Drizzle ORM (current stable 0.45.x, not the 1.0 release candidate) with `pg` (node-postgres) and drizzle-kit, `@nestjs/serve-static` 12 for the Docker image.
-- Unit tests: Vitest, one version for the whole workspace; the decision record picks it (Vitest 5 if `unplugin-swc`, Storybook and Vite+ support it, else 4.1.x). API tests boot the Nest module with `@nestjs/testing` and `supertest` against PGlite (Postgres compiled to WebAssembly, in process, through `drizzle-orm/pglite`), so they need no database server. Decorator metadata comes from the compiler the decision record names (plan 0 Task 3, for example `unplugin-swc`). Web unit tests use the Angular unit-test builder (Vitest, jsdom).
-- Component tests: Storybook 10 with `@storybook/angular-vite`, `@storybook/addon-a11y` and `@storybook/addon-vitest` (Vitest browser mode, Playwright Chromium).
+- Runtime and language: Node 26 (from `engines.node`, as in plan 0), pnpm workspace with a strict catalog, TypeScript 6.0 (`~6.0.3`) in strict mode everywhere. Angular 22, the Nest CLI and typescript-eslint do not accept TypeScript 7 yet; `vp check` type-checks with its own TypeScript 7 port (tsrs) regardless.
+- Frontend: Angular 22 (standalone, zoneless, signals, `httpResource`, CSS, no SSR), built, served and unit-tested by the Angular CLI.
+- API: NestJS 12 (ESM, built by the Nest CLI with its default `tsc` builder), validated with Nest's built-in `StandardSchemaValidationPipe` and Zod 4 schemas (`nestjs-zod` does not support Nest 12 yet), `helmet`, Drizzle ORM (current stable 0.45.x, not the 1.0 release candidate) with `pg` (node-postgres) and drizzle-kit, `@nestjs/serve-static` 12 for the Docker image.
+- Unit tests: Vitest 5, the version Vite+ bundles (`5.1.2` on 2026-12-12), one version for the whole workspace, held there by the `vite@*` and `vitest@*` overrides and checked by `pnpm check:vite-plus`. `packages/shared`, `tools` and `apps/api` run their tests with `vp test run`. API tests boot the Nest module with `@nestjs/testing` and `supertest` against PGlite (Postgres compiled to WebAssembly, in process, through `drizzle-orm/pglite`), so they need no database server. Decorator metadata comes from Vite+'s built-in Oxc transform, which reads `emitDecoratorMetadata` from `apps/api/tsconfig.json`; there is no `unplugin-swc`. Web unit tests use the Angular unit-test builder (`ng test`: Vitest, jsdom).
+- Component tests: Storybook 11 with `@storybook/angular-vite`, `@storybook/addon-a11y` and `@storybook/addon-vitest` (Vitest browser mode with `@vitest/browser-playwright`, Chromium). The plan 0 spike checked only their peer ranges, so Task 5 proves the setup before it writes stories.
 - End-to-end tests: `@playwright/test` with `@axe-core/playwright`, run against the Docker image with Postgres 18 (Docker Compose), and as smoke tests against the deployed app.
-- Lint and formatting: the toolchain from plan 0 (`vp check`: oxlint and oxfmt; if the plan 0 spike falls back, oxlint and oxfmt without the Vite+ wrapper and classic Vitest), Angular template and component rules through `angular-eslint`, run via oxlint `jsPlugins` or plain ESLint as the decision record says, and Stylelint for CSS.
+- Lint and formatting: `vp check --deny-warnings` from plan 0 (oxfmt, oxlint and type check, 0 errors and 0 warnings). Templates format with oxfmt's `angular-html` association. angular-eslint's TypeScript rules run in oxlint through `jsPlugins`; templates are linted by plain ESLint with angular-eslint (`apps/web/eslint.config.js`, `*.html` only), because oxlint cannot read them. `vp check` does not type-check templates; `ng build` and `ng test` do. Stylelint lints CSS.
 - Tooling: `@resvg/resvg-js` for app icons, the Vercel CLI (`vercel`, a catalog dev dependency) for deploys.
-- CI and repository tooling: GitHub Actions, Changesets, Renovate and the other tools from plan 0.
+- CI and repository tooling: GitHub Actions, Changesets, Renovate and the other tools from plan 0, with their rules in `docs/agents/tooling.md`.
 
 **Spec:** `docs/superpowers/specs/2026-12-01-wegweiser-design.md`
 
-**Depends on:** plan 0 (`2026-12-05-stage-0-repository-foundation.md`) is merged first. It provides the workspace, quality gate, hooks, Commitlint, Changesets, CI base, Renovate, CODEOWNERS and the repository ruleset, and its Task 3 records how Angular, NestJS and Vite+ fit together. Where this plan says "decision record", it means `docs/superpowers/decisions/2026-12-05-angular-with-vite-plus.md`.
+**Depends on:** plan 0 (`2026-12-05-stage-0-repository-foundation.md`) is merged first. It provides the workspace, quality gate, hooks, Commitlint, Changesets, CI base, Renovate, CODEOWNERS and the repository ruleset, and its Task 3 records how Angular, NestJS and Vite+ fit together. Where this plan says "decision record", it means `docs/superpowers/decisions/2026-12-05-angular-with-vite-plus.md`; its section "Lines for plan 1a" holds the exact catalog, override, config and file contents that Tasks 2 and 4 copy. Read `docs/agents/tooling.md` before touching dependencies, configs, scripts, hooks or workflows, `docs/agents/testing.md` before tests and Storybook, and `docs/agents/ui.md` before anything the user sees.
 
-**History:** This plan was first written for Cloudflare Workers, Hono and D1. Alex moved the stack to Vercel, NestJS, Neon and Vercel Blob on 2026-12-12 (spec §5); this version replaces the old one.
+**History:** This plan was first written for Cloudflare Workers, Hono and D1. Alex moved the stack to Vercel, NestJS, Neon and Vercel Blob on 2026-12-12 (spec §5); this version replaces the old one. On the same day it was aligned with the results of plan 0: the decision record and the repository files on `main`.
 
 **Place in stage 1:** Stage 1 (Fundament) is split into three plans so the test setup is proven before the security-critical work. This is plan 1a.
 - **1a (this plan):** skeleton, design system and tests.
@@ -75,8 +75,21 @@ Plan 0 is done, including the repository settings and the ruleset. Tasks 1–9 r
   - Fixtures, stories and tests use only invented example data: no real names of owners, residents or HV staff, no real amounts.
   - Workflows declare minimal `permissions`, pin actions by commit SHA, never use `pull_request_target`, and deploy only after CI on `main` with `if: github.repository_owner == 'mheob'`.
 - **Pull requests only:** `main` accepts no direct pushes. All of this plan is implemented on the branch `feat/9-stage-1a-skeleton` and merged by one pull request (or several, split along task boundaries). Commit messages follow Conventional Commits.
-- **Working rules:** Test first. Small commits in Conventional Commits format, checked by the hooks and CI from plan 0. Trailers follow the repository's contributing guide.
-- **Dependency versions:** Every external dependency is `"catalog:"`; versions live in `pnpm-workspace.yaml` (newest stable, see plan 0). After every install, `pnpm why vitest` must show exactly one Vitest version. Docker base images are pinned by digest, with the tag in a comment.
+- **Working rules:** Test first. Small commits in Conventional Commits format (rules in `docs/agents/tooling.md`), checked by the hooks and CI from plan 0. Trailers follow the repository's contributing guide.
+- **Dependencies:**
+  - The rules of `docs/agents/tooling.md` apply: every external dependency is `"catalog:"`, newest stable, and an older version carries its reason as a comment at the catalog entry. `oxlint` and `oxfmt` are never direct dependencies; Vite+ provides them.
+  - The deliberate pins come from the decision record: `typescript` stays on `~6.0.x` until Angular, the Nest CLI and typescript-eslint accept 7. `vite-plus` is pinned exactly, and `vite`, `vitest` and every `@vitest/*` package take the versions Vite+ declares (`vp toolchain`).
+  - After every install, `pnpm why vitest` and `pnpm why typescript` each show exactly one version. From Task 4 on, `pnpm check:vite-plus` passes too.
+  - `strictDepBuilds` stays on. A package whose install script fails the install goes into `allowBuilds` as `false` only when it ships prebuilt binaries, like the four Angular entries from the decision record. No build script is allowed (`true`) without Alex's OK.
+  - Docker base images are pinned by digest, with the tag in a comment.
+- **Framework rules** (decision record, pitfalls):
+  - Angular code uses `inject()`, never constructor injection (`angular/prefer-inject`).
+  - Components keep their template in a `templateUrl` file, because inline templates are not linted.
+  - After `ng generate`, run `vp fmt`; the CLI formats new files with oxfmt's defaults.
+  - Every test imports `describe`, `it`, `expect` and the rest from `vite-plus/test`, never from `vitest`; Angular specs too.
+  - An Angular spec reads `fixture.nativeElement` as `unknown` and narrows it with `assert(host instanceof HTMLElement)`, without a type assertion.
+  - Nest code imports injected classes as values, never with `import type`: decorator metadata needs the class. The lint rule that would rewrite the import is off for `apps/api/src`.
+  - After changing compiler options in a tsconfig, run `vp test --clearCache`. Vitest 5 caches transforms and does not notice tsconfig changes.
 
 ## Review Focus
 
@@ -93,7 +106,7 @@ Plan 0 is done, including the repository settings and the ruleset. Tasks 1–9 r
 The workspace root, `tsconfig.base.json`, the quality gate and the hooks exist from plan 0. This task adds the first package.
 
 **Files:**
-- Modify: `.gitignore` (add `apps/web/public/app-icons/`, `apps/api/public/` if missing), `tsconfig.base.json` (`"customConditions": ["@wegweiser/source"]`)
+- Modify: `.gitignore` (add `apps/web/public/app-icons/`, `apps/api/public/` and `*.tsbuildinfo`), `tsconfig.base.json` (`"customConditions": ["@wegweiser/source"]`), `package.json` (root script `build`), `vite.config.ts` (`test.projects`)
 - Create: `packages/shared/package.json`, `packages/shared/tsconfig.json`, `packages/shared/tsconfig.build.json`, `packages/shared/src/index.ts`, `packages/shared/src/api.ts`
 - Test: `packages/shared/test/api.test.ts`
 
@@ -103,14 +116,17 @@ The workspace root, `tsconfig.base.json`, the quality gate and the hooks exist f
   - `apiErrorSchema` and its type `ApiError = { error: string }`
   - `API_PATHS = { health: '/api/health' } as const`
   - All exported from the package `@wegweiser/shared`.
-- Package shape: `"type": "module"`, `"private": true`. It is compiled to `dist/` (ESM with declarations) by its `build` script, because Node does not strip types inside `node_modules` and the API runs it in production. `exports` is `{ ".": { "@wegweiser/source": "./src/index.ts", "types": "./dist/index.d.ts", "default": "./dist/index.js" } }`, in that order: TypeScript (through `customConditions`) and Vitest (through Vite's resolve conditions) read the source, so no test needs a build first; Node at runtime reads `dist/`. Relative imports inside the package end in `.js`.
-- Root scripts used by later tasks (added here to the plan 0 root `package.json`): `typecheck` (`pnpm -r --if-present run typecheck`), `test` (`pnpm -r --if-present run test`), `build` (`pnpm -r --if-present run build`, which builds `shared` before its dependents), `lint:css` (`pnpm -r --if-present run lint:css`). `check` from plan 0 stays the lint and format gate.
+- Package shape: `"type": "module"`, `"private": true`. It is compiled to `dist/` (ESM with declarations) by its `build` script, because Node does not strip types inside `node_modules` and the API runs it in production. `exports` is `{ ".": { "@wegweiser/source": "./src/index.ts", "types": "./dist/index.d.ts", "default": "./dist/index.js" } }`, in that order: TypeScript (through `customConditions`) and Vitest (through Vite's resolve conditions) read the source, so no test needs a build first; Node at runtime reads `dist/`. Relative imports inside the package end in `.js`. `"files": ["dist"]`, because Git ignores `dist/` and `pnpm deploy` (Task 8) would otherwise leave it out.
+- Root scripts and config. The plan 0 scripts `check`, `check:catalog`, `cspell`, `test` (`vp test`) and `ci` stay.
+  - New root script `build`: `pnpm -r --if-present run build`, which builds `shared` before its dependents. Later tasks add `gen` (Task 2), `lint:css` (Task 3) and `check:vite-plus` (Task 4).
+  - `vite.config.ts` gets `test.projects`: `[{ test: { include: ['scripts/**/*.test.ts'], name: 'scripts' } }, 'packages/shared']`. The root `vp test` (and with it `pnpm test` and the `ci` script) runs every listed project. `apps/api` (Task 2) and `tools` (Task 3) join the list; `apps/web` (`ng test`) and `e2e` (Playwright) never do.
+  - There is no `typecheck` script: `vp check` type-checks every package through its nearest `tsconfig.json`.
 
-- [ ] **Step 1: Create the package files.** All dependencies `"catalog:"` (`zod`, `vitest`, `typescript`). `tsconfig.json` extends `tsconfig.base.json`; `tsconfig.build.json` emits `src/` to `dist/`.
+- [ ] **Step 1: Create the package files.** All dependencies `"catalog:"` (`zod`; dev: `vite-plus`, `typescript`). `tsconfig.json` extends `tsconfig.base.json`; `tsconfig.build.json` emits `src/` to `dist/`.
 - [ ] **Step 2: Write the failing test** `packages/shared/test/api.test.ts`:
 
 ```ts
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import { API_PATHS, apiErrorSchema, healthResponseSchema } from '../src/index.js';
 
 describe('healthResponseSchema', () => {
@@ -136,14 +152,15 @@ it('keeps all api paths under /api', () => {
 ```
 
 - [ ] **Step 3: Run the test.** `pnpm install && pnpm --filter @wegweiser/shared test`. Expected: FAIL, because `../src/index.js` does not exist.
-- [ ] **Step 4: Implement** the schemas and `API_PATHS` in `packages/shared/src/api.ts` and re-export them from `src/index.ts`. The package scripts are `build` (`tsc -p tsconfig.build.json`), `test` (`vitest run`, or `vp test run` if the decision record keeps Vite+ for tests) and `typecheck` (`tsc --noEmit`).
-- [ ] **Step 5: Run the checks.** `pnpm --filter @wegweiser/shared test && pnpm --filter @wegweiser/shared build && pnpm run typecheck && pnpm run check && pnpm run check:catalog`. Expected: PASS, and `packages/shared/dist/index.js` exists.
+- [ ] **Step 4: Implement** the schemas and `API_PATHS` in `packages/shared/src/api.ts` and re-export them from `src/index.ts`. The package scripts are `build` (`tsc -p tsconfig.build.json`) and `test` (`vp test run`).
+- [ ] **Step 5: Run the checks.** `pnpm --filter @wegweiser/shared test && pnpm --filter @wegweiser/shared build && vp test run && vp check --deny-warnings && pnpm check:catalog`. Expected: PASS, `packages/shared/dist/index.js` exists, and the root `vp test run` runs the `scripts` tests and the shared tests. Then add a deliberate type error to `src/api.ts` (`const wrong: number = 'x';`) and check that `vp check` reports it; remove it again. This proves that `vp check` type-checks package sources next to the root `tsconfig.json` (plan 0, R18).
 - [ ] **Step 6: Commit.** `feat(shared): add health and error schemas`
 
 ### Task 2: NestJS API with health check and Postgres
 
 **Files:**
-- Create with the Nest CLI, then trim to what is listed: `apps/api/package.json`, `apps/api/nest-cli.json`, `apps/api/tsconfig.json`, `apps/api/tsconfig.build.json`, `apps/api/vitest.config.ts`
+- Create with the Nest CLI, then trim to what is listed: `apps/api/package.json`, `apps/api/nest-cli.json`, `apps/api/tsconfig.json`, `apps/api/tsconfig.build.json`; create `apps/api/vite.config.ts` instead of the generated Vitest configs
+- Modify: `pnpm-workspace.yaml` (NestJS catalog lines, `typescript: ~6.0.x`), `.github/renovate.json` (`typescript` below 6.1), `vite.config.ts` (`apps/api` in `test.projects`, lint overrides for the API), `package.json` (root script `gen`, which also starts the `ci` script), `.github/workflows/ci.yml` (`gen` step before `vp check`)
 - Create: `apps/api/src/main.ts`, `apps/api/src/configure-app.ts`, `apps/api/src/app.module.ts`, `apps/api/src/config.ts`, `apps/api/src/health/health.controller.ts`, `apps/api/src/common/api-exception.filter.ts`
 - Create: `apps/api/src/db/schema.ts`, `apps/api/src/db/client.ts`, `apps/api/src/db/db.module.ts`, `apps/api/src/db/ping.ts`, `apps/api/src/db/migrate.ts`, `apps/api/drizzle.config.ts`, `apps/api/drizzle/` (baseline migration and journal)
 - Create: `apps/api/scripts/write-version.ts`, `.env.example`; modify `.gitignore` (add `apps/api/src/version.ts`)
@@ -172,24 +189,32 @@ it('keeps all api paths under /api', () => {
   - Every `/api` response carries helmet's headers and no `x-powered-by`.
   - `createTestApp(options?: { db?: Db; controllers?: Type[]; config?: Partial<AppConfig> }): Promise<INestApplication>` in `test/support/test-app.ts`: builds `AppModule` with `Test.createTestingModule`, overrides `DB` (default: a fresh in-memory PGlite database, migrated from `MIGRATIONS_FOLDER`) and `APP_CONFIG` (default `{ databaseUrl: 'postgres://unused', appVersion: 'test', port: 0, webDistDir: undefined }`), adds the extra controllers, calls `configureApp` and `init()`.
 - Package scripts:
-  - `gen`: `node scripts/write-version.ts`, called from `prebuild`, `predev`, `pretest` and `pretypecheck`
+  - `gen`: `node scripts/write-version.ts`, called from `prebuild`, `predev` and `pretest`
   - `build`: `nest build` (outputs `dist/main.js` and `dist/db/migrate.js`)
   - `dev`: `nest start --watch`, with the root `.env` loaded by Node's `--env-file-if-exists` (no dotenv dependency)
   - `start`: `node dist/main.js`
-  - `test`: `vitest run`
-  - `typecheck`: `tsc --noEmit`
+  - `test`: `vp test run`
   - `db:generate`: `drizzle-kit generate`
   - `db:migrate`: `node dist/db/migrate.js`
+- Root script `gen`: `pnpm -r --if-present run gen`. `vp check` type-checks `apps/api/src`, which imports the generated, ignored `src/version.ts`, so `gen` has to run before `vp check` on a fresh checkout. The root `ci` script and the `check` job of `ci.yml` run it first; the README setup (Task 10) runs it after `pnpm install`.
 - `.env.example` lists `DATABASE_URL=postgres://wegweiser:wegweiser@localhost:5432/wegweiser` (the local Compose database from Task 8), `PORT`, `WEB_DIST_DIR`, and `APP_VERSION` with the comment that it is read at build time only.
 
-- [ ] **Step 1: Generate and trim the app.** Run `pnpm dlx @nestjs/cli@latest new api --directory apps/api --package-manager pnpm --skip-git --skip-install --strict`. Remove the generated sample controller, service and Jest setup. Move every dependency into the catalog (`"catalog:"`), add `@wegweiser/shared` as `workspace:*`, and apply the compiler, module format (ESM) and Vitest lines from the decision record (decorator metadata through `unplugin-swc`, as in the NestJS SWC recipe). Relative imports end in `.js`. Vite must resolve the `@wegweiser/source` condition. `pnpm install` from the root, then `pnpm why vitest` shows one version.
+- [ ] **Step 1: Generate and trim the app** as the decision record's section "`apps/api`" says.
+  - Generate with `pnpm dlx @nestjs/cli@latest new api --directory apps/api --package-manager pnpm --skip-git --skip-install --strict`. Nest CLI 12 writes an ESM app; keep that (`"type": "module"`, `module` and `moduleResolution` `nodenext`, relative imports ending in `.js`).
+  - Delete what the record lists: the generated oxlint and Prettier files, `.gitattributes`, `AGENTS.md`, `CLAUDE.md`, `README.md`, both `vitest.config*.ts` and the sample specs. Remove the `@nestjs/observe` wiring and the dependencies and scripts the record names, and the sample controller and service.
+  - `package.json` starts from the record's version. Add `@wegweiser/shared` (`workspace:*`) and this task's dependencies, all `"catalog:"`: `zod`, `helmet`, `drizzle-orm` and `pg`; as dev dependencies `drizzle-kit`, `@electric-sql/pglite`, `@types/pg`, `supertest` and `@types/supertest`. Add `"files": ["dist", "drizzle"]`.
+  - Catalog: add the record's NestJS lines and change `typescript` to `~6.0.x` (the newest 6.0 patch) with the record's comment. `.github/renovate.json` gets a package rule with `allowedVersions: "<6.1"` for `typescript`, so Renovate does not propose 7.
+  - `tsconfig.json` as generated, with `"types": ["node"]` and `"customConditions": ["@wegweiser/source"]`, so `vp check` reads `@wegweiser/shared` from its source. `tsconfig.build.json` sets `"customConditions": []`: the Nest build reads the built `dist/` of `@wegweiser/shared`, because compiling the package's source would put files outside `rootDir`.
+  - `vite.config.ts` as in the record (`test.include: ['test/**/*.test.ts']`), plus the resolve condition `@wegweiser/source` next to Vite's default conditions for the environment the tests run in, so the tests read `@wegweiser/shared` from its source without a build.
+  - Root `vite.config.ts`: add `'apps/api'` to `test.projects` and the record's lint overrides for the API: `apps/api/src/**/*.ts` (`typescript/consistent-type-imports` off, `typescript/prefer-readonly-parameter-types` without parameter properties) and `apps/*/src/main.ts` (`node/no-top-level-await` off).
+  - Run `pnpm install` from the root. `pnpm why vitest` and `pnpm why typescript` show one version each.
 - [ ] **Step 2: Write the failing tests.**
 
 ```ts
 // apps/api/test/health.test.ts
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vite-plus/test';
 import { API_PATHS, healthResponseSchema } from '@wegweiser/shared';
 import type { Db } from '../src/db/client.js';
 import { createTestApp } from './support/test-app.js';
@@ -249,15 +274,20 @@ describe('GET /api/health', () => {
   - `schema.ts` is empty except for a comment: the tables arrive in 1b.
   - Create the baseline migration with `pnpm --filter @wegweiser/api exec drizzle-kit generate --custom --name=baseline`: an empty SQL file plus the journal, so the migrator has a journal from day one. `drizzle.config.ts`: dialect `postgresql`, schema `src/db/schema.ts`, out `drizzle`, credentials from `DATABASE_URL`.
   - `pingDb` runs ``db.execute(sql`select 1`)`` and returns `false` on any thrown error; the health controller races it against a 3-second timer and sets the status through the response object in passthrough mode.
-  - `MIGRATIONS_FOLDER` resolves `../../drizzle` relative to `import.meta.dirname`, which works for the compiled `dist/db/migrate.js` and for `src/db/migrate.ts` in tests alike (both sit two levels below `apps/api`). `apps/api/package.json` lists `"files": ["dist", "drizzle"]`, so `pnpm deploy` (Task 8) ships both.
-- [ ] **Step 5: Run the tests again.** `pnpm --filter @wegweiser/api test && pnpm --filter @wegweiser/api run typecheck && pnpm --filter @wegweiser/shared build && pnpm --filter @wegweiser/api build`. Expected: PASS, and `apps/api/dist/main.js` and `apps/api/dist/db/migrate.js` exist.
+  - `MIGRATIONS_FOLDER` resolves `../../drizzle` relative to `import.meta.dirname`, which works for the compiled `dist/db/migrate.js` and for `src/db/migrate.ts` in tests alike (both sit two levels below `apps/api`). The `"files"` entry from Step 1 makes `pnpm deploy` (Task 8) ship both.
+  - Add the root script `gen`, put `pnpm run gen &&` in front of the root `ci` script, and add a step `pnpm run gen` before "Format, lint and types" in the `check` job of `ci.yml`.
+- [ ] **Step 5: Run the tests again.**
+  - `rm -rf packages/shared/dist && pnpm --filter @wegweiser/api test`. Expected: PASS without a build of `shared`, which proves the source condition.
+  - `pnpm --filter @wegweiser/shared build && pnpm --filter @wegweiser/api build && vp test run && vp check --deny-warnings`. Expected: PASS, and `apps/api/dist/main.js` and `apps/api/dist/db/migrate.js` exist.
+  - Add a deliberate type error to `src/config.ts` and check that `vp check` reports it; remove it again.
 - [ ] **Step 6: Commit.** `feat(api): add nestjs api with health check and postgres`
 
 ### Task 3: Design tooling and style guard
 
 **Files:**
-- Create: `tools/package.json` (`@wegweiser/tools`), `tools/tsconfig.json`
+- Create: `tools/package.json` (`@wegweiser/tools`; script `test`: `vp test run`; dev dependencies `vite-plus`, `typescript`, `@types/node`, `stylelint`, `@resvg/resvg-js`), `tools/tsconfig.json` (extends `tsconfig.base.json`)
 - Create: `tools/src/sprite.ts`, `tools/src/sync-design.ts`, `tools/src/app-icons.ts`, `tools/stylelint.config.mjs`
+- Modify: `pnpm-workspace.yaml` (catalog: `stylelint`, `@resvg/resvg-js`), `vite.config.ts` (`tools` in `test.projects`, a `staged` entry for CSS)
 - Test: `tools/test/sprite.test.ts`, `tools/test/sync-design.test.ts`, `tools/test/app-icons.test.ts`, `tools/test/stylelint.test.ts`
 
 **Interfaces:**
@@ -304,15 +334,17 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
 - [ ] **Step 3: Implement the tooling.**
   - `buildSprite`: the sprite header is `<svg xmlns="http://www.w3.org/2000/svg">`. Extract `viewBox` and the inner markup with one regex over the root `<svg>` element.
   - The Stylelint config: `color-no-hex: true`, `unit-disallowed-list: ['px']`, `color-named: 'never'`.
-  - Add `stylelint` to the catalog, and add `'**/*.css': 'stylelint --config tools/stylelint.config.mjs'` for files under `apps/web/src/app/` to the `staged` block of `vite.config.ts`, so the hook enforces the token rule too. `design/` copies and `app-tokens.css` are excluded.
-- [ ] **Step 4: Run the tests again.** `pnpm --filter @wegweiser/tools test`. Expected: PASS.
+  - Add `'tools'` to `test.projects` and the entry `'apps/web/src/app/**/*.css': 'pnpm --filter @wegweiser/tools exec stylelint --config stylelint.config.mjs'` to the `staged` block of `vite.config.ts`, so the hook enforces the token rule too (the same pattern as the decision record's ESLint entry). The `design/` copies and `app-tokens.css` sit in `apps/web/src/design/` and are not matched.
+- [ ] **Step 4: Run the tests again.** `pnpm --filter @wegweiser/tools test && vp test run && vp check --deny-warnings`. Expected: PASS.
 - [ ] **Step 5: Commit.** `build(tools): add design sync, icon sprite, app icons and style guard`
 
 ### Task 4: Angular app with the design system
 
 **Files:**
-- Create via the CLI: `apps/web/` with `angular.json`, `src/main.ts`, `src/app/app.ts`, `src/app/app.config.ts`, `src/app/app.routes.ts`
+- Create via the CLI: `apps/web/` with `angular.json`, `src/main.ts`, `src/app/app.ts`, `src/app/app.html`, `src/app/app.config.ts`, `src/app/app.routes.ts`
+- Create from the decision record: `apps/web/eslint.config.js`, `scripts/check-vite-plus-versions.ts`
 - Create: `apps/web/src/design/app-tokens.css`, `apps/web/src/styles.css`, `apps/web/public/manifest.webmanifest`
+- Modify: `pnpm-workspace.yaml` (Angular, ESLint and Vitest catalog lines, `vite-plus` pinned exactly, `overrides`, `allowBuilds`), `package.json` (root dev dependencies `@angular-eslint/eslint-plugin` and `@vitest/coverage-v8`, scripts `check:vite-plus` and `lint:css`), `vite.config.ts` (`angular-html` association, Angular lint plugin and overrides, `staged` entry for templates), `.openidea/settings.toml`, `.changeset/config.json`
 - Modify: `apps/web/src/index.html`
 - Generated by Task 3 and committed: `apps/web/src/design/*`, `apps/web/public/logos/*`, `apps/web/public/icons.svg`
 - Test: `apps/web/src/app/app.spec.ts`
@@ -324,18 +356,24 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
   - The inline boot script in `index.html`, which sets `data-theme` and `data-textsize` before Angular starts
   - The storage key `wg.settings` with the JSON shape `{ theme: 'system' | 'light' | 'dark'; textSize: 'normal' | 'large' }`
   - Package scripts:
-    - `start`
-    - `build`, which outputs `dist/web/browser`
+    - `start` (`ng serve`)
+    - `build` (`ng build`), which outputs `dist/web/browser`
     - `test` (`ng test --watch=false`)
-    - `typecheck`
-    - `lint:css` (`stylelint "src/app/**/*.css" --config ../../tools/stylelint.config.mjs`)
+    - `lint:templates` (`eslint`, the templates only)
+    - `lint:css` (`stylelint "src/app/**/*.css" --config ../../tools/stylelint.config.mjs`), with the root script `lint:css` (`pnpm -r --if-present run lint:css`)
     - `prebuild` and `prestart` (`node ../../tools/src/app-icons.ts`)
   - Security headers for the static files are set by the delivery path, not by the app: `vercel.json` (Task 10) and helmet in the Docker image (Task 8).
 
-- [ ] **Step 1: Generate the app.**
-  - Run `pnpm dlx @angular/cli@latest new web --directory apps/web --style css --routing --ssr false --skip-git --skip-install --package-manager pnpm`.
-  - Keep the CLI defaults: standalone, zoneless, Vitest test runner. If the installed CLI asks for other flags, choose the same options.
-  - Move every dependency version the CLI wrote into the `pnpm-workspace.yaml` catalog and replace it with `"catalog:"` in `apps/web/package.json`. Apply the exact catalog, override and config lines from the decision record (including the `angular-eslint` setup for templates and any `fmt` option for Angular). Then run `pnpm install` from the root and verify with `pnpm why vitest` (one version).
+- [ ] **Step 1: Generate the app** as the decision record's section "`apps/web`" says.
+  - Run `pnpm dlx @angular/cli@latest new web --directory apps/web --style css --routing --ssr false --skip-git --skip-install --package-manager pnpm --interactive=false --ai-config=none`. Keep the CLI defaults: standalone, zoneless, Vitest test runner.
+  - Delete the files the record lists (the nested `pnpm-workspace.yaml`, `.prettierrc`, `.editorconfig`, `.gitignore`, `.vscode/`, `README.md`), and remove `prettier` and the `packageManager` field. Take `package.json`, `tsconfig.spec.json` (`"types": []`) and `eslint.config.js` from the record; add `stylelint` as a dev dependency for `lint:css`. `angular.json`, `tsconfig.json` and `tsconfig.app.json` stay as generated. Rewrite the generated `app.spec.ts` to the framework rules (imports from `vite-plus/test`, `assert` instead of a type assertion).
+  - Copy the record's root lines:
+    - `pnpm-workspace.yaml`: the catalog entries for Angular, angular-eslint, ESLint, typescript-eslint, jsdom, `vite`, `vitest`, `@vitest/coverage-v8` and `vite-plus` (now exact), the `overrides` and the four `allowBuilds` entries
+    - `package.json`: the dev dependencies `@angular-eslint/eslint-plugin` and `@vitest/coverage-v8`, the script `check:vite-plus` and the file `scripts/check-vite-plus-versions.ts`
+    - `vite.config.ts`: the `angular-html` association in `fmt`, the `angular` entry in `jsPlugins`, the two `apps/web/src/**/*.ts` overrides (Angular rules, `vitest/consistent-test-filename` for `*.spec.ts`) and the `staged` entry for `apps/web/src/**/*.html`. `test.projects` keeps `apps/web` out: `ng test` runs its specs.
+    - Take the newest stable versions at the time, except the pins in the Global Constraints.
+  - `.openidea/settings.toml`: add `"html"` and `"css"` to the languages of the `oxfmt-vite-plus` server, so templates and styles format on save.
+  - Run `pnpm install` from the root. Then `pnpm check:vite-plus` passes, and `pnpm why vite` and `pnpm why vitest` show one version each.
   - Add `"fixed": [["@wegweiser/api", "@wegweiser/web"]]` to `.changeset/config.json` and a changeset `.changeset/skeleton.md` (`minor` for both packages, summary "Add the app skeleton").
 - [ ] **Step 2: Copy the design system.** Run `node tools/src/sync-design.ts`. `app-tokens.css` defines `--logo-min-w: 15rem;`, which is at least 240 px at any root size.
 - [ ] **Step 3: Write the failing test** `app.spec.ts`: "renders the WEGweiser wordmark". The element `.wg-wordmark` has text `WEGweiser`, and `.wg-wordmark__weiser` has text `weiser`. The `lang` attribute lives in `index.html`, so Playwright checks it in Task 9.
@@ -353,15 +391,20 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
   - `"name": "WEGweiser"`, `"lang": "de"`, `"display": "standalone"`
   - The icons 192 and 512
   - `theme_color` and `background_color` copied from the token values `--brand` and `--bg`. A manifest cannot reference CSS variables, so this is the one documented hex exception; it gets a comment in the README.
-- [ ] **Step 8: Run all checks.** `pnpm --filter @wegweiser/web test && pnpm --filter @wegweiser/web run build && pnpm --filter @wegweiser/web run lint:css`. Expected: PASS, and `apps/web/dist/web/browser/index.html` exists.
-- [ ] **Step 9: Commit.** `feat(web): add angular app with design system, boot theme script and manifest`
+- [ ] **Step 8: Run all checks.** `pnpm --filter @wegweiser/web test && pnpm --filter @wegweiser/web run build && pnpm --filter @wegweiser/web run lint:templates && pnpm run lint:css && pnpm check:vite-plus && vp check --deny-warnings`. Expected: PASS, and `apps/web/dist/web/browser/index.html` exists.
+- [ ] **Step 9: Prove the three gates with deliberate errors**, each removed again afterwards:
+  - a type error in `app.ts` fails `vp check`
+  - `@if (x == 'y')` in `app.html` fails `lint:templates`
+  - `{{ title().missing }}` in `app.html` fails `ng build` (`vp check` does not type-check templates)
+- [ ] **Step 10: Commit.** `feat(web): add angular app with design system, boot theme script and manifest`
 
 ### Task 5: UI primitives with Storybook and component tests
 
 **Files:**
-- Create: `apps/web/src/app/ui/icon.ts`, `apps/web/src/app/ui/icon-names.ts`, `apps/web/src/app/ui/wordmark.ts`, `apps/web/src/app/ui/status-chip.ts`, `apps/web/src/app/ui/weg-logo.ts`, `apps/web/src/app/ui/status.ts`
+- Create: `apps/web/src/app/ui/icon.ts`, `apps/web/src/app/ui/icon-names.ts`, `apps/web/src/app/ui/wordmark.ts`, `apps/web/src/app/ui/status-chip.ts`, `apps/web/src/app/ui/weg-logo.ts`, `apps/web/src/app/ui/status.ts`, and next to each component its template (`icon.html`, `wordmark.html`, `status-chip.html`, `weg-logo.html`)
 - Test: `tools/test/icon-names.test.ts`
 - Create: `apps/web/.storybook/main.ts`, `apps/web/.storybook/preview.ts`, `apps/web/.storybook/vitest.setup.ts`, `apps/web/vitest.storybook.config.ts`
+- Modify: `pnpm-workspace.yaml` (Storybook catalog lines), `.github/renovate.json` (`@vitest/browser-playwright` in the group "vite-plus toolchain"), `scripts/check-vite-plus-versions.ts` (one more expectation)
 - Test (stories with `play` functions): `apps/web/src/app/ui/icon.stories.ts`, `wordmark.stories.ts`, `status-chip.stories.ts`, `weg-logo.stories.ts`
 
 **Interfaces:**
@@ -397,13 +440,16 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
     - renders both logo files with `wg-logo wg-logo--light` and `wg-logo wg-logo--dark`; `bundle.css` switches them by theme
     - `alt` set from `WEG_IDENTITY.logoAlt` on the visible one; the hidden one is hidden via CSS, so it needs no ARIA change
     - `min-width: var(--logo-min-w)`
-  - Script `test:stories`: `vitest run --config vitest.storybook.config.ts`. It runs two projects, `stories-light` and `stories-dark`.
+  - Script `test:stories`: `vp test run --config vitest.storybook.config.ts`. It runs two projects, `stories-light` and `stories-dark`.
   - Script `storybook`: `storybook dev -p 6006`.
   - Script `build-storybook`.
 
-- [ ] **Step 1: Set up Storybook.**
+- [ ] **Step 1: Set up Storybook 11.**
   - Run `pnpm dlx storybook@latest init` in `apps/web` and choose `@storybook/angular-vite`.
-  - Add `@storybook/addon-a11y` and `@storybook/addon-vitest`.
+  - Keep `storybook`, `@storybook/angular-vite` with its peer `@analogjs/vite-plugin-angular`, `@storybook/addon-a11y`, `@storybook/addon-vitest` and `@vitest/browser-playwright`. Remove whatever else `init` adds (onboarding, docs or Chromatic addons, an ESLint plugin, sample stories), so only these remain to maintain.
+  - Move every version into the catalog. `@vitest/browser-playwright` takes the exact version of the `vitest` entry (Vite+ declares it as a peer at that version). It joins the Renovate group "vite-plus toolchain" and gets an expectation in `scripts/check-vite-plus-versions.ts` (resolved from `apps/web`, version of `vitest`).
+  - `vitest.storybook.config.ts` imports `defineConfig` from `vite-plus`.
+  - Check before any story exists: `pnpm check:vite-plus` passes, `pnpm why vite` and `pnpm why vitest` show one version each, and `test:stories` starts Chromium and finds no tests. If Storybook 11 does not run under Vite+ with the overrides, **stop and ask Alex**.
   - `main.ts`: `staticDirs: ['../public']`.
   - `preview.ts`:
     - imports `../src/styles.css`
@@ -422,8 +468,8 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
   - `wordmark.stories.ts`: `.wg-wordmark` has text `WEGweiser`, its first text node is `WEG`, and `em.wg-wordmark__weiser` has text `weiser`. The computed `font-size` of `.wg-wordmark` is at least 1.375 × the root font size.
   - `weg-logo.stories.ts`: exactly one `img` is visible: the one with `-hell.svg` in light, with `-dunkel.svg` in dark.
 - [ ] **Step 3: Run the stories.** `pnpm --filter @wegweiser/web run test:stories`. Expected: FAIL, because the imports do not resolve.
-- [ ] **Step 4: Implement** the four components and `status.ts`. Each is a standalone component with `ChangeDetectionStrategy.OnPush` and signal inputs.
-- [ ] **Step 5: Run all checks again.** `pnpm --filter @wegweiser/web run test:stories && pnpm --filter @wegweiser/web run lint:css`. Expected: PASS in both projects, with no axe violations.
+- [ ] **Step 4: Implement** the four components and `status.ts`. Each is a standalone component with `ChangeDetectionStrategy.OnPush`, signal inputs and a `templateUrl`.
+- [ ] **Step 5: Run all checks again.** `pnpm --filter @wegweiser/web run test:stories && pnpm --filter @wegweiser/web run lint:templates && pnpm run lint:css && vp check --deny-warnings`. Expected: PASS in both projects, with no axe violations.
 - [ ] **Step 6: Commit.** `feat(web): add icon, wordmark, status chip and logo with storybook tests`
 
 ### Task 6: Settings for theme and text size
@@ -469,9 +515,9 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
 
 **Files:**
 - Create: `apps/web/src/app/shell/shell.ts`, `apps/web/src/app/shell/shell.html`, `apps/web/src/app/shell/shell.css`, `apps/web/src/app/shell/nav-items.ts`
-- Create: `apps/web/src/app/pages/overview-page.ts`, `apps/web/src/app/pages/not-found-page.ts`
+- Create: `apps/web/src/app/pages/overview-page.ts`, `apps/web/src/app/pages/overview-page.html`, `apps/web/src/app/pages/not-found-page.ts`, `apps/web/src/app/pages/not-found-page.html`
 - Create: `apps/web/src/app/api/app-version.ts`, `apps/web/src/app/weg-identity.ts`, `apps/web/proxy.conf.json`
-- Modify: `apps/web/src/app/app.routes.ts`, `apps/web/src/app/app.ts`, `apps/web/src/app/app.config.ts` (`provideHttpClient(withFetch())`), `apps/web/tsconfig.json` (`strict: true`, `skipLibCheck: true`), `apps/web/angular.json` (dev server proxy)
+- Modify: `apps/web/src/app/app.routes.ts`, `apps/web/src/app/app.ts`, `apps/web/src/app/app.config.ts` (`provideHttpClient(withFetch())`), `apps/web/package.json` (`@wegweiser/shared` as `workspace:*`, script `gen`), `apps/web/tsconfig.json` (`customConditions`), `apps/web/angular.json` (dev server proxy)
 - Test: `apps/web/src/app/api/app-version.spec.ts`, `apps/web/src/app/shell/shell.stories.ts`
 
 **Interfaces:**
@@ -514,9 +560,9 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
     - the footer shows `Version abc1234`
 - [ ] **Step 3: Run the tests.** `pnpm --filter @wegweiser/web test && pnpm --filter @wegweiser/web run test:stories`. Expected: FAIL.
 - [ ] **Step 4: Implement** `AppVersion`, the shell, the pages, the routes and the proxy.
-  - In `apps/web/tsconfig.json`, map `@wegweiser/shared` to `../../packages/shared/src/index.ts` via `paths`, so the Angular build compiles the source.
-  - Add a web script `gen` (`node ../../tools/src/app-icons.ts`), and call it from `prestart`, `prebuild`, `pretest`, `pretest:stories` and `pretypecheck`. This replaces the Task 4 `prebuild`/`prestart` hooks, so no web command ever sees missing icons.
-- [ ] **Step 5: Run all checks.** `pnpm --filter @wegweiser/web test && pnpm --filter @wegweiser/web run test:stories && pnpm run typecheck && pnpm run check`. Expected: PASS.
+  - `apps/web/tsconfig.json` gets `"customConditions": ["@wegweiser/source"]`, so `vp check` and the Angular compiler read `@wegweiser/shared` from its source. If `ng test`, `test:stories` or `ng build` still need `packages/shared/dist` (check with the folder removed), map `@wegweiser/shared` to `../../packages/shared/src/index.ts` via `paths` as well (decision record, open points).
+  - Add a web script `gen` (`node ../../tools/src/app-icons.ts`), and call it from `prestart`, `prebuild`, `pretest` and `pretest:stories`. This replaces the Task 4 `prebuild`/`prestart` hooks, so no web command ever sees missing icons. The root `gen` script (Task 2) now runs it too.
+- [ ] **Step 5: Run all checks.** `rm -rf packages/shared/dist && pnpm --filter @wegweiser/web test && pnpm --filter @wegweiser/web run test:stories && pnpm --filter @wegweiser/web run build && pnpm --filter @wegweiser/web run lint:templates && vp check --deny-warnings`. Expected: PASS without a build of `shared`.
 - [ ] **Step 6: Commit.** `feat(web): add app shell, routes and typed api client`
 
 ### Task 8: Docker image
@@ -531,7 +577,7 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
 - Produces:
   - When `webDistDir` is set, `AppModule` imports `ServeStaticModule.forRoot({ rootPath: webDistDir, exclude: ['/api/{*path}'] })`, so every non-API path without a file returns `index.html`, and `/api/*` keeps the JSON 404 from Task 2. When it is unset (Vercel, tests), nothing is served from disk.
   - The image `wegweiser` (local tag `wegweiser:local`):
-    - build stage on `node:26-alpine` (pinned by digest): installs pnpm at the version in the root `packageManager` field (Node 26 no longer ships Corepack), `pnpm install --frozen-lockfile`, `pnpm run build`, then `pnpm deploy --filter @wegweiser/api --prod /out/api` (set `injectWorkspacePackages: true` in `pnpm-workspace.yaml` if the installed pnpm requires it for `deploy`)
+    - build stage on `node:26-alpine` (pinned by digest): installs pnpm at the version in the root `packageManager` field (Node 26 no longer ships Corepack), sets `ENV VP_GIT_HOOKS=0` as `ci.yml` does (the root `prepare` script runs `vp config`, and the image needs no Git hooks), `pnpm install --frozen-lockfile`, `pnpm run build`, then `pnpm deploy --filter @wegweiser/api --prod /out/api` (set `injectWorkspacePackages: true` in `pnpm-workspace.yaml` if the installed pnpm requires it for `deploy`)
     - `ARG APP_VERSION=dev` is set as `ENV` in the build stage before `pnpm run build`, so `write-version.ts` bakes it in
     - runtime stage on the same base: `/app/api` (the deployed package with `dist/` and `drizzle/`) and `/app/web` (the Angular `browser` output), `USER node`, `ENV NODE_ENV=production PORT=8080 WEB_DIST_DIR=/app/web`, `EXPOSE 8080`
     - `HEALTHCHECK` with `node -e "fetch('http://localhost:8080/api/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"`
@@ -553,7 +599,7 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
 - [ ] **Step 4: Run the test again.** Expected: PASS.
 - [ ] **Step 5: Write `Dockerfile`, `.dockerignore` and `compose.yaml`** as above. Take the digests from `docker buildx imagetools inspect node:26-alpine` and `postgres:18-alpine`.
 - [ ] **Step 6: Check the image.**
-  - `docker compose up --build --wait`. Expected: both services healthy.
+  - `docker compose up --build --wait`. Expected: both services healthy. This is the first `ng build` on Linux with musl. If it fails because one of the four packages denied in `allowBuilds` has no prebuilt binary for it, **stop and ask Alex** (a Debian-based `node:26-slim` image, or an allowed build script; decision record, open points).
   - `curl -s localhost:8080/api/health` gives `{"status":"ok","db":"ok","version":"dev"}`; `curl -s localhost:8080/einstellungen` contains `<app-root`; `curl -s localhost:8080/api/nope` gives `{"error":"not_found"}`.
   - `docker compose exec app id -u` does not print `0`.
   - `docker compose down -v`.
@@ -562,7 +608,7 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
 ### Task 9: End-to-end tests with Playwright
 
 **Files:**
-- Create: `e2e/package.json` (`@wegweiser/e2e`, depends on `@wegweiser/shared` as `workspace:*` for the schema checks), `e2e/playwright.config.ts`, `e2e/tsconfig.json`
+- Create: `e2e/package.json` (`@wegweiser/e2e`, depends on `@wegweiser/shared` as `workspace:*` for the schema checks; dev dependencies `@playwright/test`, `@axe-core/playwright`, `typescript`, `@types/node`), `e2e/playwright.config.ts`, `e2e/tsconfig.json` (extends `tsconfig.base.json`). `vp check` reads `@wegweiser/shared` from its source; Playwright loads it from `dist/` at run time, so `shared` is built before `test:e2e`.
 - Test: `e2e/tests/shell.spec.ts`, `e2e/tests/settings.spec.ts`, `e2e/tests/a11y.spec.ts`, `e2e/tests/platform.spec.ts`
 
 **Interfaces:**
@@ -602,15 +648,16 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
     - "fonts are self-hosted and load" `@smoke`: `document.fonts.check('1rem Lato')` and `document.fonts.check('italic 700 1rem "EB Garamond"')` are both `true` after `document.fonts.ready`.
     - "health reports ok" `@smoke`: `request.get('/api/health')`, status 200, body matches `healthResponseSchema` with `status: 'ok'`; when `EXPECTED_VERSION` is set, `version` equals it (proves the new build is live).
     - "static files carry security headers" `@smoke`: the response of `page.goto('/')` has `x-content-type-options: nosniff`.
-- [ ] **Step 3: Run the tests.** `pnpm exec playwright install chromium && pnpm --filter @wegweiser/e2e run test:e2e`. Expected: FAIL only where behavior is missing. Fix the app code, never by weakening a test. Then all tests PASS in both projects.
-- [ ] **Step 4: Commit.** `test(e2e): add playwright tests for shell, settings, a11y and platform`
+- [ ] **Step 3: Run the tests.** `pnpm --filter @wegweiser/shared build && pnpm --filter @wegweiser/e2e exec playwright install chromium && pnpm --filter @wegweiser/e2e run test:e2e`. Expected: FAIL only where behavior is missing. Fix the app code, never by weakening a test. Then all tests PASS in both projects.
+- [ ] **Step 4: Lint the tests.** `vp check --deny-warnings`. If the Vitest rules of `@mheob/oxlint-config` flag the Playwright specs (as they flag `*.spec.ts` in `apps/web`), add a root `lint.overrides` entry for `e2e/**/*.ts` that switches off the Vitest rules there; Playwright is not Vitest. Expected: PASS.
+- [ ] **Step 5: Commit.** `test(e2e): add playwright tests for shell, settings, a11y and platform`
 
 ### Task 10: Vercel, CI jobs, deploy and README
 
 **Files:**
 - Create: `apps/api/vercel.json`, `.github/workflows/deploy.yml`, `.github/workflows/storybook.yml`
 - Create: `apps/web/src/design/fonts/OFL-EBGaramond.txt`, `apps/web/src/design/fonts/OFL-Lato.txt`. Both fonts are under the SIL Open Font License, which requires the license text next to redistributed font files, and a public repository redistributes them.
-- Modify: `.github/workflows/ci.yml` (jobs `test`, `build`, `e2e`), `scripts/workflows.test.ts` (from plan 0), `package.json` (root script `ci`, catalog dev dependency `vercel`), `apps/api/package.json` (script `vercel-build`), `sonar-project.properties` (sources, tests, coverage report path), `README.md` (sections for the app)
+- Modify: `.github/workflows/ci.yml` (`check` job extended, `sonar` job moved into the new job `test`, new jobs `build` and `e2e`), `scripts/workflows.test.ts` (from plan 0), `vite.config.ts` (`lcov` coverage reporter), `package.json` (root script `ci` extended, catalog dev dependency `vercel`), `apps/api/package.json` (script `vercel-build`), `sonar-project.properties` (sources, tests, coverage report paths), `README.md`, `.github/CONTRIBUTING.md`, `docs/agents/tooling.md`, `docs/agents/testing.md`
 - Test: `apps/api/test/vercel-config.test.ts`
 
 **Interfaces:**
@@ -622,18 +669,20 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
     - `"rewrites": [{ "source": "/((?!api(?:/|$)).*)", "destination": "/index.html" }]`: Vercel checks the filesystem before rewrites, so a path that is neither a file nor `/api` or below gets the SPA
     - `"headers"` for `/(.*)`: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`
     - `"git": { "deploymentEnabled": false }`, so nothing deploys around the workflows even if someone connects the repository
-  - Root script `ci` runs, in order: `check`, `check:catalog`, `typecheck`, `test`, `build`, the `test:stories` script of the web workspace and `test:e2e`. The jobs of `ci.yml` call these same scripts, so a local `pnpm run ci` reproduces them. It leaves out the steps that need the network or the pull request (`cve`, Commitlint), which stay in the `check` job from plan 0.
-  - `ci.yml` (extends the file from plan 0; every new job follows its pinned actions, `permissions: contents: read` and `persist-credentials: false`):
-    - job `test`: `typecheck`, `test` with coverage, `test:stories`; uploads the coverage report and then runs the SonarQube scan step that plan 0 added as the `sonar` job (move it here, since it needs coverage)
-    - job `build`: `build` (shared, web, api)
-    - job `e2e`: `pnpm exec playwright install --with-deps chromium`, then `test:e2e`, which builds the Docker image and runs the whole suite against it; uploads `playwright-report/` and `test-results/` as artifacts on failure
-    - the ruleset's required checks grow to `check`, `test`, `build`, `e2e`
+  - The root script `ci` from plan 0 (`vp check --deny-warnings`, `check:catalog`, `cspell`, `vp test run`, with `gen` in front since Task 2) is extended so it runs, in order: `gen`, `vp check --deny-warnings`, `check:catalog`, `check:vite-plus`, `cspell`, `lint:css`, the web `lint:templates`, `vp test run`, the web `test`, `build`, the web `test:stories` and `test:e2e`. The jobs of `ci.yml` run the same commands, so a local `pnpm run ci` reproduces them. It leaves out the steps that need the network or the pull request (`cve`, Commitlint), which stay in the `check` job.
+  - `ci.yml` (extends the file from plan 0; every new job uses its pinned actions, the `setup-vp` step, `persist-credentials: false` and the top-level `permissions: contents: read`):
+    - job `check`: keeps its steps (Task 2 put `gen` before "Format, lint and types") and adds `check:vite-plus`, `lint:css` and the web `lint:templates`. Its "Unit tests" step moves to `test`, as its comment says.
+    - job `test`: `gen`; `vp test run --coverage` (scripts, shared, tools, api) and the web `test` with `--coverage`, both with the `lcov` reporter; then `pnpm --filter @wegweiser/web exec playwright install --with-deps chromium` and the web `test:stories`. Last comes the SonarQube scan, which moves here from plan 0's `sonar` job together with its condition (pushes and same-repository pull requests only), `fetch-depth: 0` and the `SONAR_TOKEN` secret; the `sonar` job is removed.
+    - job `build`: `build` (shared, web, api). This is the first `ng build` on Linux with glibc, which shows that the four denied build scripts are not needed there either.
+    - job `e2e`: `pnpm --filter @wegweiser/shared build`, `pnpm --filter @wegweiser/e2e exec playwright install --with-deps chromium`, then `test:e2e`, which builds the Docker image and runs the whole suite against it; uploads `playwright-report/` and `test-results/` as artifacts on failure
+    - the ruleset's required checks grow from `check` to `check`, `test`, `build`, `e2e`
+  - `sonar-project.properties`: sources `apps/api/src`, `apps/web/src`, `packages/shared/src`, `tools/src` and `scripts`; tests are the `*.test.ts`, `*.spec.ts` and `*.stories.ts` files, which are excluded from the sources; `sonar.javascript.lcov.reportPaths` lists the root and the web coverage report. Its header comment names the job `test`.
   - `deploy.yml`:
     - runs after `ci` succeeds on `main` (`workflow_run`, checkout of `github.event.workflow_run.head_sha`), `permissions: contents: read`, `concurrency: deploy` without cancelling
     - job env: `APP_VERSION` = the first 7 characters of the deployed commit
     - steps: setup as in `ci.yml`; `pnpm run build`; `pnpm --filter @wegweiser/api run db:migrate` with `DATABASE_URL: ${{ secrets.DATABASE_URL_UNPOOLED }}`; then from the repository root (the CLI applies the project's Root Directory `apps/api`) with `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` from `vars`: `pnpm exec vercel pull --yes --environment=production --token=$VERCEL_TOKEN`, `pnpm exec vercel build --prod --token=$VERCEL_TOKEN`, `pnpm exec vercel deploy --prebuilt --prod --token=$VERCEL_TOKEN`
     - migrations stay backward compatible with the running version (add first, remove in a later release), because they run before the new version goes live
-    - finally the end-to-end smoke tests against the deployed app: `pnpm exec playwright install --with-deps chromium && BASE_URL=${{ vars.APP_URL }} EXPECTED_VERSION=$APP_VERSION pnpm --filter @wegweiser/e2e run test:e2e --grep @smoke`. A failure marks the deploy red; `vercel rollback` restores the previous production deployment.
+    - finally the end-to-end smoke tests against the deployed app: `pnpm --filter @wegweiser/e2e exec playwright install --with-deps chromium && BASE_URL=${{ vars.APP_URL }} EXPECTED_VERSION=$APP_VERSION pnpm --filter @wegweiser/e2e run test:e2e --grep @smoke`. A failure marks the deploy red; `vercel rollback` restores the previous production deployment.
   - `storybook.yml`:
     - runs after `ci` succeeds on `main`, `permissions: contents: read`
     - guard before deploying: `curl -s -o /dev/null -w '%{http_code}' ${{ vars.STORYBOOK_URL }}` must be `302` or `401`. Behind Vercel Authentication an anonymous browser-like request is redirected to `vercel.com/sso-api` (302) and a JSON request gets 401 (observed on 2026-12-12, not documented by Vercel); any other code, `200` above all, means the protection is off or the URL is wrong, and the job fails without deploying.
@@ -647,11 +696,14 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
   - "sends deep links to the SPA but never api paths": the rewrite's `source` as a regex (`new RegExp('^' + source + '$')`) matches `/einstellungen`, `/` and `/apix`, and does not match `/api`, `/api/health` or `/api/nope`.
   - "sets the security headers": the headers for `/(.*)` contain the three keys and values above.
   - "does not deploy from git": `git.deploymentEnabled` is `false`.
-- [ ] **Step 2: Extend `scripts/workflows.test.ts`:** `ci.yml` has the jobs `test`, `build` and `e2e`; `deploy.yml` and `storybook.yml` contain `workflow_run`, `github.repository_owner == 'mheob'`, no `pull_request_target`, and pinned actions; `storybook.yml` runs the guard both before and after `vercel deploy`.
+- [ ] **Step 2: Extend `scripts/workflows.test.ts`:**
+  - `ci.yml` has the jobs `check`, `test`, `build` and `e2e`, and no `sonar` job. The plan 0 test "ci.yml sonar job" changes to the scan step in `test`, with the same condition.
+  - `deploy.yml` and `storybook.yml` contain `workflow_run`, `github.repository_owner == 'mheob'`, no `pull_request_target`, and pinned actions; the existing checks for pinned actions and read-only permissions cover them too.
+  - `storybook.yml` runs the guard both before and after `vercel deploy`.
 - [ ] **Step 3: Run the tests.** Expected: FAIL.
-- [ ] **Step 4: Write `vercel.json`, the `vercel-build` script and the workflows.** Check the workflows with `pnpm dlx actionlint` (no output means pass). Run the tests again. Expected: PASS.
-- [ ] **Step 5: Run the full suite locally.** Add the `ci` script and run `pnpm run ci`. Expected: PASS end to end. Also run `pnpm --filter @wegweiser/api run vercel-build` once and check that `apps/api/public/index.html` exists.
-- [ ] **Step 6: Check the Vercel delivery on a preview before merging.** The NestJS preset adds its own catch-all route to the function, and Vercel does not document how it orders against `vercel.json` rewrites. From the branch, with Alex's projects in place, run `vercel pull`, `vercel build` and `vercel deploy --prebuilt` without `--prod`. Alex opens the preview URL in his signed-in browser (previews are protected) and checks: `/einstellungen` shows the app after a reload, `/api/health` shows `ok`, `/api/nope` shows `{"error":"not_found"}`, and the response headers of `/` contain `x-content-type-options: nosniff`. If deep links return the JSON 404 instead of the app, **stop and ask Alex**: the fallback is a second Vercel project for the web app that rewrites `/api/:path*` to the API project, which changes the setup in #41.
+- [ ] **Step 4: Write `vercel.json`, the `vercel-build` script and the workflows.** Check the workflows with `go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12` (the upstream tool, as in plan 0; the npm package `actionlint` is an outdated wrapper). No output means pass. Run the tests again. Expected: PASS.
+- [ ] **Step 5: Run the full suite locally.** Extend the `ci` script and run `pnpm run ci`. Expected: PASS end to end. Also run `pnpm --filter @wegweiser/api run vercel-build` once and check that `apps/api/public/index.html` exists.
+- [ ] **Step 6: Check the Vercel delivery on a preview before merging.** The NestJS preset adds its own catch-all route to the function, and Vercel does not document how it orders against `vercel.json` rewrites. From the branch, with Alex's projects in place, run `vercel pull`, `vercel build` and `vercel deploy --prebuilt` without `--prod`. Alex opens the preview URL in his signed-in browser (previews are protected) and checks: `/einstellungen` shows the app after a reload, `/api/health` shows `ok`, `/api/nope` shows `{"error":"not_found"}`, and the response headers of `/` contain `x-content-type-options: nosniff`. If deep links return the JSON 404 instead of the app, **stop and ask Alex**: the fallback is a second Vercel project for the web app that rewrites `/api/:path*` to the API project, which changes the setup in #41. If the function fails to start because Vercel loads `src/main.ts` with `require()`, bootstrap the API without top-level `await` and narrow the lint override `apps/*/src/main.ts` to `apps/web/src/main.ts` (decision record, open points).
 - [ ] **Step 7: Put the Storybook behind protection before any real content goes out.**
   - Write a placeholder folder with an `index.html` containing only `Storybook folgt.`, and deploy it once by hand to `wegweiser-storybook` (`vercel deploy <folder> --prod`).
   - Alex turns on Vercel Authentication for all deployments of this project (#42).
@@ -659,7 +711,8 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
 - [ ] **Step 8: Add the font licenses.** Take the OFL texts from the upstream font projects (EB Garamond: `github.com/octaviopardo/EBGaramond12`, Lato: `latofonts.com`). Verify that both files contain "SIL OPEN FONT LICENSE".
 - [ ] **Step 9: Extend `README.md` (English, created in plan 0).**
   - Purpose in two lines and a pointer to the spec.
-  - Setup: Node 26, pnpm, Docker, `pnpm install`, `cp .env.example .env`, `docker compose up db`, then `pnpm --filter @wegweiser/api dev` and `pnpm --filter @wegweiser/web start`; `node tools/src/sync-design.ts` only when the design system changes.
+  - Setup: Node 26, pnpm, Docker, `pnpm install`, `pnpm run gen`, `cp .env.example .env`, `docker compose up db`, then `pnpm --filter @wegweiser/api dev` and `pnpm --filter @wegweiser/web start`; `node tools/src/sync-design.ts` only when the design system changes.
+  - The command table and the CI section from plan 0 updated: the new scripts, the jobs `check`, `test`, `build` and `e2e`, and what `pnpm run ci` runs.
   - Scripts and the four test layers, saying which test type belongs to which change:
     - an API route gets a Vitest test with the Nest testing module (PGlite)
     - a component gets a story with a `play` function, checked by axe in light and dark
@@ -668,9 +721,10 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
   - The two delivery paths: Vercel (deploy workflow, migrations, smoke tests, rollback) and the Docker image (`docker compose up --build`, environment variables).
   - The Storybook behind Vercel Authentication (who grants access and where).
   - The public-repository rules from the Global Constraints (no secrets, invented example data only).
+  - In the same pull request, as `docs/agents/tooling.md` requires: `.github/CONTRIBUTING.md` gets the new commands; `docs/agents/tooling.md` gets the framework rules and the pins from the Global Constraints; `docs/agents/testing.md` gets the commands of the four test layers.
 - [ ] **Step 10: Commit, push the branch and open the pull request.**
-  - `git commit -m "ci: add test, build, e2e, deploy and storybook"`
-  - Push `feat/9-stage-1a-skeleton` and open the pull request with `Closes #9`.
+  - Commit `ci: add test, build, e2e, deploy and storybook`.
+  - Push `feat/9-stage-1a-skeleton` and open the pull request with `Closes #9` in its body (Kodiak squashes with the title and body).
   - Expected: all CI jobs are green on the pull request. Add `test`, `build` and `e2e` as required checks in the ruleset (Claude updates it after Alex's OK).
   - After merging, `deploy` (including the `@smoke` end-to-end tests against `APP_URL`) and `storybook` run on `main` and are green.
 - [ ] **Step 11: Check the published results by hand.**
