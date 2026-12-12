@@ -20,4 +20,7 @@ export default defineConfig({
 		'*': 'vp check --fix',
 		'**/package.json': 'pnpm check:catalog',
 	},
+	test: {
+		projects: [{ test: { include: ['scripts/**/*.test.ts'], name: 'scripts' } }, 'packages/shared'],
+	},
 });

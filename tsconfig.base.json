@@ -4,6 +4,7 @@
 		"target": "esnext",
 		"module": "esnext",
 		"moduleResolution": "bundler",
+		"customConditions": ["@wegweiser/source"],
 		"lib": ["ESNext"],
 		"strict": true,
 		"noFallthroughCasesInSwitch": true,

@@ -4,6 +4,7 @@
 	"license": "MIT",
 	"type": "module",
 	"scripts": {
+		"build": "pnpm -r --if-present run build",
 		"changeset": "changeset",
 		"check": "vp check",
 		"check:catalog": "node scripts/check-catalog.ts",
