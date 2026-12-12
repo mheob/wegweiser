@@ -7,9 +7,15 @@ packages:
 catalogMode: strict
 
 catalog:
+  "@commitlint/cli": ^21.3.0
+  "@commitlint/lint": ^21.3.0
+  "@commitlint/load": ^21.3.0
+  "@mheob/commitlint-config": ^3.0.0
   "@mheob/oxfmt-config": ^1.3.3
   "@mheob/oxlint-config": ^4.1.3
   "@types/node": ^26.6.12
+  cve-lite-cli: ^1.47.0
+  czg: ^1.14.1
   # Peer dependency of `@mheob/oxlint-config`: its base rules use it.
   eslint-plugin-regexp: ^3.3.3
   typescript: ^7.0.2

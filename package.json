@@ -6,12 +6,21 @@
 	"scripts": {
 		"check": "vp check",
 		"check:catalog": "node scripts/check-catalog.ts",
+		"commit": "czg",
+		"cve": "cve-lite . --fail-on high --verbose --cache-dir .cache/cve-lite",
+		"prepare": "vp config",
 		"test": "vp test"
 	},
 	"devDependencies": {
+		"@commitlint/cli": "catalog:",
+		"@commitlint/lint": "catalog:",
+		"@commitlint/load": "catalog:",
+		"@mheob/commitlint-config": "catalog:",
 		"@mheob/oxfmt-config": "catalog:",
 		"@mheob/oxlint-config": "catalog:",
 		"@types/node": "catalog:",
+		"cve-lite-cli": "catalog:",
+		"czg": "catalog:",
 		"eslint-plugin-regexp": "catalog:",
 		"typescript": "catalog:",
 		"vite-plus": "catalog:"
