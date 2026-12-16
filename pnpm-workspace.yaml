@@ -18,6 +18,7 @@ catalog:
   "@angular/forms": ^22.3.3
   "@angular/platform-browser": ^22.3.3
   "@angular/router": ^22.3.3
+  "@axe-core/playwright": ^4.14.1
   # Not 3.2.0: published less than 24 hours ago (minimumReleaseAge), use it once it is old enough.
   "@changesets/cli": ^3.1.0
   "@commitlint/cli": ^21.3.0
@@ -36,6 +37,7 @@ catalog:
   "@nestjs/schematics": ^12.0.17
   "@nestjs/serve-static": ^12.1.1
   "@nestjs/testing": ^12.6.3
+  "@playwright/test": ^1.66.0
   "@resvg/resvg-js": ^2.6.2
   "@storybook/addon-a11y": ^11.0.6
   "@storybook/addon-vitest": ^11.0.6
@@ -62,6 +64,7 @@ catalog:
   jsdom: ^31.3.0
   pg: ^8.23.1
   # Required peer of `@vitest/browser-playwright`; `playwright install chromium` gets the browser.
+  # Keep `@playwright/test` on the same version line, so one Playwright and one Chromium exist.
   playwright: ^1.66.0
   reflect-metadata: ^0.2.2
   rxjs: ^7.8.2

@@ -16,6 +16,13 @@
 	transform: none;
 }
 
+/* The side navigation (with the wordmark) is hidden on a narrow screen: the page shows the wordmark in
+   its own header instead. Same breakpoint as `.wg-nav` in bundle.css. */
+.shell-brand {
+	display: none;
+	padding: var(--space-3) var(--space-4) 0;
+}
+
 /* The footer sits after `main`, not in it: it keeps the side spacing of `.wg-main` (bundle.css). */
 .wg-footer {
 	margin-inline: var(--space-6);
@@ -23,6 +30,10 @@
 }
 
 @media (max-width: 60rem) {
+	.shell-brand {
+		display: block;
+	}
+
 	.wg-footer {
 		margin-inline: var(--space-4);
 	}

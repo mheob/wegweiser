@@ -102,6 +102,22 @@ export default defineConfig({
 				},
 			},
 			{
+				// Playwright is not Vitest: its specs and config are named `*.spec.ts`, read `process.env` for the
+				// target (`BASE_URL`), run `page.evaluate` callbacks in the browser, take Playwright's mutable
+				// objects (`page`, `request`) and check several pages in turn.
+				files: ['e2e/**/*.ts'],
+				plugins: ['vitest'],
+				rules: {
+					'eslint/no-await-in-loop': 'off',
+					'eslint/no-underscore-dangle': ['error', { allow: ['__themeAtDcl'] }],
+					'node/no-process-env': 'off',
+					'typescript/prefer-readonly-parameter-types': 'off',
+					// The `page.evaluate` callbacks run in the browser, where `window` is the page's global.
+					'unicorn/prefer-global-this': 'off',
+					'vitest/consistent-test-filename': 'off',
+				},
+			},
+			{
 				// The two CLI entry points run directly with Node (`node tools/src/sync-design.ts`): they print
 				// their result, use top-level await behind `import.meta.main` and end with that block.
 				files: ['tools/src/*.ts'],
