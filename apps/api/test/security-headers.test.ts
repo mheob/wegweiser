@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vite-plus/test';
 
 import { SECURITY_HEADERS } from '#/security-headers';
 
-describe(SECURITY_HEADERS, () => {
+describe('the security headers', () => {
 	// The app and Vercel's CDN send these; the other tests read them from the constant, so only this
 	// test notices a changed value.
 	it('pins the headers and their values', () => {
