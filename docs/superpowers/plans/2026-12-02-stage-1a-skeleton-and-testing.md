@@ -67,7 +67,7 @@ Plan 0 is done, including the repository settings and the ruleset. Tasks 1–9 r
 - **API contract:** Every `@Body`, `@Query` and `@Param` declares a Zod schema (`@Body({ schema })`), checked by the global `StandardSchemaValidationPipe`. Every response the web app reads is parsed with the schema from `@wegweiser/shared`. Error bodies are always JSON `{ error: '<code>' }`.
 - **Portability (spec §12.10):**
   - Only `apps/api/src/db/` imports Drizzle, `pg` or PGlite (plus the test helpers in `apps/api/test/support/`).
-  - Nothing under `apps/api/src/` imports a `@vercel/*` package or reads a `VERCEL_*` variable. Vercel specifics live only in `apps/api/vercel.json` and the workflows; Docker specifics only in `Dockerfile`, `compose.yaml` and the `WEB_DIST_DIR` switch in `app.module.ts`.
+  - Nothing under `apps/api/src/` imports a `@vercel/*` package or reads a `VERCEL_*` variable. Vercel specifics live only in the function's entry `apps/api/src/vercel.ts`, the output builder `apps/api/scripts/build-vercel-output.ts`, `apps/api/vercel.json` and the workflows; Docker specifics only in `Dockerfile`, `compose.yaml` and the `WEB_DIST_DIR` switch in `app.module.ts`.
   - The app reads its configuration only through `readConfig` (Task 2).
 - **Public repository:**
   - The code is public. The Storybook sits behind Vercel Authentication, and its workflow refuses to deploy when the Storybook URL answers without sign-in (Task 10).
@@ -95,7 +95,7 @@ Plan 0 is done, including the repository settings and the ruleset. Tasks 1–9 r
 
 1. **No light flash on dark systems.** A first visit on a system set to dark shows dark from the first paint (inline boot script, Task 4). Playwright checks this in Task 9.
 2. **Blocked browser storage.** In private mode or with storage blocked, settings fall back to the defaults and nothing throws. Covered by a unit test in Task 6.
-3. **Unknown API paths.** An unknown `/api/...` path returns a JSON 404 and never the SPA's `index.html`, while a reload on `/einstellungen` returns the app. This must hold on both delivery paths: in the Docker image (Task 8 test, Task 9) and on Vercel (`vercel.json` test in Task 10, smoke test after deploy).
+3. **Unknown API paths.** An unknown `/api/...` path returns a JSON 404 and never the SPA's `index.html`, while a reload on `/einstellungen` returns the app. This must hold on both delivery paths: in the Docker image (Task 8 test, Task 9) and on Vercel (the routes test of the build output, Task 10c, and the smoke test after deploy).
 4. **Database unreachable.** When Postgres is down or slow to answer, the app still serves its pages and `/api/health` answers 503 `degraded` instead of a 500 or a hanging request. A missing or malformed `DATABASE_URL` stops the start with a message that names the variable but never prints its value. Covered in Task 2.
 5. **No external requests.** Loading the app makes no request to another host. Covered in Task 9.
 
@@ -362,7 +362,7 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
     - `lint:templates` (`eslint`, the templates only)
     - `lint:css` (`stylelint "src/app/**/*.css" --config ../../tools/stylelint.config.mjs`), with the root script `lint:css` (`pnpm -r --if-present run lint:css`)
     - `prebuild` and `prestart` (`node ../../tools/src/app-icons.ts`)
-  - Security headers for the static files are set by the delivery path, not by the app: `vercel.json` (Task 10) and helmet in the Docker image (Task 8).
+  - Security headers for the static files come from one source, `SECURITY_HEADERS` in `apps/api/src/security-headers.ts` (Task 10c): the app sends them in the Docker image (Task 8), and the output builder writes them into the routes of `.vercel/output/config.json` for Vercel's CDN.
 
 - [ ] **Step 1: Generate the app** as the decision record's section "`apps/web`" says.
   - Run `pnpm dlx @angular/cli@latest new web --directory apps/web --style css --routing --ssr false --skip-git --skip-install --package-manager pnpm --interactive=false --ai-config=none`. Keep the CLI defaults: standalone, zoneless, Vitest test runner.
