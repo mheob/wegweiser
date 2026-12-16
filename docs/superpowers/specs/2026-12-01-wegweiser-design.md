@@ -1,6 +1,6 @@
 # WEGweiser – Design
 
-Stand: 01.12.2026. Verfasst im Brainstorming mit Alex (Vorsitzender des Verwaltungsbeirats, Betreiber der App). Alles, was nicht als *Annahme* markiert ist, hat Alex so entschieden oder gesagt. Am 12.12.2026 hat Alex Hosting und Backend geändert (Abschnitt 5). Am 12. und 16.12.2026 hat Alex Anmeldung und Rechte für Stufe 1 festgelegt (Abschnitte 6 und 12).
+Stand: 01.12.2026. Verfasst im Brainstorming mit Alex (Vorsitzender des Verwaltungsbeirats, Betreiber der App). Alles, was nicht als *Annahme* markiert ist, hat Alex so entschieden oder gesagt. Am 12.12.2026 hat Alex Hosting und Backend geändert (Abschnitt 5). Am 12. und 16.12.2026 hat Alex Anmeldung und Rechte für Stufe 1 festgelegt (Abschnitte 6 und 12). Am 16.12.2026 hat Alex verlangt, Sicherheit von Anfang an mitzudenken, auch bei den HTTP-Headern auf Vercel (Abschnitt 13).
 
 ## 1. Zweck und Warum
 
@@ -182,3 +182,45 @@ Diese Punkte hat der Autor selbst festgelegt, damit ein Builder planen kann. Ale
 8. **Rücklagenprognose:** Einfache Rechnung mit einem Topf, ohne Zins und Inflation. Die Warnung erscheint, wenn der prognostizierte Stand in einem Jahr unter null (oder unter einer einstellbaren Schwelle) fällt. Eine beschlossene Sonderumlage zählt als Einnahme zum Beschlussdatum.
 9. **Umfang:** Wenige Nutzer und wenige Mails (grob unter 100 am Tag). Ein kostenloser oder sehr günstiger EU-Versanddienst genügt (Annahme).
 10. **Prüfung von Vercel und Neon als Tor:** Vor dem Bau von Stufe 1 wird geprüft, ob Funktionen, Datenbank und Dateien in Frankfurt laufen und ob die Auftragsverarbeitungsverträge von Vercel und Neon reichen. Wenn nicht, wechselt das Projekt zu Ansatz 3 (Docker-Container bei einem EU-Hoster, etwa 10–25 € im Monat); das hat Alex als Ausweichlösung bestimmt. Deshalb bleibt die Anwendung portabel (Schema, Datenzugriff und Dateispeicher hinter eigenen Schnittstellen, keine Vercel-eigenen Laufzeit-APIs in der Fachlogik), und das Docker-Image wird in der CI ständig mitgebaut.
+
+## 13. Sicherheit
+
+Alex hat am 16.12.2026 verlangt, Sicherheit von Anfang an mitzudenken, auch bei den HTTP-Headern auf Vercel. Dieser Abschnitt ist der Entwurf des Autors dazu (*Annahme*, Alex prüft ihn beim Lesen). Er sammelt, was schon an anderer Stelle entschieden ist (Verweise), und ergänzt, was bisher fehlte. Die Umsetzung steht in den Plänen; die verbindlichen Regeln für Agenten stehen in `docs/agents/security.md`.
+
+**Was geschützt wird**
+- Personenbezogene Daten von Eigentümern, Bewohnern, Personal und Dienstleistern.
+- Beträge und Rücklage (nur Beirat und HV, Abschnitt 2).
+- Interne Inhalte: Beiratsprotokolle und alles mit „ohne Hausverwaltung“ (Abschnitt 6, Stufe 4).
+- Zugänge: Passkeys, Passwort-Hashes, Sitzungen, Einladungslinks.
+- Der Verlauf, der sich nicht ändern lassen darf (Abschnitt 12, Punkt 3).
+
+**Wovor**
+- Außenstehende im Netz: Scans, Passwortraten, Angriffe über fremde Webseiten (CSRF, Einbetten in fremde Seiten).
+- Ein abgefangener oder von Mailprogrammen vorab geöffneter Einladungslink.
+- Eine Person mit Konto, die mehr sieht oder ändert, als ihre Rolle erlaubt (zum Beispiel die HV bei Beirats-internem).
+- Ein kompromittiertes Betreiberkonto (GitHub, Vercel, Neon, INWX, Google Workspace) oder eine kompromittierte Abhängigkeit.
+- Fehlbedienung, etwa durch einen Admin.
+
+**Grundregeln und wo sie gebaut werden**
+
+| Bereich | Regel | Stufe |
+| --- | --- | --- |
+| Transport und Header | Nur HTTPS. `Strict-Transport-Security` mit `max-age=63072000`, ohne `includeSubDomains` und ohne `preload`, weil die öffentliche Seite unter `weg-ths.de` später folgt. Content-Security-Policy ohne Inline-Skripte, mit Trusted Types. `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `frame-ancestors 'none'`, `Permissions-Policy`, `Cross-Origin-Opener-Policy` und `Cross-Origin-Resource-Policy` auf `same-origin`. `Cache-Control: no-store` für alle API-Antworten. `X-Robots-Tag: noindex` und `robots.txt`, weil die App nicht öffentlich ist. Die App (Docker und Vercel Function) und das CDN senden dieselben Werte aus einer einzigen Quelle. | 1a (Teil), 1b |
+| Anfragen | Alles ist Same-Origin, es gibt kein CORS. Schreibende Routen prüfen `Origin` und `Sec-Fetch-Site`. Jede Route validiert ihre Eingaben. Es gibt eine Obergrenze für die Größe von Anfragen. Rate-Limits liegen in der Datenbank. Die Client-IP kommt aus `X-Forwarded-For`, den Vercel überschreibt; im Docker-Betrieb muss ein vorgeschalteter Proxy das tun. | 1a, 1b |
+| Anmeldung und Sitzung | Wie in Abschnitt 6 und 12. Dazu Cookies mit `HttpOnly`, `Secure` (außer auf `http://localhost`) und `SameSite=Lax`. Deaktivieren und Zurücksetzen beenden Sitzungen sofort. | 1b |
+| Rechte | Verweigern ist der Standard, geprüft wird serverseitig an jeder Route, nie nur in der Oberfläche. Beträge nur mit dem Recht dazu. „Ohne Hausverwaltung“ wird serverseitig gefiltert, auch in Suche, Kalender-Feed und Benachrichtigungen. | 1b, 2 bis 4 |
+| Geheimnisse | Nicht im Repository, nicht in Logs, nicht in Fehlermeldungen. Als sensible Variablen in Vercel, mit eigenen Werten für Production und Preview. Tokens nur als Hash gespeichert. Die Cron-Endpunkte nehmen nur Anfragen mit dem `CRON_SECRET`. | 1b, 1c |
+| Dateien | Keine öffentlichen Blob-URLs. Der Download läuft über die API nach der Rechteprüfung, mit `Content-Disposition: attachment` und `nosniff`. Erlaubt sind nur eine Liste von Dateitypen und eine Höchstgröße; der Dateiname dient nie als Pfad. | 2 |
+| Kalender-Feed | Der persönliche iCal-Feed ist eine Adresse ohne Anmeldung und damit selbst ein Geheimnis: langer Zufallswert, jederzeit erneuerbar, nur Inhalte, die die Person sehen darf. | 3 |
+| E-Mail | Absenderdomain mit SPF, DKIM und DMARC. Benachrichtigungen nennen keine Beträge und keine internen Inhalte, nur den Anlass und den Link (*Annahme*). | 1c, 3 |
+| Verlauf | Der App-Zugang zur Datenbank darf Verlaufstabellen nur ergänzen, nicht ändern oder löschen (eingeschränkte Datenbankrolle in Neon). | 1c |
+| Betrieb | Zwei-Faktor-Anmeldung auf allen Betreiberkonten. Previews sind geschützt. Abhängigkeiten und Aktionen sind angeheftet und werden geprüft (README, „Supply-chain security“). Das Docker-Image läuft nicht als root. DNS mit CAA und DMARC. | 0, 1a, Betrieb |
+
+**Prüfen**
+- Jede Stufe bekommt Tests für die Sicherheitsfälle ihrer Routen: keine Anmeldung, falsche Rolle, falsche `Origin`.
+- Der Deploy prüft nach jeder Auslieferung alle Header auf der echten Domain (Smoke-Test).
+- Vor dem Produktivstart und nach Stufe 2 und 4 (Dateien, Sichtbarkeit) steht ein Sicherheits-Review der Stufe.
+
+**Nicht-Ziele**
+- Ein externer Penetrationstest ist im Budget nicht vorgesehen (*Annahme*).
+- Die Firewall von Vercel ist eine mögliche Zusatzschicht, aber kein Teil der Anwendung: Die App muss ohne sie sicher sein, damit sie unverändert zu einem EU-Hoster umziehen kann.

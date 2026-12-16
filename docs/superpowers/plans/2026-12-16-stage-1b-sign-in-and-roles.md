@@ -24,21 +24,21 @@
 **Depends on:**
 - Plan 1a (`2026-12-02-stage-1a-skeleton-and-testing.md`) is merged first. This plan changes these 1a files:
   - `apps/api/src/main.ts` and `apps/api/test/support/test-app.ts`: body parser off, Better Auth mounted
-  - `apps/api/src/configure-app.ts`: CSP, auth handler, body parsers
+  - `apps/api/src/configure-app.ts`: the baseline headers, CSP, auth handler, body parsers
   - `apps/api/src/config.ts`: new variables
   - `apps/api/src/common/api-exception.filter.ts`: error codes
-  - `apps/api/vercel.json`: CSP header
+  - `apps/api/src/security-headers.ts` (`SECURITY_HEADERS`, the one source of the headers that the app and Vercel's CDN both send; the CDN gets them from the routes of `apps/api/scripts/build-vercel-output.ts`): the baseline headers (Task 0) and the CSP (Task 11)
   - `apps/web/src/index.html`: the boot script moves to a file
   - `apps/web/angular.json`: `inlineCritical: false`, dev-server headers
   - `apps/web/src/app/app.ts`, `app.routes.ts`, the shell and `nav-items.ts`: the shell becomes a layout route with role-based items
   - `compose.yaml`
   - `e2e/playwright.config.ts` and the 1a end-to-end tests that now need a signed-in person
 - The branch `feat/9-stage-1a-skeleton` had no commits when this plan was written, so 1b relies on things 1a has not proven yet: migrations against PGlite in API tests, `createTestApp`, the Docker Compose stack for end-to-end tests, the Vercel delivery (function start, rewrite order) and the `@wegweiser/source` condition. Where 1a's merged code differs from the names in this plan, follow the merged code, adapt this plan's paths and say so in the pull request.
-- Read `docs/agents/tooling.md`, `docs/agents/testing.md` and `docs/agents/ui.md` before the tasks that touch their areas. Task 14 adds `docs/agents/security.md`.
+- Read `docs/agents/tooling.md`, `docs/agents/testing.md` and `docs/agents/ui.md` before the tasks that touch their areas. Task 0 creates `docs/agents/security.md`; Tasks 11 and 14 extend it.
 
 **Place in stage 1:**
 - **1a:** skeleton, design system and tests.
-- **1b (this plan):** sign-in, invitation, roles, CSP, custom domain.
+- **1b (this plan):** security baseline, sign-in, invitation, roles, CSP, custom domain.
 - **1c:** history, notifications, scheduling and the EU mail provider. It builds on the section "User, role and rights model" below and plugs its mail provider into the mail port from Task 4.
 
 ## Prerequisites (Alex)
@@ -70,7 +70,8 @@ Tasks 1–12 run locally. These owner steps block the end of the plan; each is a
 - **Dates:** An expiry is always shown as a concrete date in Berlin time (`08.01.2027`), never as "in 7 days".
 - **Error format:** Nest routes answer errors as `{ error: '<code>' }` (plan 1a). Routes under `/api/auth/*` answer in Better Auth's format `{ code, message }`; the web app reads them only through `AuthActions` (Task 7), which maps the codes in one place.
 - **Portability:** Only `apps/api/src/db/` imports `@better-auth/drizzle-adapter`, as with Drizzle itself. Rate limits are stored in the database, because memory storage does not work across serverless instances.
-- **CSP:** One policy, defined once in `apps/api/src/security/content-security-policy.ts`. `vercel.json` repeats it, and a test checks that both are equal. No inline scripts in `index.html`.
+- **Security headers:** `SECURITY_HEADERS` in `apps/api/src/security-headers.ts` is the one place for every header that does not depend on the request. The app sends it (Docker image and Vercel Function), and the routes of Vercel's build output send it with the static files. The CSP (`apps/api/src/security/content-security-policy.ts`) is part of it from Task 11. A new header goes into the constant and into its pin test, never into `configure-app.ts` or the build script alone. No inline scripts in `index.html`.
+- **Security baseline:** Task 0 sets the rules that every route and every later stage follows. They are written down in `docs/agents/security.md`, and the design has them in section 13.
 - **Example data:** Tests, stories and fixtures use invented people (Erika Beispiel, Max Muster, Paula Probe) with `@example.org` addresses.
 - **Branch:** Everything is implemented on `feat/10-stage-1b-sign-in` and merged with one pull request, or several split along task boundaries.
 
@@ -169,6 +170,60 @@ A person can have several roles. At the start, only Beirat, HV and Admin use the
 5. **Long sessions.** People stay signed in for 30 days, and Better Auth renews the session cookie along the way. The guard must pass the renewed cookie on to the browser, or the session ends early. Test: Task 3.
 
 ---
+
+### Task 0: Security baseline
+
+Alex asked on 2026-12-16 to think about security from the start, including the headers on Vercel (design section 13). Plan 1a already sends three headers from one constant. This task completes the set and the other request-level rules before the sign-in code exists, so every later task is tested against them.
+
+**Files:**
+- Create: `docs/agents/security.md`, `apps/web/public/robots.txt`, `e2e/tests/security-headers.spec.ts`
+- Modify:
+  - `apps/api/src/security-headers.ts`, `apps/api/src/configure-app.ts`, `apps/api/scripts/build-vercel-output.ts`
+  - `apps/api/test/security-headers.test.ts`, `apps/api/test/web-serving.test.ts`, `apps/api/test/build-vercel-output.test.ts`
+  - `AGENTS.md`, `README.md` (the Docker section)
+
+**Interfaces:**
+- Consumes: `SECURITY_HEADERS`, `setSecurityHeaders`, `configureApp` and the build script (plan 1a). Where 1a's merged code differs from these names, follow the merged code and say so in the pull request.
+- Produces:
+  - `SECURITY_HEADERS` (1a pinned three entries) now holds these, and the pin test lists them all:
+    - `Cross-Origin-Opener-Policy: same-origin`
+    - `Cross-Origin-Resource-Policy: same-origin`
+    - `Referrer-Policy: strict-origin-when-cross-origin`
+    - `Strict-Transport-Security: max-age=63072000`. No `includeSubDomains` and no `preload`: the public site `weg-ths.de` comes later, and the preload list covers all subdomains. Browsers ignore the header over `http://localhost`, so the Docker stack is not affected.
+    - `X-Content-Type-Options: nosniff`
+    - `X-Frame-Options: DENY`
+    - `X-Robots-Tag: noindex, nofollow`
+  - helmet leaves out what the constant sets: `strictTransportSecurity`, `crossOriginOpenerPolicy` and `crossOriginResourcePolicy` join the three that 1a already switched off. helmet's own HSTS would add `includeSubDomains`, and its other defaults stay.
+  - `API_RESPONSE_HEADERS`: `Cache-Control: no-store`, for every response below `/api`, errors included. The app sets it in a middleware before the routes. The build script adds a route with `continue: true` for `^/api(?:/.*)?$` between the route for `SECURITY_HEADERS` and the route to the function, so Vercel's CDN never stores an API answer either. Static files keep Vercel's default caching.
+  - `apps/web/public/robots.txt`: `User-agent: *` and `Disallow: /`. Both delivery paths serve it as a file.
+  - No CORS: the app never calls `enableCors`, and a test keeps it so.
+  - `docs/agents/security.md`, binding rules for agents (Task 14 adds the sign-in rules):
+    - one source for headers, and a pin test for every value
+    - no inline scripts and no new third-party host without Alex's decision (from Task 11)
+    - no CORS, no wildcard origins
+    - every route validates its input with a schema from `packages/shared`
+    - API answers are never cacheable
+    - the client IP is the one Express reports from `X-Forwarded-For`: Vercel overwrites that header, and the Docker image is meant to run behind a reverse proxy that does the same. The README says so, because a directly exposed container would let a client choose its own address for the rate limits.
+    - secrets and tokens never in logs, error messages, URLs or the repository
+    - files (stage 2): no public Blob URLs, download only through the API after the rights check, `Content-Disposition: attachment`, a list of allowed types and a maximum size
+    - the iCal feed (stage 3) is a secret URL: long random value, renewable
+    - a route that changes data needs a test for "no session", "wrong role" and "wrong origin" (from Task 3 on)
+  - `AGENTS.md` gets one pointer line: "Read docs/agents/security.md when you touch headers, cookies, sign-in, sessions, roles, rights, uploads or a new route."
+
+- [ ] **Step 1: Write the failing tests.**
+  - `security-headers.test.ts`:
+    - "pins the headers and their values": the seven entries above.
+    - "sends exactly one HSTS value": `GET /api/health` has `strict-transport-security` equal to `max-age=63072000`, without `includeSubDomains`.
+    - "never caches api answers": `GET /api/health` and the 404 of `GET /api/nope` have `cache-control: no-store`.
+    - "sends no CORS headers": `GET /api/health` with `Origin: https://evil.example` has no `access-control-allow-origin`; `OPTIONS /api/health` with that origin and `Access-Control-Request-Method: GET` has none either.
+    - "does not name the framework": no `x-powered-by`.
+  - `web-serving.test.ts` (Docker path): `GET /` and a static file carry every `SECURITY_HEADERS` entry; `GET /robots.txt` is served and says `Disallow: /`.
+  - `build-vercel-output.test.ts`: the first route has `src: '^/.*$'`, `continue: true` and the headers of `SECURITY_HEADERS`; a later `continue` route for `^/api(?:/.*)?$` sets `Cache-Control: no-store` and comes before the route that has the function as `dest`; the route to the function still matches `/api` and `/api/health` and not `/apix`.
+  - `e2e/tests/security-headers.spec.ts` (`@smoke`, so the deploy runs it against the real domain): `/`, `/robots.txt`, `/api/health` and `/api/nope` each carry the header names and values of `SECURITY_HEADERS` (pinned literals in the spec, or imported if `e2e` can import the constant), each name exactly once; `/api/health` and `/api/nope` also have `cache-control: no-store`.
+- [ ] **Step 2: Run the tests.** `pnpm --filter @wegweiser/api test`. Expected: FAIL.
+- [ ] **Step 3: Implement** the constants, the helmet options, the no-store middleware, the build script route, `robots.txt` and the docs.
+- [ ] **Step 4: Run the checks.** `pnpm --filter @wegweiser/api test && vp check --deny-warnings && pnpm cspell && pnpm --filter @wegweiser/e2e run test:e2e`. Expected: PASS.
+- [ ] **Step 5: Commit.** `feat(api): add the security baseline headers`
 
 ### Task 1: Roles, access levels and address in the shared package
 
@@ -271,7 +326,7 @@ A person can have several roles. At the start, only Beirat, HV and Admin use the
   - `AUTH` injection token and `AUTH_TEST_UTILS` (boolean, default `false`). `AuthModule` (global) provides `AUTH` from `DB`, `APP_CONFIG` and `AUTH_TEST_UTILS`.
   - Options set in this task:
     - `appName: 'WEGweiser'`, `baseURL: config.appOrigin`, `basePath: '/api/auth'`, `secret: config.authSecret`, `trustedOrigins: [config.appOrigin]`
-    - `database: createAuthDatabase(db)`, `advanced: { database: { generateId: 'uuid' }, cookiePrefix: 'wg' }`
+    - `database: createAuthDatabase(db)`, `advanced: { database: { generateId: 'uuid' }, cookiePrefix: 'wg', useSecureCookies: config.appOrigin.startsWith('https://'), defaultCookieAttributes: { httpOnly: true, sameSite: 'lax' } }`. With an `https` origin Better Auth also prefixes the cookie names with `__Secure-`, so in production the session cookie is `__Secure-wg.session_token`; the tests run on `http://localhost` and see `wg.session_token`.
     - `emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: 12, maxPasswordLength: 128, revokeSessionsOnPasswordReset: true }`, without `sendResetPassword`: there is no self-service reset
     - `user: { additionalFields: { deactivatedAt: { type: 'date', required: false, input: false } }, validateUserInfo }`, where `validateUserInfo` returns `{ error: 'invitation_required' }` when `source.action` is `'create-user'` and nothing otherwise. In 1.7.30 it also runs with `'link-account'` and `'sign-in'` for SSO accounts, which Task 13 needs to pass.
     - `session: { expiresIn: 2_592_000, updateAge: 86_400, freshAge: 86_400 }` (30 days, renewed daily; changes to passkeys need a sign-in within 24 hours), no `cookieCache`, so a revoked session ends at once
@@ -283,7 +338,7 @@ A person can have several roles. At the start, only Beirat, HV and Admin use the
       - Better Auth's `testUtils()` only when `testUtils` is `true`
   - Mounting:
     - `main.ts` creates the app with `NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false })`.
-    - `configureApp(app: NestExpressApplication)` registers, in this order: helmet, then `app.getHttpAdapter().getInstance().all('/api/auth/*splat', toNodeHandler(auth))` (from `better-auth/node`, with `auth = app.get(AUTH)`), then `app.useBodyParser('json')` and `app.useBodyParser('urlencoded', { extended: false })`. Nest's routes follow at `init()`.
+    - `configureApp(app: NestExpressApplication)` registers, in this order: helmet, then `app.getHttpAdapter().getInstance().all('/api/auth/*splat', toNodeHandler(auth))` (from `better-auth/node`, with `auth = app.get(AUTH)`), then `app.useBodyParser('json', { limit: '100kb' })` and `app.useBodyParser('urlencoded', { extended: false, limit: '100kb' })`. Nest's routes follow at `init()`.
   - `createTestApp` creates the app with `{ bodyParser: false }`. Its default config gains `appOrigin: 'http://localhost:3000'`, a fixed 40-character `authSecret` and `sso: {}`, and it overrides `AUTH_TEST_UTILS` with `true`.
   - Test helpers in `test/support/users.ts` (they may import Drizzle, as plan 1a allows for `test/support/`):
     - `createUser(app, options?: { name?: string; email?: string; roles?: Role[]; methods?: ('passkey' | 'password' | 'totp' | 'google')[]; deactivated?: boolean }): Promise<{ id: string; email: string; password?: string }>`. It inserts the rows directly; a password is hashed with `(await auth.$context).password.hash`, and `totp` stores a `two_factors` row and sets `two_factor_enabled`.
@@ -309,6 +364,8 @@ A person can have several roles. At the start, only Beirat, HV and Admin use the
     - "issues a session for the right password": 200 with a `set-cookie` header containing `wg.session_token`. Task 5 changes this test.
     - "stores ids as uuid": the created user's `id` matches the uuid pattern.
     - "keeps JSON bodies working for Nest routes": 1a's test-only `ProbeController` moves from `errors.test.ts` to `test/support/probe.controller.ts`; registered here, `POST /api/probe/echo` with `{ name: 'Beispiel' }` gives 201 with the same body.
+    - "sets safe cookie attributes": `buildAuthOptions` for `https://beirat.example.org` has `advanced.useSecureCookies: true`, `httpOnly: true` and `sameSite: 'lax'`; for `http://localhost:3000` it has `useSecureCookies: false`.
+    - "refuses a large body": `POST /api/probe/echo` with a 200 kB JSON body gives 413.
     - "limits repeated password attempts": four wrong attempts within 10 seconds from `X-Forwarded-For: 203.0.113.7`; the fourth gives 429.
     - "never lets Better Auth create a user": `buildAuthOptions(...).user.validateUserInfo` returns an `error` for `action: 'create-user'` with the methods `email-password` and `oauth`, and `undefined` for `action: 'link-account'` and `action: 'sign-in'`.
 - [ ] **Step 3: Run the tests.** `pnpm --filter @wegweiser/api test`. Expected: FAIL.
@@ -321,11 +378,11 @@ A person can have several roles. At the start, only Beirat, HV and Admin use the
 **Files:**
 - Create:
   - `apps/api/src/db/sign-in-methods.ts`
-  - `apps/api/src/auth/principal.ts`, `apps/api/src/auth/session.guard.ts`, `apps/api/src/auth/decorators.ts`
+  - `apps/api/src/auth/principal.ts`, `apps/api/src/auth/origin.guard.ts`, `apps/api/src/auth/session.guard.ts`, `apps/api/src/auth/decorators.ts`
   - `apps/api/src/auth/me.controller.ts`, `apps/api/src/auth/auth-options.controller.ts`
   - `apps/api/src/common/api-error.ts`
 - Modify: `apps/api/src/common/api-exception.filter.ts`, `apps/api/src/health/health.controller.ts`, `apps/api/src/auth/auth.module.ts`
-- Test: `apps/api/test/session-guard.test.ts`, `apps/api/test/me.test.ts`
+- Test: `apps/api/test/origin-guard.test.ts` (the three origin tests below), `apps/api/test/session-guard.test.ts`, `apps/api/test/me.test.ts`
 
 **Interfaces:**
 - Consumes: `AUTH`, `DB`, `APP_CONFIG` (Task 2); `Role`, `SignInMethods`, `isSetupComplete`, `appPermissionsOf`, `formOfAddress`, `meResponseSchema`, `authOptionsResponseSchema`, `ApiErrorCode` (Task 1).
@@ -336,13 +393,18 @@ A person can have several roles. At the start, only Beirat, HV and Admin use the
   - `type Principal = { userId: string; roles: Role[]; setupComplete: boolean }`.
   - Decorators: `@Public()`, `@AllowDuringSetup()`, `@RequireAppPermission(permission: AppPermission)`, and the parameter decorator `@CurrentPrincipal()`.
   - `ApiCodeException(status: HttpStatus, code: ApiErrorCode)` in `common/api-error.ts`. The filter answers `{ error: code }` for it. A plain 401 becomes `unauthenticated`, a plain 403 `forbidden`; everything else stays as in 1a.
-  - `SessionGuard`, registered as `APP_GUARD` in `AuthModule`. It skips `@Public()` routes. For all others:
-    1. A request other than GET or HEAD whose `Origin` header is present and differs from `appOrigin` gets 403 `forbidden`.
-    2. It calls `auth.api.getSession({ headers: fromNodeHeaders(req.headers), returnHeaders: true })` and copies every `set-cookie` of the result onto the response.
-    3. No session, or a deactivated person, gets 401 `unauthenticated`.
-    4. Open setup without `@AllowDuringSetup()` gets 403 `setup_required`.
-    5. A missing app permission gets 403 `forbidden`.
-    6. Otherwise it sets `req.principal`.
+  - `OriginGuard`, registered as `APP_GUARD` before the `SessionGuard`, so `@Public()` routes are covered as well. A request other than GET, HEAD or OPTIONS gets 403 `forbidden` unless:
+    - its `Origin` header equals `appOrigin`, or
+    - it has no `Origin` and `Sec-Fetch-Site` is `same-origin` or `none`.
+
+    A write without either header is refused too: cookies only come from a browser, and a browser sends one of them. Routes under `/api/auth/*` are Better Auth's and check the origin themselves.
+  - `SessionGuard`, registered as `APP_GUARD` after it. It skips `@Public()` routes. For all others:
+    1. It calls `auth.api.getSession({ headers: fromNodeHeaders(req.headers), returnHeaders: true })` and copies every `set-cookie` of the result onto the response.
+    2. No session, or a deactivated person, gets 401 `unauthenticated`.
+    3. Open setup without `@AllowDuringSetup()` gets 403 `setup_required`.
+    4. A missing app permission gets 403 `forbidden`.
+    5. Otherwise it sets `req.principal`.
+  - Test helper `writeRequest(app, method, path)` in `test/support/users.ts`: a supertest request with `Origin: http://localhost:3000`. From this task on, every test that writes through a Nest route uses it (this includes `POST /api/probe/echo` from Task 2 and 1a's error tests, which now need the header).
   - `GET /api/me` (`@AllowDuringSetup()`) answers `MeResponse`.
   - `GET /api/auth-options` (`@Public()`) answers `{ sso }` with the providers configured in `AppConfig.sso`, in the order of `SSO_PROVIDERS`.
   - `GET /api/health` gets `@Public()`.
@@ -356,6 +418,8 @@ A person can have several roles. At the start, only Beirat, HV and Admin use the
     - "checks app permissions": a Beirat person gets 403 `{ error: 'forbidden' }` on `admin`; an Admin with a passkey gets 200.
     - "refuses a deactivated person's session": after `deactivated_at` is set, `closed` gives 401.
     - "refuses a cross-site write": `POST closed` with `Origin: https://evil.example` gives 403; with the app origin, 201.
+    - "decides by Sec-Fetch-Site without an origin": `POST closed` without `Origin` and with `Sec-Fetch-Site: cross-site` gives 403, with `same-origin` gives 201, and with neither header gives 403.
+    - "covers public routes": a test-only `POST public` (`@Public()`) with `Origin: https://evil.example` gives 403.
     - "passes renewed session cookies on": the person's session gets `expires_at` set to 28 days from now in the database, as if it had been issued two days ago (Better Auth renews by `expires_at`, not `updated_at`), and `closed` answers with a `set-cookie` header containing `wg.session_token`.
   - `me.test.ts`:
     - "describes the signed-in person": Beirat with a passkey gives `meResponseSchema.parse(body)` with `roles: ['board']`, `formOfAddress: 'du'`, `setupComplete: true`, `methods.passkeys: 1`, `permissions: ['amounts.read']`.
@@ -825,13 +889,13 @@ A `/` in the table separates paragraphs (blank line between them). The link stan
 **Files:**
 - Create: `apps/api/src/security/content-security-policy.ts`, `apps/web/public/boot-theme.js`
 - Modify:
-  - `apps/api/src/configure-app.ts`, `apps/api/vercel.json`
+  - `apps/api/src/security-headers.ts`, `apps/api/src/configure-app.ts`
   - `apps/web/src/index.html`, `apps/web/angular.json`
-  - `apps/api/test/vercel-config.test.ts`, `apps/api/test/web-serving.test.ts`
+  - `e2e/tests/security-headers.spec.ts`
 - Test: `apps/api/test/security-headers.test.ts`, `tools/test/index-html.test.ts`, `e2e/tests/csp.spec.ts`
 
 **Interfaces:**
-- Consumes: `configureApp`, `createTestApp`, `vercel.json` and its test (plan 1a).
+- Consumes: `SECURITY_HEADERS` and its pin test (Task 0), `configureApp`, `createTestApp` and the Vercel build output (plan 1a).
 - Produces:
   - `CSP_DIRECTIVES: Readonly<Record<string, readonly string[]>>`, and `CONTENT_SECURITY_POLICY: string` serialized from it (`name value; name value`). The directives:
     - `default-src 'self'`
@@ -850,8 +914,8 @@ A `/` in the table separates paragraphs (blank line between them). The link stan
     - `upgrade-insecure-requests`: it breaks the Docker stack on `http://localhost`, and Vercel serves only HTTPS.
     - Provider hosts: Better Auth's SSO start is a `fetch` followed by a top-level navigation, which needs neither `connect-src` nor `form-action` for Google or Microsoft.
   - `PERMISSIONS_POLICY = 'camera=(), microphone=(), geolocation=(), payment=(), publickey-credentials-create=(self), publickey-credentials-get=(self)'`.
-  - `configureApp` passes the directives to helmet 9 (`contentSecurityPolicy: { useDefaults: false, directives }`) and sets `Permissions-Policy` on every response, static files included (Docker path).
-  - `vercel.json` adds `Content-Security-Policy` and `Permissions-Policy` to the headers for `/(.*)`. On Vercel, API responses carry helmet's identical policy as well, which is harmless.
+  - `SECURITY_HEADERS` gains `Content-Security-Policy` (`CONTENT_SECURITY_POLICY`) and `Permissions-Policy` (`PERMISSIONS_POLICY`). Neither depends on the request, so the app (Docker image and Vercel Function, static files included) and the routes of Vercel's build output send both from the constant, as with the Task 0 headers. helmet's own CSP stays off (`contentSecurityPolicy: false`), and helmet 9 stays for its remaining defaults.
+  - The pin test of `SECURITY_HEADERS` lists the two new entries. The Task 0 tests for the Docker path and the build output compare with the constant, so they cover both entries without a copy of the values.
   - `index.html` loads `<script src="boot-theme.js"></script>` in `<head>` instead of the inline script. The file holds the same logic, and the blocking script still runs before the first paint.
   - `angular.json`:
     - the production build sets `"optimization": { "scripts": true, "styles": { "minify": true, "inlineCritical": false }, "fonts": true }`, because the inline script of critical-CSS inlining is blocked by `script-src 'self'`
@@ -863,14 +927,14 @@ A `/` in the table separates paragraphs (blank line between them). The link stan
     - "sends the policy on the app and static files": `GET /` and `GET /app.js` have the same header.
     - "sends the permissions policy": `permissions-policy` equals `PERMISSIONS_POLICY`.
     - "allows no inline script": the `script-src` directive is exactly `['\'self\'']`.
-  - `vercel-config.test.ts` gains "repeats the content security policy and the permissions policy": the values for `/(.*)` equal the two constants.
+  - `e2e/tests/security-headers.spec.ts` (Task 0) adds `Content-Security-Policy` and `Permissions-Policy` to the names it checks on the real domain.
   - `tools/test/index-html.test.ts`, "has no inline script": `apps/web/src/index.html` has no `<script>` element without a `src` attribute.
   - `e2e/tests/csp.spec.ts`:
     - An init script collects `securitypolicyviolation` events into `window.__cspViolations`.
     - "no violations on the sign-in page" (`@smoke`): after loading `/anmelden`, the list is empty.
     - "no violations on the signed-in pages": with the admin's state (Task 12), the list is empty for `/`, `/einstellungen`, `/einstellungen/sicherheit` and `/personen`.
 - [ ] **Step 2: Run the tests.** Expected: FAIL.
-- [ ] **Step 3: Implement** the constants, the helmet setup, `vercel.json`, the boot script file and the Angular config. First check `apps/web/src/design/bundle.css` and `tokens.css` for `data:` URLs. If any exist, add `data:` to `img-src`, with a comment in `content-security-policy.ts` naming the file.
+- [ ] **Step 3: Implement** the constants, the two `SECURITY_HEADERS` entries, the boot script file and the Angular config. First check `apps/web/src/design/bundle.css` and `tokens.css` for `data:` URLs. If any exist, add `data:` to `img-src`, with a comment in `content-security-policy.ts` naming the file.
 - [ ] **Step 4: Run the checks.** `pnpm --filter @wegweiser/api test && pnpm --filter @wegweiser/tools test && pnpm --filter @wegweiser/web run build && pnpm --filter @wegweiser/e2e run test:e2e`. Expected: PASS. This includes 1a's test "dark system preference applies before first paint", which proves the boot script file.
 - [ ] **Step 5: Commit.** `feat: add content security policy`
 
@@ -984,26 +1048,26 @@ Built last, as spec §12.1 says.
 ### Task 14: Custom domain, deploy configuration and docs
 
 **Files:**
-- Create: `docs/agents/security.md`, `.changeset/sign-in-and-roles.md`
+- Create: `.changeset/sign-in-and-roles.md`
 - Modify:
   - `README.md`, `.github/CONTRIBUTING.md`, `AGENTS.md`
-  - `docs/agents/testing.md`, `docs/agents/tooling.md`
+  - `docs/agents/security.md` (created in Task 0), `docs/agents/testing.md`, `docs/agents/tooling.md`
   - `.cspell.json` and `.codebook.toml` (through `pnpm cspell:sync`)
 
 **Interfaces:**
 - Consumes: everything above; the prerequisites from Alex.
 - Produces:
-  - `docs/agents/security.md`, binding rules for agents:
+  - `docs/agents/security.md` gets the sign-in rules (the baseline rules from Task 0 stay):
     - deny by default, with `@Public()` and `@AllowDuringSetup()` only with a comment
     - rights only through the shared functions
     - no tokens, secrets or links in logs
     - invitation tokens hashed and carried in the fragment
     - SSO only by explicit linking
     - no Better Auth `admin` plugin and no impersonation
-    - one CSP source and no inline scripts
+    - the CSP only through `SECURITY_HEADERS`, and no inline scripts
     - the amounts rule
     - the first-admin command never in a workflow
-  - `AGENTS.md` gets one pointer line to it: "Read docs/agents/security.md when you touch sign-in, sessions, roles, rights or security headers."
+  - The `AGENTS.md` pointer line comes from Task 0 and already names sign-in, sessions, roles and rights.
   - README sections:
     - sign-in in development (`APP_ORIGIN=http://localhost:4200`, `AUTH_SECRET`, passkeys work on `localhost`)
     - the first admin
@@ -1016,7 +1080,7 @@ Built last, as spec §12.1 says.
 - [ ] **Step 2: Run the full suite.** `pnpm run ci`. Expected: PASS end to end.
 - [ ] **Step 3: Check a preview before merging,** with #76 done. As in 1a Task 10 Step 6: `vercel pull`, `vercel build`, `vercel deploy --prebuilt` without `--prod`. Alex opens the preview in his signed-in browser and checks:
   - `/` ends on `/anmelden`, and the page has no console errors about the content security policy.
-  - `curl -sI` on `/anmelden` and `/api/health` (with Vercel's preview bypass, or in the browser's network panel) shows `content-security-policy` with the policy; on `/api/health` the duplicates are identical.
+  - `curl -sI` on `/anmelden` and `/api/health` (with Vercel's preview bypass, or in the browser's network panel) shows every header of `SECURITY_HEADERS` with its value, each name once (Vercel adds a `Strict-Transport-Security` of its own on its domains; if it shows twice or with another value, stop and tell Alex), and `cache-control: no-store` on `/api/health`.
   - `/api/me` answers 401 `{"error":"unauthenticated"}`.
 
   Passkeys and sign-in cannot be checked on previews, because `APP_ORIGIN` is the production origin. If the Vercel Toolbar is blocked by the policy on previews, switch the toolbar off for the project instead of loosening the policy.
