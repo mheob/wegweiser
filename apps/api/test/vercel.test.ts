@@ -3,7 +3,7 @@ import { Socket } from 'node:net';
 
 import { API_PATHS, healthResponseSchema, identityResponseSchema } from '@wegweiser/shared';
 import request from 'supertest';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import handler, { type VercelHandler, createHandler } from '#/vercel';
 import { createTestApp, type TestApp } from '#test/test-app';
@@ -101,12 +101,42 @@ describe('the default export', () => {
 		WEG_LOGO_ALT: 'Logo der WEG Musterstraße 1',
 	};
 
-	beforeAll(() => {
+	// Per test, so that a test that removes a variable cannot leave it missing for the next.
+	beforeEach(() => {
 		for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
 	});
 
-	afterAll(() => {
+	afterEach(() => {
 		vi.unstubAllEnvs();
+		vi.restoreAllMocks();
+	});
+
+	// In a function a failed start must reject the request, not end the process (Nest's default).
+	it('fails a request while a variable is missing, keeps the process and starts later', async () => {
+		// Thrown instead of run, so that the test reports them instead of ending.
+		const exit = vi.spyOn(process, 'exit').mockImplementation((code) => {
+			throw new Error(`process.exit(${String(code)})`);
+		});
+		const abort = vi.spyOn(process, 'abort').mockImplementation(() => {
+			throw new Error('process.abort()');
+		});
+		// oxlint-disable-next-line unicorn/no-useless-undefined -- `undefined` removes the variable
+		vi.stubEnv('WEG_ADDRESS', undefined);
+		// A fresh module: the default export keeps its app for the rest of the file.
+		vi.resetModules();
+		const { default: handle } = await import('#/vercel');
+		const failedRequest = new IncomingMessage(new Socket());
+
+		await expect(handle(failedRequest, new ServerResponse(failedRequest))).rejects.toThrow(
+			'Invalid configuration: WEG_ADDRESS',
+		);
+
+		vi.stubEnv('WEG_ADDRESS', env.WEG_ADDRESS);
+		const res = await request(serve(handle)).get(API_PATHS.identity);
+
+		expect(res.status).toBe(200);
+		expect(exit).not.toHaveBeenCalled();
+		expect(abort).not.toHaveBeenCalled();
 	});
 
 	it('starts the app from the environment, like main.ts', async () => {

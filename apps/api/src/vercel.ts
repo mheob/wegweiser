@@ -15,10 +15,16 @@ import { configureApp } from '#/configure-app';
  * Creates the app like `main.ts` does, but initializes it instead of listening: Vercel owns the
  * server.
  *
+ * Unlike `main.ts`, a failed start rejects (`abortOnError: false`) instead of ending the process,
+ * which is Nest's default. In the Docker image, ending lets the container restart, the right recovery
+ * there. In a function, the request fails with the error instead, and the next request tries again.
+ *
  * @returns The initialized app.
+ * @throws {Error} When the app cannot start, for example while a variable is missing.
  */
 async function createNestApp(): Promise<NestExpressApplication> {
-	const app = await NestFactory.create<NestExpressApplication>(AppModule);
+	// oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- Nest's options class has only fields
+	const app = await NestFactory.create<NestExpressApplication>(AppModule, { abortOnError: false });
 	configureApp(app);
 	await app.init();
 	return app;
@@ -30,8 +36,9 @@ export type VercelHandler = (request: IncomingMessage, response: ServerResponse)
 
 /**
  * Creates the request handler around an app that starts on the first request. The app stays for the
- * later requests of the same instance. When the start fails, the request fails with its error, so
- * Vercel answers 500 and logs it, and the next request starts the app again.
+ * later requests of the same instance. When `createApp` rejects, the request fails with its error,
+ * so Vercel answers 500 and logs it, and the next request starts the app again. This needs a
+ * `createApp` that rejects instead of ending the process, as `createNestApp` does.
  *
  * @param createApp - Creates and initializes the app, without `listen()`.
  * @returns The handler.
