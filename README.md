@@ -134,19 +134,23 @@ Fix a real typo instead of adding it to the list.
 
 ## Deployment
 
-The app has two delivery paths with the same code: Vercel for production, and the Docker image, which keeps it ready to move to an EU host. Business logic uses no Vercel-specific API; Vercel specifics live only in `apps/api/vercel.json` and the workflows.
+The app has two delivery paths with the same code: Vercel for production, and the Docker image, which keeps it ready to move to an EU host. Business logic uses no Vercel-specific API. Vercel specifics live only in the function's entry `apps/api/src/vercel.ts`, the build output script `apps/api/scripts/build-vercel-output.ts`, `apps/api/vercel.json` and the workflows.
 
 ### Vercel
 
 - The Vercel project `wegweiser` has the Root Directory `apps/api`, the framework preset NestJS and its functions in `fra1`. It is not connected to the repository: only the deploy workflow deploys it.
-- The API runs as one Vercel Function. The build command, the api script `vercel-build`, builds the workspace and copies the web build into `apps/api/public/` (git-ignored), which Vercel's CDN serves from the same origin.
+- Vercel builds nothing, so its NestJS preset does not apply. After the workspace build, the api script `build:vercel` (`apps/api/scripts/build-vercel-output.ts`) writes our own [Build Output](https://vercel.com/docs/build-output-api/v3) to `.vercel/output/` (git-ignored), and `vercel deploy --prebuilt` uploads it as it is:
+  - `static/`: the web build, which Vercel's CDN serves from the same origin.
+  - `functions/api.func/`: the API as one Vercel Function in `fra1`, on the Node version of `engines.node`. It holds the production install of `@wegweiser/api` (`pnpm deploy --prod`, as in the Dockerfile). Its entry `dist/vercel.js` starts the Nest app on the first request and keeps it for the later ones; `main.ts`, which listens on a port, stays the entry of the Docker image.
+  - `config.json`: the routes. Every response gets the headers of `SECURITY_HEADERS` (`apps/api/src/security-headers.ts`), which the app itself sets too, so both delivery paths send the same ones. Files and the function answer first. `/api` and every path below it go to the function with the path of the request. Every other path gets `index.html`, so a reload on a deep link shows the app while an unknown `/api` path keeps its JSON 404.
+  - `apps/api/test/build-vercel-output.test.ts` checks the routes and the function's configuration.
 - The workflows run the Vercel CLI from `deploy-tools/`, a pnpm project of its own outside the workspace, with its own lockfile and the trust-policy exceptions for the CLI (see [docs/agents/tooling.md](docs/agents/tooling.md#deploy-tools)).
-- `apps/api/vercel.json` keeps the functions in `fra1` and turns Git deployments off. Its rewrite sends every path that is neither a file nor `/api` or below to `index.html`, so a reload on a deep link shows the app while an unknown `/api` path keeps its JSON 404. Every response gets `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` and `X-Frame-Options: DENY`. `apps/api/test/vercel-config.test.ts` checks all of this.
+- `apps/api/vercel.json` holds only what a prebuilt deploy still reads: `regions` (`fra1`), which the CLI sends with the deployment, and `git.deploymentEnabled: false`, which keeps Vercel from deploying on its own should the project ever be connected to the repository. `apps/api/test/vercel-config.test.ts` checks it.
 - `.github/workflows/deploy.yml` runs after a green CI run of a push to `main`, one deploy at a time:
   1. It compares the tested commit with the tip of `main` and stops when `main` has moved on. CI runs can finish out of order; this keeps an older commit from replacing a newer one in production. The newer commit deploys once its own CI run is green.
-  2. It runs `vercel pull` and `vercel build --prod` with `APP_VERSION` set to the first 7 characters of the commit. This is the only build of the job; its build command also leaves `apps/api/dist`, which has the migration script.
+  2. It builds the workspace (`pnpm run build`) with `APP_VERSION` set to the first 7 characters of the commit, then writes the build output (`pnpm --filter @wegweiser/api run build:vercel`). The workspace build also leaves `apps/api/dist`, which has the migration script.
   3. It runs the migrations with the direct connection string `DATABASE_URL_UNPOOLED`. A failing build stops the job before this step, so the database stays untouched.
-  4. It runs `vercel deploy --prebuilt --prod`.
+  4. It runs `vercel deploy --prebuilt --prod`. `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` name the project, so the job neither pulls the project settings nor lets Vercel build.
   5. It runs the `@smoke` Playwright tests against `APP_URL`, which also check that `/api/health` reports the deployed version.
 - Migrations run before the new version goes live, so each one keeps the running version working: add first, remove in a later release.
 - When the smoke tests fail, the deploy is red. `vercel rollback` (or Instant Rollback in the Vercel dashboard) restores the previous production deployment.
