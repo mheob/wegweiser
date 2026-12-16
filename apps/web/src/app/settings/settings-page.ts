@@ -5,7 +5,8 @@ import { SettingsStore, type TextSize, type ThemePreference } from '#/settings/s
 /** The settings of this device: theme and text size. */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	selector: 'wg-settings-page',
+	selector: 'app-settings-page',
+	styleUrl: './settings-page.css',
 	templateUrl: './settings-page.html',
 })
 export class SettingsPage {

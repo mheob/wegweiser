@@ -1,0 +1,4 @@
+/* The fieldsets sit one below the other; the design's `.wg-fieldset` sets no outer spacing. */
+.wg-fieldset + .wg-fieldset {
+	margin-block-start: var(--space-5);
+}
