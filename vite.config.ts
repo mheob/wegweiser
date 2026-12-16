@@ -40,18 +40,33 @@ export default defineConfig({
 					],
 				},
 			},
+			{
+				// The two CLI entry points run directly with Node (`node tools/src/sync-design.ts`): they print
+				// their result, use top-level await behind `import.meta.main` and end with that block.
+				files: ['tools/src/*.ts'],
+				rules: {
+					'import/exports-last': 'off',
+					'no-console': 'off',
+					'node/no-top-level-await': 'off',
+				},
+			},
 		],
 		rules: { 'vite-plus/prefer-vite-plus-imports': 'error' },
 	},
 	staged: {
 		'*': 'vp check --fix',
 		'**/package.json': 'pnpm check:catalog',
+		// The design token rule (no hex, no px, no named colors) for the app's own CSS. The copies in
+		// `apps/web/src/design/` and `app-tokens.css` are not matched.
+		'apps/web/src/app/**/*.css':
+			'pnpm --filter @wegweiser/tools exec stylelint --config stylelint.config.mjs',
 	},
 	test: {
 		projects: [
 			{ test: { include: ['scripts/**/*.test.ts'], name: 'scripts' } },
 			'packages/shared',
 			'apps/api',
+			'tools',
 		],
 	},
 });
