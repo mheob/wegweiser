@@ -297,7 +297,7 @@ describe('GET /api/health', () => {
   - `renderAppIcons(svg: string, outDir: string): Promise<void>`, which writes `icon-32.png`, `icon-180.png`, `icon-192.png` and `icon-512.png`
   - The shared Stylelint config `tools/stylelint.config.mjs`
 - CLI entry points, run with Node 26 type stripping:
-  - `node tools/src/sync-design.ts [sourceDir]`: default `design`, target `apps/web`
+  - `node tools/src/sync-design.ts`: always syncs from the git-ignored `design/` folder (no argument), target `apps/web`
   - `node tools/src/app-icons.ts`: reads `apps/web/public/logos/WEGweiser-App-Icon-hell.svg` and writes to `apps/web/public/app-icons/`
 
 `syncDesign` copies the following:

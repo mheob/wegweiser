@@ -86,6 +86,22 @@ describe(syncDesign, () => {
 		});
 	});
 
+	it('lists the fonts in alphabetical order, ignoring case', async () => {
+		await withFixture(async ({ sourceDir, webDir }) => {
+			await put(sourceDir, 'fonts/a.woff2', 'a');
+			await put(sourceDir, 'fonts/B.woff2', 'b');
+
+			const written = await syncDesign(sourceDir, webDir);
+			const fonts = written.filter((file) => file.startsWith('src/design/fonts/'));
+
+			expect(fonts).toStrictEqual([
+				'src/design/fonts/a.woff2',
+				'src/design/fonts/B.woff2',
+				'src/design/fonts/Test.woff2',
+			]);
+		});
+	});
+
 	it('fails when the source is missing', async () => {
 		await withFixture(async ({ root, webDir }) => {
 			await expect(syncDesign(path.join(root, 'missing'), webDir)).rejects.toThrow(

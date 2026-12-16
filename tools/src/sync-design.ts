@@ -13,7 +13,9 @@ const LOGOS = [
 
 async function listFiles(directory: string, extension: string): Promise<string[]> {
 	const entries = await readdir(directory);
-	return entries.filter((entry) => entry.endsWith(extension)).toSorted();
+	return entries
+		.filter((entry) => entry.endsWith(extension))
+		.toSorted((a, b) => a.localeCompare(b));
 }
 
 // A file to copy: its path in the design source and its path in the web app.
@@ -65,11 +67,10 @@ export async function syncDesign(sourceDir: string, webDir: string): Promise<str
 }
 
 if (import.meta.main) {
-	// The defaults are anchored to the repository root, so the script runs from any folder. A source
-	// given on the command line resolves against the current folder.
+	// Anchored to the repository root, so the script runs from any folder. It always syncs from the
+	// git-ignored `design/` folder; there is no command line argument.
 	const root = fileURLToPath(new URL('../../', import.meta.url));
-	const argument = process.argv[2];
-	const sourceDir = argument === undefined ? path.join(root, 'design') : path.resolve(argument);
+	const sourceDir = path.join(root, 'design');
 	const written = await syncDesign(sourceDir, path.join(root, 'apps/web'));
 	console.log(`Synced ${written.length} files from ${sourceDir} to apps/web.`);
 }
