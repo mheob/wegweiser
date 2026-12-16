@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 
-import { protectionError, requestStatus } from '#/check-storybook-protection';
+import { checkStorybook, protectionError, requestStatus } from '#/check-storybook-protection';
 
 const script = fileURLToPath(new URL('check-storybook-protection.ts', import.meta.url));
 // Port 1 is reserved and closed on developer machines and CI runners: nothing answers there.
@@ -101,12 +101,45 @@ describe('against a local server', () => {
 			});
 		});
 
+		it('returns 000 for an address that is not a URL', async () => {
+			await expect(requestStatus('not a url')).resolves.toStrictEqual({
+				redirectUrl: '',
+				status: '000',
+			});
+		});
+
 		it('returns 000 when nothing answers', async () => {
 			await expect(requestStatus(silent)).resolves.toStrictEqual({
 				redirectUrl: '',
 				status: '000',
 			});
 		});
+	});
+
+	describe(checkStorybook, () => {
+		it.each(['302', '401'])('passes when the Storybook answers %s', async (status) => {
+			await expect(checkStorybook(new URL(status, origin).href)).resolves.toStrictEqual({
+				message: `The Storybook asks for sign-in (${status}).`,
+				ok: true,
+			});
+		});
+
+		it('reports the error of an open Storybook', async () => {
+			await expect(checkStorybook(new URL('200', origin).href)).resolves.toStrictEqual({
+				message: `::error::${protectionError('200', '')}`,
+				ok: false,
+			});
+		});
+
+		it.each([undefined, '', 'not a url', 'ftp://storybook.example.org/'])(
+			'rejects the argument %j before any request',
+			async (argument) => {
+				await expect(checkStorybook(argument)).resolves.toStrictEqual({
+					message: '::error::Pass the Storybook URL (http or https) as the only argument.',
+					ok: false,
+				});
+			},
+		);
 	});
 
 	describe('node scripts/check-storybook-protection.ts', () => {
@@ -136,8 +169,22 @@ describe('against a local server', () => {
 			});
 		});
 
-		it('fails without a URL', async () => {
-			await expect(runCheck('')).resolves.toMatchObject({ exitCode: 1 });
+		it.each(['', 'not a url', 'ftp://storybook.example.org/', 'file:///etc/passwd'])(
+			'fails with an error annotation for the argument %j',
+			async (argument) => {
+				const { exitCode, stdout } = await runCheck(argument);
+
+				expect(exitCode).toBe(1);
+				expect(stdout).toMatch(/^::error::Pass the Storybook URL \(http or https\)/u);
+			},
+		);
+
+		it('fails without an argument', async () => {
+			const check = spawn(process.execPath, [script], { stdio: ['ignore', 'pipe', 'inherit'] });
+			const [stdout] = await Promise.all([text(check.stdout), once(check, 'close')]);
+
+			expect(check.exitCode).toBe(1);
+			expect(stdout).toMatch(/^::error::Pass the Storybook URL/u);
 		});
 	});
 });

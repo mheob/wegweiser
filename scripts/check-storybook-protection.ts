@@ -3,14 +3,12 @@
 // `node scripts/check-storybook-protection.ts <url>` exits with code 1 when the protection is off.
 //
 // Behind Vercel Authentication an anonymous request gets 302 (a browser-like request, redirected to
-// the sign-in) or 401 (a JSON request); observed with curl on 2026-12-12, not documented by Vercel.
+// the sign-in) or 401 (a JSON request); observed on 2026-12-12, not documented by Vercel.
 // A 302 counts only when it leads to vercel.com (the sign-in): an unprotected app may redirect too.
 // Any other answer, 200 above all, means the protection is off or the URL is wrong.
 
-import { spawn } from 'node:child_process';
-import { text } from 'node:stream/consumers';
-
 const SIGN_IN_HOST = 'vercel.com';
+const REQUEST_TIMEOUT_MS = 30_000;
 
 /**
  * Whether a redirect leads to the Vercel sign-in: HTTPS, on vercel.com or one of its subdomains.
@@ -29,7 +27,7 @@ function isSignIn(redirectUrl: string): boolean {
 /**
  * Judges the answer to an anonymous request.
  *
- * @param status - The HTTP status as curl prints it: `000` when the request failed.
+ * @param status - The HTTP status: `000` when the request failed.
  * @param redirectUrl - The absolute URL the answer redirects to, empty without a redirect.
  * @returns The error to report, or `undefined` when the Storybook asks for sign-in.
  */
@@ -54,30 +52,67 @@ export function protectionError(status: string, redirectUrl: string): string | u
  * Requests the URL without signing in and without following redirects, as observed.
  *
  * @param url - The production URL of the Storybook.
- * @returns The HTTP status as curl prints it (`000` when nothing answers, empty without a URL) and
- *   the absolute URL of the redirect, empty without one.
+ * @returns The HTTP status (`000` when nothing answers or the address is no URL) and the absolute
+ *   URL of the redirect, empty without one.
  */
 // oxlint-disable-next-line import/exports-last -- see above
 export async function requestStatus(url: string): Promise<{ redirectUrl: string; status: string }> {
-	const curl = spawn(
-		'curl',
-		['-s', '-o', '/dev/null', '-w', '%{http_code} %{redirect_url}', '--max-time', '30', url],
-		{ stdio: ['ignore', 'pipe', 'ignore'] },
-	);
-	const output = await text(curl.stdout);
-	const [status = '', redirectUrl = ''] = output.trim().split(' ');
-	return { redirectUrl, status };
+	try {
+		const response = await fetch(url, {
+			redirect: 'manual',
+			signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+		});
+		const location = response.headers.get('location');
+		return {
+			redirectUrl: location === null ? '' : (URL.parse(location, url)?.href ?? ''),
+			status: String(response.status),
+		};
+	} catch {
+		return { redirectUrl: '', status: '000' };
+	}
+}
+
+/**
+ * Checks the command line argument: an absolute http or https URL.
+ *
+ * @param argument - The first command line argument.
+ * @returns The URL, or `undefined` when the argument is missing or no web address.
+ */
+// oxlint-disable-next-line import/exports-last -- see above
+export function parseStorybookUrl(argument: string | undefined): URL | undefined {
+	const url = URL.parse(argument ?? '');
+	return url?.protocol === 'https:' || url?.protocol === 'http:' ? url : undefined;
+}
+
+/**
+ * Runs the whole check.
+ *
+ * @param argument - The first command line argument: the URL of the Storybook.
+ * @returns What to print (an error annotation, a workflow command, when it fails) and whether the
+ *   Storybook asks for sign-in.
+ */
+// oxlint-disable-next-line import/exports-last -- see above
+export async function checkStorybook(
+	argument: string | undefined,
+): Promise<{ message: string; ok: boolean }> {
+	const url = parseStorybookUrl(argument);
+	if (url === undefined) {
+		return {
+			message: '::error::Pass the Storybook URL (http or https) as the only argument.',
+			ok: false,
+		};
+	}
+
+	const { redirectUrl, status } = await requestStatus(url.href);
+	const error = protectionError(status, redirectUrl);
+	return error === undefined
+		? { message: `The Storybook asks for sign-in (${status}).`, ok: true }
+		: // A workflow command: GitHub shows it as an error annotation of the run.
+			{ message: `::error::${error}`, ok: false };
 }
 
 if (import.meta.main) {
-	const { redirectUrl, status } = await requestStatus(process.argv[2] ?? '');
-	const error = protectionError(status, redirectUrl);
-
-	if (error === undefined) {
-		console.log(`The Storybook asks for sign-in (${status}).`);
-	} else {
-		// A workflow command: GitHub shows it as an error annotation of the run.
-		console.log(`::error::${error}`);
-		process.exitCode = 1;
-	}
+	const { message, ok } = await checkStorybook(process.argv[2]);
+	console.log(message);
+	if (!ok) process.exitCode = 1;
 }
