@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { healthResponseSchema } from '@wegweiser/shared';
+import { healthResponseSchema, identityResponseSchema } from '@wegweiser/shared';
 
 test('unknown api path returns JSON 404 @smoke', async ({ request }) => {
 	const response = await request.get('/api/nope');
@@ -55,6 +55,18 @@ test('health reports ok @smoke', async ({ request }) => {
 	const expectedVersion = process.env.EXPECTED_VERSION;
 	if (expectedVersion !== undefined && expectedVersion !== '')
 		expect(body.version).toBe(expectedVersion);
+});
+
+test('identity is served @smoke', async ({ page, request }) => {
+	const response = await request.get('/api/identity');
+
+	expect(response.status()).toBe(200);
+
+	// The values differ per environment, so only their shape is checked.
+	const body = identityResponseSchema.parse(await response.json());
+	await page.goto('/');
+
+	await expect(page.getByRole('contentinfo')).toContainText(body.contactEmail);
 });
 
 test('static files carry security headers @smoke', async ({ page }) => {

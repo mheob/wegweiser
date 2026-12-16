@@ -83,9 +83,14 @@ Besides the workspace, TypeScript, Vite+ and editor files, the root holds only t
 | Variable | Meaning |
 | --- | --- |
 | `DATABASE_URL` | Postgres connection URL, required. Locally the database of `compose.yaml`; on Vercel the pooled Neon URL, which the Neon integration sets. |
+| `WEG_ADDRESS` | Street address of the WEG, required, not empty. The API serves it at `GET /api/identity`; the app shows it in the side navigation and the footer. |
+| `WEG_CONTACT_EMAIL` | Contact e-mail address of the Verwaltungsbeirat, required, must be a valid address. Shown in the footer. |
+| `WEG_LOGO_ALT` | Alt text of the WEG logo, required, not empty. |
 | `PORT` | Port the API listens on. Default 3000, 8080 in the Docker image. |
 | `WEB_DIST_DIR` | Folder with the web build that the API serves itself, as in the Docker image (`/app/web`). Unset, the API serves no files. |
 | `APP_VERSION` | Build time only: `pnpm run gen` writes it into `apps/api/src/version.ts`. Default `dev`; the deploy workflow sets the first 7 characters of the commit. |
+
+The three `WEG_*` variables are the identity of the WEG. A missing or invalid one stops the start; the error names the variable, never its value. Set the real values in the Vercel project of the app and in the environment of the Docker container, and never commit them. Set them in the Vercel app project before the first deploy: a missing or invalid one fails the app start (the Vercel function, the Docker container), not `db:migrate`, which needs only `DATABASE_URL`. The repository is public, and `.env.example` and `compose.yaml` hold invented examples only.
 
 ## Tests
 
@@ -150,7 +155,7 @@ The app has two delivery paths with the same code: Vercel for production, and th
 ### Docker image
 
 - `Dockerfile` builds one image with the API and the web build. The API serves the web app itself (`WEB_DIST_DIR=/app/web`), migrates the database at start and listens on port 8080.
-- `docker compose up --build` runs the image against its own Postgres on <http://localhost:8080>. The image reads `DATABASE_URL` (required), `PORT` (8080) and `WEB_DIST_DIR` (`/app/web`); the build argument `APP_VERSION` sets the version it reports.
+- `docker compose up --build` runs the image against its own Postgres on <http://localhost:8080>. The image reads `DATABASE_URL` and the three `WEG_*` variables (all required), `PORT` (8080) and `WEB_DIST_DIR` (`/app/web`); the build argument `APP_VERSION` sets the version it reports.
 - CI's `e2e` job builds and tests the image. It is not published; that waits until the app moves to an EU host.
 
 ### Storybook

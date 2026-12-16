@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
-import { WEG_IDENTITY } from '#/weg-identity';
+import { WegIdentity } from '#/api/weg-identity';
 
 /**
  * The logo of the WEG, the sender: `bundle.css` shows the light file in light mode and the dark file
- * in dark mode. The paths are relative, like the icon sprite's.
+ * in dark mode. The paths are relative, like the icon sprite's. The images appear once the alt text
+ * is loaded, so no logo has an empty alt.
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
@@ -13,5 +14,6 @@ import { WEG_IDENTITY } from '#/weg-identity';
 	templateUrl: './weg-logo.html',
 })
 export class WegLogoComponent {
-	protected readonly alt = WEG_IDENTITY.logoAlt;
+	private readonly weg = inject(WegIdentity);
+	protected readonly alt = computed(() => this.weg.identity()?.logoAlt ?? null);
 }

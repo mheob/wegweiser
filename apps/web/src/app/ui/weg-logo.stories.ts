@@ -1,14 +1,37 @@
-import { componentWrapperDecorator } from '@storybook/angular-vite';
+import { signal } from '@angular/core';
+import { applicationConfig, componentWrapperDecorator } from '@storybook/angular-vite';
 import { expect } from 'storybook/test';
 
+import { WegIdentity } from '#/api/weg-identity';
 import { WegLogoComponent } from '#/ui/weg-logo';
-import { WEG_IDENTITY } from '#/weg-identity';
 import preview from '#storybook/preview';
 
 /** The smallest width of the WEG logo (`docs/agents/ui.md`). */
 const MIN_WIDTH_PX = 240;
 
-const meta = preview.meta({ component: WegLogoComponent, title: 'UI/WEG logo' });
+/** An invented example, because the repository is public. */
+const LOGO_ALT = 'Logo der WEG Musterstraße 1';
+
+const meta = preview.meta({
+	component: WegLogoComponent,
+	decorators: [
+		applicationConfig({
+			providers: [
+				{
+					provide: WegIdentity,
+					useValue: {
+						identity: signal({
+							address: 'Musterstraße 1, 12345 Musterstadt',
+							contactEmail: 'beirat@example.org',
+							logoAlt: LOGO_ALT,
+						}),
+					},
+				},
+			],
+		}),
+	],
+	title: 'UI/WEG logo',
+});
 
 export const WegLogo = meta.story({
 	// A container narrower than the minimum width: the logo must not shrink with it.
@@ -24,9 +47,22 @@ export const WegLogo = meta.story({
 
 		await expect(canvasElement.querySelectorAll('img')).toHaveLength(2);
 		// Only visible images have the role `img`; the logo of the other theme is hidden by CSS.
-		const visible = canvas.getAllByRole('img', { name: WEG_IDENTITY.logoAlt });
+		const visible = canvas.getAllByRole('img', { name: LOGO_ALT });
 		await expect(visible).toHaveLength(1);
 		await expect(visible[0]?.getAttribute('src')).toMatch(new RegExp(`${file}$`, 'u'));
 		await expect(visible[0]?.getBoundingClientRect().width).toBeGreaterThanOrEqual(MIN_WIDTH_PX);
+	},
+});
+
+/** The alt text has not arrived yet: no logo shows, so none has an empty or placeholder alt. */
+export const WegLogoLoading = meta.story({
+	decorators: [
+		applicationConfig({
+			providers: [{ provide: WegIdentity, useValue: { identity: signal(null) } }],
+		}),
+	],
+	name: 'WEG logo while loading',
+	async play({ canvasElement }) {
+		await expect(canvasElement.querySelectorAll('img')).toHaveLength(0);
 	},
 });

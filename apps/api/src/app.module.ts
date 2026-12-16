@@ -6,13 +6,14 @@ import type { ApiError } from '@wegweiser/shared';
 import { APP_CONFIG, type AppConfig, readConfig } from '#/config';
 import { DbModule } from '#/db/db.module';
 import { HealthController } from '#/health/health.controller';
+import { IdentityController } from '#/health/identity.controller';
 
 const NOT_FOUND: ApiError = { error: 'not_found' };
 
 // Global, so that `DbModule` and later feature modules can inject `APP_CONFIG`.
 @Global()
 @Module({
-	controllers: [HealthController],
+	controllers: [HealthController, IdentityController],
 	exports: [APP_CONFIG],
 	imports: [
 		DbModule,

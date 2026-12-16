@@ -4,7 +4,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { Client } from 'pg';
 
-import { readConfig } from '#/config';
+import { readDatabaseConfig } from '#/config';
 
 // Two levels below `apps/api`, both as `src/db/migrate.ts` (tests) and as `dist/db/migrate.js`.
 const MIGRATIONS_FOLDER = path.resolve(import.meta.dirname, '../../drizzle');
@@ -27,9 +27,9 @@ async function migrateDatabase(databaseUrl: string): Promise<void> {
 // `node dist/db/migrate.js` (deploy workflow, Docker start) migrates the configured database.
 if (import.meta.main) {
 	try {
-		// The app reads its environment only through `readConfig`.
+		// The app reads its environment only through `config.ts`.
 		// oxlint-disable-next-line node/no-process-env
-		await migrateDatabase(readConfig(process.env).databaseUrl);
+		await migrateDatabase(readDatabaseConfig(process.env).databaseUrl);
 	} catch (error) {
 		console.error(error);
 		process.exitCode = 1;

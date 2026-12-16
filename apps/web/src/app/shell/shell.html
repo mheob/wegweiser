@@ -6,7 +6,9 @@
 	<nav class="wg-nav" aria-label="Hauptnavigation">
 		<div class="wg-nav__brand">
 			<wg-wordmark />
-			<span>{{ identity.address }}</span>
+			@if (identity(); as weg) {
+				<span>{{ weg.address }}</span>
+			}
 		</div>
 		<ul>
 			@for (item of navItems; track item.path) {
@@ -30,7 +32,9 @@
 		</main>
 		<footer class="wg-footer">
 			<wg-weg-logo />
-			<span>Verwaltungsbeirat der WEG {{ identity.address }} · {{ identity.contactEmail }}</span>
+			@if (identity(); as weg) {
+				<span>Verwaltungsbeirat der WEG {{ weg.address }} · {{ weg.contactEmail }}</span>
+			}
 			@if (version(); as version) {
 				<span>Version {{ version }}</span>
 			}
