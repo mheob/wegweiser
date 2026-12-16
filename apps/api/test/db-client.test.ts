@@ -1,8 +1,8 @@
 import { Logger } from '@nestjs/common';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
-import { createDb } from '../src/db/client.js';
-import { createTestApp, type TestApp } from './support/test-app.js';
+import { createDb } from '#/db/client';
+import { createTestApp, type TestApp } from '#test/test-app';
 
 // Nothing listens there; creating the pool opens no connection.
 const DATABASE_URL = 'postgres://u:secret@127.0.0.1:1/d';

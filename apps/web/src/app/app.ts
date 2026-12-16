@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 
-import { Shell } from './shell/shell';
+import { Shell } from '#/shell/shell';
 
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,

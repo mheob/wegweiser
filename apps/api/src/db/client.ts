@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 // Drizzle's relational queries need every table of the schema module.
 // oxlint-disable-next-line import/no-namespace
-import * as schema from './schema.js';
+import * as schema from '#/db/schema';
 
 const TIMEOUT_MS = 5000;
 const MAX_CONNECTIONS = 5;

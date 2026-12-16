@@ -2,8 +2,8 @@ import { API_PATHS, healthResponseSchema } from '@wegweiser/shared';
 import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
-import type { Db } from '../src/db/client.js';
-import { createTestApp, type TestApp } from './support/test-app.js';
+import type { Db } from '#/db/client';
+import { createTestApp, type TestApp } from '#test/test-app';
 
 /**
  * A database stub that has only the method the health check calls.

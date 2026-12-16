@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 
-import { readConfig } from '../src/config.js';
+import { readConfig } from '#/config';
 
 describe(readConfig, () => {
 	it('reads a complete configuration', () => {

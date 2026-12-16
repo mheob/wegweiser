@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 
-import { checkCatalog } from './check-catalog.ts';
+import { checkCatalog } from '#/check-catalog';
 
 describe(checkCatalog, () => {
 	it('accepts catalog and workspace specs', () => {

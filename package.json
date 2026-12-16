@@ -3,6 +3,9 @@
 	"private": true,
 	"license": "MIT",
 	"type": "module",
+	"imports": {
+		"#/*": "./scripts/*.ts"
+	},
 	"scripts": {
 		"build": "pnpm -r --if-present run build",
 		"changeset": "changeset",

@@ -1,4 +1,5 @@
 import { defineMain } from '@storybook/angular-vite/node';
+import { defaultClientConditions, mergeConfig } from 'vite-plus';
 
 export default defineMain({
 	addons: ['@storybook/addon-vitest', '@storybook/addon-a11y'],
@@ -16,4 +17,10 @@ export default defineMain({
 	// The icon sprite and the logos, served next to the stories like the app serves them.
 	staticDirs: ['../public'],
 	stories: ['../src/**/*.stories.ts'],
+	// `@wegweiser/shared` and its `#/…` imports resolve to the package's source, as in the app build
+	// (`conditions` in `angular.json`).
+	viteFinal: (config) =>
+		mergeConfig(config, {
+			resolve: { conditions: ['@wegweiser/source', ...defaultClientConditions] },
+		}),
 });

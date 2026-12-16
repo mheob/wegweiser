@@ -2,7 +2,7 @@ import { access, copyFile, mkdir, readdir, readFile, writeFile } from 'node:fs/p
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { buildSprite } from './sprite.ts';
+import { buildSprite } from '#/sprite';
 
 const LOGOS = [
 	'WEG-THS-Logo-vektor-hell.svg',

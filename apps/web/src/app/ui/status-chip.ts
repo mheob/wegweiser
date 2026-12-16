@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-import { IconComponent } from './icon';
-import { STATUS_META, type StatusKind } from './status';
+import { IconComponent } from '#/ui/icon';
+import { STATUS_META, type StatusKind } from '#/ui/status';
 
 /** A status as a chip with icon and word. */
 @Component({

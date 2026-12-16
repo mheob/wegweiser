@@ -3,8 +3,8 @@ import type { ApplicationConfig } from '@angular/core';
 import { inject, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideRouter } from '@angular/router';
 
-import { routes } from './app.routes';
-import { ThemeApplier } from './settings/theme-applier';
+import { routes } from '#/app.routes';
+import { ThemeApplier } from '#/settings/theme-applier';
 
 export const appConfig: ApplicationConfig = {
 	providers: [

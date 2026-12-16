@@ -1,6 +1,7 @@
 import stylelint from 'stylelint';
 import { describe, expect, it } from 'vite-plus/test';
 
+// oxlint-disable-next-line no-restricted-imports -- the Stylelint config, a `.mjs` file outside `src`
 import config from '../stylelint.config.mjs';
 
 async function warningsFor(code: string): Promise<stylelint.Warning[]> {

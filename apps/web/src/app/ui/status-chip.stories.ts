@@ -1,9 +1,9 @@
 import type { StoryContext } from '@storybook/angular-vite';
 import { expect } from 'storybook/test';
 
-import preview from '../../../.storybook/preview';
-import { STATUS_META, type StatusKind } from './status';
-import { StatusChipComponent } from './status-chip';
+import { STATUS_META, type StatusKind } from '#/ui/status';
+import { StatusChipComponent } from '#/ui/status-chip';
+import preview from '#storybook/preview';
 
 const meta = preview.meta({ component: StatusChipComponent, title: 'UI/Status chip' });
 

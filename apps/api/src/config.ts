@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { BUILD_VERSION } from './version.js';
+import { BUILD_VERSION } from '#/version';
 
 const DEFAULT_PORT = 3000;
 const MAX_PORT = 65_535;

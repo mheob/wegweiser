@@ -1,7 +1,7 @@
 import { expect } from 'storybook/test';
 
-import preview from '../../../.storybook/preview';
-import { IconComponent } from './icon';
+import { IconComponent } from '#/ui/icon';
+import preview from '#storybook/preview';
 
 const meta = preview.meta({ component: IconComponent, title: 'UI/Icon' });
 

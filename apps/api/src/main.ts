@@ -1,8 +1,8 @@
 import { NestFactory } from '@nestjs/core';
 
-import { AppModule } from './app.module.js';
-import { APP_CONFIG, type AppConfig } from './config.js';
-import { configureApp } from './configure-app.js';
+import { AppModule } from '#/app.module';
+import { APP_CONFIG, type AppConfig } from '#/config';
+import { configureApp } from '#/configure-app';
 
 // The entry point on Vercel and in the Docker image alike.
 async function bootstrap(): Promise<void> {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 
-import { formatVersionModule } from '../scripts/write-version.js';
+import { formatVersionModule } from '#scripts/write-version';
 
 describe(formatVersionModule, () => {
 	it('writes the given version', () => {

@@ -5,7 +5,7 @@ import path from 'node:path';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vite-plus/test';
 
-import { createTestApp, type TestApp } from './support/test-app.js';
+import { createTestApp, type TestApp } from '#test/test-app';
 
 describe('web app serving (WEB_DIST_DIR)', () => {
 	let webDistDir: string;

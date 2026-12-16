@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 
-import { API_PATHS, apiErrorSchema, healthResponseSchema } from '../src/index.js';
+import { API_PATHS, apiErrorSchema, healthResponseSchema } from '#/index';
 
 describe('health response schema', () => {
 	it('accepts a healthy response', () => {

@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 
-import type { Db } from './client.js';
+import type { Db } from '#/db/client';
 
 /**
  * Runs a trivial query.

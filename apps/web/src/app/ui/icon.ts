@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
-import type { IconName } from './icon-names';
+import type { IconName } from '#/ui/icon-names';
 
 /**
  * An icon of the sprite `icons.svg`: decorative without a label, an image with one. The sprite path is

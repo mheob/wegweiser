@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 
-import { WEG_IDENTITY } from '../weg-identity';
+import { WEG_IDENTITY } from '#/weg-identity';
 
 /**
  * The logo of the WEG, the sender: `bundle.css` shows the light file in light mode and the dark file

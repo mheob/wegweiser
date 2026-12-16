@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 
-import { buildSprite } from '../src/sprite.ts';
+import { buildSprite } from '#/sprite';
 
 const check = {
 	name: 'check',

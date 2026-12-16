@@ -4,7 +4,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { Client } from 'pg';
 
-import { readConfig } from '../config.js';
+import { readConfig } from '#/config';
 
 // Two levels below `apps/api`, both as `src/db/migrate.ts` (tests) and as `dist/db/migrate.js`.
 const MIGRATIONS_FOLDER = path.resolve(import.meta.dirname, '../../drizzle');

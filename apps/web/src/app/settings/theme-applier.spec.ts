@@ -1,8 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
-import { SETTINGS_STORAGE, SettingsStore } from './settings-store';
-import { ThemeApplier } from './theme-applier';
+import { SETTINGS_STORAGE, SettingsStore } from '#/settings/settings-store';
+import { ThemeApplier } from '#/settings/theme-applier';
 
 /** A fake `MediaQueryList` for `(prefers-color-scheme: dark)` that tests can fire. */
 class FakeMediaQuery extends EventTarget {

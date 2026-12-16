@@ -1,7 +1,6 @@
 {
 	"extends": "../tsconfig.base.json",
 	"compilerOptions": {
-		"allowImportingTsExtensions": true,
 		"allowJs": true,
 		"types": ["node"],
 		"erasableSyntaxOnly": true,

@@ -1,4 +1,4 @@
-import type { IconName } from '../ui/icon-names';
+import type { IconName } from '#/ui/icon-names';
 
 export const NAV_ITEMS: readonly {
 	readonly icon: IconName;

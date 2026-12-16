@@ -4,9 +4,9 @@ import { Controller, Get, HttpStatus, Inject, Res } from '@nestjs/common';
 import { API_PATHS, type HealthResponse } from '@wegweiser/shared';
 import type { Response } from 'express';
 
-import { APP_CONFIG, type AppConfig } from '../config.js';
-import { DB, type Db } from '../db/client.js';
-import { pingDb } from '../db/ping.js';
+import { APP_CONFIG, type AppConfig } from '#/config';
+import { DB, type Db } from '#/db/client';
+import { pingDb } from '#/db/ping';
 
 /** A database that does not answer within this time counts as failed. */
 const DB_TIMEOUT_MS = 3000;

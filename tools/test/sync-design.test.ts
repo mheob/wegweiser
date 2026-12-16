@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vite-plus/test';
 
-import { syncDesign } from '../src/sync-design.ts';
+import { syncDesign } from '#/sync-design';
 
 interface Fixture {
 	readonly root: string;

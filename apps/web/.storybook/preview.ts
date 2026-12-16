@@ -1,3 +1,4 @@
+// oxlint-disable-next-line no-restricted-imports -- CSS, which the `#/…` alias does not map
 import '../src/styles.css';
 import addonA11y from '@storybook/addon-a11y';
 import { definePreview } from '@storybook/angular-vite';

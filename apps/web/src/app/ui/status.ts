@@ -1,4 +1,4 @@
-import type { IconName } from './icon-names';
+import type { IconName } from '#/ui/icon-names';
 
 /** The states of a task, cost item or approval, as status chips show them. */
 export type StatusKind =

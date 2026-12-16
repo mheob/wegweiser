@@ -3,10 +3,10 @@ import { provideRouter, Router, withHashLocation } from '@angular/router';
 import { applicationConfig } from '@storybook/angular-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
-import preview from '../../../.storybook/preview';
-import { AppVersion } from '../api/app-version';
-import { routes } from '../app.routes';
-import { Shell } from './shell';
+import { AppVersion } from '#/api/app-version';
+import { routes } from '#/app.routes';
+import { Shell } from '#/shell/shell';
+import preview from '#storybook/preview';
 
 const hashLocation = withHashLocation();
 

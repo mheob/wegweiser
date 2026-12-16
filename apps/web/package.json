@@ -3,6 +3,10 @@
 	"version": "0.0.0",
 	"private": true,
 	"type": "module",
+	"imports": {
+		"#/*": "./src/app/*.ts",
+		"#storybook/*": "./.storybook/*.ts"
+	},
 	"scripts": {
 		"build": "ng build",
 		"build-storybook": "storybook build",

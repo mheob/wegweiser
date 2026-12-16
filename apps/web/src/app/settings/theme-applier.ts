@@ -1,7 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import { effect, inject, Injectable, signal } from '@angular/core';
 
-import { SettingsStore } from './settings-store';
+import { SettingsStore } from '#/settings/settings-store';
 
 /** Writes the theme and the text size onto `<html>`, as `src/index.html` does before the start. */
 @Injectable({ providedIn: 'root' })

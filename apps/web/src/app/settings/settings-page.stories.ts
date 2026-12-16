@@ -2,10 +2,10 @@ import { provideAppInitializer, inject } from '@angular/core';
 import { applicationConfig } from '@storybook/angular-vite';
 import { expect, userEvent, waitFor } from 'storybook/test';
 
-import preview from '../../../.storybook/preview';
-import { SettingsPage } from './settings-page';
-import { SETTINGS_STORAGE } from './settings-store';
-import { ThemeApplier } from './theme-applier';
+import { SettingsPage } from '#/settings/settings-page';
+import { SETTINGS_STORAGE } from '#/settings/settings-store';
+import { ThemeApplier } from '#/settings/theme-applier';
+import preview from '#storybook/preview';
 
 /** A storage that lives in memory, so the story leaves nothing in `localStorage`. */
 class MemoryStorage implements Storage {

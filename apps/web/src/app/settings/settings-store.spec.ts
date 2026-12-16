@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
-import { SETTINGS_STORAGE, SettingsStore } from './settings-store';
+import { SETTINGS_STORAGE, SettingsStore } from '#/settings/settings-store';
 
 const KEY = 'wg.settings';
 

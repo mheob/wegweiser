@@ -3,7 +3,7 @@ import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
 
-import { createTestApp, type TestApp } from './support/test-app.js';
+import { createTestApp, type TestApp } from '#test/test-app';
 
 const echoSchema = z.object({ name: z.string().min(1) });
 type Echo = z.infer<typeof echoSchema>;

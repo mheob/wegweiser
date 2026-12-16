@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 
-import { createTestDb } from './support/test-db.js';
+import { createTestDb } from '#test/test-db';
 
 describe('migrations', () => {
 	it('applies the migrations to an empty database', async () => {

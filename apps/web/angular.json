@@ -45,12 +45,14 @@
 								"styles": { "minify": true, "inlineCritical": false },
 								"fonts": true
 							},
-							"outputHashing": "all"
+							"outputHashing": "all",
+							"conditions": ["@wegweiser/source", "module", "production"]
 						},
 						"development": {
 							"optimization": false,
 							"extractLicenses": false,
-							"sourceMap": true
+							"sourceMap": true,
+							"conditions": ["@wegweiser/source", "module", "development"]
 						}
 					},
 					"defaultConfiguration": "production"

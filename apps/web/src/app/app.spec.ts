@@ -3,8 +3,8 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { assert, beforeEach, describe, expect, it } from 'vite-plus/test';
 
-import { AppVersion } from './api/app-version';
-import { App } from './app';
+import { AppVersion } from '#/api/app-version';
+import { App } from '#/app';
 
 describe(App, () => {
 	beforeEach(async () => {

@@ -3,9 +3,9 @@ import { HttpAdapterHost } from '@nestjs/core';
 import { ServeStaticModule } from '@nestjs/serve-static';
 import type { ApiError } from '@wegweiser/shared';
 
-import { APP_CONFIG, type AppConfig, readConfig } from './config.js';
-import { DbModule } from './db/db.module.js';
-import { HealthController } from './health/health.controller.js';
+import { APP_CONFIG, type AppConfig, readConfig } from '#/config';
+import { DbModule } from '#/db/db.module';
+import { HealthController } from '#/health/health.controller';
 
 const NOT_FOUND: ApiError = { error: 'not_found' };
 

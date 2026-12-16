@@ -1,7 +1,7 @@
 import { Global, Inject, Module, type OnModuleDestroy } from '@nestjs/common';
 
-import { APP_CONFIG, type AppConfig } from '../config.js';
-import { DB, type Db, closeDb, createDb } from './client.js';
+import { APP_CONFIG, type AppConfig } from '#/config';
+import { DB, type Db, closeDb, createDb } from '#/db/client';
 
 @Global()
 @Module({

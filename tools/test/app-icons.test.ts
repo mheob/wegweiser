@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vite-plus/test';
 
-import { renderAppIcons } from '../src/app-icons.ts';
+import { renderAppIcons } from '#/app-icons';
 
 const SVG =
 	'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><rect width="512" height="512" rx="112" fill="#840000"/></svg>';

@@ -5,6 +5,13 @@
 		"dist"
 	],
 	"type": "module",
+	"imports": {
+		"#/*": {
+			"@wegweiser/source": "./src/*.ts",
+			"types": "./dist/*.d.ts",
+			"default": "./dist/*.js"
+		}
+	},
 	"exports": {
 		".": {
 			"@wegweiser/source": "./src/index.ts",

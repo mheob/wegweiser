@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 
-import { SettingsStore, type TextSize, type ThemePreference } from './settings-store';
+import { SettingsStore, type TextSize, type ThemePreference } from '#/settings/settings-store';
 
 /** The settings of this device: theme and text size. */
 @Component({

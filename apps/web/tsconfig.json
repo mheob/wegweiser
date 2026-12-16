@@ -14,6 +14,9 @@
 		"importHelpers": true,
 		"target": "ES2022",
 		"module": "preserve",
+		// The Angular build replaces `customConditions` with its `conditions` (angular.json). `ng test`
+		// leaves packages external, so Vitest would load `@wegweiser/shared` from `dist/`; this path
+		// makes the build bundle the package's source.
 		"paths": { "@wegweiser/shared": ["../../packages/shared/src/index.ts"] }
 	},
 	"angularCompilerOptions": {

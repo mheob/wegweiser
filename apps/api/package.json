@@ -7,9 +7,17 @@
 		"drizzle"
 	],
 	"type": "module",
+	"imports": {
+		"#/*": {
+			"@wegweiser/source": "./src/*.ts",
+			"default": "./dist/*.js"
+		},
+		"#scripts/*": "./scripts/*.ts",
+		"#test/*": "./test/support/*.ts"
+	},
 	"scripts": {
 		"build": "nest build",
-		"db:generate": "drizzle-kit generate",
+		"db:generate": "NODE_OPTIONS=--conditions=@wegweiser/source drizzle-kit generate",
 		"db:migrate": "node dist/db/migrate.js",
 		"dev": "nest start --watch --exec \"node --env-file-if-exists=../../.env\"",
 		"gen": "node scripts/write-version.ts",

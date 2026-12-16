@@ -1,7 +1,7 @@
 import { type INestApplication, StandardSchemaValidationPipe } from '@nestjs/common';
 import helmet from 'helmet';
 
-import { ApiExceptionFilter } from './common/api-exception.filter.js';
+import { ApiExceptionFilter } from '#/common/api-exception.filter';
 
 /**
  * Sets up everything besides the module itself, for `main.ts` and the tests alike.

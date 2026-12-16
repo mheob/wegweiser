@@ -62,9 +62,13 @@ export default defineConfig({
 				},
 			},
 			{
-				// Decorators and play functions get Storybook's context object, and stories read DOM elements;
-				// neither type is readonly.
-				files: ['apps/web/.storybook/preview.ts', 'apps/web/src/**/*.stories.ts'],
+				// Decorators and play functions get Storybook's context object, `viteFinal` gets Vite's config,
+				// and stories read DOM elements; none of these types is readonly.
+				files: [
+					'apps/web/.storybook/main.ts',
+					'apps/web/.storybook/preview.ts',
+					'apps/web/src/**/*.stories.ts',
+				],
 				rules: { 'typescript/prefer-readonly-parameter-types': 'off' },
 			},
 			{
@@ -128,7 +132,20 @@ export default defineConfig({
 				},
 			},
 		],
-		rules: { 'vite-plus/prefer-vite-plus-imports': 'error' },
+		rules: {
+			// Imports inside a package go through its alias (`imports` in its package.json, `#/…`), without
+			// a file extension (docs/agents/tooling.md).
+			'no-restricted-imports': [
+				'error',
+				{
+					patterns: [
+						{ message: 'Use the package alias (#/…).', regex: String.raw`^\.{1,2}(?:/|$)` },
+						{ message: 'Leave out the file extension.', regex: String.raw`^[.#].*\.[cm]?[jt]sx?$` },
+					],
+				},
+			],
+			'vite-plus/prefer-vite-plus-imports': 'error',
+		},
 	},
 	staged: {
 		'*': 'vp check --fix',

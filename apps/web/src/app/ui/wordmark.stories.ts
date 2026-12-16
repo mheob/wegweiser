@@ -1,7 +1,7 @@
 import { expect } from 'storybook/test';
 
-import preview from '../../../.storybook/preview';
-import { WordmarkComponent } from './wordmark';
+import { WordmarkComponent } from '#/ui/wordmark';
+import preview from '#storybook/preview';
 
 /** The smallest size of the wordmark in rem (`docs/agents/ui.md`). */
 const MIN_SIZE_REM = 1.375;

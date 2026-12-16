@@ -5,7 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { API_PATHS } from '@wegweiser/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
 
-import { AppVersion } from './app-version';
+import { AppVersion } from '#/api/app-version';
 
 /** Runs the pending effects, so the resource sends its request. */
 function start(): void {

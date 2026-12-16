@@ -10,7 +10,7 @@ import process from 'node:process';
 
 import { parse, stringify } from 'smol-toml';
 
-import { findMissingWords, mergeWords } from './spell-words.ts';
+import { findMissingWords, mergeWords } from '#/spell-words';
 
 interface SpellConfig {
 	readonly config: Readonly<Record<string, unknown>>;

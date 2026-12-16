@@ -1,9 +1,9 @@
 import { componentWrapperDecorator } from '@storybook/angular-vite';
 import { expect } from 'storybook/test';
 
-import preview from '../../../.storybook/preview';
-import { WEG_IDENTITY } from '../weg-identity';
-import { WegLogoComponent } from './weg-logo';
+import { WegLogoComponent } from '#/ui/weg-logo';
+import { WEG_IDENTITY } from '#/weg-identity';
+import preview from '#storybook/preview';
 
 /** The smallest width of the WEG logo (`docs/agents/ui.md`). */
 const MIN_WIDTH_PX = 240;

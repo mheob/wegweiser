@@ -4,11 +4,11 @@ import type { INestApplication, Type } from '@nestjs/common';
 import { AbstractLoader, ExpressLoader } from '@nestjs/serve-static';
 import { Test } from '@nestjs/testing';
 
-import { AppModule } from '../../src/app.module.js';
-import { APP_CONFIG, type AppConfig } from '../../src/config.js';
-import { configureApp } from '../../src/configure-app.js';
-import { DB, type Db } from '../../src/db/client.js';
-import { createTestDb } from './test-db.js';
+import { AppModule } from '#/app.module';
+import { APP_CONFIG, type AppConfig } from '#/config';
+import { configureApp } from '#/configure-app';
+import { DB, type Db } from '#/db/client';
+import { createTestDb } from '#test/test-db';
 
 interface TestAppOptions {
 	readonly db?: Db;
