@@ -1,6 +1,7 @@
 import type { Server } from 'node:http';
 
 import type { INestApplication, Type } from '@nestjs/common';
+import { AbstractLoader, ExpressLoader } from '@nestjs/serve-static';
 import { Test } from '@nestjs/testing';
 
 import { AppModule } from '../../src/app.module.js';
@@ -42,6 +43,11 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
 		.useValue(options.db ?? (await createTestDb()))
 		.overrideProvider(APP_CONFIG)
 		.useValue({ ...TEST_CONFIG, ...options.config })
+		// `compile()` creates the providers before the app has its HTTP adapter, so `ServeStaticModule`
+		// would pick its no-op loader. `NestFactory.create` (main.ts) sets the adapter first and gets
+		// the Express loader; the tests use the same.
+		.overrideProvider(AbstractLoader)
+		.useClass(ExpressLoader)
 		.compile();
 	const app = moduleRef.createNestApplication<TestApp>();
 	configureApp(app);

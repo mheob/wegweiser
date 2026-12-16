@@ -1,15 +1,32 @@
-import { Global, Module } from '@nestjs/common';
+import { Global, HttpStatus, Module, type OnApplicationBootstrap } from '@nestjs/common';
+import { HttpAdapterHost } from '@nestjs/core';
+import { ServeStaticModule } from '@nestjs/serve-static';
+import type { ApiError } from '@wegweiser/shared';
 
-import { APP_CONFIG, readConfig } from './config.js';
+import { APP_CONFIG, type AppConfig, readConfig } from './config.js';
 import { DbModule } from './db/db.module.js';
 import { HealthController } from './health/health.controller.js';
+
+const NOT_FOUND: ApiError = { error: 'not_found' };
 
 // Global, so that `DbModule` and later feature modules can inject `APP_CONFIG`.
 @Global()
 @Module({
 	controllers: [HealthController],
 	exports: [APP_CONFIG],
-	imports: [DbModule],
+	imports: [
+		DbModule,
+		// The Docker image serves the web build itself (`WEB_DIST_DIR`): its files as they are, and
+		// `index.html` for every other GET outside `/api`, so the Angular router handles deep links.
+		// Without the variable (Vercel, and the tests by default) nothing is served from disk.
+		ServeStaticModule.forRootAsync({
+			inject: [APP_CONFIG],
+			useFactory: (config: AppConfig) =>
+				config.webDistDir === undefined
+					? []
+					: [{ exclude: ['/api/{*path}'], rootPath: config.webDistDir }],
+		}),
+	],
 	providers: [
 		{
 			provide: APP_CONFIG,
@@ -19,4 +36,19 @@ import { HealthController } from './health/health.controller.js';
 		},
 	],
 })
-export class AppModule {}
+export class AppModule implements OnApplicationBootstrap {
+	public constructor(private readonly adapterHost: HttpAdapterHost) {}
+
+	/**
+	 * Answers what nothing else answered with the JSON 404. Nest's own 404 covers only paths below
+	 * the `api` prefix, so any other path the web build does not serve would get Express's HTML
+	 * error page. Bootstrap hooks run after the routes, the web build and Nest's handlers are in
+	 * place, so this handler comes last.
+	 */
+	public onApplicationBootstrap(): void {
+		const { httpAdapter } = this.adapterHost;
+		httpAdapter.use((_request: unknown, response: unknown) => {
+			httpAdapter.reply(response, NOT_FOUND, HttpStatus.NOT_FOUND);
+		});
+	}
+}

@@ -23,6 +23,7 @@
 		"@nestjs/common": "catalog:",
 		"@nestjs/core": "catalog:",
 		"@nestjs/platform-express": "catalog:",
+		"@nestjs/serve-static": "catalog:",
 		"@wegweiser/shared": "workspace:*",
 		"drizzle-orm": "catalog:",
 		"helmet": "catalog:",

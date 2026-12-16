@@ -1,0 +1,18 @@
+# The image builds from what a clean checkout has: it installs the dependencies and builds itself.
+**/node_modules
+**/dist
+**/.angular
+**/*.tsbuildinfo
+**/coverage
+**/test-results
+**/playwright-report
+**/storybook-static
+.git
+**/.env*
+
+# Local only: the git-ignored design source, caches, and agent and Vercel workspaces.
+design
+.cache
+.claude
+.superpowers
+.vercel
