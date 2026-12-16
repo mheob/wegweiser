@@ -9,6 +9,9 @@ import preview from '#storybook/preview';
 /** The smallest width of the WEG logo (`docs/agents/ui.md`). */
 const MIN_WIDTH_PX = 240;
 
+/** The widest width of the WEG logo in the app (`design/20-Logo-und-Wortmarke.md`: 240 to 420 px). */
+const MAX_WIDTH_PX = 420;
+
 /** An invented example, because the repository is public. */
 const LOGO_ALT = 'Logo der WEG Musterstraße 1';
 
@@ -51,6 +54,21 @@ export const WegLogo = meta.story({
 		await expect(visible).toHaveLength(1);
 		await expect(visible[0]?.getAttribute('src')).toMatch(new RegExp(`${file}$`, 'u'));
 		await expect(visible[0]?.getBoundingClientRect().width).toBeGreaterThanOrEqual(MIN_WIDTH_PX);
+	},
+});
+
+/** A wide container: the logo must stop growing at its maximum width, not fill its intrinsic 786 px. */
+export const WegLogoWide = meta.story({
+	decorators: [
+		componentWrapperDecorator((story) => `<div style="inline-size: 60rem">${story}</div>`),
+	],
+	name: 'WEG logo in a wide container',
+	async play({ canvas }) {
+		const logo = canvas.getByRole('img', { name: LOGO_ALT });
+		const { width } = logo.getBoundingClientRect();
+
+		await expect(width).toBeGreaterThanOrEqual(MIN_WIDTH_PX);
+		await expect(width).toBeLessThanOrEqual(MAX_WIDTH_PX);
 	},
 });
 
