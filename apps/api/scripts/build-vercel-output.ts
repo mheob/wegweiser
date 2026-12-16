@@ -10,7 +10,7 @@
 
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { access, cp, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, cp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -152,10 +152,54 @@ async function writeJson(file: string, value: unknown): Promise<void> {
 	await writeFile(file, `${JSON.stringify(value, undefined, '\t')}\n`);
 }
 
+/**
+ * The folder of the API's function in the output.
+ *
+ * @param output - The path of `.vercel/output`.
+ * @returns The path of `functions/api.func`.
+ */
+function functionDirOf(output: string): string {
+	return path.join(output, `functions/${FUNCTION_NAME}.func`);
+}
+
+/**
+ * Writes the configuration files: `config.json` with the routes and `SECURITY_HEADERS`, and the
+ * function's `.vc-config.json`.
+ *
+ * @param output - The path of `.vercel/output`, with the function's folder in it.
+ * @param config - The configuration of the function, from `functionConfig`.
+ */
+async function writeConfigs(output: string, config: FunctionConfig): Promise<void> {
+	await writeJson(path.join(output, 'config.json'), outputConfig(SECURITY_HEADERS));
+	await writeJson(path.join(functionDirOf(output), '.vc-config.json'), config);
+}
+
+/**
+ * Checks the parts of the output that Vercel would only miss after the deploy.
+ *
+ * @param output - The path of `.vercel/output`.
+ * @param config - The configuration of the function, from `functionConfig`.
+ * @throws {Error} When the web app, the function's handler or the build of `@wegweiser/shared` is
+ *   missing, or when a static file would answer `/api` instead of the function.
+ */
+async function checkOutput(output: string, config: FunctionConfig): Promise<void> {
+	const functionDir = functionDirOf(output);
+	await access(path.join(output, 'static/index.html'));
+	// The files come before the function in the routes (`handle: filesystem`).
+	const staticFiles = await readdir(path.join(output, 'static'));
+	if (staticFiles.includes(FUNCTION_NAME)) {
+		throw new Error(
+			`static/${FUNCTION_NAME} would answer /${FUNCTION_NAME} instead of the function`,
+		);
+	}
+	await access(path.join(functionDir, config.handler));
+	// `pnpm deploy` copies the workspace package as it is; its `dist` comes from `pnpm run build`.
+	await access(path.join(functionDir, 'node_modules/@wegweiser/shared/dist'));
+}
+
 if (import.meta.main) {
 	const root = fileURLToPath(new URL('../../../', import.meta.url));
 	const output = path.join(root, '.vercel/output');
-	const functionDir = path.join(output, `functions/${FUNCTION_NAME}.func`);
 	const manifest: unknown = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
 	const { engines } = z.object({ engines: z.object({ node: z.string() }) }).parse(manifest);
 	const config = functionConfig(functionRuntime(engines.node));
@@ -167,21 +211,21 @@ if (import.meta.main) {
 	await cp(path.join(root, 'apps/web/dist/web/browser'), path.join(output, 'static'), {
 		recursive: true,
 	});
-	await access(path.join(output, 'static/index.html'));
-	const deploy = ['deploy', '--filter', '@wegweiser/api', '--prod', functionDir];
+	const deploy = ['deploy', '--filter', '@wegweiser/api', '--prod', functionDirOf(output)];
 	await run(pnpm.command, [...pnpm.args, ...deploy]);
-	await access(path.join(functionDir, config.handler));
-	await writeJson(path.join(functionDir, '.vc-config.json'), config);
-	await writeJson(path.join(output, 'config.json'), outputConfig(SECURITY_HEADERS));
+	await writeConfigs(output, config);
+	await checkOutput(output, config);
 	console.info(`Wrote ${output} (${config.runtime}).`);
 }
 
 export {
 	FUNCTION_NAME,
+	checkOutput,
 	functionConfig,
 	functionRuntime,
 	outputConfig,
 	pnpmCommand,
 	run,
+	writeConfigs,
 	writeJson,
 };

@@ -1,17 +1,20 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import nodePath from 'node:path';
 
-import { describe, expect, it } from 'vite-plus/test';
+import { afterEach, describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
 
+import { SECURITY_HEADERS } from '#/security-headers';
 import {
 	FUNCTION_NAME,
+	checkOutput,
 	functionConfig,
 	functionRuntime,
 	outputConfig,
 	pnpmCommand,
 	run,
+	writeConfigs,
 	writeJson,
 } from '#scripts/build-vercel-output';
 
@@ -156,5 +159,95 @@ describe(writeJson, () => {
 		} finally {
 			await rm(directory, { force: true, recursive: true });
 		}
+	});
+});
+
+/**
+ * The path of a file or folder in the function.
+ *
+ * @param output - The output.
+ * @param file - The path within the function.
+ * @returns The full path.
+ */
+function inFunction(output: string, file: string): string {
+	return nodePath.join(output, `functions/${FUNCTION_NAME}.func`, file);
+}
+
+describe('the files of the output', () => {
+	const config = functionConfig('nodejs26.x');
+	const outputs: string[] = [];
+
+	/**
+	 * Creates a complete output, as the build leaves it, in a temporary folder.
+	 *
+	 * @returns The path of the output.
+	 */
+	async function completeOutput(): Promise<string> {
+		const output = await mkdtemp(nodePath.join(tmpdir(), 'wegweiser-output-'));
+		outputs.push(output);
+		await mkdir(nodePath.join(output, 'static'));
+		await writeFile(nodePath.join(output, 'static/index.html'), '');
+		await mkdir(inFunction(output, 'dist'), { recursive: true });
+		await writeFile(inFunction(output, config.handler), '');
+		await mkdir(inFunction(output, 'node_modules/@wegweiser/shared/dist'), { recursive: true });
+		return output;
+	}
+
+	afterEach(async () => {
+		await Promise.all(
+			outputs.splice(0).map(async (output) => rm(output, { force: true, recursive: true })),
+		);
+	});
+
+	it('writes the routes with SECURITY_HEADERS and the configuration of the function', async () => {
+		const output = await completeOutput();
+		await writeConfigs(output, config);
+		const written: unknown = JSON.parse(
+			await readFile(nodePath.join(output, 'config.json'), 'utf8'),
+		);
+		const vcConfig: unknown = JSON.parse(
+			await readFile(inFunction(output, '.vc-config.json'), 'utf8'),
+		);
+
+		expect(written).toStrictEqual(outputConfig(SECURITY_HEADERS));
+		expect(vcConfig).toStrictEqual(config);
+	});
+
+	it('accepts a complete output', async () => {
+		const output = await completeOutput();
+
+		await expect(checkOutput(output, config)).resolves.toBeUndefined();
+	});
+
+	it('refuses an output without the web app', async () => {
+		const output = await completeOutput();
+		await rm(nodePath.join(output, 'static/index.html'));
+
+		await expect(checkOutput(output, config)).rejects.toThrow('index.html');
+	});
+
+	// The files come before the function in the routes, so they would answer `/api` instead of it.
+	it.each([
+		{ kind: 'folder', make: async (shadow: string) => mkdir(shadow) },
+		{ kind: 'file', make: async (shadow: string) => writeFile(shadow, '') },
+	] as const)('refuses a static $kind named like the function', async ({ make }) => {
+		const output = await completeOutput();
+		await make(nodePath.join(output, `static/${FUNCTION_NAME}`));
+
+		await expect(checkOutput(output, config)).rejects.toThrow(`static/${FUNCTION_NAME}`);
+	});
+
+	it('refuses a function without its handler', async () => {
+		const output = await completeOutput();
+		await rm(inFunction(output, config.handler));
+
+		await expect(checkOutput(output, config)).rejects.toThrow(config.handler);
+	});
+
+	it('refuses a function without the build of @wegweiser/shared', async () => {
+		const output = await completeOutput();
+		await rm(inFunction(output, 'node_modules/@wegweiser/shared/dist'), { recursive: true });
+
+		await expect(checkOutput(output, config)).rejects.toThrow('@wegweiser/shared/dist');
 	});
 });
