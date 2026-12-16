@@ -63,6 +63,15 @@ describe('web app serving (WEB_DIST_DIR)', () => {
 		expect(res.headers['x-content-type-options']).toBe('nosniff');
 	});
 
+	it('sends the same security headers as vercel.json', async () => {
+		app = await createTestApp({ config: { webDistDir } });
+		const res = await request(app.getHttpServer()).get('/');
+
+		expect(res.status).toBe(200);
+		expect(res.headers['x-frame-options']).toBe('DENY');
+		expect(res.headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
+	});
+
 	it('serves no files without WEB_DIST_DIR', async () => {
 		app = await createTestApp();
 		const res = await request(app.getHttpServer()).get('/');
