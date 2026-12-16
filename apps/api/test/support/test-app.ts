@@ -1,6 +1,5 @@
-import type { Server } from 'node:http';
-
-import type { INestApplication, Type } from '@nestjs/common';
+import type { Type } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AbstractLoader, ExpressLoader } from '@nestjs/serve-static';
 import { Test } from '@nestjs/testing';
 
@@ -28,8 +27,8 @@ const TEST_CONFIG: AppConfig = {
 	webDistDir: undefined,
 };
 
-/** The app under test, with the Node HTTP server that supertest calls. */
-export type TestApp = INestApplication<Server>;
+/** The app under test, on Express like in `main.ts`; supertest calls its Node HTTP server. */
+export type TestApp = NestExpressApplication;
 
 /**
  * Boots the real `AppModule` the way `main.ts` does.

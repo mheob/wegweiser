@@ -4,7 +4,8 @@ import { AppModule } from '#/app.module';
 import { APP_CONFIG, type AppConfig } from '#/config';
 import { configureApp } from '#/configure-app';
 
-// The entry point on Vercel and in the Docker image alike.
+// The entry point of the Docker image and of `pnpm dev` and `pnpm start`: it listens on `PORT`. On
+// Vercel, `vercel.ts` is the entry and Vercel owns the server.
 async function bootstrap(): Promise<void> {
 	const app = await NestFactory.create(AppModule);
 	configureApp(app);
