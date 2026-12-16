@@ -5,6 +5,7 @@ import path from 'node:path';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vite-plus/test';
 
+import { SECURITY_HEADERS } from '#/security-headers';
 import { createTestApp, type TestApp } from '#test/test-app';
 
 describe('web app serving (WEB_DIST_DIR)', () => {
@@ -63,14 +64,17 @@ describe('web app serving (WEB_DIST_DIR)', () => {
 		expect(res.headers['x-content-type-options']).toBe('nosniff');
 	});
 
-	it('sends the same security headers as vercel.json', async () => {
-		app = await createTestApp({ config: { webDistDir } });
-		const res = await request(app.getHttpServer()).get('/');
+	// Vercel's CDN sends the same headers with the web build (the routes of our build output).
+	it.each(Object.entries(SECURITY_HEADERS))(
+		'sends %s: %s with the web build',
+		async (name, value) => {
+			app = await createTestApp({ config: { webDistDir } });
+			const res = await request(app.getHttpServer()).get('/');
 
-		expect(res.status).toBe(200);
-		expect(res.headers['x-frame-options']).toBe('DENY');
-		expect(res.headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
-	});
+			expect(res.status).toBe(200);
+			expect(res.headers[name.toLowerCase()]).toBe(value);
+		},
+	);
 
 	it('serves no files without WEB_DIST_DIR', async () => {
 		app = await createTestApp();
