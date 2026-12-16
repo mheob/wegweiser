@@ -4,7 +4,10 @@
 	inset-block-start: var(--space-2);
 	inset-inline-start: var(--space-2);
 	z-index: 10;
-	padding: var(--space-2) var(--space-3);
+	display: inline-flex;
+	align-items: center;
+	min-height: var(--touch-min);
+	padding: 0 var(--space-3);
 	border-radius: var(--radius-s);
 	background: var(--bg);
 	color: var(--text-brand);
@@ -17,7 +20,8 @@
 }
 
 /* The side navigation (with the wordmark) is hidden on a narrow screen: the page shows the wordmark in
-   its own header instead. Same breakpoint as `.wg-nav` in bundle.css. */
+   its own header instead. Same breakpoint (960 px) as `.wg-nav` in bundle.css; px, because a rem breakpoint
+   follows the user's font size and would disagree with it. */
 .shell-brand {
 	display: none;
 	padding: var(--space-3) var(--space-4) 0;
@@ -29,7 +33,7 @@
 	max-width: var(--content-max);
 }
 
-@media (max-width: 60rem) {
+@media (max-width: 960px) {
 	.shell-brand {
 		display: block;
 	}

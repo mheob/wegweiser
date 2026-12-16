@@ -33,3 +33,18 @@ test('skip link is the first tab stop and focus is visible', async ({ page }) =>
 
 	expect(outlineStyle).not.toBe('none');
 });
+
+test('skip link keeps the page and moves focus to the content', async ({ page }) => {
+	await page.goto('/einstellungen');
+	await page.keyboard.press('Tab');
+	await page.keyboard.press('Enter');
+
+	await expect(page).toHaveURL(/\/einstellungen$/u);
+	await expect(page.locator('main#main')).toBeFocused();
+
+	const outlineStyle = await page
+		.locator('main#main')
+		.evaluate((element) => getComputedStyle(element).outlineStyle);
+
+	expect(outlineStyle).not.toBe('none');
+});

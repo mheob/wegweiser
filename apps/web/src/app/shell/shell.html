@@ -1,4 +1,4 @@
-<a class="skip-link" href="#main">Zum Inhalt springen</a>
+<a class="skip-link" href="#main" (click)="skipToMain($event)">Zum Inhalt springen</a>
 <header class="shell-brand">
 	<wg-wordmark />
 </header>
@@ -27,7 +27,7 @@
 		</ul>
 	</nav>
 	<div>
-		<main id="main" class="wg-main" tabindex="-1">
+		<main #main id="main" class="wg-main" tabindex="-1">
 			<router-outlet />
 		</main>
 		<footer class="wg-footer">
