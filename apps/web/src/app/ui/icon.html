@@ -1,0 +1,8 @@
+<svg
+	class="wg-ic"
+	[attr.aria-hidden]="label() ? null : 'true'"
+	[attr.aria-label]="label() ?? null"
+	[attr.role]="label() ? 'img' : null"
+>
+	<use [attr.href]="'icons.svg#' + name()" />
+</svg>

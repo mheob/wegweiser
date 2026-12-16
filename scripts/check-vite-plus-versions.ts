@@ -1,7 +1,8 @@
 // Checks that the installed toolchain is the one `vite-plus` was released with. `vite-plus` pins
 // `vite` (an `npm:` alias of its core package) and `vitest` to exact versions in its
-// package.json; `@vitest/coverage-v8` must match `vitest`. The `vite@*` and `vitest@*` overrides in pnpm-workspace.yaml force the catalog's
-// versions onto those pins, so a catalog entry that drifts from them installs without an error.
+// package.json; `@vitest/coverage-v8` and `@vitest/browser-playwright` must match `vitest`. The
+// `vite@*` and `vitest@*` overrides in pnpm-workspace.yaml force the catalog's versions onto those
+// pins, so a catalog entry that drifts from them installs without an error.
 // This script compares what is installed with what `vite-plus` declares and exits with code 1 on
 // a mismatch. Run it after `pnpm install`: `pnpm check:vite-plus`.
 
@@ -121,6 +122,13 @@ const expectations: readonly Expectation[] = [
 		specifier: 'vitest',
 	},
 	{ expected: vitest, from: 'apps/web', fromManifest: webManifest, specifier: 'vitest' },
+	// Storybook's browser tests: vite-plus declares it as a peer at exactly its Vitest version.
+	{
+		expected: { name: '@vitest/browser-playwright', version: vitest.version },
+		from: 'apps/web',
+		fromManifest: webManifest,
+		specifier: '@vitest/browser-playwright',
+	},
 ];
 
 /**
@@ -150,7 +158,7 @@ if (mismatches.length > 0) {
 		[
 			...mismatches,
 			'Set the catalog entries of vite and vitest in pnpm-workspace.yaml to these versions',
-			'(`vp toolchain vite-plus-core`, `vp toolchain vitest`; @vitest/coverage-v8 takes the vitest version) and run `pnpm install`.',
+			'(`vp toolchain vite-plus-core`, `vp toolchain vitest`; @vitest/coverage-v8 and @vitest/browser-playwright take the vitest version) and run `pnpm install`.',
 		].join('\n'),
 	);
 	process.exitCode = 1;

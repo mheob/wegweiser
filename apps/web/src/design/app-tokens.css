@@ -2,4 +2,6 @@
 :root {
 	/* Minimum width of the WEG logo (at least 240 px): 255 px at the normal and 300 px at the large text size. */
 	--logo-min-w: 15rem;
+	/* Size of the WEGweiser wordmark outside the navigation: the smallest one allowed. */
+	--wordmark-size: 1.375rem;
 }

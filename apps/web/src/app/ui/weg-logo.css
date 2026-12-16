@@ -1,0 +1,4 @@
+/* Minimum width of the WEG logo (`docs/agents/ui.md`). */
+.wg-logo {
+	min-width: var(--logo-min-w);
+}

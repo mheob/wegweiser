@@ -7,6 +7,7 @@ packages:
 catalogMode: strict
 
 catalog:
+  "@analogjs/vite-plugin-angular": ^3.2.0
   "@angular-eslint/eslint-plugin": ^22.8.0
   "@angular/build": ^22.3.1
   "@angular/cli": ^22.3.1
@@ -35,10 +36,16 @@ catalog:
   "@nestjs/schematics": ^12.0.17
   "@nestjs/testing": ^12.6.3
   "@resvg/resvg-js": ^2.6.2
+  "@storybook/addon-a11y": ^11.0.6
+  "@storybook/addon-vitest": ^11.0.6
+  "@storybook/angular-vite": ^11.0.6
   "@types/express": ^5.0.6
   "@types/node": ^26.6.12
   "@types/pg": ^8.23.1
   "@types/supertest": ^7.2.1
+  # Pinned to `vitest` below: vite-plus declares it as a peer at exactly that version, and Vitest's
+  # browser mode (Storybook's tests) must run with the Vitest it belongs to.
+  "@vitest/browser-playwright": 5.1.2
   # Pinned to `vitest` below: the coverage provider must be the Vitest it measures for.
   "@vitest/coverage-v8": 5.1.2
   angular-eslint: ^22.8.0
@@ -53,9 +60,12 @@ catalog:
   helmet: ^9.0.0
   jsdom: ^31.3.0
   pg: ^8.23.1
+  # Required peer of `@vitest/browser-playwright`; `playwright install chromium` gets the browser.
+  playwright: ^1.66.0
   reflect-metadata: ^0.2.2
   rxjs: ^7.8.2
   smol-toml: ^1.9.1
+  storybook: ^11.0.6
   stylelint: ^18.2.0
   supertest: ^7.3.2
   tslib: ^2.9.1

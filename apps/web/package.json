@@ -5,12 +5,15 @@
 	"type": "module",
 	"scripts": {
 		"build": "ng build",
+		"build-storybook": "storybook build",
 		"lint:css": "stylelint \"src/app/**/*.css\" --config ../../tools/stylelint.config.mjs",
 		"lint:templates": "eslint",
 		"prebuild": "node ../../tools/src/app-icons.ts",
 		"prestart": "node ../../tools/src/app-icons.ts",
 		"start": "ng serve",
-		"test": "ng test --watch=false"
+		"storybook": "storybook dev -p 6006",
+		"test": "ng test --watch=false",
+		"test:stories": "vp test run --config vitest.storybook.config.ts"
 	},
 	"dependencies": {
 		"@angular/common": "catalog:",
@@ -23,12 +26,19 @@
 		"tslib": "catalog:"
 	},
 	"devDependencies": {
+		"@analogjs/vite-plugin-angular": "catalog:",
 		"@angular/build": "catalog:",
 		"@angular/cli": "catalog:",
 		"@angular/compiler-cli": "catalog:",
+		"@storybook/addon-a11y": "catalog:",
+		"@storybook/addon-vitest": "catalog:",
+		"@storybook/angular-vite": "catalog:",
+		"@vitest/browser-playwright": "catalog:",
 		"angular-eslint": "catalog:",
 		"eslint": "catalog:",
 		"jsdom": "catalog:",
+		"playwright": "catalog:",
+		"storybook": "catalog:",
 		"stylelint": "catalog:",
 		"typescript": "catalog:",
 		"typescript-eslint": "catalog:",

@@ -62,6 +62,21 @@ export default defineConfig({
 				},
 			},
 			{
+				// Decorators and play functions get Storybook's context object, and stories read DOM elements;
+				// neither type is readonly.
+				files: ['apps/web/.storybook/preview.ts', 'apps/web/src/**/*.stories.ts'],
+				rules: { 'typescript/prefer-readonly-parameter-types': 'off' },
+			},
+			{
+				// The Storybook preview loads the global styles by import, and `__WG_THEME__` is the theme the
+				// Vitest project defines (`apps/web/vitest.storybook.config.ts`).
+				files: ['apps/web/.storybook/preview.ts'],
+				rules: {
+					'import/no-unassigned-import': ['error', { allow: ['**/*.css'] }],
+					'no-underscore-dangle': ['error', { allow: ['__WG_THEME__'] }],
+				},
+			},
+			{
 				// The entry files of both apps and the migration script are ES modules that nothing
 				// `require()`s.
 				files: ['apps/*/src/main.ts', 'apps/api/src/db/migrate.ts'],
