@@ -25,7 +25,8 @@
 		"predev": "pnpm run gen",
 		"pretest": "pnpm run gen",
 		"start": "node dist/main.js",
-		"test": "vp test run"
+		"test": "vp test run",
+		"vercel-build": "pnpm --dir ../.. run build && rm -rf public && cp -R ../web/dist/web/browser public"
 	},
 	"dependencies": {
 		"@nestjs/common": "catalog:",

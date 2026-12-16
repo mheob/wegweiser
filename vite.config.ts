@@ -158,6 +158,8 @@ export default defineConfig({
 			'pnpm --filter @wegweiser/tools exec stylelint --config stylelint.config.mjs',
 	},
 	test: {
+		// `vp test run --coverage` (CI job `test`) writes `coverage/lcov.info` for SonarQube Cloud.
+		coverage: { reporter: ['text', 'lcov'] },
 		// `apps/web` is left out: the Angular CLI runs its tests (`ng test`), they need the Angular compiler.
 		projects: [
 			{ test: { include: ['scripts/**/*.test.ts'], name: 'scripts' } },

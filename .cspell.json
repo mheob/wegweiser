@@ -68,6 +68,7 @@
 		"lmdb",
 		"mheob",
 		"msgpackr",
+		"ndjson",
 		"nestjs",
 		"networkidle",
 		"nodenext",

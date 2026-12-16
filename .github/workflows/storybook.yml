@@ -1,0 +1,95 @@
+name: Storybook
+
+# Deploys the Storybook to the Vercel project `wegweiser-storybook` once CI is green on main. The
+# repository is public, but the Storybook is not: it sits behind Vercel Authentication, and this
+# workflow refuses to deploy while that protection is off.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+# Read-only token; the deploy uses the Vercel token from the secrets.
+permissions:
+  contents: read
+
+env:
+  # `vp install` runs `prepare` (`vp config`); CI needs no Git hooks.
+  VP_GIT_HOOKS: "0"
+
+# Every action is pinned to the commit of its release (Renovate updates the pins, see README).
+jobs:
+  # Only the commit at the tip of main deploys. CI runs can finish out of order: when an older
+  # commit's run finishes after a newer one's, deploying it would replace the newer version.
+  tip:
+    # A green CI run of a push to main in this repository only. `branches: [main]` alone also
+    # matches a pull request run whose head branch is named main, for example from a fork.
+    if: |-
+      github.repository_owner == 'mheob' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      current: ${{ steps.tip.outputs.current }}
+    steps:
+      # Fails the run when GitHub does not answer: then nothing deploys.
+      - name: Compare with the tip of main
+        id: tip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          tip="$(gh api "repos/$REPO/commits/main" --jq .sha)"
+          if [ "$tip" = "$HEAD_SHA" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Skipped: main has moved on to $tip, which deploys once its CI run is green."
+            echo "current=false" >> "$GITHUB_OUTPUT"
+          fi
+  storybook:
+    needs: tip
+    if: needs.tip.outputs.current == 'true'
+    # One deploy at a time: a newer one waits and never cancels a running deploy midway, and GitHub
+    # keeps only the newest waiting one. Only runs that pass `tip` join the group (a skipped job gets
+    # a group of its own), so a late run of an older commit never displaces a waiting newer one.
+    concurrency:
+      group: ${{ needs.tip.outputs.current == 'true' && 'storybook' || format('storybook-skipped-{0}', github.run_id) }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      STORYBOOK_URL: ${{ vars.STORYBOOK_URL }}
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_STORYBOOK_PROJECT_ID }}
+    steps:
+      # The commit that CI tested, not whatever main points to by now.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+        with:
+          node-version-file: package.json
+          cache: true
+          run-install: |
+            - args: ['--frozen-lockfile']
+      # scripts/check-storybook-protection.ts expects 302 or 401 from an anonymous request; anything
+      # else, 200 above all, fails the job here, before anything is deployed.
+      - name: Check that the Storybook asks for sign-in
+        run: node scripts/check-storybook-protection.ts "$STORYBOOK_URL"
+      # The Vercel CLI is a pnpm project of its own (deploy-tools/, see docs/agents/tooling.md), so the
+      # app's lockfile stays free of it.
+      - name: Install the Vercel CLI
+        run: pnpm --dir deploy-tools install --frozen-lockfile
+      - name: Build the Storybook
+        run: pnpm --filter @wegweiser/web run build-storybook
+      # The static folder as it is; the project has no build command.
+      - name: Deploy to production
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: deploy-tools/node_modules/.bin/vercel deploy apps/web/storybook-static --prod --yes --token="$VERCEL_TOKEN"
+      # The deploy must not have changed the protection; a failure here needs a look right away.
+      - name: Check again that the Storybook asks for sign-in
+        run: node scripts/check-storybook-protection.ts "$STORYBOOK_URL"

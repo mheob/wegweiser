@@ -16,3 +16,6 @@ design
 .claude
 .superpowers
 .vercel
+
+# The Vercel CLI for the deploy workflows; the image never deploys.
+deploy-tools
