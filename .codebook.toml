@@ -92,6 +92,7 @@ words = [
 	"tsgolint",
 	"tsrs",
 	"unpooled",
+	"unstub",
 	"vercel",
 	"vite",
 	"vites",

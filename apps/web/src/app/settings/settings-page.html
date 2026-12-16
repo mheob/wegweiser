@@ -1,0 +1,35 @@
+<h1>Einstellungen</h1>
+
+<fieldset class="wg-fieldset">
+	<legend>Darstellung</legend>
+	@for (theme of themes; track theme.value) {
+		<label class="wg-check">
+			<input
+				type="radio"
+				name="theme"
+				[value]="theme.value"
+				[checked]="settings.theme() === theme.value"
+				(change)="settings.setTheme(theme.value)"
+			/>
+			{{ theme.label }}
+		</label>
+	}
+</fieldset>
+
+<fieldset class="wg-fieldset">
+	<legend>Schriftgröße</legend>
+	@for (size of textSizes; track size.value) {
+		<label class="wg-check">
+			<input
+				type="radio"
+				name="textsize"
+				[value]="size.value"
+				[checked]="settings.textSize() === size.value"
+				(change)="settings.setTextSize(size.value)"
+			/>
+			{{ size.label }}
+		</label>
+	}
+</fieldset>
+
+<p class="wg-hint">Die Einstellung gilt für dieses Gerät.</p>
