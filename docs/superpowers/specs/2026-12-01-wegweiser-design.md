@@ -1,6 +1,6 @@
 # WEGweiser – Design
 
-Stand: 01.12.2026. Verfasst im Brainstorming mit Alex (Vorsitzender des Verwaltungsbeirats, Betreiber der App). Alles, was nicht als *Annahme* markiert ist, hat Alex so entschieden oder gesagt. Am 12.12.2026 hat Alex Hosting und Backend geändert (Abschnitt 5).
+Stand: 01.12.2026. Verfasst im Brainstorming mit Alex (Vorsitzender des Verwaltungsbeirats, Betreiber der App). Alles, was nicht als *Annahme* markiert ist, hat Alex so entschieden oder gesagt. Am 12.12.2026 hat Alex Hosting und Backend geändert (Abschnitt 5). Am 12. und 16.12.2026 hat Alex Anmeldung und Rechte für Stufe 1 festgelegt (Abschnitte 6 und 12).
 
 ## 1. Zweck und Warum
 
@@ -79,8 +79,21 @@ Danach Ausbaustufen (siehe Abschnitt 8).
 ## 6. Funktionale Entscheidungen
 
 ### Stufe 1: Fundament
-- **Anmeldung** mit drei wählbaren Wegen: (a) E-Mail-Link mit Passkey, (b) E-Mail und Passwort mit Pflicht-2FA (Authenticator-App oder Passkey), (c) SSO über Google und Microsoft 365, wenn technisch möglich. 2FA ist generell Pflicht. Bei SSO akzeptiert Alex das Risiko, dass die 2FA vom Anbieter kommt und nicht erzwungen werden kann. Der reine E-Mail-Link ohne Passkey wird nicht angeboten (*Annahme*).
-- **Rollen und Rechte** wie in Abschnitt 2, inklusive Mehrfachrollen und Rechten pro Projekt nach Rolle und Person.
+- **Anmeldung** mit drei wählbaren Wegen (Alex, 12. und 16.12.2026):
+  - (a) Passkey allein. Ein Link per E-Mail dient nur zum Annehmen einer Einladung und nach dem Zurücksetzen eines Zugangs, nie zum Anmelden.
+  - (b) E-Mail und Passwort mit einem Code aus einer Authenticator-App als Pflicht-2FA. Ein Passkey ist hier kein zweiter Faktor; wer einen Passkey hat, meldet sich direkt damit an.
+  - (c) SSO über Google und Microsoft 365. Ein solches Konto wird erst nach dem Einladungslink aus der eigenen Sitzung heraus verknüpft. Eine Anmeldung oder Verknüpfung nur über eine passende E-Mail-Adresse gibt es nicht.
+
+  2FA ist generell Pflicht. Bei SSO akzeptiert Alex das Risiko, dass die 2FA vom Anbieter kommt und nicht erzwungen werden kann. Einen zweiten Zugang (zweiter Passkey oder Authenticator-App) empfiehlt die App, verlangt ihn aber nicht.
+- **Einladungslinks bis zum Mailversand:** Bis der Versanddienst angebunden ist (Stufe 1c), zeigt die App dem Admin den Link mit Ablaufdatum zum Kopieren, und der Admin gibt ihn selbst weiter (Alex, 12.12.2026). Danach verschickt die App ihn zusätzlich per E-Mail.
+- **Rollen und Rechte** wie in Abschnitt 2, inklusive Mehrfachrollen und Rechten pro Projekt nach Rolle und Person. Die Rechte sind Stufen, und jede Stufe schließt die darunter ein: Lesen, Kommentieren, Bearbeiten, Löschen, Verwalten (Alex, 12.12.2026, #47). Standard in einem neuen Projekt:
+  - Beirat: Löschen (alles außer Einstellungen und Rechten des Projekts).
+  - HV: Bearbeiten (Aufgaben anlegen und bearbeiten, kommentieren, abstimmen).
+  - Admin: Verwalten (auch Extra-Spalten und Rechte des Projekts).
+  - Hauspersonal: kein Zugriff; Rechte werden pro Projekt vergeben.
+  - Eigentümer und Bewohner: kein Zugriff (spätere Ausbaustufe).
+
+  Personen einladen, Rollen vergeben und Projekte anlegen darf nur ein Admin. Die Regeln entstehen mit dem Fundament; gespeichert werden die Rechte je Projekt ab Stufe 2, und jedes neue Projekt bekommt eine Kopie der Standardwerte (Alex, 16.12.2026).
 - **Verlauf:** Bei Kosten, Beschlüssen, Freigaben, Rechten und Rücklagenkorrekturen zwingend und unveränderlich (Korrektur nur durch neuen Eintrag). Bei normalen Aufgaben genügt ein einfacher Verlauf.
 - **Benachrichtigungen:** per E-Mail, später Push, auf gemeinsamer Grundlage. Jeder Nutzer stellt selbst ein: sofort, täglich gesammelt oder aus. Antworten per Mail sind später.
 - **Ansicht, Sortierung und Filter** sind immer nutzerbezogen.
@@ -140,7 +153,6 @@ Dienstleister- und Kontaktverwaltung in voller Breite, Mängel und Schäden (mit
 
 - Richtung der Freigabe (legt die HV vor und der Beirat entscheidet, oder umgekehrt, oder beides) und Zahl der Rückmeldungen, die eine Freigabe auslösen.
 - Ob die Word- und PDF-Vorlagen das gedämpfte Grau und das neue Vektor- bzw. PNG-Logo übernehmen (relevant erst bei der Dateiausgabe, Version 2).
-- Konkrete Rechte je Rolle in den Projekten (feine Einstellungen legen wir mit dem Fundament fest).
 
 ## 10. Dem Builder überlassen
 
@@ -160,8 +172,8 @@ Dienstleister- und Kontaktverwaltung in voller Breite, Mängel und Schäden (mit
 
 Diese Punkte hat der Autor selbst festgelegt, damit ein Builder planen kann. Alex prüft sie beim Lesen.
 
-1. **Anmeldung:** Alle drei Wege gehören zu Version 1. SSO wird zuletzt gebaut, weil es am aufwendigsten ist. Verlorene Zugänge setzt ein Admin zurück (neuer, einmaliger Einladungslink, 7 Tage gültig). Jede Person registriert nach Möglichkeit zwei Passkeys oder einen Passkey plus Authenticator.
-2. **Rechtemodell:** Berechtigungen sind lesen, schreiben, kommentieren, löschen, verwalten. Vergeben werden nur Erlaubnisse, nach Rolle und als Ausnahme je Person. Bei mehreren Rollen gilt die Summe. "Ohne Hausverwaltung" (von Alex bestätigt) bedeutet: Nur die Rolle Beirat darf Sitzung oder TOP sehen, alle anderen Rollen sind ausgeschlossen. Ein Admin ohne Beirat-Rolle sieht solche Inhalte nicht (*Annahme*, folgt aus der Regel).
+1. **Anmeldung:** Alle drei Wege gehören zu Version 1. SSO wird zuletzt gebaut, weil es am aufwendigsten ist. Verlorene Zugänge setzt ein Admin zurück (neuer, einmaliger Einladungslink, 7 Tage gültig). Jede Person registriert nach Möglichkeit zwei Passkeys oder einen Passkey plus Authenticator. *Stand 16.12.2026:* Alex hat SSO mit Google und Microsoft für Version 1 bestätigt und festgelegt, dass ein zweiter Zugang empfohlen wird, aber keine Pflicht ist (Abschnitt 6, Stufe 1). Das Zurücksetzen durch einen Admin bleibt Annahme; Plan 1b setzt es so um.
+2. **Rechtemodell:** Berechtigungen sind lesen, schreiben, kommentieren, löschen, verwalten. Vergeben werden nur Erlaubnisse, nach Rolle und als Ausnahme je Person. Bei mehreren Rollen gilt die Summe. "Ohne Hausverwaltung" (von Alex bestätigt) bedeutet: Nur die Rolle Beirat darf Sitzung oder TOP sehen, alle anderen Rollen sind ausgeschlossen. Ein Admin ohne Beirat-Rolle sieht solche Inhalte nicht (*Annahme*, folgt aus der Regel). *Stand 12.12.2026:* Alex hat die Berechtigungen als Stufen festgelegt (#47, Abschnitt 6, Stufe 1). Statt der Summe gilt deshalb bei mehreren Rollen die höchste Stufe, und eine Ausnahme je Person kann die Stufe nur anheben.
 3. **Verlauf und Datenschutz:** Der Verlauf ist nur anhängend (keine Änderungs- oder Löschwege in der Anwendung). Personen stehen als Verweis darin und werden bei einer DSGVO-Löschung anonymisiert. Konkrete Löschfristen je Dokumenttyp schlägt der Builder vor, Alex klärt sie vor dem Produktivstart (z. B. gesetzliche Aufbewahrung von Rechnungen).
 4. **Termine:** Ein Termin ist eine Einheit mit einem oder mehreren Vorschlägen (ein Vorschlag = fester Termin mit Zu- und Absage). Der Teilnehmerkreis wird beim Anlegen gewählt, eine Antwortfrist ist optional. Festlegen, Verschieben und Absagen lösen Benachrichtigungen aus. Bei Gleichstand entscheidet, wer festlegt.
 5. **Abstimmung in Protokollen:** Es werden nur Zahlen (Ja, Nein, Enthaltung) oder "einvernehmlich" gespeichert, keine Namen. Aufgaben können schon ab Stufe 2 mehrere Verantwortliche oder eine Rolle haben. Bei einer Gruppe werden alle benachrichtigt, und jede Person der Gruppe darf die Aufgabe erledigen.
