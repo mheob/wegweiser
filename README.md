@@ -144,9 +144,9 @@ The app has two delivery paths with the same code: Vercel for production, and th
 - `apps/api/vercel.json` keeps the functions in `fra1` and turns Git deployments off. Its rewrite sends every path that is neither a file nor `/api` or below to `index.html`, so a reload on a deep link shows the app while an unknown `/api` path keeps its JSON 404. Every response gets `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` and `X-Frame-Options: DENY`. `apps/api/test/vercel-config.test.ts` checks all of this.
 - `.github/workflows/deploy.yml` runs after a green CI run of a push to `main`, one deploy at a time:
   1. It compares the tested commit with the tip of `main` and stops when `main` has moved on. CI runs can finish out of order; this keeps an older commit from replacing a newer one in production. The newer commit deploys once its own CI run is green.
-  2. It builds with `APP_VERSION` set to the first 7 characters of the commit.
-  3. It runs the migrations with the direct connection string `DATABASE_URL_UNPOOLED`.
-  4. It runs `vercel pull`, `vercel build --prod` and `vercel deploy --prebuilt --prod`.
+  2. It runs `vercel pull` and `vercel build --prod` with `APP_VERSION` set to the first 7 characters of the commit. This is the only build of the job; its build command also leaves `apps/api/dist`, which has the migration script.
+  3. It runs the migrations with the direct connection string `DATABASE_URL_UNPOOLED`. A failing build stops the job before this step, so the database stays untouched.
+  4. It runs `vercel deploy --prebuilt --prod`.
   5. It runs the `@smoke` Playwright tests against `APP_URL`, which also check that `/api/health` reports the deployed version.
 - Migrations run before the new version goes live, so each one keeps the running version working: add first, remove in a later release.
 - When the smoke tests fail, the deploy is red. `vercel rollback` (or Instant Rollback in the Vercel dashboard) restores the previous production deployment.

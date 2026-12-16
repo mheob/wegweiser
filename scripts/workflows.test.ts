@@ -77,6 +77,26 @@ function vercelCommands(text: string): number {
 	return text.split(VERCEL_CLI).length - 1;
 }
 
+/**
+ * The text of every `actions/checkout` step: from its `uses:` line to the next step.
+ *
+ * @param text - The workflow file.
+ * @returns One text per checkout step.
+ */
+function checkoutSteps(text: string): string[] {
+	const lines = text.split('\n');
+	return lines.flatMap((line, start) => {
+		if (!line.includes('actions/checkout@')) {
+			return [];
+		}
+		const indent = /^\s*/u.exec(line)?.[0].length ?? 0;
+		const next = new RegExp(`^ {${indent - 2}}- `, 'u');
+		const rest = lines.slice(start + 1);
+		const end = rest.findIndex((candidate) => next.test(candidate));
+		return [rest.slice(0, end === -1 ? undefined : end).join('\n')];
+	});
+}
+
 const workflows = {
 	'ci.yml': await read('ci.yml'),
 	'deploy.yml': await read('deploy.yml'),
@@ -169,6 +189,14 @@ describe('repository files', () => {
 });
 
 describe('release.yml', () => {
+	it('keeps the credentials on its one checkout, and says why', () => {
+		const text = workflows['release.yml'];
+
+		expect(text.split('actions/checkout@')).toHaveLength(2);
+		expect(text).not.toMatch(/^\s+persist-credentials:/mu);
+		expect(text).toContain('the one deliberate exception to `persist-credentials: false`');
+	});
+
 	it('runs only on main, also when dispatched by hand', () => {
 		expect(workflows['release.yml']).toContain("if: github.ref == 'refs/heads/main'");
 	});
@@ -262,6 +290,30 @@ describe('storybook.yml', () => {
 	});
 });
 
+describe('deploy.yml order', () => {
+	const steps = job(workflows['deploy.yml'], 'deploy');
+	const at = (marker: string): number => steps.indexOf(marker);
+
+	// A failing build must leave the database untouched, so the one build runs before the migration.
+	it('pulls, builds, migrates, deploys and then runs the smoke tests', () => {
+		const order = [
+			`${VERCEL_CLI} pull`,
+			`${VERCEL_CLI} build`,
+			'run db:migrate',
+			`${VERCEL_CLI} deploy --prebuilt`,
+			'test:e2e --grep @smoke',
+		].map((marker) => at(marker));
+
+		expect(order).not.toContain(-1);
+		expect(order).toStrictEqual(order.toSorted((first, second) => first - second));
+	});
+
+	it('builds the workspace once, through vercel build', () => {
+		expect(steps).not.toMatch(/run: pnpm run build$/mu);
+		expect(steps.split(`${VERCEL_CLI} build`)).toHaveLength(2);
+	});
+});
+
 describe('deploy-tools', () => {
 	it('is installed by the deploy workflows only', () => {
 		const installing = Object.entries(workflows)
@@ -279,6 +331,17 @@ describe('deploy-tools', () => {
 });
 
 describe.each(Object.entries(workflows))('%s', (_name, text) => {
+	// The token would stay in the checkout's Git config for every later step. release.yml pushes tags,
+	// so its one checkout keeps the credentials (the exception pinned in its own describe block).
+	it.skipIf(_name === 'release.yml')('sets persist-credentials: false on every checkout', () => {
+		const steps = checkoutSteps(text);
+
+		expect(steps).not.toStrictEqual([]);
+		expect(steps.filter((step) => !/^\s+persist-credentials: false$/mu.test(step))).toStrictEqual(
+			[],
+		);
+	});
+
 	it('pins every action to a commit SHA with a version comment', () => {
 		const uses = text.split('\n').filter((line) => /^\s*(?:- )?uses:/u.test(line));
 

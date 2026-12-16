@@ -74,35 +74,36 @@ jobs:
           run-install: |
             - args: ['--frozen-lockfile']
       # The Vercel CLI is a pnpm project of its own (deploy-tools/, see docs/agents/tooling.md), so the
-      # app's lockfile stays free of it. Before the migrations, so a failed install changes nothing.
+      # app's lockfile stays free of it. Before the build and the migrations, so a failed install changes nothing.
       - name: Install the Vercel CLI
         run: pnpm --dir deploy-tools install --frozen-lockfile
-      # The first 7 characters of the deployed commit, for every later step. Both builds below
-      # write it into apps/api/src/version.ts, and `/api/health` reports it.
+      # The first 7 characters of the deployed commit, for every later step. The build below
+      # writes it into apps/api/src/version.ts, and `/api/health` reports it.
       - name: Set the version
         env:
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: echo "APP_VERSION=${HEAD_SHA:0:7}" >> "$GITHUB_ENV"
-      - name: Build
-        run: pnpm run build
-      # Before the new version goes live, so every migration must keep the running version working:
-      # add first, remove in a later release.
-      - name: Migrate the database
-        env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL_UNPOOLED }}
-        run: pnpm --filter @wegweiser/api run db:migrate
       # The installed binary, run from the repository root: the CLI applies the project's Root
       # Directory `apps/api` from there.
       - name: Pull the Vercel project settings
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: deploy-tools/node_modules/.bin/vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
-      # Runs the build command of vercel.json (the api script `vercel-build`): the workspace build,
-      # then the web app copied into apps/api/public/ for Vercel's CDN.
+      # Runs the build command of vercel.json (the api script `vercel-build`): the one workspace build
+      # of this job, then the web app copied into apps/api/public/ for Vercel's CDN.
       - name: Build for Vercel
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: deploy-tools/node_modules/.bin/vercel build --prod --token="$VERCEL_TOKEN"
+      # Only after the build succeeded: a failing build leaves the database untouched. The build above
+      # also wrote apps/api/dist (the api script `vercel-build` runs the workspace build), which has
+      # the migration script.
+      # Before the new version goes live, so every migration must keep the running version working:
+      # add first, remove in a later release.
+      - name: Migrate the database
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL_UNPOOLED }}
+        run: pnpm --filter @wegweiser/api run db:migrate
       - name: Deploy to production
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
