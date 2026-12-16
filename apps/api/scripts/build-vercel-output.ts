@@ -23,6 +23,7 @@ const FUNCTION_NAME = 'api';
 
 /** A route of the Build Output API v3 (only the fields used here). */
 interface Route {
+	readonly check?: boolean;
 	readonly continue?: boolean;
 	readonly dest?: string;
 	readonly handle?: 'filesystem';
@@ -60,8 +61,11 @@ function outputConfig(headers: Readonly<Record<string, string>>): {
 			{ continue: true, headers, src: '^/.*$' },
 			{ handle: 'filesystem' },
 			// The function answers at `/api`. Without the transform it would get that path, but Nest serves
-			// its routes below the prefix `api` and needs the path of the request.
+			// its routes below the prefix `api` and needs the path of the request. `check` makes Vercel
+			// look up the destination at once: without it, a preview on 2026-12-16 answered `/api/health`
+			// with the web app's `index.html` (the SPA fallback below).
 			{
+				check: true,
 				dest: `/${FUNCTION_NAME}`,
 				src: '^/(api(?:/.*)?)$',
 				transforms: [{ args: '/$1', op: 'set', type: 'request.path' }],

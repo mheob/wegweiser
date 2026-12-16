@@ -51,8 +51,9 @@ describe(outputConfig, () => {
 		expect(routes[1]).toStrictEqual({ handle: 'filesystem' });
 	});
 
-	it('then sends /api and every path below it to the function', () => {
-		expect(routes[2]).toMatchObject({ dest: `/${FUNCTION_NAME}` });
+	// Without `check`, a preview on 2026-12-16 answered `/api/health` with the web app's index.html.
+	it('then sends /api and every path below it to the function, and stops there', () => {
+		expect(routes[2]).toMatchObject({ check: true, dest: `/${FUNCTION_NAME}` });
 		expect(API_PATHS.filter((path) => !patternAt(2).test(path))).toStrictEqual([]);
 		expect(WEB_PATHS.filter((path) => patternAt(2).test(path))).toStrictEqual([]);
 	});
