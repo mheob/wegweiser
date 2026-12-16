@@ -26,21 +26,48 @@ async function runCheck(url: string): Promise<{ exitCode: number | null; stdout:
 }
 
 describe(protectionError, () => {
-	it.each(['302', '401'])('accepts %s, the answers behind Vercel Authentication', (status) => {
-		expect(protectionError(status)).toBeUndefined();
+	it('accepts 401, the answer to a JSON request behind Vercel Authentication', () => {
+		expect(protectionError('401', '')).toBeUndefined();
+	});
+
+	it.each(['https://vercel.com/login?next=%2Fsso', 'https://vercel.com/sso-api?url=x'])(
+		'accepts a 302 to %s, the sign-in',
+		(redirectUrl) => {
+			expect(protectionError('302', redirectUrl)).toBeUndefined();
+		},
+	);
+
+	it.each([
+		'',
+		'https://storybook.example.org/sign-in',
+		'http://vercel.com/login',
+		'https://vercel.com.example.org/login',
+		'https://notvercel.com/login',
+		'not a url',
+	])('rejects a 302 to %j', (redirectUrl) => {
+		expect(protectionError('302', redirectUrl)).toContain('only to vercel.com');
 	});
 
 	it.each(['200', '000', '', '301', '403', '404', '500'])('rejects %j', (status) => {
-		expect(protectionError(status)).toContain('expected 302 or 401');
+		expect(protectionError(status, '')).toContain('expected 302 or 401');
 	});
 });
 
 describe('against a local server', () => {
 	// Answers `/<status>` with that status, like a protected (302, 401) or an open (200) Storybook.
+	// A 302 goes to the sign-in at vercel.com; `/302-elsewhere` and `/302-bare` redirect elsewhere
+	// and nowhere, like an unprotected app that merely redirects.
 	// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Node's request and response are streams
 	const server = createServer((request, response) => {
-		const status = Number(request.url?.slice(1));
-		response.writeHead(status, status === 302 ? { Location: '/sign-in' } : {});
+		const [name = ''] = request.url?.slice(1).split('?') ?? [];
+		// `/302-bare` is a 302 too: the status is the part before the dash.
+		const status = Number(name.split('-')[0]);
+		const locations: Record<string, string> = {
+			'302': 'https://vercel.com/login',
+			'302-elsewhere': '/sign-in',
+		};
+		const location = locations[name];
+		response.writeHead(status, location === undefined ? {} : { Location: location });
 		response.end();
 	});
 	// Gets the port once the server listens.
@@ -60,11 +87,25 @@ describe('against a local server', () => {
 
 	describe(requestStatus, () => {
 		it.each(['200', '302', '401'])('returns %s without following redirects', async (status) => {
-			await expect(requestStatus(new URL(status, origin).href)).resolves.toBe(status);
+			await expect(requestStatus(new URL(status, origin).href)).resolves.toMatchObject({ status });
+		});
+
+		it('returns the absolute URL a redirect points to', async () => {
+			await expect(requestStatus(new URL('302', origin).href)).resolves.toStrictEqual({
+				redirectUrl: 'https://vercel.com/login',
+				status: '302',
+			});
+			await expect(requestStatus(new URL('302-elsewhere', origin).href)).resolves.toStrictEqual({
+				redirectUrl: new URL('sign-in', origin).href,
+				status: '302',
+			});
 		});
 
 		it('returns 000 when nothing answers', async () => {
-			await expect(requestStatus(silent)).resolves.toBe('000');
+			await expect(requestStatus(silent)).resolves.toStrictEqual({
+				redirectUrl: '',
+				status: '000',
+			});
 		});
 	});
 
@@ -79,17 +120,19 @@ describe('against a local server', () => {
 		it.each([
 			['an open Storybook', '200'],
 			['a redirect elsewhere', '301'],
-		])('fails with an error annotation for %s', async (_answer, status) => {
-			const { exitCode, stdout } = await runCheck(new URL(status, origin).href);
+			['a 302 to a page of its own', '302-elsewhere'],
+			['a 302 without a location', '302-bare'],
+		])('fails with an error annotation for %s', async (_answer, path) => {
+			const { exitCode, stdout } = await runCheck(new URL(path, origin).href);
 
 			expect(exitCode).toBe(1);
-			expect(stdout).toBe(`::error::${protectionError(status)}\n`);
+			expect(stdout).toMatch(/^::error::The Storybook answers /u);
 		});
 
 		it('fails when nothing answers', async () => {
 			await expect(runCheck(silent)).resolves.toStrictEqual({
 				exitCode: 1,
-				stdout: `::error::${protectionError('000')}\n`,
+				stdout: `::error::${protectionError('000', '')}\n`,
 			});
 		});
 
