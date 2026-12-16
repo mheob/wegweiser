@@ -685,7 +685,7 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
     - finally the end-to-end smoke tests against the deployed app: `pnpm --filter @wegweiser/e2e exec playwright install --with-deps chromium && BASE_URL=${{ vars.APP_URL }} EXPECTED_VERSION=$APP_VERSION pnpm --filter @wegweiser/e2e run test:e2e --grep @smoke`. A failure marks the deploy red; `vercel rollback` restores the previous production deployment.
   - `storybook.yml`:
     - runs after `ci` succeeds on `main`, `permissions: contents: read`
-    - guard before deploying: `curl -s -o /dev/null -w '%{http_code}' ${{ vars.STORYBOOK_URL }}` must be `302` or `401`. Behind Vercel Authentication an anonymous browser-like request is redirected to `vercel.com/sso-api` (302) and a JSON request gets 401 (observed on 2026-12-12, not documented by Vercel); any other code, `200` above all, means the protection is off or the URL is wrong, and the job fails without deploying.
+    - guard before deploying: `curl -s -o /dev/null -w '%{http_code}' ${{ vars.STORYBOOK_URL }}` must be `401`, or `302` with an https redirect to `vercel.com` or `*.vercel.com` (a 302 elsewhere or without a location fails). Behind Vercel Authentication an anonymous browser-like request is redirected to `vercel.com/sso-api` (302) and a JSON request gets 401 (observed on 2026-12-12, not documented by Vercel); any other answer, `200` above all, means the protection is off or the URL is wrong, and the job fails without deploying.
     - builds Storybook (`pnpm --filter @wegweiser/web run build-storybook`), then deploys the static folder with `pnpm exec vercel deploy apps/web/storybook-static --prod --yes --token=$VERCEL_TOKEN`, with `VERCEL_PROJECT_ID` set to `vars.VERCEL_STORYBOOK_PROJECT_ID`
     - runs the same guard again after the deploy
   - The Docker image is built and tested in the `e2e` job, but not published; publishing it to a registry waits until the project actually moves to an EU host.
@@ -707,7 +707,7 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
 - [ ] **Step 7: Put the Storybook behind protection before any real content goes out.**
   - Write a placeholder folder with an `index.html` containing only `Storybook folgt.`, and deploy it once by hand to `wegweiser-storybook` (`vercel deploy <folder> --prod`).
   - Alex turns on Vercel Authentication for all deployments of this project (#42).
-  - Run the guard `curl` from `storybook.yml`. Expected: `302` or `401`.
+  - Run the guard `curl` from `storybook.yml`. Expected: `401`, or `302` redirecting to `vercel.com`.
 - [ ] **Step 8: Add the font licenses.** Take the OFL texts from the upstream font projects (EB Garamond: `github.com/octaviopardo/EBGaramond12`, Lato: `latofonts.com`). Verify that both files contain "SIL OPEN FONT LICENSE".
 - [ ] **Step 9: Extend `README.md` (English, created in plan 0).**
   - Purpose in two lines and a pointer to the spec.

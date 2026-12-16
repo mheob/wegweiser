@@ -90,7 +90,8 @@ function checkoutSteps(text: string): string[] {
 			return [];
 		}
 		const indent = /^\s*/u.exec(line)?.[0].length ?? 0;
-		const next = new RegExp(`^ {${indent - 2}}- `, 'u');
+		// The step ends at the next non-blank line at the same or a lower indentation.
+		const next = new RegExp(`^ {0,${indent}}\\S`, 'u');
 		const rest = lines.slice(start + 1);
 		const end = rest.findIndex((candidate) => next.test(candidate));
 		return [rest.slice(0, end === -1 ? undefined : end).join('\n')];
@@ -327,6 +328,33 @@ describe('deploy-tools', () => {
 		const text = workflows['deploy.yml'];
 
 		expect(text.indexOf(VERCEL_CLI_INSTALL)).toBeLessThan(text.indexOf('run db:migrate'));
+	});
+});
+
+describe(checkoutSteps, () => {
+	const fixture = [
+		'    steps:',
+		'      - uses: actions/checkout@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa # v1',
+		'        with:',
+		'          persist-credentials: false',
+		'      - uses: actions/checkout@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb # v1',
+		'        with:',
+		'          ref: main',
+		'',
+		'      - uses: actions/checkout@cccccccccccccccccccccccccccccccccccccccc # v1',
+		'        with:',
+		'          persist-credentials: false',
+	].join('\n');
+
+	it('ends each step at the next step, so a later checkout cannot hide a missing setting', () => {
+		const steps = checkoutSteps(fixture);
+
+		expect(steps).toHaveLength(3);
+		expect(steps.map((step) => step.includes('persist-credentials: false'))).toStrictEqual([
+			true,
+			false,
+			true,
+		]);
 	});
 });
 
