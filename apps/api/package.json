@@ -17,6 +17,7 @@
 	},
 	"scripts": {
 		"build": "nest build",
+		"build:vercel": "node scripts/build-vercel-output.ts",
 		"db:generate": "NODE_OPTIONS=--conditions=@wegweiser/source drizzle-kit generate",
 		"db:migrate": "node dist/db/migrate.js",
 		"dev": "nest start --watch --exec \"node --env-file-if-exists=../../.env\"",
@@ -25,8 +26,7 @@
 		"predev": "pnpm run gen",
 		"pretest": "pnpm run gen",
 		"start": "node dist/main.js",
-		"test": "vp test run",
-		"vercel-build": "pnpm --dir ../.. run build && rm -rf public && cp -R ../web/dist/web/browser public"
+		"test": "vp test run"
 	},
 	"dependencies": {
 		"@nestjs/common": "catalog:",

@@ -9,7 +9,6 @@ dist
 storybook-static
 *.tsbuildinfo
 apps/web/public/app-icons/
-apps/api/public/
 apps/api/src/version.ts
 
 # Test and coverage output, Storybook's debug logs, and the cve-lite advisory cache
