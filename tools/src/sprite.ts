@@ -5,9 +5,11 @@ interface Icon {
 
 const ROOT_SVG = /<svg\b(?<attributes>[^>]*)>(?<inner>[\s\S]*?)<\/svg>/u;
 const VIEW_BOX = /\bviewBox="(?<viewBox>[^"]*)"/u;
-// The root attributes the symbol replaces: the namespace, the size and the viewBox. The lookbehind
-// keeps `stroke-width` from matching `width`.
-const SYMBOL_ATTRIBUTES = /\s*(?<![\w-])(?:xmlns|width|height|viewBox)="[^"]*"/gu;
+// The root attributes the symbol replaces: the namespace, the size and the viewBox. Exactly one
+// whitespace character in front keeps `stroke-width` from matching `width` and keeps the match
+// linear: a `\s*` there would scan every run of whitespace again from each of its characters.
+const SYMBOL_ATTRIBUTES = /\s(?:xmlns|width|height|viewBox)="[^"]*"/gu;
+const WHITESPACE = /\s+/gu;
 const FIXED_COLOR = /(?<![\w-])(?<property>fill|stroke)="#[0-9a-fA-F]{3,8}"/gu;
 
 function toSymbol({ name, svg }: Readonly<Icon>): string {
@@ -21,6 +23,7 @@ function toSymbol({ name, svg }: Readonly<Icon>): string {
 	// a group, and map the fixed color to `currentColor` so the icon follows the text color.
 	const styling = attributes
 		.replaceAll(SYMBOL_ATTRIBUTES, '')
+		.replaceAll(WHITESPACE, ' ')
 		.replaceAll(FIXED_COLOR, '$<property>="currentColor"')
 		.trim();
 	const markup = inner.replaceAll(FIXED_COLOR, '$<property>="currentColor"').trim();
