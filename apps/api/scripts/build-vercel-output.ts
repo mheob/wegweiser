@@ -172,4 +172,12 @@ if (import.meta.main) {
 	console.info(`Wrote ${output} (${config.runtime}).`);
 }
 
-export { FUNCTION_NAME, functionConfig, functionRuntime, outputConfig, pnpmCommand };
+export {
+	FUNCTION_NAME,
+	functionConfig,
+	functionRuntime,
+	outputConfig,
+	pnpmCommand,
+	run,
+	writeJson,
+};

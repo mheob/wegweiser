@@ -1,4 +1,6 @@
-import { readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import nodePath from 'node:path';
 
 import { describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
@@ -9,6 +11,8 @@ import {
 	functionRuntime,
 	outputConfig,
 	pnpmCommand,
+	run,
+	writeJson,
 } from '#scripts/build-vercel-output';
 
 const HEADERS = { 'X-Example': 'example' };
@@ -125,5 +129,31 @@ describe(pnpmCommand, () => {
 
 	it.each([undefined, ''])('refuses to run without pnpm (%j)', (execPath) => {
 		expect(() => pnpmCommand(execPath, '/usr/bin/node')).toThrow('pnpm');
+	});
+});
+
+describe(run, () => {
+	it('waits for a command that succeeds', async () => {
+		await expect(run(process.execPath, ['-e', ''])).resolves.toBeUndefined();
+	});
+
+	it('names the command when it fails', async () => {
+		await expect(run(process.execPath, ['-e', 'process.exit(3)'])).rejects.toThrow(
+			`${process.execPath} -e process.exit(3) failed`,
+		);
+	});
+});
+
+describe(writeJson, () => {
+	it('writes tab-indented JSON with a final newline', async () => {
+		const directory = await mkdtemp(nodePath.join(tmpdir(), 'wegweiser-json-'));
+		try {
+			const file = nodePath.join(directory, 'config.json');
+			await writeJson(file, { a: [1] });
+
+			await expect(readFile(file, 'utf8')).resolves.toBe('{\n\t"a": [\n\t\t1\n\t]\n}\n');
+		} finally {
+			await rm(directory, { force: true, recursive: true });
+		}
 	});
 });
