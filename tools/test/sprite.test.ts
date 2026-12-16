@@ -31,6 +31,16 @@ describe(buildSprite, () => {
 		expect(sprite.indexOf('id="a"')).toBeLessThan(sprite.indexOf('id="b"'));
 	});
 
+	// Sorted in English whatever the machine's locale: Swedish, for example, puts `ä` after `z`.
+	it('sorts symbols the same in every locale', () => {
+		const sprite = buildSprite([
+			{ name: 'z', svg: check.svg },
+			{ name: 'ä', svg: check.svg },
+		]);
+
+		expect(sprite.indexOf('id="ä"')).toBeLessThan(sprite.indexOf('id="z"'));
+	});
+
 	it('throws on an svg without viewBox', () => {
 		expect(() => buildSprite([{ name: 'check', svg: '<svg><path d="M0 0"/></svg>' }])).toThrow(
 			'Icon check has no viewBox',

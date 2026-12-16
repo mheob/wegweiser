@@ -102,6 +102,23 @@ describe(syncDesign, () => {
 		});
 	});
 
+	// Sorted in English whatever the machine's locale: Swedish, for example, puts `ä` after `z`.
+	it('lists the fonts in the same order in every locale', async () => {
+		await withFixture(async ({ sourceDir, webDir }) => {
+			await put(sourceDir, 'fonts/z.woff2', 'z');
+			await put(sourceDir, 'fonts/ä.woff2', 'ä');
+
+			const written = await syncDesign(sourceDir, webDir);
+			const fonts = written.filter((file) => file.startsWith('src/design/fonts/'));
+
+			expect(fonts).toStrictEqual([
+				'src/design/fonts/ä.woff2',
+				'src/design/fonts/Test.woff2',
+				'src/design/fonts/z.woff2',
+			]);
+		});
+	});
+
 	it('fails when the source is missing', async () => {
 		await withFixture(async ({ root, webDir }) => {
 			await expect(syncDesign(path.join(root, 'missing'), webDir)).rejects.toThrow(

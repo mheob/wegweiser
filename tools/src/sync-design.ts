@@ -15,7 +15,7 @@ async function listFiles(directory: string, extension: string): Promise<string[]
 	const entries = await readdir(directory);
 	return entries
 		.filter((entry) => entry.endsWith(extension))
-		.toSorted((a, b) => a.localeCompare(b));
+		.toSorted((a, b) => a.localeCompare(b, 'en'));
 }
 
 // A file to copy: its path in the design source and its path in the web app.

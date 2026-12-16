@@ -35,7 +35,7 @@ function toSymbol({ name, svg }: Readonly<Icon>): string {
 // Builds one SVG sprite with a `<symbol>` per icon, sorted by name, for `<use href="icons.svg#name">`.
 export function buildSprite(icons: readonly Readonly<Icon>[]): string {
 	const symbols = icons
-		.toSorted((a, b) => a.name.localeCompare(b.name))
+		.toSorted((a, b) => a.name.localeCompare(b.name, 'en'))
 		.map((icon) => toSymbol(icon));
 
 	return `<svg xmlns="http://www.w3.org/2000/svg">\n${symbols.join('\n')}\n</svg>\n`;
