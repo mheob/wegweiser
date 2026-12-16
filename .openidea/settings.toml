@@ -24,6 +24,8 @@ languages = [
 	"jsonc",
 	"yaml",
 	"toml",
+	"html",
+	"css",
 ]
 rootMarkers = ["vite.config.ts"]
 

@@ -1,0 +1,33 @@
+{
+	"name": "@wegweiser/shared",
+	"private": true,
+	"files": [
+		"dist"
+	],
+	"type": "module",
+	"imports": {
+		"#/*": {
+			"@wegweiser/source": "./src/*.ts",
+			"types": "./dist/*.d.ts",
+			"default": "./dist/*.js"
+		}
+	},
+	"exports": {
+		".": {
+			"@wegweiser/source": "./src/index.ts",
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"scripts": {
+		"build": "tsc -p tsconfig.build.json",
+		"test": "vp test run"
+	},
+	"dependencies": {
+		"zod": "catalog:"
+	},
+	"devDependencies": {
+		"typescript": "catalog:",
+		"vite-plus": "catalog:"
+	}
+}

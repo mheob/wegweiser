@@ -1,0 +1,5 @@
+/* The svg takes part in the layout as if `wg-icon` were not there, as in the design system's markup
+   (for example as a flex item of `.wg-chip`). */
+:host {
+	display: contents;
+}

@@ -11,6 +11,53 @@ Read this before you add or update a dependency, change a config file, a script,
 - Do not weaken `minimumReleaseAge`, `trustPolicy`, `strictDepBuilds` or `blockExoticSubdeps` in `pnpm-workspace.yaml`. GitHub Actions are pinned by commit SHA.
 - Besides the workspace, TypeScript, Vite+ and editor files, the root holds only these tool configs: `commitlint.config.ts`, `sonar-project.properties`, `.cspell.json`, `.codebook.toml`. A tool config that can live in `.github/` or `.claude/` goes there.
 - Prose is spell-checked (`pnpm cspell`). Add a legitimate word to `.cspell.json` or `.codebook.toml`, then run `pnpm cspell:sync`.
+- `pnpm run gen` writes the generated, git-ignored files (`apps/api/src/version.ts`, the app icons). Run it after a fresh checkout before `vp check` and the tests.
+
+## Pins
+
+These versions stay behind "newest stable" on purpose (decision record `docs/superpowers/decisions/2026-12-05-angular-with-vite-plus.md`):
+
+- `typescript` stays on `~6.0.x` until Angular, the Nest CLI and typescript-eslint accept 7. `vp check` type-checks with its own TypeScript 7 port regardless.
+- `vite-plus` is pinned exactly. `vite`, `vitest` and every `@vitest/*` package take the versions Vite+ declares (`vp toolchain`); the overrides in `pnpm-workspace.yaml` force them, and `pnpm check:vite-plus` checks them.
+- After every install, `pnpm why vitest` and `pnpm why typescript` each show exactly one version.
+- `strictDepBuilds` stays on. A package whose install script fails the install goes into `allowBuilds` as `false` only when it ships prebuilt binaries, with the reason as a comment. No build script is allowed (`true`) without Alex's OK.
+- Docker base images are pinned by digest, with the tag in a comment.
+
+## Framework rules
+
+- Angular code uses `inject()`, never constructor injection (`angular/prefer-inject`).
+- Components keep their template in a `templateUrl` file: inline templates are not linted.
+- After `ng generate`, run `vp fmt`; the CLI formats new files with oxfmt's defaults.
+- Every test imports `describe`, `it`, `expect` and the rest from `vite-plus/test`, never from `vitest`; Angular specs too.
+- An Angular spec reads `fixture.nativeElement` as `unknown` and narrows it with `assert(host instanceof HTMLElement)`, without a type assertion.
+- Nest code imports injected classes as values, never with `import type`: decorator metadata needs the class. The lint rule that would rewrite the import is off for `apps/api/src`.
+- After changing compiler options in a tsconfig, run `vp test --clearCache`. Vitest caches transforms and does not notice tsconfig changes.
+
+## Workflows
+
+- Every workflow declares `permissions: contents: read` at the top, checks out with `persist-credentials: false` (the release workflow is the documented exception) and never uses `pull_request_target`.
+- The root script `ci` runs the commands of the CI jobs; change both together. `scripts/workflows.test.ts` checks that every command of the script is in `ci.yml`.
+- Deploy workflows (`deploy.yml`, `storybook.yml`) run on `workflow_run` after CI, only for a successful push run on `main` in this repository (`github.repository_owner == 'mheob'`), and check out the commit CI tested. Their job `tip` lets a run deploy only while that commit is still the tip of `main`, so a late run of an older commit never replaces a newer one. `scripts/workflows.test.ts` checks this in both.
+- Check workflow changes with `go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12` (no output means pass).
+
+## Deploy tools
+
+- `deploy-tools/` holds the Vercel CLI (`vercel`, pinned exactly) as a pnpm project of its own: its own `package.json`, `pnpm-workspace.yaml` and `pnpm-lock.yaml`. The root workspace does not include it, and its `pnpm-workspace.yaml` makes it the workspace root for every pnpm command inside it. The name says who uses it: the deploy workflows, nothing else.
+- Only `deploy.yml` and `storybook.yml` install it (`pnpm --dir deploy-tools install --frozen-lockfile`). They run `deploy-tools/node_modules/.bin/vercel` from the repository root, where the CLI applies the project's Root Directory `apps/api`.
+- The CLI only uploads; Vercel builds nothing. `deploy.yml` deploys our own Build Output (`.vercel/output/`), which `pnpm --filter @wegweiser/api run build:vercel` (`apps/api/scripts/build-vercel-output.ts`) writes after `pnpm run build`, with `vercel deploy --prebuilt`. `storybook.yml` deploys a static folder. No workflow runs `vercel pull` or `vercel build`; `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` name the project. `scripts/workflows.test.ts` checks this.
+- Routes, the function's settings and the static files come from that script, the headers from `apps/api/src/security-headers.ts` (the app sets the same ones). `apps/api/vercel.json` keeps only `regions` and `git`: a prebuilt deploy ignores a build command, rewrites and headers there. The function's entry is `apps/api/src/vercel.ts`; `main.ts` stays the entry of the Docker image.
+- `vercel curl` (and `vercel deploy --verify`) reach protected deployments only with the project's Protection Bypass for Automation. When the project has none and the current directory is linked to it (by `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID`, or `.vercel/project.json`), the CLI creates one, and it stays on the project: a change to its Deployment Protection, which needs Alex's OK. Without the secret, the CLI only gets the redirect to the sign-in.
+- Why: Vercel has published the CLI without provenance since 58.5.1, so `trustPolicy: no-downgrade` refuses it. Its exceptions stay in this deploy-only project, and the app's lockfile stays free of the CLI's packages (its `@vercel/cli-support` tree brings a second TypeScript, 5.9).
+- Its `pnpm-workspace.yaml` mirrors the root's supply-chain settings (`strictDepBuilds`, `blockExoticSubdeps`, `trustPolicy`, `minimumReleaseAge`); change both together. `allowBuilds` follows the rules under Pins.
+- `trustPolicyExclude` lists the exact `name@version` of each package pnpm refuses, never a name alone: `vercel` and its native binaries `@vercel/vc-native-*`. pnpm skips a refused optional dependency without an error, and the CLI then downloads the binary at run time; `pnpm install --reporter=ndjson` shows the skipped ones (`pnpm:skipped-optional-dependency`).
+- With every Vercel update, move the exact versions in `trustPolicyExclude` along. Renovate updates the folder as one group, "Vercel CLI"; its lockfile update fails until the versions are moved. `scripts/deploy-tools.test.ts` checks the settings, the exact versions and that the lockfile holds the Linux x64 binary of the deploy runners.
+
+## Imports
+
+- Inside a package, import through its alias, the `imports` field of its `package.json`: `#/…` for the source root (`src/app` in `apps/web`), `#test/…` for shared test helpers (`apps/api` also has `#scripts/…`, `apps/web` has `#storybook/…`). Never `./` or `../`, never a file extension. Node, TypeScript and the bundlers resolve these subpath imports natively, so the API runs from `dist/` without a bundler.
+- In a package that builds (`apps/api`, `packages/shared`), `#/*` resolves to `src/*.ts` under the `@wegweiser/source` condition (tests, type checks, the web build and Storybook, `db:generate`) and to `dist/*.js` for Node.
+- A new Angular build configuration (`conditions` in `angular.json`) or a new Vite, Vitest or Node consumer of the sources must carry the `@wegweiser/source` condition, or it reads `dist/`.
+- `vp check` enforces this (`no-restricted-imports`). Only an import of a non-TypeScript file or of another package's file may stay relative, with a disable comment that gives the reason.
 
 ## Commits and changesets
 

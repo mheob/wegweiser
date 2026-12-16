@@ -1,0 +1,34 @@
+# The API and the web app in one image, so the app can move to any EU host. Both stages use
+# node:26-alpine, pinned by the digest of its multi-arch index (Renovate updates the digest).
+
+# Build: installs the workspace, builds it and deploys the API with its production dependencies.
+FROM node:26-alpine@sha256:df75aada7d777a1df91caffb68473c444bd6c9704280d878e6d66b4f638a58d3 AS build
+WORKDIR /repo
+# The root `prepare` script runs `vp config`; the image needs no Git hooks (as in ci.yml).
+ENV VP_GIT_HOOKS=0
+# Node 26 ships no Corepack, so npm installs the pnpm that `packageManager` names. pnpm needs no
+# install script: it finds its platform binary when it runs.
+COPY package.json ./
+RUN npm install --global --ignore-scripts --no-audit --no-fund --no-update-notifier \
+	"$(node -p "require('./package.json').packageManager")"
+COPY . .
+RUN pnpm install --frozen-lockfile
+# The API build (`pnpm run gen`) bakes the version into `apps/api/src/version.ts`.
+ARG APP_VERSION=dev
+ENV APP_VERSION=${APP_VERSION}
+RUN pnpm run build
+RUN pnpm deploy --filter @wegweiser/api --prod /out/api
+
+# Runtime: the deployed API (`dist/`, `drizzle/`, production dependencies) and the web build.
+FROM node:26-alpine@sha256:df75aada7d777a1df91caffb68473c444bd6c9704280d878e6d66b4f638a58d3
+ENV NODE_ENV=production PORT=8080 WEB_DIST_DIR=/app/web
+WORKDIR /app/api
+COPY --from=build /out/api ./
+COPY --from=build /repo/apps/web/dist/web/browser /app/web
+USER node
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --start-interval=2s \
+	CMD node -e "fetch('http://localhost:8080/api/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+# A single instance migrates before it starts; Vercel migrates in the deploy workflow instead.
+# `exec` makes Node the main process, so `docker stop` reaches the app's shutdown hooks.
+CMD ["sh", "-c", "node dist/db/migrate.js && exec node dist/main.js"]

@@ -1,0 +1,57 @@
+{
+	"name": "@wegweiser/web",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"imports": {
+		"#/*": "./src/app/*.ts",
+		"#storybook/*": "./.storybook/*.ts"
+	},
+	"scripts": {
+		"build": "ng build",
+		"build-storybook": "storybook build",
+		"gen": "node ../../tools/src/app-icons.ts",
+		"lint:css": "stylelint \"src/app/**/*.css\" --config ../../tools/stylelint.config.mjs",
+		"lint:templates": "eslint",
+		"prebuild": "pnpm run gen",
+		"prestart": "pnpm run gen",
+		"pretest": "pnpm run gen",
+		"pretest:stories": "pnpm run gen",
+		"start": "ng serve",
+		"storybook": "storybook dev -p 6006",
+		"test": "ng test --watch=false",
+		"test:stories": "vp test run --config vitest.storybook.config.ts"
+	},
+	"dependencies": {
+		"@angular/common": "catalog:",
+		"@angular/compiler": "catalog:",
+		"@angular/core": "catalog:",
+		"@angular/forms": "catalog:",
+		"@angular/platform-browser": "catalog:",
+		"@angular/router": "catalog:",
+		"@wegweiser/shared": "workspace:*",
+		"rxjs": "catalog:",
+		"tslib": "catalog:",
+		"zod": "catalog:"
+	},
+	"devDependencies": {
+		"@analogjs/vite-plugin-angular": "catalog:",
+		"@angular/build": "catalog:",
+		"@angular/cli": "catalog:",
+		"@angular/compiler-cli": "catalog:",
+		"@storybook/addon-a11y": "catalog:",
+		"@storybook/addon-vitest": "catalog:",
+		"@storybook/angular-vite": "catalog:",
+		"@vitest/browser-playwright": "catalog:",
+		"angular-eslint": "catalog:",
+		"eslint": "catalog:",
+		"jsdom": "catalog:",
+		"playwright": "catalog:",
+		"storybook": "catalog:",
+		"stylelint": "catalog:",
+		"typescript": "catalog:",
+		"typescript-eslint": "catalog:",
+		"vite-plus": "catalog:",
+		"vitest": "catalog:"
+	}
+}

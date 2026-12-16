@@ -1,0 +1,57 @@
+import { Global, HttpStatus, Inject, Module, type OnApplicationBootstrap } from '@nestjs/common';
+import { HttpAdapterHost } from '@nestjs/core';
+import { ServeStaticModule } from '@nestjs/serve-static';
+import type { ApiError } from '@wegweiser/shared';
+
+import { APP_CONFIG, type AppConfig, readConfig } from '#/config';
+import { DbModule } from '#/db/db.module';
+import { HealthController } from '#/health/health.controller';
+import { IdentityController } from '#/identity/identity.controller';
+
+const NOT_FOUND: ApiError = { error: 'not_found' };
+
+// Global, so that `DbModule` and later feature modules can inject `APP_CONFIG`.
+@Global()
+@Module({
+	controllers: [HealthController, IdentityController],
+	exports: [APP_CONFIG],
+	imports: [
+		DbModule,
+		// The Docker image serves the web build itself (`WEB_DIST_DIR`): its files as they are, and
+		// `index.html` for every other GET outside `/api`, so the Angular router handles deep links.
+		// Without the variable (Vercel, and the tests by default) nothing is served from disk.
+		ServeStaticModule.forRootAsync({
+			inject: [APP_CONFIG],
+			useFactory: (config: AppConfig) =>
+				config.webDistDir === undefined
+					? []
+					: [{ exclude: ['/api/{*path}'], rootPath: config.webDistDir }],
+		}),
+	],
+	providers: [
+		{
+			provide: APP_CONFIG,
+			// The app reads its environment only through `readConfig`.
+			// oxlint-disable-next-line node/no-process-env
+			useFactory: () => readConfig(process.env),
+		},
+	],
+})
+export class AppModule implements OnApplicationBootstrap {
+	// Explicit token: injection must not depend on emitted decorator metadata, which the compiler
+	// of the host (Vercel) may not emit.
+	public constructor(@Inject(HttpAdapterHost) private readonly adapterHost: HttpAdapterHost) {}
+
+	/**
+	 * Answers what nothing else answered with the JSON 404. Nest's own 404 covers only paths below
+	 * the `api` prefix, so any other path the web build does not serve would get Express's HTML
+	 * error page. Bootstrap hooks run after the routes, the web build and Nest's handlers are in
+	 * place, so this handler comes last.
+	 */
+	public onApplicationBootstrap(): void {
+		const { httpAdapter } = this.adapterHost;
+		httpAdapter.use((_request: unknown, response: unknown) => {
+			httpAdapter.reply(response, NOT_FOUND, HttpStatus.NOT_FOUND);
+		});
+	}
+}

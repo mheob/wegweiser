@@ -26,6 +26,8 @@ env:
 # Every action is pinned to the commit of its release (Renovate updates the pins, see README).
 # setup-vp installs Vite+, Node from `engines.node` in package.json and pnpm from `packageManager`,
 # restores the dependency cache and installs with the lockfile as it is.
+# The root script `ci` runs the commands of all four jobs locally, except the network and
+# pull-request-only steps of `check`; keep both in step (scripts/workflows.test.ts checks it).
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -42,16 +44,25 @@ jobs:
           cache: true
           run-install: |
             - args: ['--frozen-lockfile']
+      # `vp check` type-checks apps/api/src, which imports the generated, git-ignored src/version.ts.
+      - name: Generate files
+        run: pnpm run gen
       # --deny-warnings: a lint warning fails the check ("0 errors and 0 warnings").
       - name: Format, lint and types
         run: vp check --deny-warnings
-      # Plan 1a moves the tests into its `test` job.
-      - name: Unit tests
-        run: vp test run
       - name: Catalog versions
         run: pnpm check:catalog
+      # vite, vitest and @vitest/* match the versions that vite-plus declares.
+      - name: Vite+ versions
+        run: pnpm check:vite-plus
       - name: Spelling
         run: pnpm cspell
+      # The design token rule for the app's own CSS (no hex, no px, no named colors).
+      - name: Component styles
+        run: pnpm lint:css
+      # oxlint cannot read Angular templates; ESLint with angular-eslint lints them.
+      - name: Templates
+        run: pnpm --filter @wegweiser/web run lint:templates
       # Fails on a high or critical advisory in pnpm-lock.yaml (OSV and npm advisories).
       - name: Dependency advisories
         run: pnpm cve
@@ -70,22 +81,92 @@ jobs:
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: printf '%s\n' "$PR_TITLE" | pnpm exec commitlint
 
-  # Scans the repository scripts for now. Plan 1a moves the scan into the job that runs the tests
-  # (`test`), after the coverage report exists. Needs the repository secret SONAR_TOKEN and
-  # Automatic Analysis switched off in SonarQube Cloud (it can't import coverage reports).
-  # Pushes (main only, see the trigger) and pull requests of this repository only: pull requests
-  # from forks get no secrets.
-  sonar:
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+  # Unit and component tests, then the SonarQube Cloud scan with their coverage. The scan needs the
+  # repository secret SONAR_TOKEN and Automatic Analysis switched off in SonarQube Cloud (it can't
+  # import coverage reports).
+  test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # SonarQube Cloud needs the history to detect new code and to assign issues.
           fetch-depth: 0
           persist-credentials: false
+      - uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+        with:
+          node-version-file: package.json
+          cache: true
+          run-install: |
+            - args: ['--frozen-lockfile']
+      # The API tests import the generated, git-ignored src/version.ts.
+      - name: Generate files
+        run: pnpm run gen
+      # scripts, packages/shared, tools and apps/api; writes coverage/lcov.info.
+      - name: Unit tests
+        run: vp test run --coverage
+      # Angular's unit-test builder; writes apps/web/coverage/web/lcov.info.
+      - name: Web unit tests
+        run: pnpm --filter @wegweiser/web run test --coverage --coverage-reporters=lcov
+      - name: Install Chromium
+        run: pnpm --filter @wegweiser/web exec playwright install --with-deps chromium
+      # Every story with its play function and its axe check, in light and in dark.
+      - name: Component tests
+        run: pnpm --filter @wegweiser/web run test:stories
+      # Pushes (main only, see the trigger) and pull requests of this repository only: pull
+      # requests from forks get no secrets.
       - name: SonarQube Cloud scan
+        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
         uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+  # Builds shared, the web app and the API, as the deploy workflow does.
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+        with:
+          node-version-file: package.json
+          cache: true
+          run-install: |
+            - args: ['--frozen-lockfile']
+      - name: Build
+        run: pnpm run build
+
+  # The Playwright tests against the Docker image with its own Postgres (compose.yaml). The image
+  # is built and tested here, not published.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+        with:
+          node-version-file: package.json
+          cache: true
+          run-install: |
+            - args: ['--frozen-lockfile']
+      # The tests import @wegweiser/shared, which Node reads from its dist/.
+      - name: Build shared
+        run: pnpm --filter @wegweiser/shared build
+      - name: Install Chromium
+        run: pnpm --filter @wegweiser/e2e exec playwright install --with-deps chromium
+      # Playwright starts `docker compose up --build` and stops it when the tests end.
+      - name: End-to-end tests
+        run: pnpm --filter @wegweiser/e2e run test:e2e
+      - name: Upload the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: |
+            e2e/playwright-report/
+            e2e/test-results/
+          retention-days: 7

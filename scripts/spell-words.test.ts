@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 
-import { findMissingWords, mergeWords } from './spell-words.ts';
+import { findMissingWords, mergeWords } from '#/spell-words';
 
 describe(mergeWords, () => {
 	it('keeps the first spelling of a word', () => {

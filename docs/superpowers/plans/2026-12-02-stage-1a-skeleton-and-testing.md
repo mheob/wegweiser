@@ -67,7 +67,7 @@ Plan 0 is done, including the repository settings and the ruleset. Tasks 1–9 r
 - **API contract:** Every `@Body`, `@Query` and `@Param` declares a Zod schema (`@Body({ schema })`), checked by the global `StandardSchemaValidationPipe`. Every response the web app reads is parsed with the schema from `@wegweiser/shared`. Error bodies are always JSON `{ error: '<code>' }`.
 - **Portability (spec §12.10):**
   - Only `apps/api/src/db/` imports Drizzle, `pg` or PGlite (plus the test helpers in `apps/api/test/support/`).
-  - Nothing under `apps/api/src/` imports a `@vercel/*` package or reads a `VERCEL_*` variable. Vercel specifics live only in `apps/api/vercel.json` and the workflows; Docker specifics only in `Dockerfile`, `compose.yaml` and the `WEB_DIST_DIR` switch in `app.module.ts`.
+  - Nothing under `apps/api/src/` imports a `@vercel/*` package or reads a `VERCEL_*` variable. Vercel specifics live only in the function's entry `apps/api/src/vercel.ts`, the output builder `apps/api/scripts/build-vercel-output.ts`, `apps/api/vercel.json` and the workflows; Docker specifics only in `Dockerfile`, `compose.yaml` and the `WEB_DIST_DIR` switch in `app.module.ts`.
   - The app reads its configuration only through `readConfig` (Task 2).
 - **Public repository:**
   - The code is public. The Storybook sits behind Vercel Authentication, and its workflow refuses to deploy when the Storybook URL answers without sign-in (Task 10).
@@ -95,7 +95,7 @@ Plan 0 is done, including the repository settings and the ruleset. Tasks 1–9 r
 
 1. **No light flash on dark systems.** A first visit on a system set to dark shows dark from the first paint (inline boot script, Task 4). Playwright checks this in Task 9.
 2. **Blocked browser storage.** In private mode or with storage blocked, settings fall back to the defaults and nothing throws. Covered by a unit test in Task 6.
-3. **Unknown API paths.** An unknown `/api/...` path returns a JSON 404 and never the SPA's `index.html`, while a reload on `/einstellungen` returns the app. This must hold on both delivery paths: in the Docker image (Task 8 test, Task 9) and on Vercel (`vercel.json` test in Task 10, smoke test after deploy).
+3. **Unknown API paths.** An unknown `/api/...` path returns a JSON 404 and never the SPA's `index.html`, while a reload on `/einstellungen` returns the app. This must hold on both delivery paths: in the Docker image (Task 8 test, Task 9) and on Vercel (the routes test of the build output, Task 10c, and the smoke test after deploy).
 4. **Database unreachable.** When Postgres is down or slow to answer, the app still serves its pages and `/api/health` answers 503 `degraded` instead of a 500 or a hanging request. A missing or malformed `DATABASE_URL` stops the start with a message that names the variable but never prints its value. Covered in Task 2.
 5. **No external requests.** Loading the app makes no request to another host. Covered in Task 9.
 
@@ -297,7 +297,7 @@ describe('GET /api/health', () => {
   - `renderAppIcons(svg: string, outDir: string): Promise<void>`, which writes `icon-32.png`, `icon-180.png`, `icon-192.png` and `icon-512.png`
   - The shared Stylelint config `tools/stylelint.config.mjs`
 - CLI entry points, run with Node 26 type stripping:
-  - `node tools/src/sync-design.ts [sourceDir]`: default `design`, target `apps/web`
+  - `node tools/src/sync-design.ts`: always syncs from the git-ignored `design/` folder (no argument), target `apps/web`
   - `node tools/src/app-icons.ts`: reads `apps/web/public/logos/WEGweiser-App-Icon-hell.svg` and writes to `apps/web/public/app-icons/`
 
 `syncDesign` copies the following:
@@ -362,7 +362,7 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
     - `lint:templates` (`eslint`, the templates only)
     - `lint:css` (`stylelint "src/app/**/*.css" --config ../../tools/stylelint.config.mjs`), with the root script `lint:css` (`pnpm -r --if-present run lint:css`)
     - `prebuild` and `prestart` (`node ../../tools/src/app-icons.ts`)
-  - Security headers for the static files are set by the delivery path, not by the app: `vercel.json` (Task 10) and helmet in the Docker image (Task 8).
+  - Security headers for the static files come from one source, `SECURITY_HEADERS` in `apps/api/src/security-headers.ts` (Task 10c): the app sends them in the Docker image (Task 8), and the output builder writes them into the routes of `.vercel/output/config.json` for Vercel's CDN.
 
 - [ ] **Step 1: Generate the app** as the decision record's section "`apps/web`" says.
   - Run `pnpm dlx @angular/cli@latest new web --directory apps/web --style css --routing --ssr false --skip-git --skip-install --package-manager pnpm --interactive=false --ai-config=none`. Keep the CLI defaults: standalone, zoneless, Vitest test runner.
@@ -680,12 +680,12 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
   - `deploy.yml`:
     - runs after `ci` succeeds on `main` (`workflow_run`, checkout of `github.event.workflow_run.head_sha`), `permissions: contents: read`, `concurrency: deploy` without cancelling
     - job env: `APP_VERSION` = the first 7 characters of the deployed commit
-    - steps: setup as in `ci.yml`; `pnpm run build`; `pnpm --filter @wegweiser/api run db:migrate` with `DATABASE_URL: ${{ secrets.DATABASE_URL_UNPOOLED }}`; then from the repository root (the CLI applies the project's Root Directory `apps/api`) with `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` from `vars`: `pnpm exec vercel pull --yes --environment=production --token=$VERCEL_TOKEN`, `pnpm exec vercel build --prod --token=$VERCEL_TOKEN`, `pnpm exec vercel deploy --prebuilt --prod --token=$VERCEL_TOKEN`
+    - steps: setup as in `ci.yml`; from the repository root (the CLI applies the project's Root Directory `apps/api`) with `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` from `vars`: `pnpm exec vercel pull --yes --environment=production --token=$VERCEL_TOKEN`, then `pnpm exec vercel build --prod --token=$VERCEL_TOKEN` (the one build of the job; it also leaves `apps/api/dist`); only then `pnpm --filter @wegweiser/api run db:migrate` with `DATABASE_URL: ${{ secrets.DATABASE_URL_UNPOOLED }}`, so a failing build leaves the database untouched; then `pnpm exec vercel deploy --prebuilt --prod --token=$VERCEL_TOKEN`
     - migrations stay backward compatible with the running version (add first, remove in a later release), because they run before the new version goes live
     - finally the end-to-end smoke tests against the deployed app: `pnpm --filter @wegweiser/e2e exec playwright install --with-deps chromium && BASE_URL=${{ vars.APP_URL }} EXPECTED_VERSION=$APP_VERSION pnpm --filter @wegweiser/e2e run test:e2e --grep @smoke`. A failure marks the deploy red; `vercel rollback` restores the previous production deployment.
   - `storybook.yml`:
     - runs after `ci` succeeds on `main`, `permissions: contents: read`
-    - guard before deploying: `curl -s -o /dev/null -w '%{http_code}' ${{ vars.STORYBOOK_URL }}` must be `302` or `401`. Behind Vercel Authentication an anonymous browser-like request is redirected to `vercel.com/sso-api` (302) and a JSON request gets 401 (observed on 2026-12-12, not documented by Vercel); any other code, `200` above all, means the protection is off or the URL is wrong, and the job fails without deploying.
+    - guard before deploying: `curl -s -o /dev/null -w '%{http_code}' ${{ vars.STORYBOOK_URL }}` must be `401`, or `302` with an https redirect to `vercel.com` or `*.vercel.com` (a 302 elsewhere or without a location fails). Behind Vercel Authentication an anonymous browser-like request is redirected to `vercel.com/sso-api` (302) and a JSON request gets 401 (observed on 2026-12-12, not documented by Vercel); any other answer, `200` above all, means the protection is off or the URL is wrong, and the job fails without deploying.
     - builds Storybook (`pnpm --filter @wegweiser/web run build-storybook`), then deploys the static folder with `pnpm exec vercel deploy apps/web/storybook-static --prod --yes --token=$VERCEL_TOKEN`, with `VERCEL_PROJECT_ID` set to `vars.VERCEL_STORYBOOK_PROJECT_ID`
     - runs the same guard again after the deploy
   - The Docker image is built and tested in the `e2e` job, but not published; publishing it to a registry waits until the project actually moves to an EU host.
@@ -704,10 +704,11 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
 - [ ] **Step 4: Write `vercel.json`, the `vercel-build` script and the workflows.** Check the workflows with `go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12` (the upstream tool, as in plan 0; the npm package `actionlint` is an outdated wrapper). No output means pass. Run the tests again. Expected: PASS.
 - [ ] **Step 5: Run the full suite locally.** Extend the `ci` script and run `pnpm run ci`. Expected: PASS end to end. Also run `pnpm --filter @wegweiser/api run vercel-build` once and check that `apps/api/public/index.html` exists.
 - [ ] **Step 6: Check the Vercel delivery on a preview before merging.** The NestJS preset adds its own catch-all route to the function, and Vercel does not document how it orders against `vercel.json` rewrites. From the branch, with Alex's projects in place, run `vercel pull`, `vercel build` and `vercel deploy --prebuilt` without `--prod`. Alex opens the preview URL in his signed-in browser (previews are protected) and checks: `/einstellungen` shows the app after a reload, `/api/health` shows `ok`, `/api/nope` shows `{"error":"not_found"}`, and the response headers of `/` contain `x-content-type-options: nosniff`. If deep links return the JSON 404 instead of the app, **stop and ask Alex**: the fallback is a second Vercel project for the web app that rewrites `/api/:path*` to the API project, which changes the setup in #41. If the function fails to start because Vercel loads `src/main.ts` with `require()`, bootstrap the API without top-level `await` and narrow the lint override `apps/*/src/main.ts` to `apps/web/src/main.ts` (decision record, open points).
+  > **Note (2026-12-16, owner's decision):** The preview showed that the NestJS preset cannot run this app: Vercel compiled `src/main.ts` alone, without `dist/`, so the `#/*` imports failed at run time, and the web build never reached the CDN. The preset was replaced by our own Build Output (Task 10c): `apps/api/src/vercel.ts` is the function's entry, `pnpm --filter @wegweiser/api run build:vercel` writes `.vercel/output/`, and the workflow deploys it with `vercel deploy --prebuilt`, without `vercel pull` and `vercel build`.
 - [ ] **Step 7: Put the Storybook behind protection before any real content goes out.**
   - Write a placeholder folder with an `index.html` containing only `Storybook folgt.`, and deploy it once by hand to `wegweiser-storybook` (`vercel deploy <folder> --prod`).
   - Alex turns on Vercel Authentication for all deployments of this project (#42).
-  - Run the guard `curl` from `storybook.yml`. Expected: `302` or `401`.
+  - Run the guard `curl` from `storybook.yml`. Expected: `401`, or `302` redirecting to `vercel.com`.
 - [ ] **Step 8: Add the font licenses.** Take the OFL texts from the upstream font projects (EB Garamond: `github.com/octaviopardo/EBGaramond12`, Lato: `latofonts.com`). Verify that both files contain "SIL OPEN FONT LICENSE".
 - [ ] **Step 9: Extend `README.md` (English, created in plan 0).**
   - Purpose in two lines and a pointer to the spec.
@@ -733,7 +734,7 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
 
 ## Out of scope for 1a
 
-- Sign-in, roles and rights, CSP, custom domain: 1b. Until then the production URL shows only the empty shell with example data.
+- Sign-in, roles and rights, CSP, custom domain: 1b. Until then the production URL shows only the empty shell, and the Vercel production project holds the invented example values for the three `WEG_*` variables (`/api/identity` and the footer are public without sign-in). The real values go in together with the sign-in (decision R14).
 - Audit log, notifications, Vercel Cron Jobs and the Docker scheduler, mail provider: 1c.
 - Sentry (error tracking): decided later (#45); not part of the foundation or 1a.
 - Comments and attachments with Vercel Blob (behind the app's own storage interface) and retention periods: stage 2.

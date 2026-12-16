@@ -1,0 +1,18 @@
+{
+	"name": "@wegweiser/tools",
+	"private": true,
+	"type": "module",
+	"imports": {
+		"#/*": "./src/*.ts"
+	},
+	"scripts": {
+		"test": "vp test run"
+	},
+	"devDependencies": {
+		"@resvg/resvg-js": "catalog:",
+		"@types/node": "catalog:",
+		"stylelint": "catalog:",
+		"typescript": "catalog:",
+		"vite-plus": "catalog:"
+	}
+}

@@ -1,0 +1,11 @@
+import { ChangeDetectionStrategy, Component } from '@angular/core';
+
+import { Shell } from '#/shell/shell';
+
+@Component({
+	changeDetection: ChangeDetectionStrategy.OnPush,
+	imports: [Shell],
+	selector: 'app-root',
+	templateUrl: './app.html',
+})
+export class App {}

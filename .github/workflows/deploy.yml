@@ -1,0 +1,115 @@
+name: Deploy
+
+# Deploys the app to the Vercel project `wegweiser` once CI is green on main. Nothing else deploys
+# it: the project is not connected to the repository, and `vercel.json` turns Git deployments off.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+# Read-only token; the deploy uses the Vercel token and the database URL from the secrets.
+permissions:
+  contents: read
+
+env:
+  # `vp install` runs `prepare` (`vp config`); CI needs no Git hooks.
+  VP_GIT_HOOKS: "0"
+
+# Every action is pinned to the commit of its release (Renovate updates the pins, see README).
+jobs:
+  # Only the commit at the tip of main deploys. CI runs can finish out of order: when an older
+  # commit's run finishes after a newer one's, deploying it would replace the newer version.
+  tip:
+    # A green CI run of a push to main in this repository only. `branches: [main]` alone also
+    # matches a pull request run whose head branch is named main, for example from a fork.
+    if: |-
+      github.repository_owner == 'mheob' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      current: ${{ steps.tip.outputs.current }}
+    steps:
+      # Fails the run when GitHub does not answer: then nothing deploys.
+      - name: Compare with the tip of main
+        id: tip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          tip="$(gh api "repos/$REPO/commits/main" --jq .sha)"
+          if [ "$tip" = "$HEAD_SHA" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Skipped: main has moved on to $tip, which deploys once its CI run is green."
+            echo "current=false" >> "$GITHUB_OUTPUT"
+          fi
+  deploy:
+    needs: tip
+    if: needs.tip.outputs.current == 'true'
+    # One deploy at a time: a newer one waits and never cancels a running deploy midway, and GitHub
+    # keeps only the newest waiting one. Only runs that pass `tip` join the group (a skipped job gets
+    # a group of its own), so a late run of an older commit never displaces a waiting newer one.
+    concurrency:
+      group: ${{ needs.tip.outputs.current == 'true' && 'deploy' || format('deploy-skipped-{0}', github.run_id) }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+    steps:
+      # The commit that CI tested, not whatever main points to by now.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+        with:
+          node-version-file: package.json
+          cache: true
+          run-install: |
+            - args: ['--frozen-lockfile']
+      # The Vercel CLI is a pnpm project of its own (deploy-tools/, see docs/agents/tooling.md), so the
+      # app's lockfile stays free of it. Before the build and the migrations, so a failed install changes nothing.
+      - name: Install the Vercel CLI
+        run: pnpm --dir deploy-tools install --frozen-lockfile
+      # The first 7 characters of the deployed commit, for every later step. The build below
+      # writes it into apps/api/src/version.ts, and `/api/health` reports it.
+      - name: Set the version
+        env:
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: echo "APP_VERSION=${HEAD_SHA:0:7}" >> "$GITHUB_ENV"
+      # The one workspace build of this job. It also writes apps/api/dist, which has the migration
+      # script and the function's entry.
+      - name: Build
+        run: pnpm run build
+      # Vercel builds nothing: the api script `build:vercel` writes our own Build Output to
+      # .vercel/output/ (the web build for the CDN, the API as one function, the routes and headers).
+      - name: Write the Vercel build output
+        run: pnpm --filter @wegweiser/api run build:vercel
+      # Only after both builds succeeded: a failing build leaves the database untouched.
+      # Before the new version goes live, so every migration must keep the running version working:
+      # add first, remove in a later release.
+      - name: Migrate the database
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL_UNPOOLED }}
+        run: pnpm --filter @wegweiser/api run db:migrate
+      # Uploads .vercel/output/ as it is. The installed binary, run from the repository root, where
+      # the CLI finds the output and the project's Root Directory `apps/api` (its vercel.json). The
+      # project comes from VERCEL_ORG_ID and VERCEL_PROJECT_ID, so no project settings are pulled.
+      - name: Deploy to production
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: deploy-tools/node_modules/.bin/vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+      # The read-only end-to-end tests against the deployed app. A failure marks the deploy red;
+      # `vercel rollback` restores the previous production deployment.
+      - name: Install Chromium
+        run: pnpm --filter @wegweiser/e2e exec playwright install --with-deps chromium
+      - name: Smoke tests
+        env:
+          BASE_URL: ${{ vars.APP_URL }}
+        run: EXPECTED_VERSION="$APP_VERSION" pnpm --filter @wegweiser/e2e run test:e2e --grep @smoke

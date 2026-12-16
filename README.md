@@ -2,43 +2,112 @@
 
 Internal web app of the Verwaltungsbeirat (advisory board) of a WEG (Wohnungseigentümergemeinschaft - homeowners' association). It brings tasks, appointments, meetings and long-term planning for the board and the property management into one place.
 
-The app itself is not public. This repository is. Work happens through pull requests. The design and the plans are in `docs/superpowers/`; [AGENTS.md](AGENTS.md) holds the rules for coding agents and [docs/agents/tooling.md](docs/agents/tooling.md) the toolchain rules.
+The design is the [spec](docs/superpowers/specs/2026-12-01-wegweiser-design.md); the plans are next to it in `docs/superpowers/`. The app itself is not public. This repository is. Work happens through pull requests. [AGENTS.md](AGENTS.md) holds the rules for coding agents and [docs/agents/tooling.md](docs/agents/tooling.md) the toolchain rules.
 
-So far the repository holds only its tooling (plan 0). The Angular app and the NestJS API arrive with plan 1a, which also adds their commands, environment variables and deployment to this file.
+The pnpm workspace holds the Angular app (`apps/web`), the NestJS API (`apps/api`, every route under `/api`), the Zod schemas that both use as the API contract (`packages/shared`), the design tooling (`tools`) and the end-to-end tests (`e2e`). On Vercel the API runs as one function and Vercel's CDN serves the web app from the same origin; the Docker image serves both from one Node process.
 
 ## Requirements
 
 - Node.js 26: the version comes from `engines.node` in `package.json` (there is no `.node-version`)
 - pnpm 12: the version comes from `packageManager` in `package.json`
 - [Vite+](https://viteplus.dev) with its CLI `vp`; it brings oxlint and oxfmt, so they are no dependencies of their own
+- Docker with Compose: the local database and the end-to-end tests, which run against the Docker image
 
 ## Local development
 
 ```sh
 pnpm install
+pnpm run gen
+cp .env.example .env
+docker compose up -d db
 ```
 
-`pnpm install` also installs the Git hooks (`.vite-hooks/`) through `vp config`. The `pre-commit` hook runs `vp staged`, the `commit-msg` hook runs Commitlint, and the `pre-push` hook runs `pnpm exec changeset status --since=origin/main` and `pnpm cve`. The `pre-push` hook is skipped when `CI` is set: CI runs `pnpm cve` itself and has no changeset check.
+- `pnpm install` also installs the Git hooks (`.vite-hooks/`) through `vp config`. The `pre-commit` hook runs `vp staged`, the `commit-msg` hook runs Commitlint, and the `pre-push` hook runs `pnpm exec changeset status --since=origin/main` and `pnpm cve`. The `pre-push` hook is skipped when `CI` is set: CI runs `pnpm cve` itself and has no changeset check.
+- `pnpm run gen` writes the generated, git-ignored files: `apps/api/src/version.ts` (the version `/api/health` reports) and the app icons in `apps/web/public/app-icons/`. Type checks and tests need them, so run it once after a fresh checkout. The apps' `build` and `test` scripts, the API's `dev` and the web app's `start` run it themselves.
+- `.env` holds the local values (see [Environment variables](#environment-variables)).
+- `docker compose up -d db` starts only the local Postgres 18 on port 5432, in the background. Without `-d` it holds the terminal; `docker compose stop db` stops it again. `compose.yaml` holds throwaway credentials for it, no secrets.
+
+Build `@wegweiser/shared` once, and again after changing it. The API's `dev` and `start` run Node against `dist/` (`dev` rebuilds it), where `@wegweiser/shared` resolves to its `dist/` too:
+
+```sh
+pnpm --filter @wegweiser/shared build
+```
+
+Then start the API and the web app, each in its own terminal:
+
+```sh
+pnpm --filter @wegweiser/api dev
+pnpm --filter @wegweiser/web start
+```
+
+- The API's `dev` loads `.env`, rebuilds on every change and listens on port 3000. Its `start` runs `node dist/main.js` without loading `.env`: set the variables in the shell first.
+- `pnpm --filter @wegweiser/web start` serves the app on <http://localhost:4200> and forwards `/api` to the API (`apps/web/proxy.conf.json`).
+- `node tools/src/sync-design.ts` copies the design system (tokens, components, fonts, logos, icons) from the git-ignored `design/` folder into `apps/web`. Run it only when the design system changes.
 
 Run these from the repository root:
 
 | Task | Command |
 | --- | --- |
+| Generated files (version, app icons) | `pnpm run gen` |
 | Format, lint and types | `pnpm check` (`vp check`; `vp check --fix` fixes what it can) |
-| Unit tests | `pnpm test` (`vp test`) |
-| Everything CI's `check` job runs, except the network and pull-request-only steps | `pnpm run ci` (always with `run`: `pnpm ci` without it is pnpm's built-in clean install) |
+| Unit tests: scripts, shared, tools and API | `pnpm test` (`vp test`) |
+| Web unit tests | `pnpm --filter @wegweiser/web test` (`ng test`) |
+| Component tests: every story in light and dark | `pnpm --filter @wegweiser/web run test:stories` |
+| Storybook in the browser | `pnpm --filter @wegweiser/web run storybook` |
+| End-to-end tests against the Docker image | `pnpm --filter @wegweiser/e2e run test:e2e` |
+| Build shared, the web app and the API | `pnpm run build` |
+| Everything the CI jobs run, except the network and pull-request-only steps | `pnpm run ci` (always with `run`: `pnpm ci` without it is pnpm's built-in clean install) |
 | Dependencies are all from `catalog:` | `pnpm check:catalog` |
+| `vite`, `vitest` and `@vitest/*` match Vite+ | `pnpm check:vite-plus` |
+| Design token rule for the app's CSS | `pnpm lint:css` |
+| Angular templates | `pnpm --filter @wegweiser/web run lint:templates` |
 | Spell check | `pnpm cspell` |
 | Share new words between the editor and CI | `pnpm cspell:sync` |
+| Migration from a schema change | `pnpm --filter @wegweiser/api run db:generate` |
 | Dependency advisories | `pnpm cve` |
 | Commit with czg | `pnpm commit` |
 | Add a changeset | `pnpm changeset` (`pnpm changeset --empty` for a change without a user-facing effect) |
 | Raise versions, used by the release workflow | `pnpm version-packages` |
 | Tag the new versions, used by the release workflow | `pnpm release` |
 
+`pnpm run ci` runs, in this order: `gen`, `vp check --deny-warnings`, `check:catalog`, `check:vite-plus`, `cspell`, `lint:css`, the web `lint:templates`, `vp test run`, the web `test`, `build`, the web `test:stories` and `test:e2e`. It needs Docker running, the ports 5432 and 8080 free and Playwright's Chromium (`pnpm --filter @wegweiser/web exec playwright install chromium`, once per Playwright version). Afterwards `docker compose down -v` removes the stopped test stack.
+
 A change is done when `vp check` reports 0 errors and 0 warnings and the tests pass.
 
-Besides the workspace, TypeScript, Vite+ and editor files, the root holds only these tool configs: `commitlint.config.ts`, `sonar-project.properties`, `.cspell.json`, `.codebook.toml`. A tool config that can live in `.github/` or `.claude/` goes there (`renovate.json`, `SECURITY.md`, `CONTRIBUTING.md`, `CODEOWNERS`, the workflows). The toolchain rules for agents are in [docs/agents/tooling.md](docs/agents/tooling.md). Dependencies are declared as `catalog:`, and their versions live only in `pnpm-workspace.yaml`.
+Besides the workspace, TypeScript, Vite+ and editor files, the root holds only these tool configs: `commitlint.config.ts`, `sonar-project.properties`, `.cspell.json`, `.codebook.toml`. A tool config that can live in `.github/` or `.claude/` goes there (`renovate.json`, `SECURITY.md`, `CONTRIBUTING.md`, `CODEOWNERS`, the workflows). The toolchain rules for agents are in [docs/agents/tooling.md](docs/agents/tooling.md). Dependencies are declared as `catalog:`, and their versions live only in `pnpm-workspace.yaml`. The one exception is `deploy-tools/`, the Vercel CLI as a pnpm project of its own outside the workspace (see [Vercel](#vercel)).
+
+### Environment variables
+
+`.env.example` lists them; copy it to `.env` (git-ignored) for local development. The running API reads them only through `readConfig` (`apps/api/src/config.ts`); `APP_VERSION` is an input of the build.
+
+| Variable | Meaning |
+| --- | --- |
+| `DATABASE_URL` | Postgres connection URL, required. Locally the database of `compose.yaml`; on Vercel the pooled Neon URL, which the Neon integration sets. |
+| `WEG_ADDRESS` | Street address of the WEG, required, not empty. The API serves it at `GET /api/identity`; the app shows it in the side navigation and the footer. |
+| `WEG_CONTACT_EMAIL` | Contact e-mail address of the Verwaltungsbeirat, required, must be a valid address. Shown in the footer. |
+| `WEG_LOGO_ALT` | Alt text of the WEG logo, required, not empty. |
+| `PORT` | Port the API listens on. Default 3000, 8080 in the Docker image. |
+| `WEB_DIST_DIR` | Folder with the web build that the API serves itself, as in the Docker image (`/app/web`). Unset, the API serves no files. |
+| `APP_VERSION` | Build time only: `pnpm run gen` writes it into `apps/api/src/version.ts`. Default `dev`; the deploy workflow sets the first 7 characters of the commit. |
+
+The three `WEG_*` variables are the identity of the WEG. A missing or invalid one stops the start; the error names the variable, never its value. Until the sign-in of stage 1b exists, `/api/identity` and the footer are public, so the Vercel production project gets the invented example values from `.env.example`, not the real ones. The real values go in together with the sign-in. Never commit real values: put them only in the Vercel project (once the sign-in exists) and in the environment of your own Docker container. Set the three variables in the Vercel app project before the first deploy: a missing or invalid one fails the app start (the Vercel function, the Docker container), not `db:migrate`, which needs only `DATABASE_URL`. The repository is public, and `.env.example` and `compose.yaml` hold invented examples only.
+
+## Tests
+
+All four test layers exist from the start. Which test a change needs:
+
+- An API route gets a Vitest test in `apps/api/test/` that boots the app with the Nest testing module (`createTestApp` from `#test/test-app`) against PGlite, Postgres in process, so no database server is needed.
+- Web logic gets an Angular unit test (`*.spec.ts` next to the code, `ng test` with Vitest and jsdom).
+- A component gets a story (`*.stories.ts`) with a `play` function. `test:stories` runs every story in Chromium with its axe check, in light and in dark.
+- A user flow gets a Playwright test in `e2e/tests/`, run against the Docker image with its own Postgres and checked by axe in light and dark. Tests tagged `@smoke` are read-only; the deploy workflow runs them against production.
+
+The commands and pitfalls are in [docs/agents/testing.md](docs/agents/testing.md).
+
+## Design tokens
+
+Colors and sizes in the web app come only from the design tokens (`var(--…)`). The one exception is `apps/web/public/manifest.webmanifest`: a web app manifest cannot read CSS variables, so its `theme_color` and `background_color` repeat the light theme's `--brand` and `--bg` as hex values. Change them together with the tokens.
+
+An inline script in `apps/web/src/index.html` sets `data-theme` and `data-textsize` on `<html>` before the first paint. The production build therefore loads the global stylesheet render-blocking (`inlineCritical: false` in `angular.json`): Angular's critical CSS inlining would keep only the rules that match the static page, so the dark theme and the large text size would arrive after the first paint.
 
 ## Spell check
 
@@ -54,12 +123,57 @@ Fix a real typo instead of adding it to the list.
 
 `.github/workflows/ci.yml` runs on every pull request and on every push to `main`. A branch with a pull request is checked once, by the pull request run; a push run beside it would check the same commit twice. A branch without a pull request is not checked (the hooks are its check).
 
-- `check`: `vp check --deny-warnings`, `vp test run`, `pnpm check:catalog`, `pnpm cspell`, `pnpm cve` (dependency advisories) and, on pull requests, Commitlint over all commits and over the pull request title (the squash commit on `main` takes the title). `pnpm run ci` runs the same checks locally, without `pnpm cve` and the pull-request-only steps.
-- `sonar`: the SonarQube Cloud scan, on `main` and on pull requests from this repository (not from forks, they get no secrets). It needs the repository secret `SONAR_TOKEN`.
+- `check`: `pnpm run gen`, `vp check --deny-warnings`, `pnpm check:catalog`, `pnpm check:vite-plus`, `pnpm cspell`, `pnpm lint:css`, the web `lint:templates`, `pnpm cve` (dependency advisories) and, on pull requests, Commitlint over all commits and over the pull request title (the squash commit on `main` takes the title).
+- `test`: `vp test run --coverage` and the web unit tests with coverage (both write lcov), the component tests in Chromium, then the SonarQube Cloud scan with both coverage reports. The scan runs on `main` and on pull requests from this repository (not from forks, they get no secrets) and needs the repository secret `SONAR_TOKEN`.
+- `build`: `pnpm run build` (shared, the web app and the API).
+- `e2e`: builds shared, installs Chromium and runs `test:e2e`, which builds the Docker image and runs every Playwright test against it. On failure it uploads the Playwright report and the traces as the artifact `playwright-report`. The image is built and tested here, not published.
 
-Plan 1a adds the jobs `test`, `build` and `e2e` and moves the scan into `test`, after the coverage report exists.
+`pnpm run ci` runs the same commands locally, without `pnpm cve` and the pull-request-only steps. `scripts/workflows.test.ts` checks one direction: every command of the `ci` script is a `run:` step in `ci.yml`. A step added only to the workflow does not fail it. The `main` ruleset requires `check`. With the owner's OK, `test`, `build` and `e2e` become required status checks when the pull request that adds them is merged (plan 1a, Task 10 Step 10).
 
 `voidzero-dev/setup-vp` sets up Vite+, Node (from `engines.node` in `package.json`) and pnpm (from `packageManager`), and installs the dependencies with `--frozen-lockfile`. A newer push cancels the running checks of the same pull request; on `main`, every commit keeps its run.
+
+## Deployment
+
+The app has two delivery paths with the same code: Vercel for production, and the Docker image, which keeps it ready to move to an EU host. Business logic uses no Vercel-specific API. Vercel specifics live only in the function's entry `apps/api/src/vercel.ts`, the build output script `apps/api/scripts/build-vercel-output.ts`, `apps/api/vercel.json` and the workflows.
+
+### Vercel
+
+- The Vercel project `wegweiser` has the Root Directory `apps/api`, the framework preset NestJS and its functions in `fra1`. It is not connected to the repository: only the deploy workflow deploys it.
+- Vercel builds nothing, so its NestJS preset does not apply. After the workspace build, the api script `build:vercel` (`apps/api/scripts/build-vercel-output.ts`) writes our own [Build Output](https://vercel.com/docs/build-output-api/v3) to `.vercel/output/` (git-ignored), and `vercel deploy --prebuilt` uploads it as it is:
+  - `static/`: the web build, which Vercel's CDN serves from the same origin.
+  - `functions/api.func/`: the API as one Vercel Function in `fra1`, on the Node version of `engines.node`. It holds the production install of `@wegweiser/api` (`pnpm deploy --prod`, as in the Dockerfile). Its entry `dist/vercel.js` starts the Nest app on the first request and keeps it for the later ones; `main.ts`, which listens on a port, stays the entry of the Docker image.
+  - `config.json`: the routes. Every response gets the headers of `SECURITY_HEADERS` (`apps/api/src/security-headers.ts`), which the app itself sets too, so both delivery paths send the same ones. Files and the function answer first. `/api` and every path below it go to the function with the path of the request. Every other path gets `index.html`, so a reload on a deep link shows the app while an unknown `/api` path keeps its JSON 404.
+  - `apps/api/test/build-vercel-output.test.ts` checks the routes and the function's configuration.
+- The workflows run the Vercel CLI from `deploy-tools/`, a pnpm project of its own outside the workspace, with its own lockfile and the trust-policy exceptions for the CLI (see [docs/agents/tooling.md](docs/agents/tooling.md#deploy-tools)).
+- `apps/api/vercel.json` holds only what a prebuilt deploy still reads: `regions` (`fra1`), which the CLI sends with the deployment, and `git.deploymentEnabled: false`, which keeps Vercel from deploying on its own should the project ever be connected to the repository. `apps/api/test/vercel-config.test.ts` checks it.
+- `.github/workflows/deploy.yml` runs after a green CI run of a push to `main`, one deploy at a time:
+  1. It compares the tested commit with the tip of `main` and stops when `main` has moved on. CI runs can finish out of order; this keeps an older commit from replacing a newer one in production. The newer commit deploys once its own CI run is green.
+  2. It builds the workspace (`pnpm run build`) with `APP_VERSION` set to the first 7 characters of the commit, then writes the build output (`pnpm --filter @wegweiser/api run build:vercel`). The workspace build also leaves `apps/api/dist`, which has the migration script.
+  3. It runs the migrations with the direct connection string `DATABASE_URL_UNPOOLED`. A failing build stops the job before this step, so the database stays untouched.
+  4. It runs `vercel deploy --prebuilt --prod`. `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` name the project, so the job neither pulls the project settings nor lets Vercel build.
+  5. It runs the `@smoke` Playwright tests against `APP_URL`, which also check that `/api/health` reports the deployed version.
+- Migrations run before the new version goes live, so each one keeps the running version working: add first, remove in a later release.
+- When the smoke tests fail, the deploy is red. `vercel rollback` (or Instant Rollback in the Vercel dashboard) restores the previous production deployment.
+- Setup by the owner (Settings, Secrets and variables, Actions): the secrets `VERCEL_TOKEN` and `DATABASE_URL_UNPOOLED` (the direct connection string from the Neon console), and the variables `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `VERCEL_STORYBOOK_PROJECT_ID`, `APP_URL` (the production URL of `wegweiser`) and `STORYBOOK_URL`. The Neon integration of the Vercel project sets `DATABASE_URL` for the function.
+
+### Docker image
+
+- `Dockerfile` builds one image with the API and the web build. The API serves the web app itself (`WEB_DIST_DIR=/app/web`), migrates the database at start and listens on port 8080.
+- `docker compose up --build` runs the image against its own Postgres on <http://localhost:8080>. The image reads `DATABASE_URL` and the three `WEG_*` variables (all required), `PORT` (8080) and `WEB_DIST_DIR` (`/app/web`); the build argument `APP_VERSION` sets the version it reports.
+- CI's `e2e` job builds and tests the image. It is not published; that waits until the app moves to an EU host.
+
+### Storybook
+
+- The Storybook is its own Vercel project, `wegweiser-storybook` (preset Other, no build command, not connected to the repository). Vercel Authentication protects all of its deployments, production included, so only people with access to Alex's Vercel team can open it. Alex grants that access in the Vercel dashboard.
+- `.github/workflows/storybook.yml` builds the Storybook and deploys `apps/web/storybook-static` after a green CI run of a push to `main`, with the same tip-of-`main` check. Before and after the deploy, `scripts/check-storybook-protection.ts` requests `STORYBOOK_URL` without signing in and expects `401` or a `302` whose redirect leads to `vercel.com` (the sign-in). Any other answer (a `302` elsewhere or without a location included, `200` above all) means the protection is off or the URL is wrong: the job fails, and before the deploy it fails without deploying. Never remove that check.
+
+## Public repository
+
+The code is public, the Storybook is not (Vercel Authentication). The app gets its sign-in with plan 1b; until then its production URL shows only the empty shell with the invented example identity, because the real `WEG_*` values arrive together with the sign-in.
+
+- Secrets never enter the repository. Local values live in `.env` (git-ignored), and `.env.example` lists the names. Deploy credentials are GitHub secrets. `compose.yaml` holds only throwaway credentials for the local Postgres.
+- Fixtures, stories and tests use invented example data only: no real names of owners, residents or property management staff, and no real amounts.
+- Workflows declare minimal `permissions`, pin every action by commit SHA and never use `pull_request_target`. They deploy only after CI on `main`, and only in this repository (`github.repository_owner == 'mheob'`).
 
 ## Security scanning
 
@@ -70,8 +184,8 @@ Four services look at the code and the dependencies. None needs a secret except 
   - It runs locally in the `pre-push` hook (skipped when `CI` is set) and in the CI `check` job.
   - It knows only OSV and npm advisories. Snyk uses its own database and can report more, so a clean `pnpm cve` does not mean a clean Snyk check.
   - Fix a finding by updating the dependency or, when the parent has no fix yet, with a scoped entry in `overrides` in `pnpm-workspace.yaml`.
-- **SonarQube Cloud** analyzes in CI, not through Automatic Analysis (that cannot import coverage).
-  - `sonar-project.properties` holds the organization `mheob`, the project key `mheob_wegweiser` and the paths. For now only `scripts/` is scanned; plan 1a extends the paths and adds the coverage report.
+- **SonarQube Cloud** analyzes in CI (job `test`), not through Automatic Analysis (that cannot import coverage).
+  - `sonar-project.properties` holds the organization `mheob`, the project key `mheob_wegweiser`, the paths and the coverage reports. It scans `apps/api/src`, `apps/web/src`, `packages/shared/src`, `tools/src` and `scripts`; tests and stories count as test code, and the copied design system files (`tokens.css`, `bundle.css`) are left out.
   - Setup by the owner: in SonarQube Cloud import `mheob/wegweiser` into the organization `mheob`, switch Automatic Analysis off in the project's administration (Analysis Method), create a token (My Account, Security) and add it as the repository secret `SONAR_TOKEN`. Optionally add the SonarQube Cloud check to the `main` ruleset as a required status check.
 - **Snyk** checks the pull requests through its GitHub integration; there is no Snyk CLI or token in CI.
   - Setup by the owner: import the repository in Snyk. Its PR check then reports new vulnerabilities in the lockfile.

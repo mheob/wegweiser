@@ -4,17 +4,28 @@ Read this before you add or change a route, a component, a user flow or a test s
 
 ## Layers
 
-- Every API route has Vitest tests that boot the NestJS module and run against a real Postgres (the plan picks how).
+- Every API route has Vitest tests in `apps/api/test/` that boot the NestJS app with the Nest testing module (`createTestApp` from `#test/test-app`) against PGlite, Postgres in process.
 - Every UI component has a Storybook story with a `play` function. Its axe check runs in light and dark.
-- Every user flow has a Playwright test, including axe in light and dark.
-- Web logic has Vitest unit tests via `ng test`.
+- Every user flow has a Playwright test in `e2e/tests/`, including axe in light and dark. It runs against the Docker image with its own Postgres.
+- Web logic has Vitest unit tests via `ng test` (`*.spec.ts` next to the code).
 
-## Commands and deploy checks
+## Commands
 
-- `pnpm run ci` runs what the CI test jobs run (the PR-only and network checks stay in the CI `check` job).
-- After each deploy, the Playwright tests tagged `@smoke` run end to end against the deployed app. CI also runs them against the Docker image.
+Run them from the repository root. On a fresh checkout run `pnpm run gen` first: the API tests import the generated `apps/api/src/version.ts`.
+
+- API, shared, tools and scripts: `pnpm test` (`vp test`, watch mode) or `vp test run`. One file: `vp test run apps/api/test/health.test.ts`.
+- Web unit tests: `pnpm --filter @wegweiser/web test`.
+- Stories: `pnpm --filter @wegweiser/web run test:stories` runs every story in headless Chromium, once in light and once in dark. `pnpm --filter @wegweiser/web run storybook` shows them on <http://localhost:6006>. Install Chromium once per Playwright version: `pnpm --filter @wegweiser/web exec playwright install chromium`.
+- End-to-end: `pnpm --filter @wegweiser/e2e run test:e2e`. It needs Docker, the ports 5432 and 8080 free, and `@wegweiser/shared` built (`pnpm --filter @wegweiser/shared build`; `pnpm run build` does it too). Playwright runs `docker compose up --build` and stops the stack at the end; `docker compose down -v` removes it.
+- Against a deployed app: `BASE_URL=<url> pnpm --filter @wegweiser/e2e run test:e2e --grep @smoke`; with `BASE_URL` nothing is started locally. With `EXPECTED_VERSION=<version>` the health test also checks the version the app reports.
+- Everything: `pnpm run ci` runs what the CI jobs run (the pull-request-only and network checks stay in the CI `check` job).
+
+## Deploy checks
+
+- Tests tagged `@smoke` are read-only and leave no settings behind. After each deploy they run end to end against the deployed app; CI runs them against the Docker image with the rest of the suite.
 
 ## Storybook
 
 - Storybook runs as its own Vercel project behind Vercel Authentication, so only Alex can open it.
-- Its workflow refuses to deploy while that protection is off. Never remove that guard: the repository is public, so the code is visible to everyone.
+- Its workflow refuses to deploy while that protection is off: `scripts/check-storybook-protection.ts` expects `401`, or a `302` that redirects to `vercel.com` (the sign-in), from an anonymous request, before and after each deploy. Never remove that guard: the repository is public, so the code is visible to everyone.
+- When every story fails at once after a change to `packages/shared` or to the Storybook config, Storybook's dependency cache is stale. Delete `apps/web/node_modules/.cache/storybook` and run the stories again.

@@ -1,0 +1,5 @@
+/* Width of the WEG logo: at least 240 px (`docs/agents/ui.md`), at most 420 px (design: 20-Logo-und-Wortmarke). */
+.wg-logo {
+	min-width: var(--logo-min-w);
+	max-width: min(100%, var(--logo-max-w));
+}

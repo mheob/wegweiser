@@ -1,0 +1,17 @@
+{
+	"name": "@wegweiser/e2e",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"test:e2e": "playwright test"
+	},
+	"dependencies": {
+		"@wegweiser/shared": "workspace:*"
+	},
+	"devDependencies": {
+		"@axe-core/playwright": "catalog:",
+		"@playwright/test": "catalog:",
+		"@types/node": "catalog:",
+		"typescript": "catalog:"
+	}
+}

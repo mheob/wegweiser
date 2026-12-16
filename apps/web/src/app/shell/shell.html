@@ -1,0 +1,56 @@
+<a class="skip-link" href="#main" (click)="skipToMain($event)">Zum Inhalt springen</a>
+<header class="shell-brand">
+	<wg-wordmark />
+</header>
+<div class="wg-shell">
+	<nav class="wg-nav" aria-label="Hauptnavigation">
+		<div class="wg-nav__brand">
+			<wg-wordmark />
+			@if (identity(); as weg) {
+				<span>{{ weg.address }}</span>
+			}
+		</div>
+		<ul>
+			@for (item of navItems; track item.path) {
+				<li>
+					<a
+						[routerLink]="'/' + item.path"
+						routerLinkActive
+						ariaCurrentWhenActive="page"
+						[routerLinkActiveOptions]="{ exact: item.path === '' }"
+					>
+						<wg-icon [name]="item.icon" />
+						{{ item.label }}
+					</a>
+				</li>
+			}
+		</ul>
+	</nav>
+	<div>
+		<main #main id="main" class="wg-main" tabindex="-1">
+			<router-outlet />
+		</main>
+		<footer class="wg-footer">
+			<wg-weg-logo />
+			@if (identity(); as weg) {
+				<span>Verwaltungsbeirat der WEG {{ weg.address }} · {{ weg.contactEmail }}</span>
+			}
+			@if (version(); as version) {
+				<span>Version {{ version }}</span>
+			}
+		</footer>
+	</div>
+	<nav class="wg-tabbar" aria-label="Hauptnavigation (schmal)">
+		@for (item of navItems; track item.path) {
+			<a
+				[routerLink]="'/' + item.path"
+				routerLinkActive
+				ariaCurrentWhenActive="page"
+				[routerLinkActiveOptions]="{ exact: item.path === '' }"
+			>
+				<wg-icon [name]="item.icon" />
+				{{ item.label }}
+			</a>
+		}
+	</nav>
+</div>

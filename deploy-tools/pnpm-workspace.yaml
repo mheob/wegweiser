@@ -1,0 +1,35 @@
+# The Vercel CLI for the deploy workflows, a pnpm project of its own: the root workspace does not
+# include this folder, and this file makes it the workspace root for every pnpm command inside it.
+# See "Deploy tools" in docs/agents/tooling.md.
+
+# Supply-chain protection, mirrored from the root pnpm-workspace.yaml; keep both in step.
+# A dependency's install script runs only when `allowBuilds` lists it; any other fails the install.
+# No package here has one, so `allowBuilds` is not needed.
+strictDepBuilds: true
+
+# Transitive dependencies come from the registry only, never from Git or tarball URLs.
+blockExoticSubdeps: true
+
+# Refuses a version that is published with less trust than an earlier one (e.g. without provenance).
+trustPolicy: no-downgrade
+
+# Vercel has published the CLI without provenance since 58.5.1 (58.4.4 was the last release with an
+# attestation; 58.5.0 does not exist), so `no-downgrade` refuses every newer release. Only this
+# deploy-only project makes exceptions, each for one exact version that pnpm refused; never a name
+# without a version. With every Vercel update, move these versions along.
+# The CLI runs its native binary (`@vercel/vc-native-*`, optional dependencies). pnpm skips a
+# refused optional dependency without an error, and the CLI would then download the binary at run
+# time, past this policy and the lockfile; so every refused native package is listed.
+# `@vercel/cli-support` stays refused (through `@vercel/backends@36.0.0`): it only serves platforms
+# without a native binary.
+trustPolicyExclude:
+  - vercel@69.2.0
+  - "@vercel/vc-native-darwin-arm64@69.2.0"
+  - "@vercel/vc-native-darwin-x64@69.2.0"
+  - "@vercel/vc-native-linux-arm64@69.2.0"
+  - "@vercel/vc-native-linux-x64@69.2.0"
+  - "@vercel/vc-native-win32-x64@69.2.0"
+
+# Installs only versions that are at least a day (1440 minutes) old, so a compromised release is
+# usually unpublished before it arrives here. The root's exception (`@mheob/*`) has no package here.
+minimumReleaseAge: 1440

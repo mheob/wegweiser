@@ -1,0 +1,37 @@
+# `docker compose up --build --wait` runs the Docker image against its own Postgres.
+# `docker compose up db` alone is the local database for `pnpm --filter @wegweiser/api dev`.
+# The credentials are throwaway values for this local container, not secrets.
+services:
+  db:
+    # postgres:18-alpine, pinned by the digest of its multi-arch index.
+    image: postgres:18-alpine@sha256:5a7b763f3942d5a6fb42d1d966db8b86de69dfb6ebe7a95670231bc110622a9d
+    environment:
+      POSTGRES_USER: wegweiser
+      POSTGRES_PASSWORD: wegweiser
+      POSTGRES_DB: wegweiser
+    ports:
+      - "5432:5432"
+    healthcheck:
+      # Over TCP: on its first start the image runs a temporary server on the Unix socket only,
+      # which `pg_isready` would report as ready before the real server accepts connections.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "wegweiser"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+      start_interval: 1s
+
+  app:
+    build: .
+    image: wegweiser:local
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://wegweiser:wegweiser@db:5432/wegweiser
+      # Invented example values; production sets the real ones in its own environment.
+      WEG_ADDRESS: Musterstraße 1, 12345 Musterstadt
+      WEG_CONTACT_EMAIL: beirat@example.org
+      WEG_LOGO_ALT: Logo der WEG Musterstraße 1
+    ports:
+      - "8080:8080"
