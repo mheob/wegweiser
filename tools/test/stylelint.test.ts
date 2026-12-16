@@ -22,6 +22,18 @@ describe('style guard', () => {
 		);
 	});
 
+	it('accepts px in a media feature, so the breakpoint matches the design', async () => {
+		await expect(
+			warningsFor('@media (max-width: 960px) { a { padding: var(--space-2); } }'),
+		).resolves.toStrictEqual([]);
+	});
+
+	it('still rejects px inside a rule within a media query', async () => {
+		await expect(
+			warningsFor('@media (max-width: 960px) { a { padding: 4px; } }'),
+		).resolves.toContainEqual(expect.objectContaining({ rule: 'unit-disallowed-list' }));
+	});
+
 	it('rejects named colors', async () => {
 		await expect(warningsFor('a { color: red; }')).resolves.toContainEqual(
 			expect.objectContaining({ rule: 'color-named' }),
