@@ -1,0 +1,4 @@
+/* Global styles in this order: design tokens, design system components, the app's own tokens. */
+@import './design/tokens.css';
+@import './design/bundle.css';
+@import './design/app-tokens.css';

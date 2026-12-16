@@ -1,0 +1,5 @@
+/* Tokens of the app that the design system does not define. Loaded after tokens.css and bundle.css. */
+:root {
+	/* Minimum width of the WEG logo (at least 240 px): 255 px at the normal and 300 px at the large text size. */
+	--logo-min-w: 15rem;
+}

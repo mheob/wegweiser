@@ -1,5 +1,6 @@
 import { access, copyFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { buildSprite } from './sprite.ts';
 
@@ -64,7 +65,11 @@ export async function syncDesign(sourceDir: string, webDir: string): Promise<str
 }
 
 if (import.meta.main) {
-	const sourceDir = process.argv[2] ?? 'design';
-	const written = await syncDesign(sourceDir, 'apps/web');
+	// The defaults are anchored to the repository root, so the script runs from any folder. A source
+	// given on the command line resolves against the current folder.
+	const root = fileURLToPath(new URL('../../', import.meta.url));
+	const argument = process.argv[2];
+	const sourceDir = argument === undefined ? path.join(root, 'design') : path.resolve(argument);
+	const written = await syncDesign(sourceDir, path.join(root, 'apps/web'));
 	console.log(`Synced ${written.length} files from ${sourceDir} to apps/web.`);
 }

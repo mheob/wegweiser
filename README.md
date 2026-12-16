@@ -40,6 +40,12 @@ A change is done when `vp check` reports 0 errors and 0 warnings and the tests p
 
 Besides the workspace, TypeScript, Vite+ and editor files, the root holds only these tool configs: `commitlint.config.ts`, `sonar-project.properties`, `.cspell.json`, `.codebook.toml`. A tool config that can live in `.github/` or `.claude/` goes there (`renovate.json`, `SECURITY.md`, `CONTRIBUTING.md`, `CODEOWNERS`, the workflows). The toolchain rules for agents are in [docs/agents/tooling.md](docs/agents/tooling.md). Dependencies are declared as `catalog:`, and their versions live only in `pnpm-workspace.yaml`.
 
+## Design tokens
+
+Colors and sizes in the web app come only from the design tokens (`var(--…)`). The one exception is `apps/web/public/manifest.webmanifest`: a web app manifest cannot read CSS variables, so its `theme_color` and `background_color` repeat the light theme's `--brand` and `--bg` as hex values. Change them together with the tokens.
+
+An inline script in `apps/web/src/index.html` sets `data-theme` and `data-textsize` on `<html>` before the first paint. The production build therefore loads the global stylesheet render-blocking (`inlineCritical: false` in `angular.json`): Angular's critical CSS inlining would keep only the rules that match the static page, so the dark theme and the large text size would arrive after the first paint.
+
 ## Spell check
 
 Prose is checked in English and German, in CI and in the editor:

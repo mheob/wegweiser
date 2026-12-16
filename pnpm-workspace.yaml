@@ -7,6 +7,16 @@ packages:
 catalogMode: strict
 
 catalog:
+  "@angular-eslint/eslint-plugin": ^22.8.0
+  "@angular/build": ^22.3.1
+  "@angular/cli": ^22.3.1
+  "@angular/common": ^22.3.3
+  "@angular/compiler": ^22.3.3
+  "@angular/compiler-cli": ^22.3.3
+  "@angular/core": ^22.3.3
+  "@angular/forms": ^22.3.3
+  "@angular/platform-browser": ^22.3.3
+  "@angular/router": ^22.3.3
   # Not 3.2.0: published less than 24 hours ago (minimumReleaseAge), use it once it is old enough.
   "@changesets/cli": ^3.1.0
   "@commitlint/cli": ^21.3.0
@@ -29,28 +39,39 @@ catalog:
   "@types/node": ^26.6.12
   "@types/pg": ^8.23.1
   "@types/supertest": ^7.2.1
+  # Pinned to `vitest` below: the coverage provider must be the Vitest it measures for.
+  "@vitest/coverage-v8": 5.1.2
+  angular-eslint: ^22.8.0
   cspell: ^10.7.0
   cve-lite-cli: ^1.47.0
   czg: ^1.14.1
   drizzle-kit: ^0.31.11
   drizzle-orm: ^0.45.4
+  eslint: ^10.17.0
   # Peer dependency of `@mheob/oxlint-config`: its base rules use it.
   eslint-plugin-regexp: ^3.3.3
   helmet: ^9.0.0
+  jsdom: ^31.3.0
   pg: ^8.23.1
   reflect-metadata: ^0.2.2
   rxjs: ^7.8.2
   smol-toml: ^1.9.1
   stylelint: ^18.2.0
   supertest: ^7.3.2
+  tslib: ^2.9.1
   # Angular 22 (`@angular/compiler-cli`, `@angular/build`: peer `>=6.0 <6.1`), `@nestjs/schematics`
   # (peer `^6.0.0`) and typescript-eslint (peer `<6.1.0`) need TypeScript 6.0; with 7.0 `ng build` fails.
   # The Nest CLI also depends on its own `typescript: ~6.0.2`, so a 7.x here would install a second
   # TypeScript and break "one version". `vp check` type-checks with its own tsrs (TypeScript 7) regardless.
   typescript: ~6.0.3
-  # vite-plus pins vite and vitest; the overrides below force these versions on every package.
+  # Only `angular-eslint` imports it (ESLint for the templates).
+  typescript-eslint: ^8.76.0
+  # vite-plus pins vite, vitest and its tools; the overrides below force these versions on every
+  # package, and `pnpm check:vite-plus` checks that they still match vite-plus.
   vite: npm:@voidzero-dev/vite-plus-core@8.4.2000
-  vite-plus: ^1.10.0
+  # Exact, so a lockfile refresh cannot move it away from the `vite` and `vitest` pins it declares.
+  # Not 1.11.0: published less than 24 hours ago (minimumReleaseAge), move to it with its toolchain.
+  vite-plus: 1.10.0
   # Pinned to the Vitest that vite-plus bundles (`vp toolchain`).
   vitest: 5.1.2
   zod: ^4.6.7
@@ -63,9 +84,13 @@ overrides:
 # A dependency's install script runs only when `allowBuilds` lists it; any other fails the install.
 strictDepBuilds: true
 allowBuilds:
-  # drizzle-kit brings esbuild (it loads `drizzle.config.ts` and the schema with it). esbuild ships its
-  # binary as an optional platform dependency, so its install script only re-checks it.
+  # `@angular/build` brings all four, drizzle-kit brings esbuild too (it loads `drizzle.config.ts` and
+  # the schema with it). Each ships prebuilt binaries as optional dependencies, so its install script
+  # only re-checks or rebuilds them. `ng new` denies the same four.
+  "@parcel/watcher": false
   esbuild: false
+  lmdb: false
+  msgpackr-extract: false
 
 # Transitive dependencies come from the registry only, never from Git or tarball URLs.
 blockExoticSubdeps: true

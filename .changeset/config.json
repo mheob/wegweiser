@@ -4,7 +4,7 @@
 	"baseBranch": "main",
 	"changelog": ["@mheob/changeset-changelog", { "repo": "mheob/wegweiser" }],
 	"commit": false,
-	"fixed": [],
+	"fixed": [["@wegweiser/api", "@wegweiser/web"]],
 	"ignore": [],
 	"linked": [],
 	"privatePackages": { "tag": true, "version": true },

@@ -5,16 +5,62 @@ import { defineConfig } from 'vite-plus';
 export default defineConfig({
 	fmt: {
 		...fmtBaseConfig,
+		// Component templates use Angular syntax (`@if`, `@for`, bindings); as plain HTML, oxfmt wraps
+		// control-flow blocks like text. Same as the `parser: angular` override `ng new` writes for Prettier.
+		associations: [{ files: ['apps/web/src/app/**/*.html'], language: 'angular-html' }],
 		// Plans and specs keep their code samples as written, `vp fmt` would rewrite them. Changesets
-		// writes the changelog; build output and the Angular cache are generated.
-		ignorePatterns: ['**/CHANGELOG.md', 'docs/superpowers/**', '**/dist/**', '**/.angular/**'],
+		// writes the changelog; build output and the Angular cache are generated. `tokens.css` and
+		// `bundle.css` are copies of the design system (`node tools/src/sync-design.ts`) and stay
+		// byte-identical to it.
+		ignorePatterns: [
+			'**/CHANGELOG.md',
+			'docs/superpowers/**',
+			'**/dist/**',
+			'**/.angular/**',
+			'apps/web/src/design/tokens.css',
+			'apps/web/src/design/bundle.css',
+		],
 	},
 	lint: {
 		extends: [baseConfig, baseJsConfig],
 		ignorePatterns: ['**/dist/**', '**/.angular/**'],
-		jsPlugins: [{ name: 'vite-plus', specifier: 'vite-plus/oxlint-plugin' }],
+		jsPlugins: [
+			{ name: 'vite-plus', specifier: 'vite-plus/oxlint-plugin' },
+			{ name: 'angular', specifier: '@angular-eslint/eslint-plugin' },
+		],
 		options: { typeAware: true, typeCheck: true },
 		overrides: [
+			{
+				// angular-eslint's TypeScript rules (ts-recommended plus `prefer-signals`) through oxlint's JS
+				// plugins. Rules that need type information (`no-uncalled-signals`, `prefer-signal-model`,
+				// `reactive-context-must-read-signal`, `no-developer-preview`, `no-experimental`) crash there.
+				// Templates (`*.html`) are linted by ESLint in `apps/web`.
+				files: ['apps/web/src/**/*.ts'],
+				rules: {
+					'angular/contextual-lifecycle': 'error',
+					'angular/no-empty-lifecycle-method': 'error',
+					'angular/no-input-rename': 'error',
+					'angular/no-inputs-metadata-property': 'error',
+					'angular/no-output-native': 'error',
+					'angular/no-output-on-prefix': 'error',
+					'angular/no-output-rename': 'error',
+					'angular/no-outputs-metadata-property': 'error',
+					'angular/prefer-inject': 'error',
+					'angular/prefer-on-push-component-change-detection': 'error',
+					'angular/prefer-signals': 'error',
+					'angular/prefer-standalone': 'error',
+					'angular/use-lifecycle-interface': 'warn',
+					'angular/use-pipe-transform-interface': 'error',
+				},
+			},
+			{
+				// `ng generate` writes `*.spec.ts`, and the Angular unit-test builder runs them.
+				files: ['apps/web/src/**/*.ts'],
+				plugins: ['vitest'],
+				rules: {
+					'vitest/consistent-test-filename': ['warn', { pattern: String.raw`.*\.spec\.ts$` }],
+				},
+			},
 			{
 				// The entry files of both apps and the migration script are ES modules that nothing
 				// `require()`s.
@@ -56,12 +102,15 @@ export default defineConfig({
 	staged: {
 		'*': 'vp check --fix',
 		'**/package.json': 'pnpm check:catalog',
+		// oxlint cannot read Angular templates; ESLint with angular-eslint lints them (`apps/web`).
+		'apps/web/src/**/*.html': 'pnpm --filter @wegweiser/web exec eslint',
 		// The design token rule (no hex, no px, no named colors) for the app's own CSS. The copies in
 		// `apps/web/src/design/` and `app-tokens.css` are not matched.
 		'apps/web/src/app/**/*.css':
 			'pnpm --filter @wegweiser/tools exec stylelint --config stylelint.config.mjs',
 	},
 	test: {
+		// `apps/web` is left out: the Angular CLI runs its tests (`ng test`), they need the Angular compiler.
 		projects: [
 			{ test: { include: ['scripts/**/*.test.ts'], name: 'scripts' } },
 			'packages/shared',

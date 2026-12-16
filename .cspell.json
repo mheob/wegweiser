@@ -11,6 +11,7 @@
 		"**/dist",
 		"**/node_modules",
 		"apps/web/src/design/**",
+		"apps/web/public/icons.svg",
 		"**/fonts/**/*.txt"
 	],
 	"ignoreRegExpList": ["/chunk-[A-Z0-9]+\\.js/"],
@@ -56,6 +57,7 @@
 		"inwx",
 		"irlich",
 		"isready",
+		"jsdom",
 		"kodiak",
 		"komponententests",
 		"lato",

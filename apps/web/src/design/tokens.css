@@ -1,0 +1,243 @@
+/* WEGweiser – Corporate Design — generated from tokens.json */
+:root, [data-theme="light"] {
+  --bg: #ffffff; /* Seitenhintergrund (Papierweiß der Vorlagen). Grund für text, text-muted, text-brand, border-strong und die Status-Farben. */
+  --surface: #f7efea; /* Kastenfläche aus den Vorlagen: Karten, Kästen, Beschriftungszellen, Navigation. Grund für text, text-muted, text-brand, border-strong. */
+  --surface-strong: #efe4dc; /* Hover-, Auswahl- und Sperrflächen, Fortschritts-Track (Füllung: text-brand), neutraler Status-Chip. Grund für text, text-muted, text-brand. */
+  --line: #d9cfc7; /* Linien der Vorlagen: Haarlinien, Trenner, Kartenränder. Nur Dekoration (unter 3:1) – trägt nie allein eine Bedeutung. */
+  --border-strong: #7a6e67; /* Rand von Eingabefeldern, Checkboxen, Radiobuttons und Auswahlfeldern. Mindestens 3:1 auf bg, surface und surface-strong in beiden Themes. */
+  --text: #222222; /* Fließtext, Tabellenzellen, Werte. Auf bg, surface und surface-strong. */
+  --text-muted: #5e554f; /* Ersatz für das Grau #8A8A8A der Vorlagen bei Text: Untertitel, Meta-Zeilen, Hinweise, Platzhalter in Feldern, Fußzeile. Auf bg, surface und surface-strong. */
+  --text-brand: #840000; /* Überschriften, Dachzeile, Beschriftungen, Wortmarke als Text, Icons mit Akzent. Auf bg, surface und surface-strong. Im Dunkelmodus aufgehellt. */
+  --brand: #840000; /* Markenrot als Fläche: Primär-Button, Tabellenkopf, aktiver Zustand. Text darauf: on-brand. Im Dunkelmodus aufgehellt, damit die Fläche vom Grund abgrenzt (3:1 auf bg). */
+  --brand-hover: #6a0000; /* Hover-Zustand von brand (Fläche). Text darauf: on-brand. */
+  --brand-active: #520000; /* Gedrückt-Zustand von brand (Fläche). Text darauf: on-brand. */
+  --on-brand: #ffffff; /* Text und Icons auf brand, brand-hover und brand-active. */
+  --focus: #222222; /* Fokusring: durchgezogen 3 px, 2 px Abstand zum Element. Mindestens 3:1 auf bg, surface und surface-strong. */
+  --disabled-fg: #8a8a8a; /* Das Original-Grau der Vorlagen – nur für deaktivierte Elemente (von WCAG 1.4.3 ausgenommen). Nie für aktiven Text. */
+  --disabled-bg: #ede7e2; /* Fläche deaktivierter Buttons und Felder. */
+  --logo-plate: #ffffff; /* Weiße Plakette hinter dem Logo (das PNG hat einen weißen, nicht transparenten Hintergrund). Auf Kastenfläche stattdessen mix-blend-mode multiply. */
+  --scrim: #2222228c; /* Abdunklung hinter Dialogen. */
+  --info-fg: #1d4e89; /* Status Info / In Prüfung: Text und Icon auf info-bg, bg und surface. */
+  --info-bg: #e7eff9; /* Fläche für Info-Chips und -Hinweise. */
+  --success-fg: #006b5e; /* Status Freigegeben / Erfolg: Text und Icon auf success-bg, bg und surface. Bewusst Blaugrün statt reines Grün (Rot-Grün-Schwäche); zusätzlich immer Icon und Wort. */
+  --success-bg: #e0f3ef; /* Fläche für Erfolgs-Chips und -Hinweise. */
+  --warning-fg: #7a4a00; /* Status Wartet auf Freigabe / Rückfrage / Warnung: Text und Icon auf warning-bg, bg und surface. */
+  --warning-bg: #fff0d2; /* Fläche für Warn-Chips und -Hinweise. */
+  --danger-fg: #b3261e; /* Status Abgelehnt / Überfällig / Fehler: Text und Icon auf danger-bg, bg und surface. Heller und orangestichiger als das Markenrot; zusätzlich immer Icon und Wort. */
+  --danger-bg: #fde8e6; /* Fläche für Fehler-Chips und -Hinweise. */
+  --neutral-fg: var(--text-muted); /* Status Entwurf / Erledigt: Text und Icon auf neutral-bg. */
+  --neutral-bg: var(--surface-strong); /* Fläche für neutrale Chips. */
+  --shadow-card: 0 1px 2px rgba(34,34,34,0.10); /* Angehobene Karten (selten; Standard sind Fläche und Haarlinie). */
+  --shadow-dialog: 0 12px 32px rgba(34,34,34,0.22); /* Dialoge. */
+}
+[data-theme="dark"] {
+  --bg: #1b1613;
+  --surface: #261f1b;
+  --surface-strong: #332a25;
+  --line: #4b3f38;
+  --border-strong: #9a8d85;
+  --text: #f4ede8;
+  --text-muted: #c2b6ae;
+  --text-brand: #f2a6a0;
+  --brand: #b83a3a;
+  --brand-hover: #c04442;
+  --brand-active: #a93232;
+  --on-brand: #ffffff;
+  --focus: #f4ede8;
+  --disabled-fg: #84776f;
+  --disabled-bg: #2c2420;
+  --logo-plate: #ffffff;
+  --scrim: #000000b3;
+  --info-fg: #a9c8f2;
+  --info-bg: #1b2a3d;
+  --success-fg: #7fd6c4;
+  --success-bg: #123530;
+  --warning-fg: #f2c879;
+  --warning-bg: #3a2a0c;
+  --danger-fg: #ffa9a2;
+  --danger-bg: #43201d;
+  --neutral-fg: var(--text-muted);
+  --neutral-bg: var(--surface-strong);
+  --shadow-card: 0 0 0 1px rgba(0,0,0,0.30);
+  --shadow-dialog: 0 12px 32px rgba(0,0,0,0.60);
+}
+:root {
+  --space-1: 4px; /* Abstand Icon–Text im Chip, kleinste Einheit. */
+  --space-2: 8px; /* Abstand zwischen Button und Button, innerer Abstand in Chips. */
+  --space-3: 12px; /* Zellpolster oben/unten in Tabellen (Vorlagen: 7 pt), Abstand Label–Feld. */
+  --space-4: 16px; /* Standard-Innenabstand von Karten und Zellen links/rechts (Vorlagen: 9 pt), Abstand zwischen Absätzen. */
+  --space-5: 24px; /* Abstand vor Überschrift 1 (Vorlagen: 18 pt), Innenabstand großer Kästen. */
+  --space-6: 32px; /* Abstand zwischen Abschnitten einer Seite. */
+  --space-7: 48px; /* Abstand zwischen großen Blöcken, Seitenrand auf großen Bildschirmen. */
+  --space-8: 64px; /* Äußerer Seitenabstand oben/unten auf großen Bildschirmen. */
+  --radius-none: 0px; /* Tabellen und exportierte Dokumente: Papier ist eckig. */
+  --radius-s: 6px; /* Buttons, Eingabefelder, Checkboxen, Auswahlfelder. */
+  --radius-m: 10px; /* Karten und Kästen (Kastenfläche). */
+  --radius-l: 16px; /* Dialoge. */
+  --radius-pill: 999px; /* Status-Chips und Zähler – nur dort. */
+  --touch-min: 44px; /* Mindestgröße jedes Klick- und Tippziels. */
+  --control-height: 48px; /* Höhe von Buttons und Eingabefeldern. */
+  --icon-s: 20px; /* Icon im Chip und in Meta-Zeilen. */
+  --icon-m: 24px; /* Standard-Icon. */
+  --icon-l: 32px; /* Icon in leeren Zuständen und Navigation auf großen Bildschirmen. */
+  --sidebar-w: 272px; /* Breite der Seitennavigation ab 960 px Fensterbreite. */
+  --content-max: 1120px; /* Maximale Breite des Inhaltsbereichs. */
+  --measure: 68ch; /* Maximale Zeilenlänge von Fließtext. */
+  --font-display: "EB Garamond", Georgia, "Times New Roman", serif;
+  --font-sans: Lato, "Helvetica Neue", Arial, sans-serif;
+  --text-t-title: italic 700 2.5rem/1.1 var(--font-display); /* Seitentitel (Vorlagen: Titel 32 pt, fett kursiv, Rot). Eine pro Seite, Farbe text-brand. */
+  --text-t-h1: 700 1.75rem/1.2 var(--font-display); /* Abschnittsüberschrift mit 2 px Linie in brand darunter (Vorlagen: Überschrift 1). Farbe text-brand. */
+  --text-t-h2: 700 1.375rem/1.25 var(--font-display); /* Unterüberschrift (Vorlagen: Überschrift 2). Farbe text-brand. */
+  --text-t-closing: italic 700 1.5rem/1.25 var(--font-display); /* Grußformel am Ende von Mitteilungen und Aushängen (Vorlagen: Grußformel). Farbe text-brand. */
+  --text-t-lead: 400 1.125rem/1.5 var(--font-sans); /* Einleitender Satz unter dem Seitentitel und auf Aushängen. Farbe text. */
+  --text-t-body: 400 1rem/1.5 var(--font-sans); /* Fließtext, Listen, Tabellenzellen. Basis 17 px entspricht dem Aushang (13 pt). Farbe text. */
+  --text-t-body-strong: 700 1rem/1.5 var(--font-sans); /* Hervorhebung im Fließtext und Beschriftungen. Farbe text oder text-brand. */
+  --text-t-label: 700 1rem/1.3 var(--font-sans); /* Beschriftung über Eingabefeldern, Buttons. Farbe text. */
+  --text-t-small: 400 0.875rem/1.45 var(--font-sans); /* Meta-Zeilen, Fußzeile, Hilfetexte. Kleinste erlaubte Schrift (14,9 px). Farbe text-muted. */
+  --text-t-hint: italic 400 0.875rem/1.45 var(--font-sans); /* Hinweise und Platzhalter (Vorlagen: Hinweis, Platzhalter – dort kursiv grau). Farbe text-muted, nie das alte Grau. */
+  --text-t-overline: 700 0.875rem/1.3 var(--font-sans); /* Dachzeile über dem Seitentitel, in Großbuchstaben gesetzt (Vorlagen: Dachzeile). Farbe text-brand. */
+  --text-t-table-head: 700 0.9375rem/1.3 var(--font-sans); /* Tabellenkopf, weiß auf brand. Farbe on-brand. */
+}
+.t-title {
+  font-family: var(--font-display);
+  font-size: 2.5rem;
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: 0;
+  font-style: italic;
+}
+.t-h1 {
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.t-h2 {
+  font-family: var(--font-display);
+  font-size: 1.375rem;
+  line-height: 1.25;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.t-closing {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  line-height: 1.25;
+  font-weight: 700;
+  letter-spacing: 0;
+  font-style: italic;
+}
+.t-lead {
+  font-family: var(--font-sans);
+  font-size: 1.125rem;
+  line-height: 1.5;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.t-body {
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.5;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.t-body-strong {
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.5;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.t-label {
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.3;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.t-small {
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.t-hint {
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  font-weight: 400;
+  letter-spacing: 0;
+  font-style: italic;
+}
+.t-overline {
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  line-height: 1.3;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+.t-table-head {
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  line-height: 1.3;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+@font-face {
+  font-family: "EB Garamond";
+  src: url("fonts/EBGaramond-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "EB Garamond";
+  src: url("fonts/EBGaramond-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "EB Garamond";
+  src: url("fonts/EBGaramond-Italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "EB Garamond";
+  src: url("fonts/EBGaramond-MediumItalic.woff2") format("woff2");
+  font-weight: 500;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "EB Garamond";
+  src: url("fonts/EBGaramond-BoldItalic.woff2") format("woff2");
+  font-weight: 700;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Lato";
+  src: url("fonts/Lato-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Lato";
+  src: url("fonts/Lato-Italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Lato";
+  src: url("fonts/Lato-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}

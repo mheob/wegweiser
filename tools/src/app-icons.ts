@@ -1,5 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { Resvg } from '@resvg/resvg-js';
 
@@ -18,7 +19,12 @@ export async function renderAppIcons(svg: string, outDir: string): Promise<void>
 }
 
 if (import.meta.main) {
-	const svg = await readFile('apps/web/public/logos/WEGweiser-App-Icon-hell.svg', 'utf8');
-	await renderAppIcons(svg, 'apps/web/public/app-icons');
+	// Paths from the repository root, so the web app's scripts can run it from `apps/web`.
+	const root = fileURLToPath(new URL('../../', import.meta.url));
+	const svg = await readFile(
+		path.join(root, 'apps/web/public/logos/WEGweiser-App-Icon-hell.svg'),
+		'utf8',
+	);
+	await renderAppIcons(svg, path.join(root, 'apps/web/public/app-icons'));
 	console.log('Rendered the app icons to apps/web/public/app-icons.');
 }
