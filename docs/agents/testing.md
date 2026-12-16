@@ -27,5 +27,5 @@ Run them from the repository root. On a fresh checkout run `pnpm run gen` first:
 ## Storybook
 
 - Storybook runs as its own Vercel project behind Vercel Authentication, so only Alex can open it.
-- Its workflow refuses to deploy while that protection is off: `scripts/check-storybook-protection.ts` expects `302` or `401` from an anonymous request, before and after each deploy. Never remove that guard: the repository is public, so the code is visible to everyone.
+- Its workflow refuses to deploy while that protection is off: `scripts/check-storybook-protection.ts` expects `401`, or a `302` that redirects to `vercel.com` (the sign-in), from an anonymous request, before and after each deploy. Never remove that guard: the repository is public, so the code is visible to everyone.
 - When every story fails at once after a change to `packages/shared` or to the Storybook config, Storybook's dependency cache is stale. Delete `apps/web/node_modules/.cache/storybook` and run the stories again.

@@ -733,7 +733,7 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
 
 ## Out of scope for 1a
 
-- Sign-in, roles and rights, CSP, custom domain: 1b. Until then the production URL shows only the empty shell with example data.
+- Sign-in, roles and rights, CSP, custom domain: 1b. Until then the production URL shows only the empty shell, and the Vercel production project holds the invented example values for the three `WEG_*` variables (`/api/identity` and the footer are public without sign-in). The real values go in together with the sign-in (decision R14).
 - Audit log, notifications, Vercel Cron Jobs and the Docker scheduler, mail provider: 1c.
 - Sentry (error tracking): decided later (#45); not part of the foundation or 1a.
 - Comments and attachments with Vercel Blob (behind the app's own storage interface) and retention periods: stage 2.

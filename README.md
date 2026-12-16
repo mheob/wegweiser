@@ -19,15 +19,15 @@ The pnpm workspace holds the Angular app (`apps/web`), the NestJS API (`apps/api
 pnpm install
 pnpm run gen
 cp .env.example .env
-docker compose up db
+docker compose up -d db
 ```
 
 - `pnpm install` also installs the Git hooks (`.vite-hooks/`) through `vp config`. The `pre-commit` hook runs `vp staged`, the `commit-msg` hook runs Commitlint, and the `pre-push` hook runs `pnpm exec changeset status --since=origin/main` and `pnpm cve`. The `pre-push` hook is skipped when `CI` is set: CI runs `pnpm cve` itself and has no changeset check.
 - `pnpm run gen` writes the generated, git-ignored files: `apps/api/src/version.ts` (the version `/api/health` reports) and the app icons in `apps/web/public/app-icons/`. Type checks and tests need them, so run it once after a fresh checkout. The apps' `build` and `test` scripts, the API's `dev` and the web app's `start` run it themselves.
 - `.env` holds the local values (see [Environment variables](#environment-variables)).
-- `docker compose up db` starts only the local Postgres 18 on port 5432. `compose.yaml` holds throwaway credentials for it, no secrets.
+- `docker compose up -d db` starts only the local Postgres 18 on port 5432, in the background. Without `-d` it holds the terminal; `docker compose stop db` stops it again. `compose.yaml` holds throwaway credentials for it, no secrets.
 
-Build `@wegweiser/shared` once, and again after changing it. The API's `dev` and `start` run Node against `dist/`, where `@wegweiser/shared` resolves to its `dist/` too:
+Build `@wegweiser/shared` once, and again after changing it. The API's `dev` and `start` run Node against `dist/` (`dev` rebuilds it), where `@wegweiser/shared` resolves to its `dist/` too:
 
 ```sh
 pnpm --filter @wegweiser/shared build
@@ -40,7 +40,7 @@ pnpm --filter @wegweiser/api dev
 pnpm --filter @wegweiser/web start
 ```
 
-- The API's `dev` loads `.env`, rebuilds on every change and listens on port 3000.
+- The API's `dev` loads `.env`, rebuilds on every change and listens on port 3000. Its `start` runs `node dist/main.js` without loading `.env`: set the variables in the shell first.
 - `pnpm --filter @wegweiser/web start` serves the app on <http://localhost:4200> and forwards `/api` to the API (`apps/web/proxy.conf.json`).
 - `node tools/src/sync-design.ts` copies the design system (tokens, components, fonts, logos, icons) from the git-ignored `design/` folder into `apps/web`. Run it only when the design system changes.
 
@@ -90,7 +90,7 @@ Besides the workspace, TypeScript, Vite+ and editor files, the root holds only t
 | `WEB_DIST_DIR` | Folder with the web build that the API serves itself, as in the Docker image (`/app/web`). Unset, the API serves no files. |
 | `APP_VERSION` | Build time only: `pnpm run gen` writes it into `apps/api/src/version.ts`. Default `dev`; the deploy workflow sets the first 7 characters of the commit. |
 
-The three `WEG_*` variables are the identity of the WEG. A missing or invalid one stops the start; the error names the variable, never its value. Set the real values in the Vercel project of the app and in the environment of the Docker container, and never commit them. Set them in the Vercel app project before the first deploy: a missing or invalid one fails the app start (the Vercel function, the Docker container), not `db:migrate`, which needs only `DATABASE_URL`. The repository is public, and `.env.example` and `compose.yaml` hold invented examples only.
+The three `WEG_*` variables are the identity of the WEG. A missing or invalid one stops the start; the error names the variable, never its value. Until the sign-in of stage 1b exists, `/api/identity` and the footer are public, so the Vercel production project gets the invented example values from `.env.example`, not the real ones. The real values go in together with the sign-in. Never commit real values: put them only in the Vercel project (once the sign-in exists) and in the environment of your own Docker container. Set the three variables in the Vercel app project before the first deploy: a missing or invalid one fails the app start (the Vercel function, the Docker container), not `db:migrate`, which needs only `DATABASE_URL`. The repository is public, and `.env.example` and `compose.yaml` hold invented examples only.
 
 ## Tests
 
@@ -161,11 +161,11 @@ The app has two delivery paths with the same code: Vercel for production, and th
 ### Storybook
 
 - The Storybook is its own Vercel project, `wegweiser-storybook` (preset Other, no build command, not connected to the repository). Vercel Authentication protects all of its deployments, production included, so only people with access to Alex's Vercel team can open it. Alex grants that access in the Vercel dashboard.
-- `.github/workflows/storybook.yml` builds the Storybook and deploys `apps/web/storybook-static` after a green CI run of a push to `main`, with the same tip-of-`main` check. Before and after the deploy, `scripts/check-storybook-protection.ts` requests `STORYBOOK_URL` without signing in and expects `302` (redirect to the sign-in) or `401`. Any other code, `200` above all, means the protection is off or the URL is wrong: the job fails, and before the deploy it fails without deploying. Never remove that check.
+- `.github/workflows/storybook.yml` builds the Storybook and deploys `apps/web/storybook-static` after a green CI run of a push to `main`, with the same tip-of-`main` check. Before and after the deploy, `scripts/check-storybook-protection.ts` requests `STORYBOOK_URL` without signing in and expects `401` or a `302` whose redirect leads to `vercel.com` (the sign-in). Any other answer (a `302` elsewhere or without a location included, `200` above all) means the protection is off or the URL is wrong: the job fails, and before the deploy it fails without deploying. Never remove that check.
 
 ## Public repository
 
-The code is public, the Storybook is not (Vercel Authentication). The app gets its sign-in with plan 1b; until then its production URL shows only the empty shell with example data.
+The code is public, the Storybook is not (Vercel Authentication). The app gets its sign-in with plan 1b; until then its production URL shows only the empty shell with the invented example identity, because the real `WEG_*` values arrive together with the sign-in.
 
 - Secrets never enter the repository. Local values live in `.env` (git-ignored), and `.env.example` lists the names. Deploy credentials are GitHub secrets. `compose.yaml` holds only throwaway credentials for the local Postgres.
 - Fixtures, stories and tests use invented example data only: no real names of owners, residents or property management staff, and no real amounts.
