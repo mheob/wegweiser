@@ -6,10 +6,13 @@
 	"scripts": {
 		"build": "ng build",
 		"build-storybook": "storybook build",
+		"gen": "node ../../tools/src/app-icons.ts",
 		"lint:css": "stylelint \"src/app/**/*.css\" --config ../../tools/stylelint.config.mjs",
 		"lint:templates": "eslint",
-		"prebuild": "node ../../tools/src/app-icons.ts",
-		"prestart": "node ../../tools/src/app-icons.ts",
+		"prebuild": "pnpm run gen",
+		"prestart": "pnpm run gen",
+		"pretest": "pnpm run gen",
+		"pretest:stories": "pnpm run gen",
 		"start": "ng serve",
 		"storybook": "storybook dev -p 6006",
 		"test": "ng test --watch=false",
@@ -22,8 +25,10 @@
 		"@angular/forms": "catalog:",
 		"@angular/platform-browser": "catalog:",
 		"@angular/router": "catalog:",
+		"@wegweiser/shared": "workspace:*",
 		"rxjs": "catalog:",
-		"tslib": "catalog:"
+		"tslib": "catalog:",
+		"zod": "catalog:"
 	},
 	"devDependencies": {
 		"@analogjs/vite-plugin-angular": "catalog:",

@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+
+import { Shell } from './shell/shell';
 
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [RouterOutlet],
+	imports: [Shell],
 	selector: 'app-root',
 	styleUrl: './app.css',
 	templateUrl: './app.html',

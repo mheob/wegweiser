@@ -520,12 +520,18 @@ importers:
       '@angular/router':
         specifier: 'catalog:'
         version: 22.3.3(@angular/common@22.3.3(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2))(@angular/platform-browser@22.3.3(@angular/common@22.3.3(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2)))(rxjs@7.8.2)
+      '@wegweiser/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       rxjs:
         specifier: 'catalog:'
         version: 7.8.2
       tslib:
         specifier: 'catalog:'
         version: 2.9.1
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
     devDependencies:
       '@analogjs/vite-plugin-angular':
         specifier: 'catalog:'

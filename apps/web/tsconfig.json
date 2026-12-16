@@ -3,6 +3,7 @@
 {
 	"compileOnSave": false,
 	"compilerOptions": {
+		"customConditions": ["@wegweiser/source"],
 		"noImplicitOverride": true,
 		"noPropertyAccessFromIndexSignature": true,
 		"noImplicitReturns": true,
@@ -12,7 +13,8 @@
 		"experimentalDecorators": true,
 		"importHelpers": true,
 		"target": "ES2022",
-		"module": "preserve"
+		"module": "preserve",
+		"paths": { "@wegweiser/shared": ["../../packages/shared/src/index.ts"] }
 	},
 	"angularCompilerOptions": {
 		"enableI18nLegacyMessageIdFormat": false,

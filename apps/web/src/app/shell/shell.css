@@ -1,0 +1,29 @@
+/* The skip link is the first focusable element: out of sight until it has focus. */
+.skip-link {
+	position: absolute;
+	inset-block-start: var(--space-2);
+	inset-inline-start: var(--space-2);
+	z-index: 10;
+	padding: var(--space-2) var(--space-3);
+	border-radius: var(--radius-s);
+	background: var(--bg);
+	color: var(--text-brand);
+	font-weight: 700;
+	transform: translateY(-200%);
+}
+
+.skip-link:focus {
+	transform: none;
+}
+
+/* The footer sits after `main`, not in it: it keeps the side spacing of `.wg-main` (bundle.css). */
+.wg-footer {
+	margin-inline: var(--space-6);
+	max-width: var(--content-max);
+}
+
+@media (max-width: 60rem) {
+	.wg-footer {
+		margin-inline: var(--space-4);
+	}
+}
