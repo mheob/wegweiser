@@ -295,13 +295,16 @@ describe('deploy.yml order', () => {
 	const steps = job(workflows['deploy.yml'], 'deploy');
 	const at = (marker: string): number => steps.indexOf(marker);
 
-	// A failing build must leave the database untouched, so the one build runs before the migration.
-	it('pulls, builds, migrates, deploys and then runs the smoke tests', () => {
+	// The version is set before the build, which writes it into the API (`pnpm run gen`). A failing
+	// build must leave the database untouched, so both builds run before the migration.
+	it('installs, sets the version, builds, writes the build output, migrates, deploys and tests', () => {
 		const order = [
-			`${VERCEL_CLI} pull`,
-			`${VERCEL_CLI} build`,
-			'run db:migrate',
-			`${VERCEL_CLI} deploy --prebuilt`,
+			VERCEL_CLI_INSTALL,
+			'echo "APP_VERSION=',
+			'run: pnpm run build',
+			'run: pnpm --filter @wegweiser/api run build:vercel',
+			'run: pnpm --filter @wegweiser/api run db:migrate',
+			`${VERCEL_CLI} deploy --prebuilt --prod`,
 			'test:e2e --grep @smoke',
 		].map((marker) => at(marker));
 
@@ -309,9 +312,17 @@ describe('deploy.yml order', () => {
 		expect(order).toStrictEqual(order.toSorted((first, second) => first - second));
 	});
 
-	it('builds the workspace once, through vercel build', () => {
-		expect(steps).not.toMatch(/run: pnpm run build$/mu);
-		expect(steps.split(`${VERCEL_CLI} build`)).toHaveLength(2);
+	it('builds the workspace and the build output once each', () => {
+		expect(steps.match(/^\s+run: pnpm run build$/gmu)).toHaveLength(1);
+		expect(steps.split('run build:vercel')).toHaveLength(2);
+	});
+
+	it('runs the Vercel CLI only to deploy, with the token in that step alone', () => {
+		expect(vercelCommands(steps)).toBe(1);
+		expect(steps.split('secrets.VERCEL_TOKEN')).toHaveLength(2);
+		expect(steps).toMatch(
+			/VERCEL_TOKEN: \$\{\{ secrets\.VERCEL_TOKEN \}\}\n\s+run: deploy-tools\/node_modules\/\.bin\/vercel deploy --prebuilt --prod /u,
+		);
 	});
 });
 
@@ -386,6 +397,12 @@ describe.each(Object.entries(workflows))('%s', (_name, text) => {
 
 	it('never runs a Vercel CLI from the root workspace, which has none', () => {
 		expect(text).not.toMatch(/pnpm (?:exec |dlx )?vercel|npx vercel/u);
+	});
+
+	// Deploys upload what the repository built: our own build output, or a static folder.
+	it('never lets Vercel pull project settings or build', () => {
+		expect(text).not.toContain(`${VERCEL_CLI} build`);
+		expect(text).not.toContain(`${VERCEL_CLI} pull`);
 	});
 
 	it('declares read-only contents permission at the top level', () => {

@@ -83,27 +83,24 @@ jobs:
         env:
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: echo "APP_VERSION=${HEAD_SHA:0:7}" >> "$GITHUB_ENV"
-      # The installed binary, run from the repository root: the CLI applies the project's Root
-      # Directory `apps/api` from there.
-      - name: Pull the Vercel project settings
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-        run: deploy-tools/node_modules/.bin/vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
-      # Runs the build command of vercel.json (the api script `vercel-build`): the one workspace build
-      # of this job, then the web app copied into apps/api/public/ for Vercel's CDN.
-      - name: Build for Vercel
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-        run: deploy-tools/node_modules/.bin/vercel build --prod --token="$VERCEL_TOKEN"
-      # Only after the build succeeded: a failing build leaves the database untouched. The build above
-      # also wrote apps/api/dist (the api script `vercel-build` runs the workspace build), which has
-      # the migration script.
+      # The one workspace build of this job. It also writes apps/api/dist, which has the migration
+      # script and the function's entry.
+      - name: Build
+        run: pnpm run build
+      # Vercel builds nothing: the api script `build:vercel` writes our own Build Output to
+      # .vercel/output/ (the web build for the CDN, the API as one function, the routes and headers).
+      - name: Write the Vercel build output
+        run: pnpm --filter @wegweiser/api run build:vercel
+      # Only after both builds succeeded: a failing build leaves the database untouched.
       # Before the new version goes live, so every migration must keep the running version working:
       # add first, remove in a later release.
       - name: Migrate the database
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL_UNPOOLED }}
         run: pnpm --filter @wegweiser/api run db:migrate
+      # Uploads .vercel/output/ as it is. The installed binary, run from the repository root, where
+      # the CLI finds the output and the project's Root Directory `apps/api` (its vercel.json). The
+      # project comes from VERCEL_ORG_ID and VERCEL_PROJECT_ID, so no project settings are pulled.
       - name: Deploy to production
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
