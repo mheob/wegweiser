@@ -1,13 +1,15 @@
-import { z } from 'zod';
+// `zod/mini` with named imports: the classic build does not tree-shake and would add about 400 kB to
+// the web app's bundle.
+import { enum as zodEnum, object, string, type infer as Infer } from 'zod/mini';
 
-export const healthResponseSchema = z.object({
-	db: z.enum(['ok', 'error']),
-	status: z.enum(['ok', 'degraded']),
-	version: z.string(),
+export const healthResponseSchema = object({
+	db: zodEnum(['ok', 'error']),
+	status: zodEnum(['ok', 'degraded']),
+	version: string(),
 });
-export type HealthResponse = z.infer<typeof healthResponseSchema>;
+export type HealthResponse = Infer<typeof healthResponseSchema>;
 
-export const apiErrorSchema = z.object({ error: z.string() });
-export type ApiError = z.infer<typeof apiErrorSchema>;
+export const apiErrorSchema = object({ error: string() });
+export type ApiError = Infer<typeof apiErrorSchema>;
 
 export const API_PATHS = { health: '/api/health' } as const;
