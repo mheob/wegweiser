@@ -1,4 +1,4 @@
-import { Global, HttpStatus, Module, type OnApplicationBootstrap } from '@nestjs/common';
+import { Global, HttpStatus, Inject, Module, type OnApplicationBootstrap } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import { ServeStaticModule } from '@nestjs/serve-static';
 import type { ApiError } from '@wegweiser/shared';
@@ -6,7 +6,7 @@ import type { ApiError } from '@wegweiser/shared';
 import { APP_CONFIG, type AppConfig, readConfig } from '#/config';
 import { DbModule } from '#/db/db.module';
 import { HealthController } from '#/health/health.controller';
-import { IdentityController } from '#/health/identity.controller';
+import { IdentityController } from '#/identity/identity.controller';
 
 const NOT_FOUND: ApiError = { error: 'not_found' };
 
@@ -38,7 +38,9 @@ const NOT_FOUND: ApiError = { error: 'not_found' };
 	],
 })
 export class AppModule implements OnApplicationBootstrap {
-	public constructor(private readonly adapterHost: HttpAdapterHost) {}
+	// Explicit token: injection must not depend on emitted decorator metadata, which the compiler
+	// of the host (Vercel) may not emit.
+	public constructor(@Inject(HttpAdapterHost) private readonly adapterHost: HttpAdapterHost) {}
 
 	/**
 	 * Answers what nothing else answered with the JSON 404. Nest's own 404 covers only paths below
