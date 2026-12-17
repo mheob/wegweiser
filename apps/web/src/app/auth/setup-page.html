@@ -50,7 +50,7 @@
 
 		<section class="wg-card auth-card" aria-labelledby="password-title">
 			<h2 id="password-title" class="wg-card__title">Passwort und Authenticator-App</h2>
-			<app-password-setup (done)="finish()" />
+			<app-password-setup context="setup" (done)="finish()" />
 		</section>
 
 		@if (ssoProviders().length > 0) {

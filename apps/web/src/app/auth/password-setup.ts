@@ -7,6 +7,7 @@ import {
 	computed,
 	inject,
 	Injector,
+	input,
 	output,
 	signal,
 	viewChild,
@@ -17,7 +18,7 @@ import { byAddress } from '#/auth/address';
 import type { AuthErrorCode } from '#/auth/auth-actions';
 import { AuthActions } from '#/auth/auth-actions';
 import { ProblemAlertComponent } from '#/auth/problem-alert';
-import { problemText } from '#/auth/problem-text';
+import { problemText, setupProblemText } from '#/auth/problem-text';
 import { SessionStore } from '#/auth/session-store';
 import { TotpEnrollmentComponent } from '#/auth/totp-enrollment';
 import { IconComponent } from '#/ui/icon';
@@ -48,6 +49,8 @@ export class PasswordSetupComponent {
 	private readonly firstField = viewChild<ElementRef<HTMLInputElement>>('firstField');
 	private readonly repeatField = viewChild<ElementRef<HTMLInputElement>>('repeatField');
 
+	/** Where the steps run: the setup page has texts of its own for a session older than a day. */
+	public readonly context = input<'security' | 'setup'>('security');
 	/** The authenticator app is set up: the method is complete. */
 	public readonly done = output();
 
@@ -132,7 +135,11 @@ export class PasswordSetupComponent {
 
 	private async fail(code: AuthErrorCode): Promise<void> {
 		if (code === 'password_exists') await this.session.refresh();
-		this.problem.set(problemText(code));
+		this.problem.set(
+			this.context() === 'setup'
+				? setupProblemText(code, this.session.me()?.methods.password === true)
+				: problemText(code),
+		);
 		this.focusAfterRender(this.alert);
 	}
 

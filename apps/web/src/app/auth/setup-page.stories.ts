@@ -18,6 +18,10 @@ import preview from '#storybook/preview';
 
 const NO_METHODS: MeResponse['methods'] = { passkeys: 0, password: false, sso: [], totp: false };
 
+/** The text for a setup session older than a day of a person without a password. */
+const SETUP_EXPIRED =
+	'Die Einrichtung über diesen Link ist abgelaufen. Bitte beim Admin einen neuen Einladungslink anfordern.';
+
 /** A Beirat person who has not set up a sign-in method yet: addressed with "du". */
 const BOARD_SETUP: MeResponse = { ...BOARD_ME, methods: NO_METHODS, setupComplete: false };
 
@@ -189,7 +193,44 @@ export const SsoLinkRefused = meta.story({
 	async play({ canvas }) {
 		await userEvent.click(canvas.getByRole('button', { name: 'Google-Konto verknüpfen' }));
 		const alert = await canvas.findByRole('alert');
-		await expect(alert).toHaveTextContent('Bitte zur Sicherheit erst ab- und wieder anmelden.');
+		// The setup page has no way to sign in again, and without a method nobody can: a new link.
+		await expect(alert).toHaveTextContent(SETUP_EXPIRED);
+		await waitFor(async () => expect(alert).toHaveFocus());
+	},
+});
+
+export const PasswordRefusedAfterADay = meta.story({
+	decorators: [
+		applicationConfig(
+			setup(BOARD_SETUP, { createPassword: { code: 'session_not_fresh', ok: false } }),
+		),
+	],
+	async play({ canvas }) {
+		await fill(canvas.getByLabelText('Passwort'), 'ein-langes-Beispielpasswort');
+		await fill(canvas.getByLabelText('Passwort wiederholen'), 'ein-langes-Beispielpasswort');
+		await userEvent.click(canvas.getByRole('button', { name: 'Weiter' }));
+		const alert = await canvas.findByRole('alert');
+		await expect(alert).toHaveTextContent(SETUP_EXPIRED);
+		await waitFor(async () => expect(alert).toHaveFocus());
+	},
+});
+
+export const PasskeyRefusedWithPassword = meta.story({
+	decorators: [
+		applicationConfig(
+			setup(
+				{ ...BOARD_SETUP, methods: { passkeys: 0, password: true, sso: [], totp: false } },
+				{ addPasskey: { code: 'session_not_fresh', ok: false } },
+			),
+		),
+	],
+	async play({ canvas }) {
+		await userEvent.click(canvas.getByRole('button', { name: 'Passkey einrichten' }));
+		const alert = await canvas.findByRole('alert');
+		// Password and app need no fresh session, and a reset would delete the password.
+		await expect(alert).toHaveTextContent(
+			'Bitte die Einrichtung mit Passwort und Authenticator-App abschließen.',
+		);
 		await waitFor(async () => expect(alert).toHaveFocus());
 	},
 });

@@ -15,7 +15,7 @@ import type { AuthErrorCode } from '#/auth/auth-actions';
 import { AuthActions } from '#/auth/auth-actions';
 import { PasswordSetupComponent } from '#/auth/password-setup';
 import { ProblemAlertComponent } from '#/auth/problem-alert';
-import { LINK_FAILED_TEXT, problemText } from '#/auth/problem-text';
+import { LINK_FAILED_TEXT, setupProblemText } from '#/auth/problem-text';
 import { SessionStore } from '#/auth/session-store';
 import { SsoButtonsComponent } from '#/auth/sso-buttons';
 import { SsoOptions } from '#/auth/sso-options';
@@ -125,7 +125,7 @@ export class SetupPage {
 	 * @param code - The code of the failed call.
 	 */
 	protected showProblem(code: AuthErrorCode): void {
-		this.problem.set(problemText(code));
+		this.problem.set(setupProblemText(code, this.session.me()?.methods.password === true));
 		afterNextRender(() => this.alert()?.focus(), { injector: this.injector });
 	}
 

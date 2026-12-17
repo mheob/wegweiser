@@ -311,6 +311,32 @@ export const SetUpPasswordHere = meta.story({
 	},
 });
 
+export const SetUpPasswordRefused = meta.story({
+	decorators: [
+		applicationConfig(
+			setup(BOARD_ME, [PASSKEY], {
+				answers: { createPassword: { code: 'session_not_fresh', ok: false } },
+			}),
+		),
+	],
+	async play({ canvas }) {
+		const section = within(
+			await canvas.findByRole('region', { name: 'Passwort und Authenticator-App' }),
+		);
+		await userEvent.click(section.getByRole('button', { name: 'Einrichten' }));
+		await userEvent.type(section.getByLabelText('Passwort'), 'ein-langes-Beispielpasswort');
+		await userEvent.type(
+			section.getByLabelText('Passwort wiederholen'),
+			'ein-langes-Beispielpasswort',
+		);
+		await userEvent.click(section.getByRole('button', { name: 'Weiter' }));
+		// Here the person can sign out and in again: not the setup page's text.
+		await expect(await section.findByRole('alert')).toHaveTextContent(
+			'Bitte zur Sicherheit erst ab- und wieder anmelden.',
+		);
+	},
+});
+
 export const SignOutElsewhere = meta.story({
 	decorators: [applicationConfig(setup(BOARD_ME, [PASSKEY]))],
 	async play({ canvas }) {

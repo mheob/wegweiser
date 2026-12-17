@@ -29,3 +29,20 @@ export const LINK_FAILED_TEXT =
 export function problemText(code: AuthErrorCode): string {
 	return TEXTS[code];
 }
+
+/**
+ * The text for a failed call during the setup. A first way in needs a session younger than a day, and
+ * the setup page offers no sign-in: a person without a password needs a new link. A person with a
+ * password finishes with password and app, which needs no fresh session; a reset would delete the
+ * password.
+ *
+ * @param code - The code of the failed call.
+ * @param hasPassword - Whether the person already has a password.
+ * @returns The text.
+ */
+export function setupProblemText(code: AuthErrorCode, hasPassword: boolean): string {
+	if (code !== 'session_not_fresh') return problemText(code);
+	return hasPassword
+		? 'Bitte die Einrichtung mit Passwort und Authenticator-App abschließen.'
+		: 'Die Einrichtung über diesen Link ist abgelaufen. Bitte beim Admin einen neuen Einladungslink anfordern.';
+}
