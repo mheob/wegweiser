@@ -1,10 +1,10 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- DOM types are mutable */
-import type { ElementRef } from '@angular/core';
 import {
 	afterNextRender,
 	ChangeDetectionStrategy,
 	Component,
 	computed,
+	ElementRef,
 	inject,
 	Injector,
 	signal,
@@ -62,6 +62,7 @@ const STALE_CODES: ReadonlySet<ApiErrorCode> = new Set(['person_active', 'person
 })
 export class PeoplePage {
 	private readonly api = inject(PeopleApi);
+	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 	private readonly injector = inject(Injector);
 	private readonly session = inject(SessionStore);
 
@@ -125,8 +126,10 @@ export class PeoplePage {
 				else this.dialogFailed(result.error);
 			} else if (state.mode === 'roles') {
 				const result = await this.api.setRoles(state.person.id, input.roles);
-				if (result.ok) this.dialog.set(null);
-				else this.dialogFailed(result.error);
+				if (result.ok) {
+					this.dialog.set(null);
+					this.focusRolesButton(state.person.id);
+				} else this.dialogFailed(result.error);
 			}
 		});
 	}
@@ -152,7 +155,8 @@ export class PeoplePage {
 			} else {
 				const result = await this.api.deactivate(id);
 				this.confirmDialog().nativeElement.close();
-				if (!result.ok) this.showProblem(result.error);
+				if (result.ok) this.focusRolesButton(id);
+				else this.showProblem(result.error);
 			}
 		});
 	}
@@ -163,6 +167,19 @@ export class PeoplePage {
 			if (result.ok) this.showLink(person.name, result.value);
 			else this.showProblem(result.error);
 		});
+	}
+
+	/**
+	 * Puts the focus on the roles button of a row. The button the person used may be gone (a dialog
+	 * that was removed, an action that no longer applies), and the roles button is always there.
+	 *
+	 * @param id - The id of the person.
+	 */
+	private focusRolesButton(id: string): void {
+		afterNextRender(
+			() => this.host.nativeElement.querySelector<HTMLElement>(`#roles-${id}`)?.focus(),
+			{ injector: this.injector },
+		);
 	}
 
 	private askConfirm(confirmation: Confirmation): void {

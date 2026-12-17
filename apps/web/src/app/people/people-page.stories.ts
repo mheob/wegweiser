@@ -1,7 +1,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- stories build mutable doubles */
 import type { ApplicationConfig } from '@angular/core';
 import { applicationConfig } from '@storybook/angular-vite';
-import type { MeResponse, PersonListResponse } from '@wegweiser/shared';
+import type { MeResponse, Person, PersonListResponse } from '@wegweiser/shared';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { ADMIN_ME, BOARD_ME } from '#/auth/testing/example-people';
@@ -22,6 +22,15 @@ const ME: MeResponse = {
 	roles: ['admin', 'board'],
 };
 
+const MAX: Person = {
+	email: 'max@example.org',
+	id: MAX_ID,
+	invitationExpiresAt: '2027-01-08T10:00:00.000Z',
+	name: 'Max Muster',
+	roles: ['property_management'],
+	state: 'setup_open',
+};
+
 const LIST: PersonListResponse = {
 	people: [
 		{
@@ -32,14 +41,7 @@ const LIST: PersonListResponse = {
 			roles: ['admin', 'board'],
 			state: 'active',
 		},
-		{
-			email: 'max@example.org',
-			id: MAX_ID,
-			invitationExpiresAt: '2027-01-08T10:00:00.000Z',
-			name: 'Max Muster',
-			roles: ['property_management'],
-			state: 'setup_open',
-		},
+		MAX,
 		{
 			email: 'paula@example.org',
 			id: PAULA_ID,
@@ -47,14 +49,6 @@ const LIST: PersonListResponse = {
 			name: 'Paula Probe',
 			roles: ['board'],
 			state: 'deactivated',
-		},
-		{
-			email: 'jan@example.org',
-			id: '9b2d1c7e-3b45-4c1a-9f7d-0e6a5d4c3b21',
-			invitationExpiresAt: null,
-			name: 'Jan Beispiel',
-			roles: ['owner'],
-			state: 'setup_open',
 		},
 	],
 };
@@ -65,10 +59,11 @@ const holder: { fake: FakePeopleApi | null } = { fake: null };
  * The providers of the page for a story.
  *
  * @param answers - The answers of the changes.
+ * @param list - The people the page shows.
  * @returns The application config.
  */
-function setup(answers: PeopleAnswers = {}): ApplicationConfig {
-	const people = providePeople(LIST, answers, (fake) => {
+function setup(answers: PeopleAnswers = {}, list: PersonListResponse = LIST): ApplicationConfig {
+	const people = providePeople(list, answers, (fake) => {
 		holder.fake = fake;
 	});
 	return { providers: [people, provideFakeSession(ME)] };
@@ -117,7 +112,6 @@ export const StatusWithIconAndWord = meta.story({
 		const states = [
 			['Erika Beispiel', 'Aktiv', 'check-circle'],
 			['Max Muster', 'Einladung offen bis 08.01.2027', 'hourglass'],
-			['Jan Beispiel', 'Einrichtung offen', 'circle-dashed'],
 			['Paula Probe', 'Deaktiviert', 'x-circle'],
 		] as const;
 		await Promise.all(
@@ -127,6 +121,24 @@ export const StatusWithIconAndWord = meta.story({
 				await expect(chip.querySelector('use')).toHaveAttribute('href', `icons.svg#${icon}`);
 			}),
 		);
+	},
+});
+
+export const SetupOpenWithoutLink = meta.story({
+	decorators: [
+		applicationConfig(
+			setup(
+				{},
+				{
+					people: [{ ...MAX, invitationExpiresAt: null }],
+				},
+			),
+		),
+	],
+	async play({ canvasElement }) {
+		const chip = within(rowOf(canvasElement, 'Max Muster')).getByText('Einrichtung offen');
+		await expect(chip).toBeVisible();
+		await expect(chip.querySelector('use')).toHaveAttribute('href', 'icons.svg#circle-dashed');
 	},
 });
 
@@ -191,6 +203,11 @@ export const ChangeRoles = meta.story({
 		await expect(holder.fake?.received['setRoles']).toEqual([
 			{ id: MAX_ID, roles: ['board', 'property_management'] },
 		]);
+		await waitFor(async () =>
+			expect(document.activeElement).toBe(
+				within(rowOf(canvasElement, 'Max Muster')).getByRole('button', { name: 'Rollen ändern' }),
+			),
+		);
 	},
 });
 
@@ -199,13 +216,15 @@ export const InviteShowsLink = meta.story({
 	async play({ canvas }) {
 		await userEvent.click(canvas.getByRole('button', { name: 'Person einladen' }));
 		const dialog = within(await canvas.findByRole('dialog'));
-		await userEvent.type(dialog.getByLabelText('Name'), 'Lena Probe');
-		await userEvent.type(dialog.getByLabelText('E-Mail-Adresse'), 'Lena@Example.org');
+		await userEvent.type(dialog.getByLabelText('Name'), 'Paula Probe');
+		await userEvent.type(dialog.getByLabelText('E-Mail-Adresse'), 'Paula.Probe@Example.org');
 		await userEvent.click(dialog.getByRole('checkbox', { name: 'Hausverwaltung' }));
 		await userEvent.click(dialog.getByRole('button', { name: 'Einladen' }));
-		await expect(await canvas.findByRole('heading', { name: 'Link für Lena Probe' })).toBeVisible();
+		await expect(
+			await canvas.findByRole('heading', { name: 'Link für Paula Probe' }),
+		).toBeVisible();
 		await expect(holder.fake?.received['invite']).toEqual([
-			{ email: 'lena@example.org', name: 'Lena Probe', roles: ['property_management'] },
+			{ email: 'paula.probe@example.org', name: 'Paula Probe', roles: ['property_management'] },
 		]);
 	},
 });
@@ -278,6 +297,11 @@ export const Deactivate = meta.story({
 		await userEvent.click(dialog.getByRole('button', { name: 'Deaktivieren' }));
 		await waitFor(async () => expect(holder.fake?.received['deactivate']).toEqual([MAX_ID]));
 		await waitFor(async () => expect(canvas.queryByRole('dialog')).toBeNull());
+		await waitFor(async () =>
+			expect(document.activeElement).toBe(
+				within(rowOf(canvasElement, 'Max Muster')).getByRole('button', { name: 'Rollen ändern' }),
+			),
+		);
 	},
 });
 

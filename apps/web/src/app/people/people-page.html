@@ -53,6 +53,7 @@
 								<button
 									type="button"
 									class="wg-btn wg-btn--secondary wg-btn--sm"
+									[id]="'roles-' + row.person.id"
 									[attr.aria-describedby]="'person-' + row.person.id"
 									(click)="openRoles(row.person)"
 								>
