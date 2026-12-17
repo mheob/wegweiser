@@ -90,7 +90,7 @@ async function fill(field: HTMLElement, value: string): Promise<void> {
 }
 
 /**
- * Fills both password fields and presses t('auth.continue').
+ * Fills both password fields and presses the continue button.
  *
  * @param form - The password field, the repetition and the button.
  * @param first - The password.

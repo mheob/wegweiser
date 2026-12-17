@@ -1,6 +1,6 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- stories build mutable doubles */
 import { applicationConfig } from '@storybook/angular-vite';
-import { expect, fn, userEvent, within } from 'storybook/test';
+import { expect, fn, mocked, userEvent, within } from 'storybook/test';
 
 import { OFFERED_LOCALES_TOKEN } from '#/i18n/offered-locales';
 import { PersonDialogComponent } from '#/people/person-dialog';
@@ -87,6 +87,8 @@ export const InviteSendsNoLanguageWhenOnlyGermanIsOffered = meta.story({
 			name: 'Erika Beispiel',
 			roles: ['board'],
 		});
+		// toHaveBeenCalledExactlyOnceWith cannot tell an absent key from an undefined one.
+		await expect(mocked(args.submitted).mock.calls[0]?.[0]).not.toHaveProperty('locale');
 	},
 });
 

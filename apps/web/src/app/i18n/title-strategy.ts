@@ -8,7 +8,8 @@ import { I18n } from '#/i18n/i18n';
 /**
  * Sets the page title from the `title` of the route, which is a message key, in the current language.
  * It sets the title again when the language changes. A route without a title leaves the title as it
- * is. A text that is no key shows as it is (a route that is not migrated yet).
+ * is. A text that is no key shows as it is: a defensive fallback, since `app.routes.spec.ts`
+ * requires every route title to be a key.
  */
 @Injectable({ providedIn: 'root' })
 class I18nTitleStrategy extends TitleStrategy {

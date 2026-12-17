@@ -1,4 +1,4 @@
-import { DEFAULT_LOCALE, type Locale } from '#/i18n/locales';
+import type { Locale } from '#/i18n/locales';
 
 const INTL_TAGS: Readonly<Record<Locale, string>> = {
 	de: 'de-DE',
@@ -28,7 +28,7 @@ const BERLIN_DATES: Readonly<Record<Locale, Intl.DateTimeFormat>> = {
  * @param locale - The language to write it in.
  * @returns The day in Berlin: `08.01.2027` in German, `8 January 2027` in English.
  */
-export function formatBerlinDate(date: Readonly<Date>, locale: Locale = DEFAULT_LOCALE): string {
+export function formatBerlinDate(date: Readonly<Date>, locale: Locale): string {
 	return BERLIN_DATES[locale].format(date);
 }
 

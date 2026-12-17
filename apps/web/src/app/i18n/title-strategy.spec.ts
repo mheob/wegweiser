@@ -60,7 +60,7 @@ describe(I18nTitleStrategy, () => {
 	});
 
 	it('shows a text that is not a message key as it is', async () => {
-		// Routes that are not migrated yet still carry their German title as the text.
+		// A defensive fallback: a title that is not a key is shown as it is, not as a broken key.
 		router.resetConfig([{ component: Page, path: 'alt', title: 'Anmelden – WEGweiser' }]);
 		await router.navigateByUrl('/alt');
 		TestBed.tick();

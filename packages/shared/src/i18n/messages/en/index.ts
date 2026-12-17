@@ -11,7 +11,10 @@ import { shell } from '#/i18n/messages/en/shell';
 import { status } from '#/i18n/messages/en/status';
 import type { Messages } from '#/i18n/translator';
 
-/** The English catalog. Typed `Messages`, so a missing or extra key fails the type check. */
+/**
+ * The English catalog. Typed `Messages`, so a missing key fails the type check; the catalog guard
+ * (`packages/shared/test/messages.test.ts`) also catches an extra key, which the spreads let through.
+ */
 export const en: Messages = {
 	...access,
 	...auth,
