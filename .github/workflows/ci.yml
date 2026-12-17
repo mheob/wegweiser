@@ -138,6 +138,10 @@ jobs:
             - args: ['--frozen-lockfile']
       - name: Build
         run: pnpm run build
+      # The deploy workflow writes the same output; failing here catches a function the deploy would
+      # refuse (a test or build tool in it, or over Vercel's size limits) before the merge.
+      - name: Vercel output
+        run: pnpm --filter @wegweiser/api run build:vercel
 
   # The Playwright tests against the Docker image with its own Postgres (compose.yaml). The image
   # is built and tested here, not published.
