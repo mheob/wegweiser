@@ -1,6 +1,11 @@
 <a class="skip-link" href="#main" (click)="skipToMain($event)">Zum Inhalt springen</a>
 <header class="shell-brand">
 	<wg-wordmark />
+	@if (session.me()) {
+		<button type="button" class="wg-btn wg-btn--tertiary wg-btn--sm" (click)="signOut()">
+			Abmelden
+		</button>
+	}
 </header>
 <div class="wg-shell">
 	<nav class="wg-nav" aria-label="Hauptnavigation">
@@ -11,7 +16,7 @@
 			}
 		</div>
 		<ul>
-			@for (item of navItems; track item.path) {
+			@for (item of navItems(); track item.path) {
 				<li>
 					<a
 						[routerLink]="'/' + item.path"
@@ -25,14 +30,22 @@
 				</li>
 			}
 		</ul>
+		@if (session.me(); as me) {
+			<div class="shell-account">
+				<span>{{ me.name }}</span>
+				<button type="button" class="wg-btn wg-btn--tertiary wg-btn--sm" (click)="signOut()">
+					Abmelden
+				</button>
+			</div>
+		}
 	</nav>
 	<div>
 		<main #main id="main" class="wg-main" tabindex="-1">
 			<router-outlet />
 		</main>
 		<footer class="wg-footer">
-			<wg-weg-logo />
 			@if (identity(); as weg) {
+				<wg-weg-logo [alt]="weg.logoAlt" />
 				<span>Verwaltungsbeirat der WEG {{ weg.address }} · {{ weg.contactEmail }}</span>
 			}
 			@if (version(); as version) {
@@ -41,7 +54,7 @@
 		</footer>
 	</div>
 	<nav class="wg-tabbar" aria-label="Hauptnavigation (schmal)">
-		@for (item of navItems; track item.path) {
+		@for (item of navItems(); track item.path) {
 			<a
 				[routerLink]="'/' + item.path"
 				routerLinkActive

@@ -27,6 +27,20 @@
 	padding: var(--space-3) var(--space-4) 0;
 }
 
+/* The signed-in person in the side navigation: name and sign-out button. The narrow header has the button only. */
+.shell-account {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-2);
+	padding: 0 var(--space-3);
+}
+
+.wg-nav .shell-account {
+	margin-block-start: auto;
+}
+
 /* The footer sits after `main`, not in it: it keeps the side spacing of `.wg-main` (bundle.css). */
 .wg-footer {
 	margin-inline: var(--space-6);
@@ -35,7 +49,10 @@
 
 @media (max-width: 960px) {
 	.shell-brand {
-		display: block;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-3);
 	}
 
 	.wg-footer {

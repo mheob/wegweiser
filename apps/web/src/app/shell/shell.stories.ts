@@ -5,7 +5,10 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { AppVersion } from '#/api/app-version';
 import { WegIdentity } from '#/api/weg-identity';
-import { routes } from '#/app.routes';
+import { ADMIN_ME, BOARD_ME } from '#/auth/testing/example-people';
+import { provideFakeSession } from '#/auth/testing/fake-session-store';
+import { OverviewPage } from '#/pages/overview-page';
+import { SettingsPage } from '#/settings/settings-page';
 import { Shell } from '#/shell/shell';
 import preview from '#storybook/preview';
 
@@ -18,17 +21,24 @@ const EXAMPLE_IDENTITY = {
 	logoAlt: 'Logo der WEG Musterstraße 1',
 };
 
+/** The pages inside the shell. The guards are not part of the story: the session is set per story. */
+const pages = [
+	{ component: OverviewPage, path: '' },
+	{ component: SettingsPage, path: 'einstellungen' },
+];
+
 const meta = preview.meta({
 	component: Shell,
 	decorators: [
 		applicationConfig({
 			providers: [
 				// The hash location (`hashLocation`) keeps the router away from the path of the Storybook iframe.
-				provideRouter(routes, hashLocation),
+				provideRouter(pages, hashLocation),
 				// The story does not bootstrap the app, so it starts the first navigation itself.
 				provideAppInitializer(async () => inject(Router).navigateByUrl('/')),
 				{ provide: AppVersion, useValue: { version: signal('abc1234') } },
 				{ provide: WegIdentity, useValue: { identity: signal(EXAMPLE_IDENTITY) } },
+				provideFakeSession(BOARD_ME),
 			],
 		}),
 	],
@@ -86,5 +96,24 @@ export const IdentityLoading = meta.story({
 		await expect(within(footer).queryByText(/Verwaltungsbeirat der WEG/u)).toBeNull();
 		await expect(canvasElement.querySelectorAll('img')).toHaveLength(0);
 		await expect(within(nav).queryByText(EXAMPLE_IDENTITY.address)).toBeNull();
+	},
+});
+
+/** An admin sees the page "Personen". */
+export const AdminNavigation = meta.story({
+	decorators: [applicationConfig({ providers: [provideFakeSession(ADMIN_ME)] })],
+	async play({ canvas }) {
+		const nav = await canvas.findByRole('navigation', { name: 'Hauptnavigation' });
+		await expect(within(nav).getByRole('link', { name: 'Personen' })).toBeVisible();
+	},
+});
+
+/** A board member does not see "Personen", but sees their name and can sign out. */
+export const BoardNavigation = meta.story({
+	async play({ canvas }) {
+		const nav = await canvas.findByRole('navigation', { name: 'Hauptnavigation' });
+		await expect(within(nav).queryByRole('link', { name: 'Personen' })).toBeNull();
+		await expect(within(nav).getByText(BOARD_ME.name)).toBeVisible();
+		await expect(canvas.getByRole('button', { name: 'Abmelden' })).toBeVisible();
 	},
 });

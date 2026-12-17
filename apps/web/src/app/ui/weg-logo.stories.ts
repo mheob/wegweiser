@@ -1,8 +1,6 @@
-import { signal } from '@angular/core';
-import { applicationConfig, componentWrapperDecorator } from '@storybook/angular-vite';
+import { componentWrapperDecorator } from '@storybook/angular-vite';
 import { expect } from 'storybook/test';
 
-import { WegIdentity } from '#/api/weg-identity';
 import { WegLogoComponent } from '#/ui/weg-logo';
 import preview from '#storybook/preview';
 
@@ -16,23 +14,8 @@ const MAX_WIDTH_PX = 420;
 const LOGO_ALT = 'Logo der WEG Musterstraße 1';
 
 const meta = preview.meta({
+	args: { alt: LOGO_ALT },
 	component: WegLogoComponent,
-	decorators: [
-		applicationConfig({
-			providers: [
-				{
-					provide: WegIdentity,
-					useValue: {
-						identity: signal({
-							address: 'Musterstraße 1, 12345 Musterstadt',
-							contactEmail: 'beirat@example.org',
-							logoAlt: LOGO_ALT,
-						}),
-					},
-				},
-			],
-		}),
-	],
 	title: 'UI/WEG logo',
 });
 
@@ -69,18 +52,5 @@ export const WegLogoWide = meta.story({
 
 		await expect(width).toBeGreaterThanOrEqual(MIN_WIDTH_PX);
 		await expect(width).toBeLessThanOrEqual(MAX_WIDTH_PX);
-	},
-});
-
-/** The alt text has not arrived yet: no logo shows, so none has an empty or placeholder alt. */
-export const WegLogoLoading = meta.story({
-	decorators: [
-		applicationConfig({
-			providers: [{ provide: WegIdentity, useValue: { identity: signal(null) } }],
-		}),
-	],
-	name: 'WEG logo while loading',
-	async play({ canvasElement }) {
-		await expect(canvasElement.querySelectorAll('img')).toHaveLength(0);
 	},
 });
