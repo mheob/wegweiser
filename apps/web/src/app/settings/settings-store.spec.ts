@@ -51,11 +51,11 @@ describe(SettingsStore, () => {
 		const store = createStore();
 		store.setTheme('dark');
 
-		expect(localStorage.getItem(KEY)).toBe('{"theme":"dark","textSize":"normal"}');
+		expect(localStorage.getItem(KEY)).toBe('{"theme":"dark","textSize":"normal","language":null}');
 
 		store.setTextSize('large');
 
-		expect(localStorage.getItem(KEY)).toBe('{"theme":"dark","textSize":"large"}');
+		expect(localStorage.getItem(KEY)).toBe('{"theme":"dark","textSize":"large","language":null}');
 	});
 
 	it('ignores invalid stored values', () => {
@@ -71,6 +71,45 @@ describe(SettingsStore, () => {
 		const store = createStore();
 
 		expect(store.theme()).toBe('system');
+	});
+
+	it('keeps a chosen language', () => {
+		const store = createStore();
+
+		expect(store.language()).toBeNull();
+
+		store.setLanguage('en');
+
+		expect(store.language()).toBe('en');
+		expect(localStorage.getItem(KEY)).toBe(
+			'{"theme":"system","textSize":"normal","language":"en"}',
+		);
+
+		TestBed.resetTestingModule();
+
+		expect(createStore().language()).toBe('en');
+	});
+
+	it('goes back to the browser language on null', () => {
+		const store = createStore();
+		store.setLanguage('en');
+		store.setLanguage(null);
+
+		expect(store.language()).toBeNull();
+		expect(localStorage.getItem(KEY)).toBe(
+			'{"theme":"system","textSize":"normal","language":null}',
+		);
+	});
+
+	it('ignores an unknown stored language', () => {
+		localStorage.setItem(KEY, '{"language":"xx"}');
+
+		expect(createStore().language()).toBeNull();
+
+		TestBed.resetTestingModule();
+		localStorage.setItem(KEY, '{"language":"en"');
+
+		expect(createStore().language()).toBeNull();
 	});
 
 	it('works without storage', () => {

@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 
 import { routes } from '#/app.routes';
 import { authErrorInterceptor } from '#/auth/auth-error.interceptor';
+import { I18n } from '#/i18n/i18n';
 import { ThemeApplier } from '#/settings/theme-applier';
 
 export const appConfig: ApplicationConfig = {
@@ -16,5 +17,7 @@ export const appConfig: ApplicationConfig = {
 		provideAppInitializer(() => {
 			inject(ThemeApplier);
 		}),
+		// Loads the language of this device before the first page renders.
+		provideAppInitializer(async () => inject(I18n).init()),
 	],
 };
