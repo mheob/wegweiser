@@ -17,7 +17,7 @@ pnpm run gen
 cp .env.example .env
 ```
 
-`pnpm install` also installs the Git hooks. `pnpm run gen` writes the generated, git-ignored files that type checks and tests need. The [README](../README.md#local-development) shows how to start the database, the API and the web app, and lists all commands.
+`pnpm install` also installs the Git hooks. `pnpm run gen` writes the generated, git-ignored files that type checks and tests need. Set `AUTH_SECRET` in `.env` (`openssl rand -base64 32`): the API does not start without it. The [README](../README.md#local-development) shows how to start the database, the API and the web app, how to sign in locally, and lists all commands.
 
 ## Development workflow
 

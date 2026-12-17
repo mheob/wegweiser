@@ -203,7 +203,7 @@ Alex asked on 2026-12-16 to think about security from the start, including the h
     - no CORS, no wildcard origins
     - every route validates its input with a schema from `packages/shared`
     - API answers are never cacheable
-    - the client IP is the one Express reports from `X-Forwarded-For`: Vercel overwrites that header, and the Docker image is meant to run behind a reverse proxy that does the same. The README says so, because a directly exposed container would let a client choose its own address for the rate limits.
+    - the client address of the rate limits: Better Auth reads it itself from `X-Forwarded-For` (Express sets no `trust proxy`) and trusts only a header with a single address; a missing header or a comma chain gives no address, and all such requests share one bucket. Vercel overwrites that header, and the Docker image is meant to run behind a reverse proxy that sets it to the single client address (overwrite, never append). The README says so, because a directly exposed container would let a client choose its own address for the rate limits.
     - secrets and tokens never in logs, error messages, URLs or the repository
     - files (stage 2): no public Blob URLs, download only through the API after the rights check, `Content-Disposition: attachment`, a list of allowed types and a maximum size
     - the iCal feed (stage 3) is a secret URL: long random value, renewable
@@ -1093,13 +1093,14 @@ Built last, as spec §12.1 says.
   - Then the GitHub variable `APP_URL` becomes `https://beirat.weg-ths.de`.
   - Expected after the merge: `deploy` runs green, including the `@smoke` tests against the custom domain, and `curl -s https://beirat.weg-ths.de/api/health` reports the commit.
 - [ ] **Step 6: First admin (#79).**
-  - Alex runs locally, with the direct database URL from the Neon console. `readConfig` requires `AUTH_SECRET`, but the invitation path never uses it, so a throwaway value is enough and the production secret stays out of the shell history:
+  - Alex runs locally, with the direct database URL from the Neon console. `readConfig` requires `AUTH_SECRET` and the three `WEG_*` variables, but the invitation path uses none of them, so throwaway values are enough and the production secret and the real identity stay out of the shell history. Shared is built before the API, because the command runs from `dist/`, where `@wegweiser/shared` resolves to its own `dist/`:
 
     ```bash
-    DATABASE_URL='<direct URL>' APP_ORIGIN=https://beirat.weg-ths.de AUTH_SECRET="$(openssl rand -base64 32)" pnpm --filter @wegweiser/api run admin:invite-first -- --name '<name>' --email '<address>'
+    pnpm --filter @wegweiser/shared build
+    pnpm --filter @wegweiser/api build
+    DATABASE_URL='<direct URL>' APP_ORIGIN=https://beirat.weg-ths.de AUTH_SECRET="$(openssl rand -base64 32)" WEG_ADDRESS='Musterstraße 1, 12345 Musterstadt' WEG_CONTACT_EMAIL=beirat@example.org WEG_LOGO_ALT='Logo der WEG' pnpm --filter @wegweiser/api run admin:invite-first -- --name '<name>' --email '<address>'
     ```
 
-    Before that, `pnpm --filter @wegweiser/api build`.
   - He opens the printed link, sets up a passkey and then a second method. The people page shows him as `Aktiv` with the roles Admin and Beirat.
 
 ## Out of scope for 1b
