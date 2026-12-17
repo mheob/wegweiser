@@ -111,6 +111,25 @@ describe(PeopleApi, () => {
 		http.expectOne(API_PATHS.users).flush(LIST);
 	});
 
+	it('sends the language of the invitation in the body, and none when there is none', async () => {
+		const withLanguage = api.invite({ ...INVITE, locale: 'en' });
+		const first = http.expectOne(API_PATHS.users);
+
+		expect(first.request.body).toStrictEqual({ ...INVITE, locale: 'en' });
+
+		first.flush(LINK);
+		await withLanguage;
+		const without = api.invite(INVITE);
+		const second = http.expectOne(API_PATHS.users);
+
+		expect(second.request.body).not.toHaveProperty('locale');
+
+		second.flush(LINK);
+		await without;
+		start();
+		for (const request of http.match(API_PATHS.users)) request.flush(LIST);
+	});
+
 	it.each([
 		['reset', 'reset'],
 		['reactivate', 'reactivate'],

@@ -1,3 +1,4 @@
+import type { MessageKey } from '#/i18n/translator';
 import type { Role } from '#/roles';
 
 const NO_LEVEL = -1;
@@ -6,13 +7,13 @@ const NO_LEVEL = -1;
 export const ACCESS_LEVELS = ['read', 'comment', 'write', 'delete', 'manage'] as const;
 export type AccessLevel = (typeof ACCESS_LEVELS)[number];
 
-export const ACCESS_LEVEL_LABELS: Readonly<Record<AccessLevel, string>> = {
-	comment: 'Kommentieren',
-	delete: 'Löschen',
-	manage: 'Verwalten',
-	read: 'Lesen',
-	write: 'Bearbeiten',
-};
+/**
+ * @param level - An access level.
+ * @returns The key of the message that names the level (`access.level.read`).
+ */
+export function accessLevelLabelKey(level: AccessLevel): MessageKey {
+	return `access.level.${level}`;
+}
 
 /** The levels a new project starts with. Hauspersonal is granted per project. */
 export const DEFAULT_PROJECT_LEVELS: Readonly<Record<Role, AccessLevel | null>> = {

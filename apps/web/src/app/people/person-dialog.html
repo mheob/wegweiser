@@ -7,9 +7,9 @@
 >
 	<h2 id="person-dialog-title">
 		@if (mode() === 'invite') {
-			Person einladen
+			{{ 'people.dialog.inviteTitle' | t }}
 		} @else {
-			Rollen von {{ name() }}
+			{{ 'people.dialog.rolesTitle' | t: { name: name() ?? '' } }}
 		}
 	</h2>
 
@@ -20,7 +20,7 @@
 	<form class="person-dialog__form" novalidate (submit)="submit($event)">
 		@if (mode() === 'invite') {
 			<div class="wg-field" [class.wg-field--error]="invalid().has('name')">
-				<label class="wg-label" for="person-name">Name</label>
+				<label class="wg-label" for="person-name">{{ 'people.dialog.nameLabel' | t }}</label>
 				<input
 					id="person-name"
 					class="wg-input"
@@ -34,12 +34,12 @@
 				@if (invalid().has('name')) {
 					<p id="person-name-error" class="wg-error">
 						<wg-icon name="x-circle" />
-						Bitte einen Namen eingeben.
+						{{ 'people.dialog.nameError' | t }}
 					</p>
 				}
 			</div>
 			<div class="wg-field" [class.wg-field--error]="invalid().has('email')">
-				<label class="wg-label" for="person-email">E-Mail-Adresse</label>
+				<label class="wg-label" for="person-email">{{ 'people.dialog.emailLabel' | t }}</label>
 				<input
 					id="person-email"
 					class="wg-input"
@@ -52,7 +52,7 @@
 				@if (invalid().has('email')) {
 					<p id="person-email-error" class="wg-error">
 						<wg-icon name="x-circle" />
-						Bitte eine gültige E-Mail-Adresse eingeben.
+						{{ 'people.dialog.emailError' | t }}
 					</p>
 				}
 			</div>
@@ -62,7 +62,7 @@
 			class="wg-fieldset"
 			[attr.aria-describedby]="invalid().has('roles') ? 'person-roles-error' : null"
 		>
-			<legend>Rollen</legend>
+			<legend>{{ 'people.dialog.rolesLegend' | t }}</legend>
 			@for (entry of allRoles; track entry.role) {
 				<label class="wg-check">
 					<input
@@ -70,16 +70,20 @@
 						[checked]="selected().has(entry.role)"
 						(change)="toggle(entry.role, $event)"
 					/>
-					{{ entry.label }}
+					{{ entry.labelKey | t }}
 				</label>
 			}
 			@if (invalid().has('roles')) {
 				<p id="person-roles-error" class="wg-error">
 					<wg-icon name="x-circle" />
-					Bitte mindestens eine Rolle wählen.
+					{{ 'people.dialog.rolesError' | t }}
 				</p>
 			}
 		</fieldset>
+
+		@if (mode() === 'invite' && offersLanguage) {
+			<app-language-fieldset [value]="language()" (picked)="language.set($event)" />
+		}
 
 		<div class="wg-dialog__actions">
 			<button
@@ -88,13 +92,13 @@
 				[attr.aria-disabled]="busy()"
 				(click)="cancel()"
 			>
-				Abbrechen
+				{{ 'people.cancel' | t }}
 			</button>
 			<button type="submit" class="wg-btn wg-btn--primary" [attr.aria-disabled]="busy()">
 				@if (mode() === 'invite') {
-					Einladen
+					{{ 'people.dialog.inviteAction' | t }}
 				} @else {
-					Speichern
+					{{ 'people.dialog.saveAction' | t }}
 				}
 			</button>
 		</div>

@@ -12,10 +12,19 @@ import {
 	signal,
 	viewChild,
 } from '@angular/core';
-import type { InviteRequest, Role, SetRolesRequest } from '@wegweiser/shared';
-import { inviteRequestSchema, ROLE_LABELS, ROLES, setRolesRequestSchema } from '@wegweiser/shared';
+import type { InviteRequest, Locale, Role, SetRolesRequest } from '@wegweiser/shared';
+import {
+	DEFAULT_LOCALE,
+	inviteRequestSchema,
+	roleLabelKey,
+	ROLES,
+	setRolesRequestSchema,
+} from '@wegweiser/shared';
 
 import { ProblemAlertComponent } from '#/auth/problem-alert';
+import { LanguageFieldset } from '#/i18n/language-fieldset';
+import { OFFERED_LOCALES_TOKEN } from '#/i18n/offered-locales';
+import { TPipe } from '#/i18n/t-pipe';
 import { IconComponent } from '#/ui/icon';
 
 type FieldName = 'email' | 'name' | 'roles';
@@ -47,13 +56,14 @@ function textOf(data: FormData, key: string): string {
 
 /**
  * The invitation of a person (`invite`: name, e-mail address, roles) or the change of their roles
- * (`roles`). It opens as a modal dialog when it is created and reports with `dismissed` when it was
+ * (`roles`). An invitation carries the person's language when more than one language is offered; with
+ * one, it carries none and the person gets German. It opens as a modal dialog when it is created and reports with `dismissed` when it was
  * closed. The page closes it by removing it after a successful change; a refusal comes back as
  * `problem` and the dialog stays open.
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [IconComponent, ProblemAlertComponent],
+	imports: [IconComponent, LanguageFieldset, ProblemAlertComponent, TPipe],
 	selector: 'app-person-dialog',
 	styleUrl: './person-dialog.css',
 	templateUrl: './person-dialog.html',
@@ -71,9 +81,16 @@ export class PersonDialogComponent {
 	public readonly submitted = output<InviteRequest | SetRolesRequest>();
 
 	private readonly injector = inject(Injector);
+	private readonly offered = inject(OFFERED_LOCALES_TOKEN);
 	private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
-	protected readonly allRoles = ROLES.map((role) => ({ label: ROLE_LABELS[role], role }));
+	protected readonly allRoles = ROLES.map((role) => ({ labelKey: roleLabelKey(role), role }));
+	/** The invitation asks for a language only when there is a choice. */
+	protected readonly offersLanguage = this.offered.length > 1;
+	/** The language of the invited person; German unless it is not offered. */
+	protected readonly language = signal<Locale>(
+		this.offered.includes(DEFAULT_LOCALE) ? DEFAULT_LOCALE : (this.offered[0] ?? DEFAULT_LOCALE),
+	);
 	protected readonly invalid = signal<ReadonlySet<FieldName>>(new Set());
 	protected readonly picked = signal<ReadonlySet<Role> | null>(null);
 	/** The roles as ticked: the person's own until the first change. */
@@ -129,6 +146,7 @@ export class PersonDialogComponent {
 		}
 		const parsed = inviteRequestSchema.safeParse({
 			email: textOf(form, 'email'),
+			...(this.offersLanguage && { locale: this.language() }),
 			name: textOf(form, 'name'),
 			roles,
 		});

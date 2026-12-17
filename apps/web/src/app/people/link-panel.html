@@ -4,7 +4,9 @@
 	aria-labelledby="link-panel-title"
 	tabindex="-1"
 >
-	<h2 id="link-panel-title" class="wg-h2 link-panel__title">Link für {{ name() }}</h2>
+	<h2 id="link-panel-title" class="wg-h2 link-panel__title">
+		{{ 'people.link.title' | t: { name: name() } }}
+	</h2>
 	<div class="link-panel__copy">
 		<input
 			#field
@@ -16,21 +18,21 @@
 		/>
 		<button type="button" class="wg-btn wg-btn--secondary" (click)="copy()">
 			<wg-icon name="document" />
-			Link kopieren
+			{{ 'people.link.copy' | t }}
 		</button>
 	</div>
 	<p role="status" class="link-panel__copied">
 		@if (copied()) {
 			<wg-icon name="check" />
-			Kopiert
+			{{ 'people.link.copied' | t }}
 		}
 	</p>
-	<p>Gültig bis {{ expires() }}. Der Link funktioniert nur einmal.</p>
+	<p>{{ 'people.link.validUntil' | t: { date: expires() } }}</p>
 	<p>
 		@if (result().mailSent) {
-			Die E-Mail mit dem Link ist verschickt.
+			{{ 'people.link.mailSent' | t }}
 		} @else {
-			Es wurde keine E-Mail verschickt. Bitte den Link selbst weitergeben.
+			{{ 'people.link.noMail' | t }}
 		}
 	</p>
 </section>

@@ -16,11 +16,14 @@ import type {
 	InviteRequest,
 	Person,
 	SetRolesRequest,
+	Translator,
 } from '@wegweiser/shared';
-import { ROLE_LABELS } from '@wegweiser/shared';
+import { roleLabelKey } from '@wegweiser/shared';
 
 import { ProblemAlertComponent } from '#/auth/problem-alert';
 import { SessionStore } from '#/auth/session-store';
+import { I18n } from '#/i18n/i18n';
+import { TPipe } from '#/i18n/t-pipe';
 import { LinkPanelComponent } from '#/people/link-panel';
 import { PeopleApi } from '#/people/people-api';
 import { peopleProblemText } from '#/people/people-problem-text';
@@ -55,7 +58,7 @@ const STALE_CODES: ReadonlySet<ApiErrorCode> = new Set(['person_active', 'person
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [IconComponent, LinkPanelComponent, PersonDialogComponent, ProblemAlertComponent],
+	imports: [IconComponent, LinkPanelComponent, PersonDialogComponent, ProblemAlertComponent, TPipe],
 	selector: 'app-people-page',
 	styleUrl: './people-page.css',
 	templateUrl: './people-page.html',
@@ -63,30 +66,44 @@ const STALE_CODES: ReadonlySet<ApiErrorCode> = new Set(['person_active', 'person
 export class PeoplePage {
 	private readonly api = inject(PeopleApi);
 	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+	private readonly i18n = inject(I18n);
 	private readonly injector = inject(Injector);
 	private readonly session = inject(SessionStore);
+	/**
+	 * `I18n.translate` as one function that stays the same, for the helpers that take a translator.
+	 *
+	 * @param key - The message key.
+	 * @param params - The values of the message.
+	 * @returns The text.
+	 */
+	private readonly translator: Translator = (key, params) => this.i18n.translate(key, params);
 
 	private readonly confirmDialog =
 		viewChild.required<ElementRef<HTMLDialogElement>>('confirmDialog');
 	private readonly linkPanel = viewChild<LinkPanelComponent>('linkPanel');
 	private readonly pageAlert = viewChild<ProblemAlertComponent>('pageAlert');
+	/** The refusals as codes, so the text follows a change of the language. */
+	private readonly dialogProblemCode = signal<ApiErrorCode | null>(null);
+	private readonly problemCode = signal<ApiErrorCode | null>(null);
 
 	protected readonly busy = signal(false);
 	protected readonly confirmation = signal<Confirmation | null>(null);
 	protected readonly dialog = signal<DialogState | null>(null);
-	protected readonly dialogProblem = signal<string | null>(null);
 	protected readonly link = signal<ShownLink | null>(null);
-	protected readonly problem = signal<string | null>(null);
-
+	protected readonly dialogProblem = computed(() => this.textOf(this.dialogProblemCode()));
 	protected readonly listProblem = computed(() =>
-		this.api.people.error() === undefined ? null : peopleProblemText('request_failed'),
+		this.api.people.error() === undefined
+			? null
+			: peopleProblemText('request_failed', this.translator),
 	);
+	protected readonly problem = computed(() => this.textOf(this.problemCode()));
 	protected readonly loading = computed(
 		() => !this.api.people.hasValue() && this.api.people.error() === undefined,
 	);
 	protected readonly rows = computed(() => {
 		const people = this.api.people.hasValue() ? this.api.people.value().people : [];
 		const ownId = this.session.me()?.id;
+		const locale = this.i18n.locale();
 		return people.map((person) => {
 			const own = person.id === ownId;
 			const deactivated = person.state === 'deactivated';
@@ -95,19 +112,19 @@ export class PeoplePage {
 				canReactivate: !own && deactivated,
 				canReset: !own && !deactivated,
 				person,
-				roles: person.roles.map((role) => ROLE_LABELS[role]),
-				status: personStatus(person),
+				roles: person.roles.map((role) => roleLabelKey(role)),
+				status: personStatus(person, locale),
 			};
 		});
 	});
 
 	protected openInvite(): void {
-		this.dialogProblem.set(null);
+		this.dialogProblemCode.set(null);
 		this.dialog.set({ mode: 'invite' });
 	}
 
 	protected openRoles(person: Person): void {
-		this.dialogProblem.set(null);
+		this.dialogProblemCode.set(null);
 		this.dialog.set({ mode: 'roles', person });
 	}
 
@@ -182,6 +199,10 @@ export class PeoplePage {
 		);
 	}
 
+	private textOf(code: ApiErrorCode | null): string | null {
+		return code === null ? null : peopleProblemText(code, this.translator);
+	}
+
 	private askConfirm(confirmation: Confirmation): void {
 		this.confirmation.set(confirmation);
 		this.confirmDialog().nativeElement.showModal();
@@ -193,7 +214,7 @@ export class PeoplePage {
 	 * @param code - The code of the refusal.
 	 */
 	private dialogFailed(code: ApiErrorCode): void {
-		this.dialogProblem.set(peopleProblemText(code));
+		this.dialogProblemCode.set(code);
 		this.reloadWhenStale(code);
 	}
 
@@ -214,7 +235,7 @@ export class PeoplePage {
 	}
 
 	private showProblem(code: ApiErrorCode): void {
-		this.problem.set(peopleProblemText(code));
+		this.problemCode.set(code);
 		this.reloadWhenStale(code);
 		afterNextRender(() => this.pageAlert()?.focus(), { injector: this.injector });
 	}
@@ -237,8 +258,8 @@ export class PeoplePage {
 	private async run(action: () => Promise<void>): Promise<void> {
 		if (this.busy()) return;
 		this.busy.set(true);
-		this.problem.set(null);
-		this.dialogProblem.set(null);
+		this.problemCode.set(null);
+		this.dialogProblemCode.set(null);
 		this.link.set(null);
 		try {
 			await action();

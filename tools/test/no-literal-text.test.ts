@@ -3,22 +3,13 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vite-plus/test';
 
-import {
-	byPath,
-	codeFindings,
-	isExempt,
-	offenders,
-	scan,
-	staleEntries,
-	templateFindings,
-} from '#test/literal-text';
-import { UNMIGRATED } from '#test/unmigrated';
+import { codeFindings, isExempt, offenders, scan, templateFindings } from '#test/literal-text';
 
 /*
  * Every text a person reads comes from the message catalog, so neither a template nor a piece of
- * code outside it may hold German. While the first pages are still being moved, `UNMIGRATED` lists
- * the files that are not moved yet; a file in it is exempt, and the guard fails when it no longer
- * needs to be. The detector is in `support/literal-text.ts`; its own tests come first.
+ * code outside it may hold German. There is no allow-list: the only exempt files are the fixed
+ * paths of `isExempt` and `TEMPLATE_EXEMPT`. The detector is in `support/literal-text.ts`; its own
+ * tests come first.
  */
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -198,31 +189,22 @@ describe('the detector: human-text positions in code', () => {
 	});
 });
 
-describe('the guard: allow-list mechanics', () => {
+describe('the guard: offenders', () => {
 	const files = new Map([
 		['a/clean.ts', { findings: [], kind: 'code' as const }],
 		['a/german.ts', { findings: ['"Aktiv"'], kind: 'code' as const }],
 		['a/page.html', { findings: ['text "Hallo"'], kind: 'template' as const }],
+		['a/long.ts', { findings: ['"a"', '"b"', '"c"', '"d"'], kind: 'code' as const }],
 	]);
 
-	it('reports an offender that is not listed, by kind', () => {
-		expect(offenders(files, 'code', [])).toStrictEqual(['a/german.ts: "Aktiv"']);
-		expect(offenders(files, 'template', [])).toStrictEqual(['a/page.html: text "Hallo"']);
+	it('reports a file that holds literal text, by kind', () => {
+		expect(offenders(files, 'template')).toStrictEqual(['a/page.html: text "Hallo"']);
+		expect(offenders(files, 'code')).toContain('a/german.ts: "Aktiv"');
+		expect(offenders(files, 'code')).not.toContain('a/clean.ts');
 	});
 
-	it('lets a listed file hold literal text', () => {
-		expect(offenders(files, 'code', ['a/german.ts'])).toStrictEqual([]);
-		expect(staleEntries(files, ['a/german.ts', 'a/page.html'])).toStrictEqual([]);
-	});
-
-	it('reports a listed file that no longer holds literal text', () => {
-		expect(staleEntries(files, ['a/clean.ts'])).toStrictEqual([
-			'a/clean.ts: holds no literal text any more, remove it from UNMIGRATED',
-		]);
-	});
-
-	it('reports a listed file that is missing or not scanned', () => {
-		expect(staleEntries(files, ['a/gone.ts', 'apps/api/src/config.ts'])).toHaveLength(2);
+	it('names the first three findings of a file', () => {
+		expect(offenders(files, 'code')).toContain('a/long.ts: "a", "b", "c"');
 	});
 });
 
@@ -252,13 +234,13 @@ describe('literal text outside the catalog', () => {
 	it('templates hold no literal text', async () => {
 		const files = await scanned;
 
-		expect(offenders(files, 'template', UNMIGRATED)).toStrictEqual([]);
+		expect(offenders(files, 'template')).toStrictEqual([]);
 	});
 
 	it('code holds no German', async () => {
 		const files = await scanned;
 
-		expect(offenders(files, 'code', UNMIGRATED)).toStrictEqual([]);
+		expect(offenders(files, 'code')).toStrictEqual([]);
 	});
 
 	it('scans the files it should', async () => {
@@ -269,6 +251,8 @@ describe('literal text outside the catalog', () => {
 			expect.arrayContaining([
 				'apps/web/src/app/shell/shell.html',
 				'apps/web/src/app/shell/nav-items.ts',
+				'apps/web/src/app/people/people-page.html',
+				'apps/web/src/app/people/person-status.ts',
 				'apps/api/src/mail/access-mails.ts',
 				'packages/shared/src/roles.ts',
 			]),
@@ -276,15 +260,5 @@ describe('literal text outside the catalog', () => {
 		expect(paths).not.toContain('apps/api/src/config.ts');
 		expect(paths).not.toContain('apps/api/src/cli/invite-first-admin.ts');
 		expect(paths).not.toContain('apps/web/src/app/ui/wordmark.html');
-	});
-
-	it('lists the unmigrated files sorted, without duplicates', () => {
-		expect(UNMIGRATED).toStrictEqual([...new Set(UNMIGRATED)].toSorted(byPath));
-	});
-
-	it('every unmigrated file still holds literal text', async () => {
-		const files = await scanned;
-
-		expect(staleEntries(files, UNMIGRATED)).toStrictEqual([]);
 	});
 });

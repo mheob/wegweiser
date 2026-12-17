@@ -1,7 +1,9 @@
+import { access } from '#/i18n/messages/de/access';
 import { auth } from '#/i18n/messages/de/auth';
 import { common } from '#/i18n/messages/de/common';
 import { mail } from '#/i18n/messages/de/mail';
 import { pages } from '#/i18n/messages/de/pages';
+import { people } from '#/i18n/messages/de/people';
 import { roles } from '#/i18n/messages/de/roles';
 import { security } from '#/i18n/messages/de/security';
 import { settings } from '#/i18n/messages/de/settings';
@@ -13,10 +15,12 @@ import { status } from '#/i18n/messages/de/status';
  * per namespace (the first segment of a key), spread into one object.
  */
 export const de = {
+	...access,
 	...auth,
 	...common,
 	...mail,
 	...pages,
+	...people,
 	...roles,
 	...security,
 	...settings,

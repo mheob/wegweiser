@@ -1,5 +1,7 @@
 import { enum as zodEnum } from 'zod/mini';
 
+import type { MessageKey } from '#/i18n/translator';
+
 export const ROLES = [
 	'board',
 	'property_management',
@@ -12,11 +14,11 @@ export type Role = (typeof ROLES)[number];
 
 export const roleSchema = zodEnum(ROLES);
 
-export const ROLE_LABELS: Readonly<Record<Role, string>> = {
-	admin: 'Admin',
-	board: 'Beirat',
-	house_staff: 'Hauspersonal',
-	owner: 'Eigentümer',
-	property_management: 'Hausverwaltung',
-	resident: 'Bewohner',
-};
+/**
+ * @param role - A role.
+ * @returns The key of the message that names the role (`roles.board`); every role has one in every
+ *   language, which the type of the key and the catalog check enforce.
+ */
+export function roleLabelKey(role: Role): MessageKey {
+	return `roles.${role}`;
+}

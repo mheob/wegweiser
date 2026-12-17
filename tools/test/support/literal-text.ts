@@ -395,49 +395,12 @@ async function scan(root: string): Promise<ReadonlyMap<string, Scanned>> {
 /**
  * @param files - The result of `scan`.
  * @param kind - Which files to look at.
- * @param unmigrated - The files that are allowed to hold literal text.
- * @returns A line per file of the kind that holds literal text and is not allowed to.
+ * @returns A line per file of the kind that holds literal text.
  */
-function offenders(
-	files: ReadonlyMap<string, Scanned>,
-	kind: Scanned['kind'],
-	unmigrated: readonly string[],
-): string[] {
+function offenders(files: ReadonlyMap<string, Scanned>, kind: Scanned['kind']): string[] {
 	return [...files]
-		.filter(([path, file]) => file.kind === kind && !unmigrated.includes(path))
-		.filter(([, file]) => file.findings.length > 0)
+		.filter(([, file]) => file.kind === kind && file.findings.length > 0)
 		.map(([path, file]) => `${path}: ${file.findings.slice(0, 3).join(', ')}`);
 }
 
-/**
- * @param files - The result of `scan`.
- * @param unmigrated - The files that are allowed to hold literal text.
- * @returns A line per allowed file that is not scanned (missing, exempt or outside the scanned
- *   folders) or that holds no literal text any more.
- */
-function staleEntries(
-	files: ReadonlyMap<string, Scanned>,
-	unmigrated: readonly string[],
-): string[] {
-	return unmigrated.flatMap((path) => {
-		const file = files.get(path);
-		if (file === undefined) {
-			return [`${path}: not a scanned file (missing, exempt or outside the scanned folders)`];
-		}
-		return file.findings.length === 0
-			? [`${path}: holds no literal text any more, remove it from UNMIGRATED`]
-			: [];
-	});
-}
-
-export {
-	byPath,
-	codeFindings,
-	isExempt,
-	looksGerman,
-	offenders,
-	scan,
-	staleEntries,
-	templateFindings,
-};
-export type { Scanned };
+export { codeFindings, isExempt, offenders, scan, templateFindings };

@@ -4,6 +4,7 @@ import {
 	ChangeDetectionStrategy,
 	Component,
 	computed,
+	inject,
 	input,
 	linkedSignal,
 	viewChild,
@@ -11,6 +12,8 @@ import {
 import type { InvitationLinkResponse } from '@wegweiser/shared';
 import { formatBerlinDate } from '@wegweiser/shared';
 
+import { I18n } from '#/i18n/i18n';
+import { TPipe } from '#/i18n/t-pipe';
 import { IconComponent } from '#/ui/icon';
 
 /**
@@ -20,7 +23,7 @@ import { IconComponent } from '#/ui/icon';
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [IconComponent],
+	imports: [IconComponent, TPipe],
 	selector: 'app-link-panel',
 	styleUrl: './link-panel.css',
 	templateUrl: './link-panel.html',
@@ -29,6 +32,7 @@ export class LinkPanelComponent {
 	public readonly name = input.required<string>();
 	public readonly result = input.required<InvitationLinkResponse>();
 
+	private readonly i18n = inject(I18n);
 	private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('field');
 	private readonly panel = viewChild.required<ElementRef<HTMLElement>>('panel');
 
@@ -37,7 +41,10 @@ export class LinkPanelComponent {
 		computation: () => false,
 		source: this.result,
 	});
-	protected readonly expires = computed(() => formatBerlinDate(new Date(this.result().expiresAt)));
+	/** The last day, in the language shown. */
+	protected readonly expires = computed(() =>
+		formatBerlinDate(new Date(this.result().expiresAt), this.i18n.locale()),
+	);
 
 	public focus(): void {
 		this.panel().nativeElement.focus();
