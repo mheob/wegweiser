@@ -39,7 +39,7 @@ The library inside approach 2 (for example Transloco or ngx-translate, or Angula
 ## 4. Decisions
 
 1. **Language per person.** A `locale` is stored on the user, set at invitation by the admin and changeable in the settings. For the sign-in page (no user yet) it follows the browser language, with a switch on the page. If the language is not supported, German applies.
-2. **Source of truth.** One translation file per language, shared by the web app and the API in `packages/shared`, so keys and texts are written once. German is the source language. The API returns error *codes*; the web app shows the text. The API translates only what leaves the API as a finished text: e-mails, and `Content-Language` on responses.
+2. **Source of truth.** One translation file per language, shared by the web app and the API in `packages/shared`, so keys and texts are written once. German is the source language. The API returns error *codes*; the web app shows the text. The API translates only what leaves the API as a finished text: the e-mails. (`Content-Language` on responses was dropped, see §8.)
 3. **Interface.** Switching happens in the browser without reload. `<html lang>` follows the language. Page titles and `aria` labels are translated like every other text.
 4. **E-mails.** Subject and body are rendered in the recipient's language. The e-mail templates use the same translation files and the same keys.
 5. **Formats.** `Intl` for dates, numbers and amounts, with the person's locale. The date helpers of plans 1b and 1c (`formatBerlinDate`) take the locale and keep `Europe/Berlin`.
@@ -66,7 +66,12 @@ The library inside approach 2 (for example Transloco or ngx-translate, or Angula
 
 ## 7. Left to the builder
 
-- Library and file format (JSON, ICU).
+- Library and file format (JSON, ICU). Decided in the plan: `intl-messageformat` (ICU), see §8. The catalog is typed TypeScript files per namespace, not JSON.
 - How shared files are loaded in the API and in the web app.
 - Naming of keys, namespaces per feature.
 - Whether the browser language detection uses `Accept-Language` on the server or `navigator.languages` in the SPA.
+
+## 8. Deviations made in the plan
+
+- **Library:** `intl-messageformat` with a thin Angular wrapper, shared by the web app and the API, instead of Transloco, ngx-translate or `$localize` (the examples in §3). The API renders the e-mails from the same catalog, and a second formatter there could differ from the web one on plurals and `select`.
+- **`Content-Language`:** not built. §4 (decision 2) listed it on API responses, but they carry only codes, never translated text, so there is nothing to label.
