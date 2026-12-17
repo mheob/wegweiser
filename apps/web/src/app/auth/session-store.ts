@@ -55,8 +55,10 @@ export class SessionStore {
 
 	public async signOut(): Promise<void> {
 		await this.actions.signOut();
-		this.clear();
-		await this.router.navigateByUrl('/anmelden');
+		// Ask the server: when the sign-out failed, the session is still valid and the next reload would
+		// sign the person back in, so they stay in the app instead of seeing a signed-out page.
+		await this.refresh();
+		if (this.statusState() === 'signed-out') await this.router.navigateByUrl('/anmelden');
 	}
 
 	private async load(): Promise<void> {

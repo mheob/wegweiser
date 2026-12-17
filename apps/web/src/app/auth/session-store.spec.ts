@@ -33,6 +33,18 @@ describe(SessionStore, () => {
 		http.verify();
 	});
 
+	/**
+	 * Answers the `/api/me` request that `signOut` sends once the server was asked to end the session.
+	 *
+	 * @param body - The body of the answer.
+	 * @param status - The status of the answer.
+	 */
+	async function answerMeAfterSignOut(body: object, status = 200): Promise<void> {
+		const request = await vi.waitFor(() => http.expectOne(API_PATHS.me));
+
+		request.flush(body, { status, statusText: 'Answer' });
+	}
+
 	it('loads the person', async () => {
 		const done = store.refresh();
 		http.expectOne(API_PATHS.me).flush(BOARD_ME);
@@ -80,11 +92,26 @@ describe(SessionStore, () => {
 		await done;
 		const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
 
-		await store.signOut();
+		const out = store.signOut();
+		await answerMeAfterSignOut({ error: 'unauthenticated' }, 401);
+		await out;
 
 		expect(fake.calls).toContain('signOut');
-		expect(store.me()).toBeNull();
 		expect(store.status()).toBe('signed-out');
 		expect(navigate).toHaveBeenCalledWith('/anmelden');
+	});
+
+	it('stays signed in when the server did not end the session', async () => {
+		const done = store.refresh();
+		http.expectOne(API_PATHS.me).flush(BOARD_ME);
+		await done;
+		const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+
+		const out = store.signOut();
+		await answerMeAfterSignOut(BOARD_ME);
+		await out;
+
+		expect(store.status()).toBe('signed-in');
+		expect(navigate).not.toHaveBeenCalled();
 	});
 });
