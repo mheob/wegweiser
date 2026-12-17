@@ -8,6 +8,7 @@ import { APP_CONFIG, type AppConfig, readConfig } from '#/config';
 import { DbModule } from '#/db/db.module';
 import { HealthController } from '#/health/health.controller';
 import { IdentityController } from '#/identity/identity.controller';
+import { MailModule } from '#/mail/mail.module';
 
 const NOT_FOUND: ApiError = { error: 'not_found' };
 
@@ -19,6 +20,7 @@ const NOT_FOUND: ApiError = { error: 'not_found' };
 	imports: [
 		DbModule,
 		AuthModule,
+		MailModule,
 		// The Docker image serves the web build itself (`WEB_DIST_DIR`): its files as they are, and
 		// `index.html` for every other GET outside `/api`, so the Angular router handles deep links.
 		// Without the variable (Vercel, and the tests by default) nothing is served from disk.
