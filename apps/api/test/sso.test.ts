@@ -30,6 +30,10 @@ const DAY_MS = 86_400_000;
 const HOUR_SECONDS = 3600;
 const SIGN_IN_SOCIAL = '/api/auth/sign-in/social';
 const LINK_SOCIAL = '/api/auth/link-social';
+// Better Auth's routes that hand out or use the stored provider tokens.
+const GET_ACCESS_TOKEN = '/api/auth/get-access-token';
+const REFRESH_TOKEN_ROUTE = '/api/auth/refresh-token';
+const ACCOUNT_INFO = '/api/auth/account-info';
 const GOOGLE_CALLBACK = '/api/auth/callback/google';
 const GOOGLE_TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
 const SIGN_IN_ERROR = '/anmelden?fehler=sso';
@@ -524,6 +528,29 @@ describe('sign-in with google and microsoft', () => {
 		expect(stored.refreshToken).not.toContain(REFRESH_TOKEN);
 		await expect(symmetricDecrypt({ data: stored.accessToken, key })).resolves.toBe(ACCESS_TOKEN);
 		await expect(symmetricDecrypt({ data: stored.refreshToken, key })).resolves.toBe(REFRESH_TOKEN);
+	});
+
+	it('never hands out or uses the provider tokens', async () => {
+		const current = await start();
+		const user = await createUser(current, { methods: ['passkey'] });
+		const session = await signInAs(current, user.id);
+		stubGoogle({ email: user.email, name: 'Erika Beispiel', sub: GOOGLE_SUB });
+		await returnFromGoogle(current, await startLink(current, session));
+		// Better Auth names the account by its row id.
+		const [{ id: accountId }] = await current
+			.get<Db>(DB)
+			.select({ id: accounts.id })
+			.from(accounts)
+			.where(and(eq(accounts.userId, user.id), eq(accounts.providerId, 'google')));
+		const accessToken = await post(current, GET_ACCESS_TOKEN, session).send({ accountId });
+		const refresh = await post(current, REFRESH_TOKEN_ROUTE, session).send({ accountId });
+		const info = await request(current.getHttpServer())
+			.get(ACCOUNT_INFO)
+			.query({ accountId })
+			.set('Cookie', session);
+
+		expect([accessToken.status, refresh.status, info.status]).toStrictEqual([404, 404, 404]);
+		expect([accessToken.text, refresh.text, info.text].join('\n')).not.toContain(ACCESS_TOKEN);
 	});
 
 	it('completes the setup of an invited person with a linked account', async () => {

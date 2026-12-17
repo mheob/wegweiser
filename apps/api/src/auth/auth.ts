@@ -163,6 +163,11 @@ export function buildAuthOptions({ config, db, testUtils = false }: AuthDeps) {
 			'/delete-user',
 			'/update-user',
 			'/send-verification-email',
+			// The provider tokens serve only the sign-in: no route hands them out (decrypted) or calls the
+			// provider with them.
+			'/get-access-token',
+			'/refresh-token',
+			'/account-info',
 		],
 		// Without `sendResetPassword`: a lost access is reset by an admin.
 		emailAndPassword: {
