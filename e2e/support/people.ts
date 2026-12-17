@@ -7,6 +7,7 @@ import {
 } from '@playwright/test';
 import {
 	API_PATHS,
+	type Locale,
 	type Person,
 	type Role,
 	invitationLinkResponseSchema,
@@ -18,6 +19,8 @@ import { freshTotpCode, totpSecretOf } from '#support/totp';
 /** A person a test invites: invented name and address, roles by their key. */
 interface NewPerson {
 	readonly email: string;
+	/** The person's language; left out, the server chooses German. */
+	readonly locale?: Locale;
 	readonly name: string;
 	readonly roles: readonly Role[];
 }
