@@ -11,6 +11,8 @@ import { authPost, createUser, listSessionIds } from '#test/users';
 const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/u;
 const WRONG_PASSWORD = 'falsches-Passwort-123';
 const SIGN_IN = '/api/auth/sign-in/email';
+// Twice the API's limit of 100 kB.
+const LARGE_BODY_LENGTH = 200 * 1024;
 
 // The paths that `disabledPaths` closes, besides the self sign-up.
 const OTHER_DISABLED_PATHS = [
@@ -141,6 +143,44 @@ describe('better auth in the API', () => {
 
 		expect(res.status).toBe(413);
 		expect(res.body).toStrictEqual({ error: 'request_failed' });
+	});
+
+	it('refuses a large body on the auth routes', async () => {
+		app = await createTestApp();
+		const user = await createUser(app, { methods: ['password'] });
+		const large = JSON.stringify({ email: user.email, password: 'x'.repeat(LARGE_BODY_LENGTH) });
+		const declared = await authPost(app, SIGN_IN)
+			.set('Content-Type', 'application/json')
+			.send(large);
+
+		expect(declared.status).toBe(413);
+		// Plain text, as Better Auth's own routes do not answer in the Nest format.
+		expect(declared.text).toBe('Payload Too Large');
+
+		// Written before the end: without `Content-Length`, as `Transfer-Encoding: chunked`.
+		const chunked = authPost(app, SIGN_IN).set('Content-Type', 'application/json');
+		chunked.write(large);
+		const res = await chunked;
+
+		expect(res.status).toBe(413);
+
+		const normal = await authPost(app, SIGN_IN).send({
+			email: user.email,
+			password: user.password,
+		});
+
+		expect(normal.status).toBe(200);
+	});
+
+	it('reads a chunked body within the limit', async () => {
+		app = await createTestApp();
+		const user = await createUser(app, { methods: ['password'] });
+		const chunked = authPost(app, SIGN_IN).set('Content-Type', 'application/json');
+		chunked.write(JSON.stringify({ email: user.email, password: user.password }));
+		const res = await chunked;
+
+		expect(res.status).toBe(200);
+		expect(setCookies(res)).toContain('wg.session_token=');
 	});
 
 	it('limits repeated password attempts', async () => {

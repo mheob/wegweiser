@@ -94,11 +94,15 @@ export default defineConfig({
 				rules: {
 					'typescript/consistent-type-imports': 'off',
 					// Injected services, the database handle (`Db`) and framework objects (the app, the
-					// arguments host, the Express response) are classes, not readonly data.
+					// arguments host, the Express request and response) are classes, not readonly data.
 					'typescript/prefer-readonly-parameter-types': [
 						'warn',
 						{
-							allow: ['Db', { from: 'package', name: 'Response', package: 'express' }],
+							allow: [
+								'Db',
+								{ from: 'package', name: 'Request', package: 'express' },
+								{ from: 'package', name: 'Response', package: 'express' },
+							],
 							checkParameterProperties: false,
 							treatMethodsAsReadonly: true,
 						},
