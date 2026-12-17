@@ -9,6 +9,7 @@ import { AUTH_CLIENT } from '#/auth/auth-client';
 import { SSO_FAILED_QUERY, SSO_LINKED_PARAM } from '#/auth/sso-return';
 
 type AuthErrorCode =
+	| 'account_locked'
 	| 'cancelled'
 	| 'invalid_code'
 	| 'invalid_credentials'
@@ -17,6 +18,8 @@ type AuthErrorCode =
 	| 'password_exists'
 	| 'rate_limited'
 	| 'session_not_fresh'
+	| 'sign_in_expired'
+	| 'too_many_codes'
 	| 'unknown';
 
 interface Failure {
@@ -45,6 +48,8 @@ const DONE: AuthResult = { ok: true, value: undefined };
  * WebAuthn error the person caused (they closed the dialog, the ceremony timed out) is `cancelled`.
  */
 const CODES: Readonly<Partial<Record<string, AuthErrorCode>>> = {
+	// The code step is locked after too many wrong codes (`SECOND_FACTOR_LOCKOUT`); it comes as a 429.
+	ACCOUNT_TEMPORARILY_LOCKED: 'account_locked',
 	// The passkey client answers AUTH_CANCELLED for a sign-in that failed for any non-WebAuthn reason,
 	// which includes "WebAuthn not supported" in this browser; "try again" is the right message there too.
 	AUTH_CANCELLED: 'cancelled',
@@ -56,10 +61,14 @@ const CODES: Readonly<Partial<Record<string, AuthErrorCode>>> = {
 	INVALID_CODE: 'invalid_code',
 	INVALID_EMAIL_OR_PASSWORD: 'invalid_credentials',
 	INVALID_PASSWORD: 'invalid_credentials',
+	// The pending password sign-in is gone (after ten minutes): only a new sign-in helps.
+	INVALID_TWO_FACTOR_COOKIE: 'sign_in_expired',
 	INVITATION_INVALID: 'invitation_invalid',
 	LAST_SIGN_IN_METHOD: 'last_sign_in_method',
 	NotAllowedError: 'cancelled',
 	SESSION_NOT_FRESH: 'session_not_fresh',
+	// Five wrong codes end the pending password sign-in: only a new sign-in helps.
+	TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: 'too_many_codes',
 	USER_ALREADY_HAS_PASSWORD: 'password_exists',
 	password_exists: 'password_exists',
 	session_not_fresh: 'session_not_fresh',
@@ -111,12 +120,13 @@ function fail(code: AuthErrorCode): Failure {
  * pages can show. Never assumes a body: Better Auth answers a disabled path with plain text.
  *
  * @param error - The error with its `status` and `code`, or `null`.
- * @returns The code; `unknown` for everything else.
+ * @returns The code; `rate_limited` for any other 429, `unknown` for everything else.
  */
 function toAuthErrorCode(error: AuthErrorLike | null | undefined): AuthErrorCode {
 	if (error === null || error === undefined) return 'unknown';
-	if (error.status === HTTP_TOO_MANY_REQUESTS) return 'rate_limited';
-	return CODES[error.code ?? ''] ?? CODES[error.name ?? ''] ?? 'unknown';
+	const known = CODES[error.code ?? ''] ?? CODES[error.name ?? ''];
+	if (known !== undefined) return known;
+	return error.status === HTTP_TOO_MANY_REQUESTS ? 'rate_limited' : 'unknown';
 }
 
 /**

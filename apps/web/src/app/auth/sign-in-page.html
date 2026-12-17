@@ -39,6 +39,7 @@
 					type="email"
 					name="email"
 					autocomplete="username webauthn"
+					[value]="enteredEmail()"
 				/>
 			</div>
 			<div class="wg-field">
@@ -81,6 +82,14 @@
 			<div class="wg-btnrow">
 				<button type="submit" class="wg-btn wg-btn--primary" [attr.aria-disabled]="busy()">
 					Bestätigen
+				</button>
+				<button
+					type="button"
+					class="wg-btn wg-btn--secondary"
+					[attr.aria-disabled]="busy()"
+					(click)="back()"
+				>
+					Zurück
 				</button>
 			</div>
 		</form>

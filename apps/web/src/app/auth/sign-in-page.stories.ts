@@ -3,7 +3,7 @@ import type { ApplicationConfig } from '@angular/core';
 import { Router } from '@angular/router';
 import { applicationConfig } from '@storybook/angular-vite';
 import type { SsoProvider } from '@wegweiser/shared';
-import { expect, userEvent, waitFor } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import type { AuthResult } from '#/auth/auth-actions';
 import { AuthActions } from '#/auth/auth-actions';
@@ -17,9 +17,14 @@ import { StubSessionStore } from '#/auth/testing/stub-session-store';
 import { WEBAUTHN_SUPPORTED } from '#/auth/webauthn-support';
 import preview from '#storybook/preview';
 
-/** A fake whose answer to the password sign-in a story picks. */
+const CODE_ACCEPTED: AuthResult = { ok: true, value: undefined };
+
+/** A fake whose answers to the password sign-in and to the code a story picks. */
 class SignInFake extends FakeAuthActions {
-	public constructor(private readonly answerToPassword: AuthResult<'done' | 'totp'>) {
+	public constructor(
+		private readonly answerToPassword: AuthResult<'done' | 'totp'>,
+		private readonly answerToCode: AuthResult = CODE_ACCEPTED,
+	) {
 		super();
 	}
 
@@ -28,10 +33,18 @@ class SignInFake extends FakeAuthActions {
 		this.calls.push('signInPassword');
 		return this.answerToPassword;
 	}
+
+	public override async verifyTotp(): Promise<AuthResult> {
+		await Promise.resolve();
+		this.calls.push('verifyTotp');
+		return this.answerToCode;
+	}
 }
 
 /** What a story changes besides the answer of the password sign-in. */
 interface PageOptions {
+	/** The answer to the code. Default: success. */
+	readonly code?: AuthResult;
 	/** Whether the browser supports passkeys. Default: yes. */
 	readonly webauthn?: boolean;
 	/** The SSO providers the API names. Default: none. */
@@ -51,7 +64,7 @@ interface PageOptions {
 function setup(answer: AuthResult<'done' | 'totp'>, options: PageOptions = {}): ApplicationConfig {
 	return {
 		providers: [
-			{ provide: AuthActions, useValue: new SignInFake(answer) },
+			{ provide: AuthActions, useValue: new SignInFake(answer, options.code) },
 			{ provide: SessionStore, useClass: StubSessionStore },
 			{ provide: Router, useClass: StubRouter },
 			provideQuery(options.query),
@@ -59,6 +72,42 @@ function setup(answer: AuthResult<'done' | 'totp'>, options: PageOptions = {}): 
 			{ provide: WEBAUTHN_SUPPORTED, useValue: options.webauthn ?? true },
 		],
 	};
+}
+
+/**
+ * Signs in with e-mail and password, so the page asks for the code.
+ *
+ * @param canvasElement - The story's root element.
+ */
+async function toCodeStep(canvasElement: HTMLElement): Promise<void> {
+	const canvas = within(canvasElement);
+	await userEvent.type(canvas.getByLabelText('E-Mail-Adresse'), 'erika@example.org');
+	await userEvent.type(canvas.getByLabelText('Passwort'), 'ein-langes-Beispielpasswort');
+	await userEvent.click(canvas.getByRole('button', { name: 'Anmelden' }));
+}
+
+/**
+ * Types a code and confirms it.
+ *
+ * @param canvasElement - The story's root element.
+ */
+async function submitCode(canvasElement: HTMLElement): Promise<void> {
+	const canvas = within(canvasElement);
+	await userEvent.type(await canvas.findByLabelText('Code aus der Authenticator-App'), '123456');
+	await userEvent.click(canvas.getByRole('button', { name: 'Bestätigen' }));
+}
+
+/**
+ * Checks that the page is back on e-mail and password: the address stays, the password is asked
+ * again, and the code is gone with its field.
+ *
+ * @param canvasElement - The story's root element.
+ */
+async function expectCredentialsAgain(canvasElement: HTMLElement): Promise<void> {
+	const canvas = within(canvasElement);
+	await expect(await canvas.findByLabelText('E-Mail-Adresse')).toHaveValue('erika@example.org');
+	await expect(canvas.getByLabelText('Passwort')).toHaveValue('');
+	await expect(canvas.queryByLabelText('Code aus der Authenticator-App')).toBeNull();
 }
 
 const meta = preview.meta({
@@ -115,6 +164,71 @@ export const CodeStep = meta.story({
 		await waitFor(async () => expect(field).toHaveFocus());
 		await expect(canvas.getByRole('button', { name: 'Bestätigen' })).toBeVisible();
 		await expect(canvas.queryByLabelText('Passwort')).toBeNull();
+	},
+});
+
+export const CodeStepBack = meta.story({
+	decorators: [applicationConfig(setup({ ok: true, value: 'totp' }))],
+	async play({ canvas, canvasElement }) {
+		await toCodeStep(canvasElement);
+		await userEvent.type(await canvas.findByLabelText('Code aus der Authenticator-App'), '123');
+		await userEvent.click(canvas.getByRole('button', { name: 'Zurück' }));
+		await expectCredentialsAgain(canvasElement);
+		await waitFor(async () => expect(canvas.getByLabelText('Passwort')).toHaveFocus());
+		await expect(canvas.queryByRole('alert')).toBeNull();
+	},
+});
+
+export const CodeStepExpired = meta.story({
+	decorators: [
+		applicationConfig(
+			setup({ ok: true, value: 'totp' }, { code: { code: 'sign_in_expired', ok: false } }),
+		),
+	],
+	async play({ canvas, canvasElement }) {
+		await toCodeStep(canvasElement);
+		await submitCode(canvasElement);
+		const alert = await canvas.findByRole('alert');
+		await expect(alert).toHaveTextContent(
+			'Die Anmeldung ist abgelaufen. Bitte noch einmal mit E-Mail-Adresse und Passwort anmelden.',
+		);
+		await waitFor(async () => expect(alert).toHaveFocus());
+		await expectCredentialsAgain(canvasElement);
+	},
+});
+
+export const CodeStepTooManyCodes = meta.story({
+	decorators: [
+		applicationConfig(
+			setup({ ok: true, value: 'totp' }, { code: { code: 'too_many_codes', ok: false } }),
+		),
+	],
+	async play({ canvas, canvasElement }) {
+		await toCodeStep(canvasElement);
+		await submitCode(canvasElement);
+		await expect(await canvas.findByRole('alert')).toHaveTextContent(
+			'Zu viele falsche Codes. Bitte noch einmal mit E-Mail-Adresse und Passwort anmelden.',
+		);
+		await expectCredentialsAgain(canvasElement);
+	},
+});
+
+export const CodeStepLocked = meta.story({
+	decorators: [
+		applicationConfig(
+			setup({ ok: true, value: 'totp' }, { code: { code: 'account_locked', ok: false } }),
+		),
+	],
+	async play({ canvas, canvasElement }) {
+		await toCodeStep(canvasElement);
+		await submitCode(canvasElement);
+		const alert = await canvas.findByRole('alert');
+		// The minutes come from `SECOND_FACTOR_LOCKOUT`, which also sets the API's lock.
+		await expect(alert).toHaveTextContent(
+			'Zu viele falsche Codes. Bitte in 15 Minuten noch einmal versuchen.',
+		);
+		await waitFor(async () => expect(alert).toHaveFocus());
+		await expect(canvas.getByLabelText('Code aus der Authenticator-App')).toBeVisible();
 	},
 });
 

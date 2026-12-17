@@ -1,6 +1,9 @@
 import type { AuthErrorCode } from '#/auth/auth-actions';
 
 const TEXTS: Readonly<Record<AuthErrorCode, string>> = {
+	// This and `sign_in_expired` and `too_many_codes` come only from the code step of the sign-in page:
+	// these pages confirm a code inside a session, which Better Auth neither locks nor lets expire.
+	account_locked: 'Das hat nicht geklappt. Bitte später noch einmal versuchen.',
 	cancelled: 'Das hat nicht geklappt oder wurde abgebrochen. Bitte noch einmal versuchen.',
 	invalid_code: 'Der Code stimmt nicht. Bitte den aktuellen Code aus der App eingeben.',
 	invalid_credentials: 'Das Passwort stimmt nicht.',
@@ -9,6 +12,8 @@ const TEXTS: Readonly<Record<AuthErrorCode, string>> = {
 	password_exists: 'Es ist schon ein Passwort gespeichert.',
 	rate_limited: 'Zu viele Versuche. Bitte in einer Minute noch einmal versuchen.',
 	session_not_fresh: 'Bitte zur Sicherheit erst ab- und wieder anmelden.',
+	sign_in_expired: 'Das hat nicht geklappt. Bitte später noch einmal versuchen.',
+	too_many_codes: 'Das hat nicht geklappt. Bitte später noch einmal versuchen.',
 	unknown: 'Das hat nicht geklappt. Bitte später noch einmal versuchen.',
 };
 

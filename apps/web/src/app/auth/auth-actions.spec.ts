@@ -11,6 +11,11 @@ import { AUTH_CLIENT } from '#/auth/auth-client';
 describe(toAuthErrorCode, () => {
 	it.each([
 		[{ status: 429 }, 'rate_limited'],
+		// The lock after too many wrong codes comes as a 429 with a code of its own.
+		[{ code: 'ACCOUNT_TEMPORARILY_LOCKED', status: 429 }, 'account_locked'],
+		// The pending sign-in has ended: after ten minutes, or after five wrong codes.
+		[{ code: 'INVALID_TWO_FACTOR_COOKIE', status: 401 }, 'sign_in_expired'],
+		[{ code: 'TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE', status: 400 }, 'too_many_codes'],
 		[{ code: 'INVALID_EMAIL_OR_PASSWORD', status: 401 }, 'invalid_credentials'],
 		[{ code: 'INVALID_PASSWORD', status: 400 }, 'invalid_credentials'],
 		[{ code: 'INVALID_CODE', status: 401 }, 'invalid_code'],

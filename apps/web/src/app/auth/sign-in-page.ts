@@ -10,6 +10,7 @@ import {
 	viewChild,
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import { SECOND_FACTOR_LOCKOUT } from '@wegweiser/shared';
 
 import type { AuthErrorCode, AuthResult } from '#/auth/auth-actions';
 import { AuthActions } from '#/auth/auth-actions';
@@ -24,7 +25,11 @@ import { WegLogoComponent } from '#/ui/weg-logo';
 import { WordmarkComponent } from '#/ui/wordmark';
 
 type Step = 'code' | 'credentials';
+/** The answers to a code that end the pending sign-in: the page goes back to e-mail and password. */
+type Restart = 'sign_in_expired' | 'too_many_codes';
 type ErrorKey =
+	| Restart
+	| 'account_locked'
 	| 'invalid_code'
 	| 'invalid_credentials'
 	| 'passkey'
@@ -33,30 +38,43 @@ type ErrorKey =
 	| 'unknown';
 
 const ERROR_TEXTS: Readonly<Record<ErrorKey, string>> = {
+	account_locked: `Zu viele falsche Codes. Bitte in ${String(SECOND_FACTOR_LOCKOUT.minutes)} Minuten noch einmal versuchen.`,
 	invalid_code: 'Der Code stimmt nicht. Bitte den aktuellen Code aus der App eingeben.',
 	invalid_credentials: 'E-Mail-Adresse oder Passwort stimmen nicht.',
 	passkey:
 		'Die Anmeldung mit dem Passkey hat nicht geklappt. Bitte noch einmal versuchen oder E-Mail und Passwort nutzen.',
 	rate_limited: 'Zu viele Versuche. Bitte in einer Minute noch einmal versuchen.',
+	sign_in_expired:
+		'Die Anmeldung ist abgelaufen. Bitte noch einmal mit E-Mail-Adresse und Passwort anmelden.',
 	// Every failed return from Google or Microsoft, also of a deactivated person: the text tells no one
 	// whether an account exists.
 	sso: 'Dieses Konto ist mit keinem Zugang verknüpft. Ein Google- oder Microsoft-Konto lässt sich erst nach der Einrichtung über den Einladungslink verwenden.',
+	too_many_codes:
+		'Zu viele falsche Codes. Bitte noch einmal mit E-Mail-Adresse und Passwort anmelden.',
 	unknown: 'Die Anmeldung hat nicht geklappt. Bitte später noch einmal versuchen.',
 };
 
 const CODE_PATTERN = /^\d{6}$/u;
 
 /**
- * Picks the text for a failed call. Our own codes for a wrong password or code stay; everything else
- * the person cannot act on is the general text.
+ * Picks the text for a failed call. Our own codes for a wrong password or code, the rate limit and the
+ * lock after too many wrong codes stay; everything else the person cannot act on is the general text.
  *
  * @param code - The code of the failed call.
  * @param own - The code of this call that has a text of its own.
  * @returns The key of the text.
  */
 function errorKey(code: AuthErrorCode, own: ErrorKey): ErrorKey {
-	if (code === 'rate_limited') return 'rate_limited';
+	if (code === 'rate_limited' || code === 'account_locked') return code;
 	return code === own ? own : 'unknown';
+}
+
+/**
+ * @param code - The code of a failed call.
+ * @returns Whether it ended the pending sign-in.
+ */
+function isRestart(code: AuthErrorCode): code is Restart {
+	return code === 'sign_in_expired' || code === 'too_many_codes';
 }
 
 /**
@@ -79,8 +97,11 @@ export class SignInPage {
 
 	private readonly alert = viewChild<ElementRef<HTMLElement>>('alert');
 	private readonly codeField = viewChild<ElementRef<HTMLInputElement>>('codeField');
+	private readonly passwordField = viewChild<ElementRef<HTMLInputElement>>('password');
 
 	protected readonly busy = signal(false);
+	/** The e-mail address of the last password sign-in: it stays when the page goes back from the code. */
+	protected readonly enteredEmail = signal('');
 	/** The return from a failed Google or Microsoft sign-in shows its text at once. */
 	protected readonly errorKey = signal<ErrorKey | null>(
 		returnedFailed(this.route.snapshot.queryParamMap) ? 'sso' : null,
@@ -113,6 +134,7 @@ export class SignInPage {
 			this.fail('invalid_credentials');
 			return;
 		}
+		this.enteredEmail.set(email.trim());
 		await this.run(async () => {
 			const result = await this.actions.signInPassword(email.trim(), password);
 			if (!result.ok) {
@@ -138,9 +160,29 @@ export class SignInPage {
 		}
 		await this.run(async () => {
 			const result: AuthResult = await this.actions.verifyTotp(digits);
-			if (!result.ok) this.fail(errorKey(result.code, 'invalid_code'));
-			return result.ok;
+			if (result.ok) return true;
+			if (isRestart(result.code)) this.restart(result.code);
+			else this.fail(errorKey(result.code, 'invalid_code'));
+			return false;
 		});
+	}
+
+	/** Goes back from the code to e-mail and password: the address stays, the password is asked again. */
+	protected back(): void {
+		if (this.busy()) return;
+		this.step.set('credentials');
+		this.errorKey.set(null);
+		afterNextRender(() => this.passwordField()?.nativeElement.focus(), { injector: this.injector });
+	}
+
+	/**
+	 * The pending sign-in has ended: back to e-mail and password, with the reason.
+	 *
+	 * @param key - Why.
+	 */
+	private restart(key: Restart): void {
+		this.step.set('credentials');
+		this.fail(key);
 	}
 
 	/**
