@@ -72,7 +72,14 @@ describe('api error schema', () => {
 
 	it('lists the codes of the people routes', () => {
 		expect(API_ERROR_CODES).toStrictEqual(
-			expect.arrayContaining(['email_taken', 'last_admin', 'self_deactivation', 'not_found']),
+			expect.arrayContaining([
+				'email_taken',
+				'last_admin',
+				'self_deactivation',
+				'not_found',
+				'person_deactivated',
+				'person_active',
+			]),
 		);
 	});
 });

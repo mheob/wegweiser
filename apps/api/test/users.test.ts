@@ -47,6 +47,8 @@ const FORBIDDEN = { error: 'forbidden' };
 const UNAUTHENTICATED = { error: 'unauthenticated' };
 const NOT_FOUND = { error: 'not_found' };
 const LAST_ADMIN = { error: 'last_admin' };
+const PERSON_DEACTIVATED = { error: 'person_deactivated' };
+const PERSON_ACTIVE = { error: 'person_active' };
 const INVALID = { error: 'invalid_request' };
 
 /** A person as `GET /api/users` lists them, to read only. */
@@ -240,6 +242,20 @@ async function signInRowsOf(app: TestApp, userId: string): Promise<unknown> {
 		apps,
 		sessions: await listSessionIds(app, userId),
 		twoFactorEnabled: user.twoFactorEnabled,
+	};
+}
+
+/**
+ * @param app - The app under test.
+ * @param userId - The person.
+ * @returns What a refused change must leave as it was: the person as the session guard loads them
+ *   (roles, methods, deactivated), their sign-in rows and sessions, and their open links.
+ */
+async function accessOf(app: TestApp, userId: string): Promise<unknown> {
+	return {
+		open: await openPurposes(app, userId),
+		principal: await loadPrincipalData(app.get<Db>(DB), userId),
+		signIn: await signInRowsOf(app, userId),
 	};
 }
 
@@ -509,6 +525,54 @@ describe('people administration (/api/users)', () => {
 		expect(sender.sent[0].text).toContain('Guten Tag');
 	});
 
+	it('never resets the access of the last active admin', async () => {
+		const current = await start();
+		const admin = await signedIn(current, {
+			methods: ['passkey', 'password', 'totp'],
+			roles: ['admin', 'board'],
+		});
+		const route: Route = ['post', pathOf(admin.id, 'reset')];
+		const before = await accessOf(current, admin.id);
+		const alone = await write(current, admin.cookie, route);
+		const stillSignedIn = await me(current, admin.cookie);
+
+		expect(answerOf(alone)).toStrictEqual({ body: LAST_ADMIN, status: 409 });
+		// Rolled back: the admin keeps their methods, their session and gets no link.
+		await expect(accessOf(current, admin.id)).resolves.toStrictEqual(before);
+		expect({ before, me: stillSignedIn.status }).toMatchObject({
+			before: { open: [], principal: { methods: { passkeys: 1, password: true, totp: true } } },
+			me: 200,
+		});
+
+		await createUser(current, { methods: ['passkey'], name: 'Paula Probe', roles: ['admin'] });
+		const withSecond = await write(current, admin.cookie, route);
+
+		expect(withSecond.status).toBe(201);
+	});
+
+	it('refuses to reset a deactivated person', async () => {
+		const sender = new MemoryMailSender();
+		const current = await start(sender);
+		const admin = await signedIn(current);
+		const erika = await createUser(current, {
+			deactivated: true,
+			methods: ['passkey', 'password', 'totp'],
+			name: 'Erika Beispiel',
+		});
+		const before = await accessOf(current, erika.id);
+		const res = await write(current, admin.cookie, ['post', pathOf(erika.id, 'reset')]);
+
+		expect(answerOf(res)).toStrictEqual({ body: PERSON_DEACTIVATED, status: 409 });
+		// No link that the person could never use, and no mail with it.
+		await expect(accessOf(current, erika.id)).resolves.toStrictEqual(before);
+		expect({ before, sent: sender.sent }).toMatchObject({
+			before: {
+				principal: { deactivated: true, methods: { passkeys: 1, password: true, totp: true } },
+			},
+			sent: [],
+		});
+	});
+
 	it('deactivation ends sessions and voids links', async () => {
 		const current = await start();
 		const admin = await signedIn(current);
@@ -595,6 +659,30 @@ describe('people administration (/api/users)', () => {
 		expect(listed).toMatchObject({ invitationExpiresAt: answer.expiresAt, state: 'setup_open' });
 		expect(state).toStrictEqual({ methods: NO_METHODS, open: ['invite'] });
 		expect(accepted.status).toBe(200);
+	});
+
+	it.each<[string, CreateUserOptions]>([
+		['active', { methods: ['passkey', 'password', 'totp'] }],
+		['still in setup', { methods: [] }],
+	])('refuses to reactivate a person who is %s', async (_state, options) => {
+		const sender = new MemoryMailSender();
+		const current = await start(sender);
+		const admin = await signedIn(current);
+		const erika = await createUser(current, { name: 'Erika Beispiel', ...options });
+		const cookie = await signInAs(current, erika.id);
+		await openLink(current, erika.id);
+		const before = await accessOf(current, erika.id);
+		const res = await write(current, admin.cookie, ['post', pathOf(erika.id, 'reactivate')]);
+		const stillSignedIn = await me(current, cookie);
+
+		expect(answerOf(res)).toStrictEqual({ body: PERSON_ACTIVE, status: 409 });
+		// The person keeps their methods, their session and their open link; no mail goes out.
+		await expect(accessOf(current, erika.id)).resolves.toStrictEqual(before);
+		expect({ before, me: stillSignedIn.status, sent: sender.sent }).toMatchObject({
+			before: { open: ['invite'], signIn: { sessions: [expect.any(String)] } },
+			me: 200,
+			sent: [],
+		});
 	});
 
 	it('an unknown person', async () => {

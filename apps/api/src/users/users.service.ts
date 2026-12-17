@@ -113,9 +113,11 @@ async function keepAnAdmin(users: UsersRepository, before: number): Promise<void
  * person's id first: this is where the audit history (stage 1c) adds its entries.
  *
  * The rule that keeps an admin (`last_admin`) counts active admins: not deactivated and with their
- * setup complete, so that someone can still sign in and manage people. The changes that could take
- * the last one first take an advisory lock (`lockAdminChanges`), so two admins acting at once cannot
- * both pass the count.
+ * setup complete, so that someone can still sign in and manage people. Every change of an existing
+ * person (roles, reset, deactivation, reactivation) first takes an advisory lock
+ * (`lockAdminChanges`), then counts before and after the change (`keepAnAdmin`): no change, and no
+ * two changes at once, can leave no active admin. Inviting a new person adds no active admin and
+ * takes none.
  */
 @Injectable()
 export class UsersService {
@@ -199,13 +201,21 @@ export class UsersService {
 	 * @param actorId - The admin who resets.
 	 * @param userId - The person.
 	 * @returns The link.
-	 * @throws {ApiCodeException} 404 `not_found`.
+	 * @throws {ApiCodeException} 404 `not_found`, 409 `person_deactivated` for a deactivated person
+	 *   (who could not use the link), 409 `last_admin` for the last active admin, themselves
+	 *   included.
 	 */
 	public async resetAccess(actorId: string, userId: string): Promise<InvitationLinkResponse> {
 		const [person, newLink] = await this.users.transaction(async (users, tx) => {
+			await users.lockAdminChanges();
 			const user = found(await users.findById(userId));
+			if (user.deactivatedAt !== null) {
+				throw new ApiCodeException(HttpStatus.CONFLICT, 'person_deactivated');
+			}
+			const before = await users.countActiveAdmins();
 			// First: a link never goes to a person who still has a way to sign in.
 			await users.clearSignInMethods(userId);
+			await keepAnAdmin(users, before);
 			const link = await this.createLink(tx, { createdBy: actorId, purpose: 'reset', userId });
 			return [user, link] as const;
 		});
@@ -238,20 +248,27 @@ export class UsersService {
 	}
 
 	/**
-	 * Reactivates a person. Their old sign-in methods are removed, so they set up their access again
-	 * with a new `invite` link.
+	 * Reactivates a deactivated person. Their old sign-in methods are removed, so they set up their
+	 * access again with a new `invite` link.
 	 *
 	 * @param actorId - The admin who reactivates.
 	 * @param userId - The person.
 	 * @returns The link.
-	 * @throws {ApiCodeException} 404 `not_found`.
+	 * @throws {ApiCodeException} 404 `not_found`, 409 `person_active` for a person who is not
+	 *   deactivated (whose methods it would remove), 409 `last_admin` as for every change.
 	 */
 	public async reactivate(actorId: string, userId: string): Promise<InvitationLinkResponse> {
 		const [person, newLink] = await this.users.transaction(async (users, tx) => {
+			await users.lockAdminChanges();
 			const user = found(await users.findById(userId));
+			if (user.deactivatedAt === null) {
+				throw new ApiCodeException(HttpStatus.CONFLICT, 'person_active');
+			}
+			const before = await users.countActiveAdmins();
 			await users.setDeactivated(userId, null);
 			// Before the link: an invitation never goes to a person who still has a way to sign in.
 			await users.clearSignInMethods(userId);
+			await keepAnAdmin(users, before);
 			const link = await this.createLink(tx, { createdBy: actorId, purpose: 'invite', userId });
 			return [user, link] as const;
 		});

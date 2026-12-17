@@ -29,6 +29,10 @@ export const API_ERROR_CODES = [
 	'email_taken',
 	'last_admin',
 	'self_deactivation',
+	// The action does not fit the person's state: no reset for a deactivated person, no reactivation
+	// for one who is not deactivated.
+	'person_deactivated',
+	'person_active',
 	'password_exists',
 	// A new sign-in method needs a session from the last 24 hours, not an old (possibly stolen) one.
 	'session_not_fresh',
