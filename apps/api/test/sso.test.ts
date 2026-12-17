@@ -1,4 +1,5 @@
 import { API_PATHS, meResponseSchema } from '@wegweiser/shared';
+import { symmetricDecrypt } from 'better-auth/crypto';
 import { and, eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
@@ -41,6 +42,7 @@ const BOTH: SsoConfig = { google: GOOGLE, microsoft: MICROSOFT };
 // What the stubbed token endpoint hands out: an authorization code and tokens of Google's shape.
 const CODE = 'test-authorization-code';
 const ACCESS_TOKEN = 'test-google-access-token';
+const REFRESH_TOKEN = 'test-google-refresh-token';
 // Google's subject ids are long numbers.
 const GOOGLE_SUB = '104857600000000000001';
 const OTHER_SUB = '104857600000000000002';
@@ -132,6 +134,7 @@ function stubGoogle(identity: GoogleIdentity) {
 					access_token: ACCESS_TOKEN,
 					expires_in: HOUR_SECONDS,
 					id_token: idTokenOf(identity),
+					refresh_token: REFRESH_TOKEN,
 					scope: 'openid email profile',
 					token_type: 'Bearer',
 				});
@@ -233,6 +236,26 @@ async function accountsOf(
 
 /**
  * @param app - The app under test.
+ * @param userId - The person.
+ * @returns The provider tokens of the person's one Google account, as they are in the database.
+ */
+async function storedGoogleTokens(
+	app: TestApp,
+	userId: string,
+): Promise<{ accessToken: string; refreshToken: string }> {
+	const rows = await app
+		.get<Db>(DB)
+		.select({ accessToken: accounts.accessToken, refreshToken: accounts.refreshToken })
+		.from(accounts)
+		.where(and(eq(accounts.userId, userId), eq(accounts.providerId, 'google')));
+	if (rows.length !== 1) throw new Error('Expected one Google account');
+	const [{ accessToken, refreshToken }] = rows;
+	if (accessToken === null || refreshToken === null) throw new Error('Expected stored tokens');
+	return { accessToken, refreshToken };
+}
+
+/**
+ * @param app - The app under test.
  * @returns The number of people.
  */
 async function countUsers(app: TestApp): Promise<number> {
@@ -301,6 +324,8 @@ describe('sign-in with google and microsoft', () => {
 
 		expect(url.pathname).toContain('/common/oauth2/v2.0/authorize');
 		expect(url.searchParams.get('prompt')).toBe('select_account');
+		// No `offline_access` (no refresh token) and no `User.Read` (the app never calls Graph).
+		expect(url.searchParams.get('scope')).toBe('openid profile email');
 	});
 
 	it('offers only configured providers', async () => {
@@ -329,10 +354,12 @@ describe('sign-in with google and microsoft', () => {
 			},
 			microsoft: {
 				...MICROSOFT,
+				disableDefaultScope: true,
 				disableImplicitSignUp: true,
 				disableProfilePhoto: true,
 				disableSignUp: true,
 				prompt: 'select_account',
+				scope: ['openid', 'profile', 'email'],
 				tenantId: 'common',
 			},
 		});
@@ -345,6 +372,7 @@ describe('sign-in with google and microsoft', () => {
 				enabled: true,
 				trustedProviders: [],
 			},
+			encryptOAuthTokens: true,
 		});
 		expect(options.onAPIError).toStrictEqual({ errorURL: SIGN_IN_ERROR, throw: true });
 		expect(none.socialProviders).toStrictEqual({});
@@ -481,6 +509,21 @@ describe('sign-in with google and microsoft', () => {
 		await expect(accountsOf(current, 'google')).resolves.toStrictEqual([
 			{ accountId: GOOGLE_SUB, userId: user.id },
 		]);
+	});
+
+	it('stores the provider tokens only encrypted with the app secret', async () => {
+		const current = await start();
+		const user = await createUser(current, { methods: ['passkey'] });
+		const session = await signInAs(current, user.id);
+		stubGoogle({ email: user.email, name: 'Erika Beispiel', sub: GOOGLE_SUB });
+		await returnFromGoogle(current, await startLink(current, session));
+		const stored = await storedGoogleTokens(current, user.id);
+		const key = TEST_CONFIG.authSecret;
+
+		expect(stored.accessToken).not.toContain(ACCESS_TOKEN);
+		expect(stored.refreshToken).not.toContain(REFRESH_TOKEN);
+		await expect(symmetricDecrypt({ data: stored.accessToken, key })).resolves.toBe(ACCESS_TOKEN);
+		await expect(symmetricDecrypt({ data: stored.refreshToken, key })).resolves.toBe(REFRESH_TOKEN);
 	});
 
 	it('completes the setup of an invited person with a linked account', async () => {

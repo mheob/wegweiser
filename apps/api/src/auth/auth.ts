@@ -81,9 +81,14 @@ function ssoProviders(sso: SsoConfig): SsoProviderOptions {
 						...common,
 						clientId: sso.microsoft.clientId,
 						clientSecret: sso.microsoft.clientSecret,
+						// Only the identity: Better Auth reads the person from the id token. Without
+						// `offline_access` Microsoft hands out no refresh token, and without `User.Read` the
+						// access token cannot read Microsoft Graph.
+						disableDefaultScope: true,
 						// No photo from Microsoft Graph: the app never stores one, so the request would only
 						// pass the access token on.
 						disableProfilePhoto: true,
+						scope: ['openid', 'profile', 'email'],
 						// Work and personal accounts.
 						tenantId: 'common',
 					},
@@ -123,6 +128,8 @@ export function buildAuthOptions({ config, db, testUtils = false }: AuthDeps) {
 		// needs a fresh session: `sign-in-rules.ts`), never by a matching e-mail address. So the
 		// address may differ from the invited one. No provider is trusted: Microsoft does not verify
 		// its e-mail claim. `updateUserInfoOnLink` stays off: linking never changes name or address.
+		// The app never uses the provider tokens; Better Auth stores access and refresh tokens
+		// encrypted with the auth secret (the id token stays plain: Better Auth never encrypts it).
 		account: {
 			accountLinking: {
 				allowDifferentEmails: true,
@@ -130,6 +137,7 @@ export function buildAuthOptions({ config, db, testUtils = false }: AuthDeps) {
 				enabled: true,
 				trustedProviders: [],
 			},
+			encryptOAuthTokens: true,
 		},
 		advanced: {
 			// With an `https` origin Better Auth adds `__Secure-`: `__Secure-wg.session_token`.
