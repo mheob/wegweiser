@@ -692,6 +692,9 @@ importers:
 
   tools:
     devDependencies:
+      '@angular/compiler':
+        specifier: 'catalog:'
+        version: 22.3.3
       '@resvg/resvg-js':
         specifier: 'catalog:'
         version: 2.6.2

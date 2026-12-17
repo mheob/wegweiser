@@ -122,6 +122,7 @@
 		"textsize",
 		"thallesp",
 		"timestamptz",
+		"tmpl",
 		"totp",
 		"tsconfigs",
 		"tsgolint",
