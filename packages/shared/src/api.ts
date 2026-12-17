@@ -17,7 +17,31 @@ export const identityResponseSchema = object({
 });
 export type IdentityResponse = Infer<typeof identityResponseSchema>;
 
+/** Every code a route can answer in `{ error: '<code>' }`. */
+export const API_ERROR_CODES = [
+	'invalid_request',
+	'not_found',
+	'request_failed',
+	'internal_error',
+	'unauthenticated',
+	'setup_required',
+	'forbidden',
+	'email_taken',
+	'last_admin',
+	'self_deactivation',
+	'password_exists',
+] as const;
+export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
+
 export const apiErrorSchema = object({ error: string() });
 export type ApiError = Infer<typeof apiErrorSchema>;
 
-export const API_PATHS = { health: '/api/health', identity: '/api/identity' } as const;
+export const API_PATHS = {
+	acceptInvitation: '/api/auth/invitation/accept',
+	accountPassword: '/api/account/password',
+	authOptions: '/api/auth-options',
+	health: '/api/health',
+	identity: '/api/identity',
+	me: '/api/me',
+	users: '/api/users',
+} as const;

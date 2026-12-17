@@ -1,1 +1,6 @@
+// oxlint-disable oxc/no-barrel-file -- this is the package entry point; it re-exports every module on purpose
 export * from '#/api';
+export * from '#/roles';
+export * from '#/access';
+export * from '#/address';
+export * from '#/auth-api';
