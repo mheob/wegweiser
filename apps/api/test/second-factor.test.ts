@@ -8,7 +8,7 @@ import { AUTH, type Auth } from '#/auth/auth';
 import { INVITATION_VALIDITY_DAYS, createInvitationToken } from '#/auth/invitation-token';
 import { DB, type Db } from '#/db/client';
 import { createInvitationsRepository } from '#/db/invitations-repository';
-import { accounts, passkeys, twoFactors, users } from '#/db/schema';
+import { accounts, passkeys, sessions, twoFactors, users } from '#/db/schema';
 import { loadPrincipalData } from '#/db/sign-in-methods';
 import { createTestApp, type TestApp } from '#test/test-app';
 import { currentCode, totpCode, totpSecretOf } from '#test/totp';
@@ -523,6 +523,30 @@ describe('creating the first password (POST /api/account/password)', () => {
 
 		expect(res.status).toBe(204);
 		await expect(methodsOf(app, user.id)).resolves.toMatchObject({ password: true });
+	});
+
+	it('works in the session of an accepted invitation', async () => {
+		app = await createTestApp();
+		const user = await createUser(app);
+		const res = await createPassword(app, await acceptInvitation(app, user.id));
+
+		expect(res.status).toBe(204);
+		await expect(methodsOf(app, user.id)).resolves.toMatchObject({ password: true });
+	});
+
+	it('refuses a session older than a day', async () => {
+		app = await createTestApp();
+		const user = await createUser(app);
+		const cookie = await signInAs(app, user.id);
+		await app
+			.get<Db>(DB)
+			.update(sessions)
+			.set({ createdAt: new Date(Date.now() - 2 * DAY_MS) })
+			.where(eq(sessions.userId, user.id));
+		const res = await createPassword(app, cookie);
+
+		expect(answerOf(res)).toStrictEqual({ body: { error: 'session_not_fresh' }, status: 403 });
+		await expect(methodsOf(app, user.id)).resolves.toMatchObject({ password: false });
 	});
 
 	it('refuses a second password created at the same moment', async () => {

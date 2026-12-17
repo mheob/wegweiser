@@ -30,6 +30,8 @@ export const API_ERROR_CODES = [
 	'last_admin',
 	'self_deactivation',
 	'password_exists',
+	// A new sign-in method needs a session from the last 24 hours, not an old (possibly stolen) one.
+	'session_not_fresh',
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 

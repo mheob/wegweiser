@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 
 import {
+	API_ERROR_CODES,
 	acceptInvitationRequestSchema,
 	apiErrorSchema,
 	createPasswordRequestSchema,
@@ -62,5 +63,10 @@ describe('create password request schema', () => {
 describe('api error schema', () => {
 	it('still accepts any error code string', () => {
 		expect(apiErrorSchema.parse({ error: 'forbidden' })).toStrictEqual({ error: 'forbidden' });
+	});
+
+	it('lists the codes of the account routes', () => {
+		expect(API_ERROR_CODES).toContain('password_exists');
+		expect(API_ERROR_CODES).toContain('session_not_fresh');
 	});
 });
