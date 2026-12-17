@@ -1,0 +1,102 @@
+<dialog
+	#dialog
+	class="wg-dialog"
+	aria-labelledby="person-dialog-title"
+	(close)="dismissed.emit()"
+	(cancel)="keepOpenWhileBusy($event)"
+>
+	<h2 id="person-dialog-title">
+		@if (mode() === 'invite') {
+			Person einladen
+		} @else {
+			Rollen von {{ name() }}
+		}
+	</h2>
+
+	@if (problem(); as text) {
+		<app-problem-alert [text]="text" />
+	}
+
+	<form class="person-dialog__form" novalidate (submit)="submit($event)">
+		@if (mode() === 'invite') {
+			<div class="wg-field" [class.wg-field--error]="invalid().has('name')">
+				<label class="wg-label" for="person-name">Name</label>
+				<input
+					id="person-name"
+					class="wg-input"
+					type="text"
+					name="name"
+					autocomplete="off"
+					maxlength="100"
+					[attr.aria-invalid]="invalid().has('name')"
+					[attr.aria-describedby]="invalid().has('name') ? 'person-name-error' : null"
+				/>
+				@if (invalid().has('name')) {
+					<p id="person-name-error" class="wg-error">
+						<wg-icon name="x-circle" />
+						Bitte einen Namen eingeben.
+					</p>
+				}
+			</div>
+			<div class="wg-field" [class.wg-field--error]="invalid().has('email')">
+				<label class="wg-label" for="person-email">E-Mail-Adresse</label>
+				<input
+					id="person-email"
+					class="wg-input"
+					type="email"
+					name="email"
+					autocomplete="off"
+					[attr.aria-invalid]="invalid().has('email')"
+					[attr.aria-describedby]="invalid().has('email') ? 'person-email-error' : null"
+				/>
+				@if (invalid().has('email')) {
+					<p id="person-email-error" class="wg-error">
+						<wg-icon name="x-circle" />
+						Bitte eine gültige E-Mail-Adresse eingeben.
+					</p>
+				}
+			</div>
+		}
+
+		<fieldset
+			class="wg-fieldset"
+			[attr.aria-describedby]="invalid().has('roles') ? 'person-roles-error' : null"
+		>
+			<legend>Rollen</legend>
+			@for (entry of allRoles; track entry.role) {
+				<label class="wg-check">
+					<input
+						type="checkbox"
+						[checked]="selected().has(entry.role)"
+						(change)="toggle(entry.role, $event)"
+					/>
+					{{ entry.label }}
+				</label>
+			}
+			@if (invalid().has('roles')) {
+				<p id="person-roles-error" class="wg-error">
+					<wg-icon name="x-circle" />
+					Bitte mindestens eine Rolle wählen.
+				</p>
+			}
+		</fieldset>
+
+		<div class="wg-dialog__actions">
+			<button
+				type="button"
+				class="wg-btn wg-btn--secondary"
+				[attr.aria-disabled]="busy()"
+				(click)="cancel()"
+			>
+				Abbrechen
+			</button>
+			<button type="submit" class="wg-btn wg-btn--primary" [attr.aria-disabled]="busy()">
+				@if (mode() === 'invite') {
+					Einladen
+				} @else {
+					Speichern
+				}
+			</button>
+		</div>
+	</form>
+</dialog>

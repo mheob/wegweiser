@@ -1,0 +1,232 @@
+/* oxlint-disable typescript/prefer-readonly-parameter-types -- DOM types are mutable */
+import type { ElementRef } from '@angular/core';
+import {
+	afterNextRender,
+	ChangeDetectionStrategy,
+	Component,
+	computed,
+	inject,
+	Injector,
+	signal,
+	viewChild,
+} from '@angular/core';
+import type {
+	ApiErrorCode,
+	InvitationLinkResponse,
+	InviteRequest,
+	Person,
+	SetRolesRequest,
+} from '@wegweiser/shared';
+import { ROLE_LABELS } from '@wegweiser/shared';
+
+import { ProblemAlertComponent } from '#/auth/problem-alert';
+import { SessionStore } from '#/auth/session-store';
+import { LinkPanelComponent } from '#/people/link-panel';
+import { PeopleApi } from '#/people/people-api';
+import { peopleProblemText } from '#/people/people-problem-text';
+import { PersonDialogComponent } from '#/people/person-dialog';
+import { personStatus } from '#/people/person-status';
+import { IconComponent } from '#/ui/icon';
+
+/** What the person dialog is open for. */
+type DialogState =
+	| { readonly mode: 'invite' }
+	| { readonly mode: 'roles'; readonly person: Person };
+
+/** The change a confirmation dialog asks about. */
+interface Confirmation {
+	readonly kind: 'deactivate' | 'reset';
+	readonly person: Person;
+}
+
+/** The link of the last change, with the name of the person it is for. */
+interface ShownLink {
+	readonly name: string;
+	readonly result: InvitationLinkResponse;
+}
+
+/** The codes that say the list on screen is out of date. */
+const STALE_CODES: ReadonlySet<ApiErrorCode> = new Set(['person_active', 'person_deactivated']);
+
+/**
+ * The people of the WEG, for admins: invite, change roles, reset access, deactivate, reactivate. It
+ * only offers what the API accepts for the person's state: no reset or deactivation of one's own
+ * account, no reset of a deactivated person, no reactivation of an active one.
+ */
+@Component({
+	changeDetection: ChangeDetectionStrategy.OnPush,
+	imports: [IconComponent, LinkPanelComponent, PersonDialogComponent, ProblemAlertComponent],
+	selector: 'app-people-page',
+	styleUrl: './people-page.css',
+	templateUrl: './people-page.html',
+})
+export class PeoplePage {
+	private readonly api = inject(PeopleApi);
+	private readonly injector = inject(Injector);
+	private readonly session = inject(SessionStore);
+
+	private readonly confirmDialog =
+		viewChild.required<ElementRef<HTMLDialogElement>>('confirmDialog');
+	private readonly linkPanel = viewChild<LinkPanelComponent>('linkPanel');
+	private readonly pageAlert = viewChild<ProblemAlertComponent>('pageAlert');
+
+	protected readonly busy = signal(false);
+	protected readonly confirmation = signal<Confirmation | null>(null);
+	protected readonly dialog = signal<DialogState | null>(null);
+	protected readonly dialogProblem = signal<string | null>(null);
+	protected readonly link = signal<ShownLink | null>(null);
+	protected readonly problem = signal<string | null>(null);
+
+	protected readonly listProblem = computed(() =>
+		this.api.people.error() === undefined ? null : peopleProblemText('request_failed'),
+	);
+	protected readonly loading = computed(
+		() => !this.api.people.hasValue() && this.api.people.error() === undefined,
+	);
+	protected readonly rows = computed(() => {
+		const people = this.api.people.hasValue() ? this.api.people.value().people : [];
+		const ownId = this.session.me()?.id;
+		return people.map((person) => {
+			const own = person.id === ownId;
+			const deactivated = person.state === 'deactivated';
+			return {
+				canDeactivate: !own && !deactivated,
+				canReactivate: !own && deactivated,
+				canReset: !own && !deactivated,
+				person,
+				roles: person.roles.map((role) => ROLE_LABELS[role]),
+				status: personStatus(person),
+			};
+		});
+	});
+
+	protected openInvite(): void {
+		this.dialogProblem.set(null);
+		this.dialog.set({ mode: 'invite' });
+	}
+
+	protected openRoles(person: Person): void {
+		this.dialogProblem.set(null);
+		this.dialog.set({ mode: 'roles', person });
+	}
+
+	protected dialogDismissed(): void {
+		this.dialog.set(null);
+	}
+
+	protected async submitDialog(
+		state: DialogState,
+		input: InviteRequest | SetRolesRequest,
+	): Promise<void> {
+		await this.run(async () => {
+			if (state.mode === 'invite' && 'name' in input) {
+				const result = await this.api.invite(input);
+				if (result.ok) this.linkAfterDialog(input.name, result.value);
+				else this.dialogFailed(result.error);
+			} else if (state.mode === 'roles') {
+				const result = await this.api.setRoles(state.person.id, input.roles);
+				if (result.ok) this.dialog.set(null);
+				else this.dialogFailed(result.error);
+			}
+		});
+	}
+
+	protected askReset(person: Person): void {
+		this.askConfirm({ kind: 'reset', person });
+	}
+
+	protected askDeactivate(person: Person): void {
+		this.askConfirm({ kind: 'deactivate', person });
+	}
+
+	protected async confirm(): Promise<void> {
+		const pending = this.confirmation();
+		if (pending === null) return;
+		await this.run(async () => {
+			const { id, name } = pending.person;
+			if (pending.kind === 'reset') {
+				const result = await this.api.reset(id);
+				this.confirmDialog().nativeElement.close();
+				if (result.ok) this.showLink(name, result.value);
+				else this.showProblem(result.error);
+			} else {
+				const result = await this.api.deactivate(id);
+				this.confirmDialog().nativeElement.close();
+				if (!result.ok) this.showProblem(result.error);
+			}
+		});
+	}
+
+	protected async reactivate(person: Person): Promise<void> {
+		await this.run(async () => {
+			const result = await this.api.reactivate(person.id);
+			if (result.ok) this.showLink(person.name, result.value);
+			else this.showProblem(result.error);
+		});
+	}
+
+	private askConfirm(confirmation: Confirmation): void {
+		this.confirmation.set(confirmation);
+		this.confirmDialog().nativeElement.showModal();
+	}
+
+	/**
+	 * A refusal of the invite or roles dialog shows in the dialog, which stays open.
+	 *
+	 * @param code - The code of the refusal.
+	 */
+	private dialogFailed(code: ApiErrorCode): void {
+		this.dialogProblem.set(peopleProblemText(code));
+		this.reloadWhenStale(code);
+	}
+
+	/**
+	 * The invitation worked: the dialog closes and the link shows.
+	 *
+	 * @param name - The name of the invited person.
+	 * @param result - The link.
+	 */
+	private linkAfterDialog(name: string, result: InvitationLinkResponse): void {
+		this.dialog.set(null);
+		this.showLink(name, result);
+	}
+
+	private showLink(name: string, result: InvitationLinkResponse): void {
+		this.link.set({ name, result });
+		afterNextRender(() => this.linkPanel()?.focus(), { injector: this.injector });
+	}
+
+	private showProblem(code: ApiErrorCode): void {
+		this.problem.set(peopleProblemText(code));
+		this.reloadWhenStale(code);
+		afterNextRender(() => this.pageAlert()?.focus(), { injector: this.injector });
+	}
+
+	/**
+	 * The person's state is not what the list says: load the list again.
+	 *
+	 * @param code - The code of the refusal.
+	 */
+	private reloadWhenStale(code: ApiErrorCode): void {
+		if (STALE_CODES.has(code)) this.api.people.reload();
+	}
+
+	/**
+	 * Runs one change at a time and clears the messages of the one before. A link of an earlier change
+	 * goes away: it is a secret and does not stay on screen longer than needed.
+	 *
+	 * @param action - The change.
+	 */
+	private async run(action: () => Promise<void>): Promise<void> {
+		if (this.busy()) return;
+		this.busy.set(true);
+		this.problem.set(null);
+		this.dialogProblem.set(null);
+		this.link.set(null);
+		try {
+			await action();
+		} finally {
+			this.busy.set(false);
+		}
+	}
+}

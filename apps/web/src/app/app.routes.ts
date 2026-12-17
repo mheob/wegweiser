@@ -12,12 +12,11 @@ import { SetupPage } from '#/auth/setup-page';
 import { SignInPage } from '#/auth/sign-in-page';
 import { NotFoundPage } from '#/pages/not-found-page';
 import { OverviewPage } from '#/pages/overview-page';
-import { PlaceholderPage } from '#/pages/placeholder-page';
+import { PeoplePage } from '#/people/people-page';
 import { SecurityPage } from '#/settings/security-page';
 import { SettingsPage } from '#/settings/settings-page';
 import { Shell } from '#/shell/shell';
 
-// The page of the people is a placeholder until task 10 of stage 1b replaces it.
 export const routes: Routes = [
 	{
 		canActivate: [signedOutGuard],
@@ -49,8 +48,7 @@ export const routes: Routes = [
 			},
 			{
 				canActivate: [permissionGuard('users.manage')],
-				component: PlaceholderPage,
-				data: { heading: 'Personen' },
+				component: PeoplePage,
 				path: 'personen',
 				title: 'Personen – WEGweiser',
 			},
