@@ -30,6 +30,12 @@ These versions stay behind "newest stable" on purpose (decision record `docs/sup
 - The docs at better-auth.com are ahead of npm and describe options that the installed version does not have. Write code against the types of the installed version.
 - Only `apps/api/src/db/` imports `@better-auth/drizzle-adapter`, as with Drizzle itself.
 
+## Production install
+
+- `pnpm deploy --prod` (the Vercel function, the Docker image) installs each production dependency with every optional peer that pnpm linked to it. pnpm links an optional peer whenever the workspace has it, so test and build tools can reach production: Better Auth's optional peers brought Vitest, Playwright, jsdom, Sass and drizzle-kit into the function, and Vercel refused it (336 MB, more than 15,000 files).
+- An optional peer that production never loads gets an override `<package>><peer>: "-"` in `pnpm-workspace.yaml`, which removes the peer from that one package, with the reason in the comment there. Check the package's code first: the API must not import the peer on any path it uses. After `pnpm install`, the lockfile diff touches only that peer.
+- `build:vercel` checks the output (`checkLimits` in `apps/api/scripts/build-vercel-output.ts`) and prints its counts. It fails on a package of `OUTPUT_LIMITS.devOnlyPackages` in the function, on more than 15,000 files and symbolic links in the whole output (Vercel counts both), and on a function above 250 MB. Add a new test or build tool to that list.
+
 ## Framework rules
 
 - Angular code uses `inject()`, never constructor injection (`angular/prefer-inject`).

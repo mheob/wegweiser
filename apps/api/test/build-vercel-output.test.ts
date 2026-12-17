@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import nodePath from 'node:path';
 
@@ -8,6 +8,9 @@ import { z } from 'zod';
 import { SECURITY_HEADERS } from '#/security-headers';
 import {
 	FUNCTION_NAME,
+	OUTPUT_LIMITS,
+	type OutputLimits,
+	checkLimits,
 	checkOutput,
 	functionConfig,
 	functionRuntime,
@@ -191,6 +194,26 @@ function inFunction(output: string, file: string): string {
 	return nodePath.join(output, `functions/${FUNCTION_NAME}.func`, file);
 }
 
+/** Limits that a complete output from `completeOutput` meets. */
+const LIMITS: OutputLimits = {
+	devOnlyPackages: ['vitest'],
+	maxEntries: 10,
+	maxFunctionBytes: 100,
+};
+
+/**
+ * Installs a package into the function the way `pnpm deploy` does: a folder in
+ * `node_modules/.pnpm`, named by the package (`/` becomes `+`), its version and its peers.
+ *
+ * @param output - The output.
+ * @param storeName - The name of the folder in `node_modules/.pnpm`.
+ */
+async function addPackage(output: string, storeName: string): Promise<void> {
+	const folder = inFunction(output, `node_modules/.pnpm/${storeName}/node_modules/x`);
+	await mkdir(folder, { recursive: true });
+	await writeFile(nodePath.join(folder, 'package.json'), '{}');
+}
+
 describe('the files of the output', () => {
 	const config = functionConfig('nodejs26.x');
 	const outputs: string[] = [];
@@ -267,5 +290,72 @@ describe('the files of the output', () => {
 		await rm(inFunction(output, 'node_modules/@wegweiser/shared/dist'), { recursive: true });
 
 		await expect(checkOutput(output, config)).rejects.toThrow('@wegweiser/shared/dist');
+	});
+
+	it('measures the files and links of the output and the bytes of the function', async () => {
+		const output = await completeOutput();
+		await writeFile(inFunction(output, config.handler), 'x'.repeat(40));
+		await writeFile(nodePath.join(output, 'static/index.html'), 'x'.repeat(500));
+
+		await expect(checkLimits(output, LIMITS)).resolves.toStrictEqual({
+			entries: 2,
+			functionBytes: 40,
+		});
+	});
+
+	// Vercel counted 18,550 files of a function with about 17,700 regular files: links count too.
+	it('counts symbolic links as entries', async () => {
+		const output = await completeOutput();
+		await symlink('../dist', inFunction(output, 'node_modules/dist'));
+
+		await expect(checkLimits(output, LIMITS)).resolves.toMatchObject({ entries: 3 });
+	});
+
+	it('refuses an output with more files and links than Vercel accepts', async () => {
+		const output = await completeOutput();
+
+		await expect(checkLimits(output, { ...LIMITS, maxEntries: 1 })).rejects.toThrow(
+			'2 files and links',
+		);
+	});
+
+	it('refuses a function larger than Vercel accepts', async () => {
+		const output = await completeOutput();
+		await writeFile(inFunction(output, config.handler), 'x'.repeat(101));
+
+		await expect(checkLimits(output, LIMITS)).rejects.toThrow('101 bytes');
+	});
+
+	it.each(['vitest@5.1.2', 'vitest@5.1.2_@types+node@26.6.12_0123456789abcdef'])(
+		'refuses a function with a test or build tool (%s)',
+		async (storeName) => {
+			const output = await completeOutput();
+			await addPackage(output, storeName);
+
+			await expect(checkLimits(output, LIMITS)).rejects.toThrow('vitest');
+		},
+	);
+
+	it('reads the scope of a package from its folder', async () => {
+		const output = await completeOutput();
+		await addPackage(output, '@vitest+ui@5.1.2');
+
+		await expect(
+			checkLimits(output, { ...LIMITS, devOnlyPackages: ['@vitest/ui'] }),
+		).rejects.toThrow('@vitest/ui');
+	});
+
+	it('accepts a package whose name only starts like a test tool', async () => {
+		const output = await completeOutput();
+		await addPackage(output, 'vitest-extra@1.0.0');
+
+		await expect(checkLimits(output, LIMITS)).resolves.toMatchObject({ entries: 3 });
+	});
+
+	it('takes the limits of Vercel and keeps the test runners out', () => {
+		expect(OUTPUT_LIMITS).toMatchObject({ maxEntries: 15_000, maxFunctionBytes: 250_000_000 });
+		expect(OUTPUT_LIMITS.devOnlyPackages).toStrictEqual(
+			expect.arrayContaining(['vitest', 'playwright', 'drizzle-kit', '@electric-sql/pglite']),
+		);
 	});
 });
