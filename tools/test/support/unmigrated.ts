@@ -5,20 +5,6 @@
  * files it moved into the message catalog; Task 13, the last one, deletes this file.
  */
 export const UNMIGRATED: readonly string[] = [
-	'apps/web/src/app/auth/invitation-page.html',
-	'apps/web/src/app/auth/invitation-page.ts',
-	'apps/web/src/app/auth/password-setup.html',
-	'apps/web/src/app/auth/password-setup.ts',
-	'apps/web/src/app/auth/problem-alert.html',
-	'apps/web/src/app/auth/problem-text.ts',
-	'apps/web/src/app/auth/qr-code.html',
-	'apps/web/src/app/auth/setup-page.html',
-	'apps/web/src/app/auth/setup-page.ts',
-	'apps/web/src/app/auth/sign-in-page.html',
-	'apps/web/src/app/auth/sign-in-page.ts',
-	'apps/web/src/app/auth/sso-buttons.ts',
-	'apps/web/src/app/auth/totp-enrollment.html',
-	'apps/web/src/app/auth/totp-enrollment.ts',
 	'apps/web/src/app/people/link-panel.html',
 	'apps/web/src/app/people/people-page.html',
 	'apps/web/src/app/people/people-problem-text.ts',

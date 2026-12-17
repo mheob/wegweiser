@@ -12,18 +12,26 @@ import {
 	signal,
 	viewChild,
 } from '@angular/core';
+import type { Translator } from '@wegweiser/shared';
 import { createPasswordRequestSchema } from '@wegweiser/shared';
 
-import { byAddress } from '#/auth/address';
 import type { AuthErrorCode } from '#/auth/auth-actions';
 import { AuthActions } from '#/auth/auth-actions';
 import { ProblemAlertComponent } from '#/auth/problem-alert';
 import { problemText, setupProblemText } from '#/auth/problem-text';
 import { SessionStore } from '#/auth/session-store';
 import { TotpEnrollmentComponent } from '#/auth/totp-enrollment';
+import { I18n } from '#/i18n/i18n';
+import { TPipe } from '#/i18n/t-pipe';
 import { IconComponent } from '#/ui/icon';
 
 type Step = 'code' | 'password';
+
+/** A failed step, with whether the person had a password when it failed. */
+interface Failure {
+	readonly code: AuthErrorCode;
+	readonly hasPassword: boolean;
+}
 
 /** Upper bound of the password the API accepts (`createPasswordRequestSchema`). */
 const MAX_PASSWORD_LENGTH = 128;
@@ -35,15 +43,24 @@ const MAX_PASSWORD_LENGTH = 128;
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [IconComponent, ProblemAlertComponent, TotpEnrollmentComponent],
+	imports: [IconComponent, ProblemAlertComponent, TotpEnrollmentComponent, TPipe],
 	selector: 'app-password-setup',
 	styleUrl: './password-setup.css',
 	templateUrl: './password-setup.html',
 })
 export class PasswordSetupComponent {
 	private readonly actions = inject(AuthActions);
+	private readonly i18n = inject(I18n);
 	private readonly injector = inject(Injector);
 	private readonly session = inject(SessionStore);
+	/**
+	 * `I18n.translate` as one function that stays the same, for the helpers that take a translator.
+	 *
+	 * @param key - The message key.
+	 * @param params - The values of the message.
+	 * @returns The text.
+	 */
+	private readonly translator: Translator = (key, params) => this.i18n.translate(key, params);
 
 	private readonly alert = viewChild(ProblemAlertComponent);
 	private readonly firstField = viewChild<ElementRef<HTMLInputElement>>('firstField');
@@ -58,7 +75,11 @@ export class PasswordSetupComponent {
 	protected readonly maxLength = MAX_PASSWORD_LENGTH;
 	protected readonly mismatch = signal(false);
 	protected readonly password = signal('');
-	protected readonly problem = signal<string | null>(null);
+	/**
+	 * Why the last step failed, and whether the person had a password then; the text follows the
+	 * language shown.
+	 */
+	protected readonly failure = signal<Failure | null>(null);
 	protected readonly step = signal<Step>('password');
 	protected readonly tooShort = signal(false);
 
@@ -67,19 +88,17 @@ export class PasswordSetupComponent {
 		const methods = this.session.me()?.methods;
 		return methods?.password === true && !methods.totp;
 	});
-	protected readonly hint = computed(() =>
-		byAddress(
-			{
-				Sie: 'Dafür brauchen Sie eine Authenticator-App auf dem Handy, zum Beispiel die von Google oder Microsoft.',
-				du: 'Dafür brauchst du eine Authenticator-App auf dem Handy, zum Beispiel die von Google oder Microsoft.',
-			},
-			this.session.address(),
-		),
-	);
+	protected readonly problem = computed(() => {
+		const failure = this.failure();
+		if (failure === null) return null;
+		return this.context() === 'setup'
+			? setupProblemText(failure.code, failure.hasPassword, this.translator)
+			: problemText(failure.code, this.translator);
+	});
 
 	protected async create(event: Event, password: string, repeat: string): Promise<void> {
 		event.preventDefault();
-		this.problem.set(null);
+		this.failure.set(null);
 		this.tooShort.set(!createPasswordRequestSchema.safeParse({ password }).success);
 		this.mismatch.set(password !== repeat);
 		if (this.tooShort()) this.focusAfterRender(this.firstField);
@@ -112,11 +131,11 @@ export class PasswordSetupComponent {
 	protected submitResume(event: Event, password: string): void {
 		event.preventDefault();
 		if (password === '') {
-			this.problem.set(problemText('invalid_credentials'));
+			this.failure.set({ code: 'invalid_credentials', hasPassword: true });
 			this.focusAfterRender(this.alert);
 			return;
 		}
-		this.problem.set(null);
+		this.failure.set(null);
 		this.password.set(password);
 		this.step.set('code');
 	}
@@ -135,11 +154,7 @@ export class PasswordSetupComponent {
 
 	private async fail(code: AuthErrorCode): Promise<void> {
 		if (code === 'password_exists') await this.session.refresh();
-		this.problem.set(
-			this.context() === 'setup'
-				? setupProblemText(code, this.session.me()?.methods.password === true)
-				: problemText(code),
-		);
+		this.failure.set({ code, hasPassword: this.session.me()?.methods.password === true });
 		this.focusAfterRender(this.alert);
 	}
 

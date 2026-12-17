@@ -8,19 +8,22 @@ import { firstValueFrom } from 'rxjs';
 import { AUTH_CLIENT } from '#/auth/auth-client';
 import { SSO_FAILED_QUERY, SSO_LINKED_PARAM } from '#/auth/sso-return';
 
-type AuthErrorCode =
-	| 'account_locked'
-	| 'cancelled'
-	| 'invalid_code'
-	| 'invalid_credentials'
-	| 'invitation_invalid'
-	| 'last_sign_in_method'
-	| 'password_exists'
-	| 'rate_limited'
-	| 'session_not_fresh'
-	| 'sign_in_expired'
-	| 'too_many_codes'
-	| 'unknown';
+/** Every code a failed call can end in; the pages show a text for each of them. */
+const AUTH_ERROR_CODES = [
+	'account_locked',
+	'cancelled',
+	'invalid_code',
+	'invalid_credentials',
+	'invitation_invalid',
+	'last_sign_in_method',
+	'password_exists',
+	'rate_limited',
+	'session_not_fresh',
+	'sign_in_expired',
+	'too_many_codes',
+	'unknown',
+] as const;
+type AuthErrorCode = (typeof AUTH_ERROR_CODES)[number];
 
 interface Failure {
 	readonly code: AuthErrorCode;
@@ -385,5 +388,5 @@ class AuthActions {
 	}
 }
 
-export { AuthActions, toAuthErrorCode };
+export { AUTH_ERROR_CODES, AuthActions, toAuthErrorCode };
 export type { AuthErrorCode, AuthResult };

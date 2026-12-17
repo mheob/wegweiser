@@ -9,20 +9,29 @@ import {
 	viewChild,
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import type { Translator } from '@wegweiser/shared';
 
-import { byAddress } from '#/auth/address';
 import type { AuthErrorCode } from '#/auth/auth-actions';
 import { AuthActions } from '#/auth/auth-actions';
 import { PasswordSetupComponent } from '#/auth/password-setup';
 import { ProblemAlertComponent } from '#/auth/problem-alert';
-import { LINK_FAILED_TEXT, setupProblemText } from '#/auth/problem-text';
+import type { Problem } from '#/auth/problem-text';
+import { LINK_FAILED, setupProblemText } from '#/auth/problem-text';
 import { SessionStore } from '#/auth/session-store';
 import { SsoButtonsComponent } from '#/auth/sso-buttons';
 import { SsoOptions } from '#/auth/sso-options';
 import { returnedFailed } from '#/auth/sso-return';
 import { WEBAUTHN_SUPPORTED } from '#/auth/webauthn-support';
+import { I18n } from '#/i18n/i18n';
+import { TPipe } from '#/i18n/t-pipe';
 import { WegLogoComponent } from '#/ui/weg-logo';
 import { WordmarkComponent } from '#/ui/wordmark';
+
+/** A failed call or return, with whether the person had a password when it failed. */
+interface Failure {
+	readonly hasPassword: boolean;
+	readonly problem: Problem;
+}
 
 /**
  * The first sign-in method after an invitation: a passkey, a password with an authenticator app, or a
@@ -35,6 +44,7 @@ import { WordmarkComponent } from '#/ui/wordmark';
 		PasswordSetupComponent,
 		ProblemAlertComponent,
 		SsoButtonsComponent,
+		TPipe,
 		WegLogoComponent,
 		WordmarkComponent,
 	],
@@ -44,10 +54,19 @@ import { WordmarkComponent } from '#/ui/wordmark';
 })
 export class SetupPage {
 	private readonly actions = inject(AuthActions);
+	private readonly i18n = inject(I18n);
 	private readonly injector = inject(Injector);
 	private readonly route = inject(ActivatedRoute);
 	private readonly router = inject(Router);
 	private readonly session = inject(SessionStore);
+	/**
+	 * `I18n.translate` as one function that stays the same, for the helpers that take a translator.
+	 *
+	 * @param key - The message key.
+	 * @param params - The values of the message.
+	 * @returns The text.
+	 */
+	private readonly translator: Translator = (key, params) => this.i18n.translate(key, params);
 
 	private readonly alert = viewChild(ProblemAlertComponent);
 
@@ -58,58 +77,28 @@ export class SetupPage {
 	 */
 	protected readonly finished = signal(this.session.me()?.setupComplete === true);
 	protected readonly passkeySupported = inject(WEBAUTHN_SUPPORTED);
-	protected readonly problem = signal<string | null>(
-		returnedFailed(this.route.snapshot.queryParamMap) ? LINK_FAILED_TEXT : null,
+	/**
+	 * Why the page shows an alert, and whether the person had a password then; the text follows the
+	 * language shown.
+	 */
+	protected readonly failure = signal<Failure | null>(
+		returnedFailed(this.route.snapshot.queryParamMap)
+			? { hasPassword: false, problem: LINK_FAILED }
+			: null,
 	);
 	protected readonly ssoProviders = inject(SsoOptions).providers;
 
-	protected readonly lead = computed(() =>
-		byAddress(
-			{
-				Sie: 'Wie möchten Sie sich künftig anmelden?',
-				du: 'Wie möchtest du dich künftig anmelden?',
-			},
-			this.session.address(),
-		),
-	);
-	protected readonly passkeyText = computed(() =>
-		byAddress(
-			{
-				Sie: 'Sie melden sich mit Fingerabdruck, Gesicht oder der PIN Ihres Geräts an. Ein Passwort brauchen Sie dann nicht.',
-				du: 'Du meldest dich mit Fingerabdruck, Gesicht oder der PIN deines Geräts an. Ein Passwort brauchst du dann nicht.',
-			},
-			this.session.address(),
-		),
-	);
-	protected readonly ssoText = computed(() =>
-		byAddress(
-			{
-				Sie: 'Sie melden sich mit Ihrem Google- oder Microsoft-Konto an. Die Sicherheit hängt dann an diesem Konto: Schalten Sie dort die Bestätigung in zwei Schritten ein.',
-				du: 'Du meldest dich mit deinem Google- oder Microsoft-Konto an. Die Sicherheit hängt dann an diesem Konto: Schalte dort die Bestätigung in zwei Schritten ein.',
-			},
-			this.session.address(),
-		),
-	);
-	protected readonly doneText = computed(() =>
-		byAddress(
-			{ Sie: 'Ihr Zugang ist eingerichtet.', du: 'Dein Zugang ist eingerichtet.' },
-			this.session.address(),
-		),
-	);
-	protected readonly secondText = computed(() =>
-		byAddress(
-			{
-				Sie: 'Mit einem zweiten Zugang, zum Beispiel einem Passkey auf einem weiteren Gerät, kommen Sie auch hinein, wenn ein Gerät verloren geht.',
-				du: 'Mit einem zweiten Zugang, zum Beispiel einem Passkey auf einem weiteren Gerät, kommst du auch hinein, wenn ein Gerät verloren geht.',
-			},
-			this.session.address(),
-		),
-	);
+	protected readonly problem = computed(() => {
+		const failure = this.failure();
+		return failure === null
+			? null
+			: setupProblemText(failure.problem, failure.hasPassword, this.translator);
+	});
 
 	protected async addPasskey(): Promise<void> {
 		if (this.busy()) return;
 		this.busy.set(true);
-		this.problem.set(null);
+		this.failure.set(null);
 		try {
 			const result = await this.actions.addPasskey();
 			if (result.ok) this.finished.set(true);
@@ -125,7 +114,7 @@ export class SetupPage {
 	 * @param code - The code of the failed call.
 	 */
 	protected showProblem(code: AuthErrorCode): void {
-		this.problem.set(setupProblemText(code, this.session.me()?.methods.password === true));
+		this.failure.set({ hasPassword: this.session.me()?.methods.password === true, problem: code });
 		afterNextRender(() => this.alert()?.focus(), { injector: this.injector });
 	}
 

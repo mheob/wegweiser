@@ -2,6 +2,7 @@
 import type { ElementRef } from '@angular/core';
 import { ChangeDetectionStrategy, Component, input, viewChild } from '@angular/core';
 
+import { TPipe } from '#/i18n/t-pipe';
 import { IconComponent } from '#/ui/icon';
 
 /**
@@ -10,7 +11,7 @@ import { IconComponent } from '#/ui/icon';
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [IconComponent],
+	imports: [IconComponent, TPipe],
 	selector: 'app-problem-alert',
 	styleUrl: './problem-alert.css',
 	templateUrl: './problem-alert.html',

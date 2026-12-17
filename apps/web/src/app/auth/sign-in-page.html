@@ -1,14 +1,14 @@
 <main class="auth-page">
-	<wg-weg-logo alt="Logo der WEG" />
+	<wg-weg-logo [alt]="'auth.logoAlt' | t" />
 	<wg-wordmark />
-	<h1 class="wg-title">Anmelden</h1>
+	<h1 class="wg-title">{{ 'auth.signIn.heading' | t }}</h1>
 
-	@if (errorKey(); as key) {
+	@if (errorText(); as text) {
 		<div #alert class="wg-banner wg-banner--danger auth-banner" role="alert" tabindex="-1">
 			<wg-icon name="x-circle" />
 			<div>
-				<span class="wg-banner__title">Fehler</span>
-				<p>{{ texts[key] }}</p>
+				<span class="wg-banner__title">{{ 'auth.problem.title' | t }}</span>
+				<p>{{ text }}</p>
 			</div>
 		</div>
 	}
@@ -21,9 +21,9 @@
 				[attr.aria-disabled]="busy()"
 				(click)="signInWithPasskey()"
 			>
-				Mit Passkey anmelden
+				{{ 'auth.signIn.passkey' | t }}
 			</button>
-			<p>oder</p>
+			<p>{{ 'auth.signIn.or' | t }}</p>
 		}
 		<form
 			class="auth-form"
@@ -31,7 +31,7 @@
 			(submit)="submitCredentials($event, email.value, password.value)"
 		>
 			<div class="wg-field">
-				<label class="wg-label" for="email">E-Mail-Adresse</label>
+				<label class="wg-label" for="email">{{ 'auth.signIn.emailLabel' | t }}</label>
 				<input
 					#email
 					id="email"
@@ -43,7 +43,7 @@
 				/>
 			</div>
 			<div class="wg-field">
-				<label class="wg-label" for="password">Passwort</label>
+				<label class="wg-label" for="password">{{ 'auth.password.label' | t }}</label>
 				<input
 					#password
 					id="password"
@@ -55,18 +55,18 @@
 			</div>
 			<div class="wg-btnrow">
 				<button type="submit" class="wg-btn wg-btn--secondary" [attr.aria-disabled]="busy()">
-					Anmelden
+					{{ 'auth.signIn.submit' | t }}
 				</button>
 			</div>
 		</form>
 		@if (ssoProviders().length > 0) {
-			<p>oder</p>
+			<p>{{ 'auth.signIn.or' | t }}</p>
 			<app-sso-buttons [providers]="ssoProviders()" mode="sign-in" (failed)="ssoFailed($event)" />
 		}
 	} @else {
 		<form class="auth-form" novalidate (submit)="submitCode($event, code.value)">
 			<div class="wg-field">
-				<label class="wg-label" for="code">Code aus der Authenticator-App</label>
+				<label class="wg-label" for="code">{{ 'auth.codeLabel' | t }}</label>
 				<input
 					#codeField
 					#code
@@ -81,7 +81,7 @@
 			</div>
 			<div class="wg-btnrow">
 				<button type="submit" class="wg-btn wg-btn--primary" [attr.aria-disabled]="busy()">
-					Bestätigen
+					{{ 'auth.confirm' | t }}
 				</button>
 				<button
 					type="button"
@@ -89,11 +89,11 @@
 					[attr.aria-disabled]="busy()"
 					(click)="back()"
 				>
-					Zurück
+					{{ 'auth.signIn.back' | t }}
 				</button>
 			</div>
 		</form>
 	}
 
-	<p class="wg-hint">Kein Zugang mehr? Der Admin schickt einen neuen Einladungslink.</p>
+	<p class="wg-hint">{{ 'auth.signIn.hint' | t }}</p>
 </main>

@@ -119,10 +119,10 @@ export const SsoLinked = meta.story({
 	],
 	async play({ canvas }) {
 		const section = within(await canvas.findByRole('region', { name: t('security.sso.heading') }));
-		await expect(section.getByText('Google')).toBeVisible();
+		await expect(section.getByText(t('auth.sso.provider.google'))).toBeVisible();
 		await expect(section.getByRole('button', { name: t('security.sso.unlink') })).toBeVisible();
-		await expect(section.getByRole('button', { name: 'Microsoft-Konto verknüpfen' })).toBeVisible();
-		await expect(section.queryByRole('button', { name: 'Google-Konto verknüpfen' })).toBeNull();
+		await expect(section.getByRole('button', { name: t('auth.sso.link.microsoft') })).toBeVisible();
+		await expect(section.queryByRole('button', { name: t('auth.sso.link.google') })).toBeNull();
 	},
 });
 
@@ -149,9 +149,7 @@ export const SsoLastMethod = meta.story({
 		const section = within(await canvas.findByRole('region', { name: t('security.sso.heading') }));
 		await userEvent.click(section.getByRole('button', { name: t('security.sso.unlink') }));
 		const alert = await canvas.findByRole('alert');
-		await expect(alert).toHaveTextContent(
-			'Das ist der letzte Zugang. Bitte zuerst einen anderen einrichten.',
-		);
+		await expect(alert).toHaveTextContent(t('auth.problem.lastSignInMethod'));
 		await waitFor(async () => expect(alert).toHaveFocus());
 	},
 });
@@ -161,7 +159,7 @@ export const SsoNotLinkedYet = meta.story({
 	async play({ canvas }) {
 		const section = within(await canvas.findByRole('region', { name: t('security.sso.heading') }));
 		await expect(section.getByText(t('security.sso.none'))).toBeVisible();
-		await userEvent.click(section.getByRole('button', { name: 'Google-Konto verknüpfen' }));
+		await userEvent.click(section.getByRole('button', { name: t('auth.sso.link.google') }));
 		await expect(holder.fake.received['linkSocial']).toEqual([
 			['google', '/einstellungen/sicherheit'],
 		]);
@@ -178,9 +176,9 @@ export const SsoLinkRefused = meta.story({
 		),
 	],
 	async play({ canvas }) {
-		await userEvent.click(await canvas.findByRole('button', { name: 'Google-Konto verknüpfen' }));
+		await userEvent.click(await canvas.findByRole('button', { name: t('auth.sso.link.google') }));
 		const alert = await canvas.findByRole('alert');
-		await expect(alert).toHaveTextContent('Bitte zur Sicherheit erst ab- und wieder anmelden.');
+		await expect(alert).toHaveTextContent(t('auth.problem.sessionNotFresh'));
 		await waitFor(async () => expect(alert).toHaveFocus());
 	},
 });
@@ -192,9 +190,7 @@ export const SsoLinkFailed = meta.story({
 		),
 	],
 	async play({ canvas }) {
-		await expect(await canvas.findByRole('alert')).toHaveTextContent(
-			'Das Konto ließ sich nicht verknüpfen. Vielleicht ist es schon mit einem anderen Zugang verknüpft.',
-		);
+		await expect(await canvas.findByRole('alert')).toHaveTextContent(t('auth.problem.linkFailed'));
 	},
 });
 
@@ -244,7 +240,7 @@ export const LastMethod = meta.story({
 			within(dialog).getByRole('button', { name: t('security.passkeyDialog.confirm') }),
 		);
 		await expect(await canvas.findByRole('alert')).toHaveTextContent(
-			'Das ist der letzte Zugang. Bitte zuerst einen anderen einrichten.',
+			t('auth.problem.lastSignInMethod'),
 		);
 		await expect(holder.fake.received['deletePasskey']).toEqual(['passkey-1']);
 	},
@@ -336,7 +332,9 @@ export const RemovePassword = meta.story({
 		await userEvent.click(
 			dialog.getByRole('button', { name: t('security.passwordDialog.confirm') }),
 		);
-		await expect(await dialog.findByRole('alert')).toHaveTextContent('Das Passwort stimmt nicht.');
+		await expect(await dialog.findByRole('alert')).toHaveTextContent(
+			t('auth.problem.invalidCredentials'),
+		);
 		await expect(holder.fake.received['disableTotp']).toEqual(['falsches-Beispielpasswort']);
 	},
 });
@@ -347,7 +345,7 @@ export const SetUpPasswordHere = meta.story({
 		await userEvent.click(
 			await canvas.findByRole('button', { name: t('security.password.setUp') }),
 		);
-		await expect(canvas.getByLabelText('Passwort wiederholen')).toBeVisible();
+		await expect(canvas.getByLabelText(t('auth.password.repeatLabel'))).toBeVisible();
 	},
 });
 
@@ -364,15 +362,18 @@ export const SetUpPasswordRefused = meta.story({
 			await canvas.findByRole('region', { name: t('security.password.heading') }),
 		);
 		await userEvent.click(section.getByRole('button', { name: t('security.password.setUp') }));
-		await userEvent.type(section.getByLabelText('Passwort'), 'ein-langes-Beispielpasswort');
 		await userEvent.type(
-			section.getByLabelText('Passwort wiederholen'),
+			section.getByLabelText(t('auth.password.label')),
 			'ein-langes-Beispielpasswort',
 		);
-		await userEvent.click(section.getByRole('button', { name: 'Weiter' }));
+		await userEvent.type(
+			section.getByLabelText(t('auth.password.repeatLabel')),
+			'ein-langes-Beispielpasswort',
+		);
+		await userEvent.click(section.getByRole('button', { name: t('auth.continue') }));
 		// Here the person can sign out and in again: not the setup page's text.
 		await expect(await section.findByRole('alert')).toHaveTextContent(
-			'Bitte zur Sicherheit erst ab- und wieder anmelden.',
+			t('auth.problem.sessionNotFresh'),
 		);
 	},
 });

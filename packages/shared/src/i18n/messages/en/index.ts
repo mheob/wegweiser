@@ -1,3 +1,4 @@
+import { auth } from '#/i18n/messages/en/auth';
 import { common } from '#/i18n/messages/en/common';
 import { mail } from '#/i18n/messages/en/mail';
 import { pages } from '#/i18n/messages/en/pages';
@@ -10,6 +11,7 @@ import type { Messages } from '#/i18n/translator';
 
 /** The English catalog. Typed `Messages`, so a missing or extra key fails the type check. */
 export const en: Messages = {
+	...auth,
 	...common,
 	...mail,
 	...pages,

@@ -1,3 +1,4 @@
+import { auth } from '#/i18n/messages/de/auth';
 import { common } from '#/i18n/messages/de/common';
 import { mail } from '#/i18n/messages/de/mail';
 import { pages } from '#/i18n/messages/de/pages';
@@ -12,6 +13,7 @@ import { status } from '#/i18n/messages/de/status';
  * per namespace (the first segment of a key), spread into one object.
  */
 export const de = {
+	...auth,
 	...common,
 	...mail,
 	...pages,

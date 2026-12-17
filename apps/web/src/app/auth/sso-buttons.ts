@@ -1,21 +1,22 @@
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
-import type { SsoProvider } from '@wegweiser/shared';
+import type { MessageKey, SsoProvider } from '@wegweiser/shared';
 
 import type { AuthErrorCode } from '#/auth/auth-actions';
 import { AuthActions } from '#/auth/auth-actions';
+import { TPipe } from '#/i18n/t-pipe';
 
 /** `sign-in` on the sign-in page; `link` in a session, on the setup and the security page. */
 type SsoMode = 'link' | 'sign-in';
 
-/** The names of the providers, as the pages show them. */
-const SSO_PROVIDER_NAMES: Readonly<Record<SsoProvider, string>> = {
-	google: 'Google',
-	microsoft: 'Microsoft',
+/** The messages of the providers' names, as the pages show them. */
+const SSO_PROVIDER_NAMES: Readonly<Record<SsoProvider, MessageKey>> = {
+	google: 'auth.sso.provider.google',
+	microsoft: 'auth.sso.provider.microsoft',
 };
 
-const LABELS: Readonly<Record<SsoMode, Readonly<Record<SsoProvider, string>>>> = {
-	link: { google: 'Google-Konto verknüpfen', microsoft: 'Microsoft-Konto verknüpfen' },
-	'sign-in': { google: 'Mit Google anmelden', microsoft: 'Mit Microsoft anmelden' },
+const LABELS: Readonly<Record<SsoMode, Readonly<Record<SsoProvider, MessageKey>>>> = {
+	link: { google: 'auth.sso.link.google', microsoft: 'auth.sso.link.microsoft' },
+	'sign-in': { google: 'auth.sso.signIn.google', microsoft: 'auth.sso.signIn.microsoft' },
 };
 
 /**
@@ -26,6 +27,7 @@ const LABELS: Readonly<Record<SsoMode, Readonly<Record<SsoProvider, string>>>> =
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
+	imports: [TPipe],
 	selector: 'app-sso-buttons',
 	templateUrl: './sso-buttons.html',
 })
@@ -40,7 +42,7 @@ class SsoButtonsComponent {
 
 	protected readonly busy = signal(false);
 
-	protected label(provider: SsoProvider): string {
+	protected label(provider: SsoProvider): MessageKey {
 		return LABELS[this.mode()][provider];
 	}
 

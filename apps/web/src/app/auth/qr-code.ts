@@ -2,6 +2,8 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { encode } from 'uqr';
 
+import { TPipe } from '#/i18n/t-pipe';
+
 /** Light modules around the code that the QR standard asks for. */
 const QUIET_ZONE = 4;
 
@@ -16,6 +18,7 @@ interface Module {
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
+	imports: [TPipe],
 	selector: 'app-qr-code',
 	styleUrl: './qr-code.css',
 	templateUrl: './qr-code.html',

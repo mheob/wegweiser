@@ -4,12 +4,14 @@ import {
 	afterNextRender,
 	ChangeDetectionStrategy,
 	Component,
+	computed,
 	inject,
 	Injector,
 	signal,
 	viewChild,
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import type { MessageKey } from '@wegweiser/shared';
 import { SECOND_FACTOR_LOCKOUT } from '@wegweiser/shared';
 
 import type { AuthErrorCode, AuthResult } from '#/auth/auth-actions';
@@ -20,6 +22,8 @@ import { SsoButtonsComponent } from '#/auth/sso-buttons';
 import { SsoOptions } from '#/auth/sso-options';
 import { returnedFailed } from '#/auth/sso-return';
 import { WEBAUTHN_SUPPORTED } from '#/auth/webauthn-support';
+import { I18n } from '#/i18n/i18n';
+import { TPipe } from '#/i18n/t-pipe';
 import { IconComponent } from '#/ui/icon';
 import { WegLogoComponent } from '#/ui/weg-logo';
 import { WordmarkComponent } from '#/ui/wordmark';
@@ -37,21 +41,18 @@ type ErrorKey =
 	| 'sso'
 	| 'unknown';
 
-const ERROR_TEXTS: Readonly<Record<ErrorKey, string>> = {
-	account_locked: `Zu viele falsche Codes. Bitte in ${String(SECOND_FACTOR_LOCKOUT.minutes)} Minuten noch einmal versuchen.`,
-	invalid_code: 'Der Code stimmt nicht. Bitte den aktuellen Code aus der App eingeben.',
-	invalid_credentials: 'E-Mail-Adresse oder Passwort stimmen nicht.',
-	passkey:
-		'Die Anmeldung mit dem Passkey hat nicht geklappt. Bitte noch einmal versuchen oder E-Mail und Passwort nutzen.',
-	rate_limited: 'Zu viele Versuche. Bitte in einer Minute noch einmal versuchen.',
-	sign_in_expired:
-		'Die Anmeldung ist abgelaufen. Bitte noch einmal mit E-Mail-Adresse und Passwort anmelden.',
+const ERROR_KEYS: Readonly<Record<ErrorKey, MessageKey>> = {
+	account_locked: 'auth.signIn.error.accountLocked',
+	invalid_code: 'auth.signIn.error.invalidCode',
+	invalid_credentials: 'auth.signIn.error.invalidCredentials',
+	passkey: 'auth.signIn.error.passkey',
+	rate_limited: 'auth.signIn.error.rateLimited',
+	sign_in_expired: 'auth.signIn.error.signInExpired',
 	// Every failed return from Google or Microsoft, also of a deactivated person: the text tells no one
 	// whether an account exists.
-	sso: 'Dieses Konto ist mit keinem Zugang verknüpft. Ein Google- oder Microsoft-Konto lässt sich erst nach der Einrichtung über den Einladungslink verwenden.',
-	too_many_codes:
-		'Zu viele falsche Codes. Bitte noch einmal mit E-Mail-Adresse und Passwort anmelden.',
-	unknown: 'Die Anmeldung hat nicht geklappt. Bitte später noch einmal versuchen.',
+	sso: 'auth.signIn.error.sso',
+	too_many_codes: 'auth.signIn.error.tooManyCodes',
+	unknown: 'auth.signIn.error.unknown',
 };
 
 const CODE_PATTERN = /^\d{6}$/u;
@@ -83,13 +84,14 @@ function isRestart(code: AuthErrorCode): code is Restart {
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [IconComponent, SsoButtonsComponent, WegLogoComponent, WordmarkComponent],
+	imports: [IconComponent, SsoButtonsComponent, TPipe, WegLogoComponent, WordmarkComponent],
 	selector: 'app-sign-in-page',
 	styleUrl: './auth-page.css',
 	templateUrl: './sign-in-page.html',
 })
 export class SignInPage {
 	private readonly actions = inject(AuthActions);
+	private readonly i18n = inject(I18n);
 	private readonly injector = inject(Injector);
 	private readonly route = inject(ActivatedRoute);
 	private readonly router = inject(Router);
@@ -109,7 +111,14 @@ export class SignInPage {
 	protected readonly passkeySupported = inject(WEBAUTHN_SUPPORTED);
 	protected readonly ssoProviders = inject(SsoOptions).providers;
 	protected readonly step = signal<Step>('credentials');
-	protected readonly texts = ERROR_TEXTS;
+
+	/** The text of the failed attempt, in the language shown; `null` while nothing failed. */
+	protected readonly errorText = computed(() => {
+		const key = this.errorKey();
+		return key === null
+			? null
+			: this.i18n.translate(ERROR_KEYS[key], { minutes: SECOND_FACTOR_LOCKOUT.minutes });
+	});
 
 	protected async signInWithPasskey(): Promise<void> {
 		await this.run(async () => {

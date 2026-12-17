@@ -19,7 +19,8 @@ import type { AuthErrorCode } from '#/auth/auth-actions';
 import { AuthActions } from '#/auth/auth-actions';
 import { PasswordSetupComponent } from '#/auth/password-setup';
 import { ProblemAlertComponent } from '#/auth/problem-alert';
-import { LINK_FAILED_TEXT, problemText } from '#/auth/problem-text';
+import type { Problem } from '#/auth/problem-text';
+import { LINK_FAILED, problemText } from '#/auth/problem-text';
 import { SessionStore } from '#/auth/session-store';
 import { SSO_PROVIDER_NAMES, SsoButtonsComponent } from '#/auth/sso-buttons';
 import { SsoOptions } from '#/auth/sso-options';
@@ -99,13 +100,16 @@ export class SecurityPage {
 
 	protected readonly busy = signal(false);
 	protected readonly changeOpen = signal(false);
-	protected readonly currentProblem = signal<string | null>(null);
-	protected readonly dialogProblem = signal<string | null>(null);
+	protected readonly currentFailure = signal<AuthErrorCode | null>(null);
+	protected readonly dialogFailure = signal<AuthErrorCode | null>(null);
 	protected readonly newTooShort = signal(false);
 	protected readonly passkeyToRemove = signal<PasskeyRow | null>(null);
-	/** The return from a failed link of a Google or Microsoft account shows its text at once. */
-	protected readonly problem = signal<string | null>(
-		returnedFailed(this.query) ? LINK_FAILED_TEXT : null,
+	/**
+	 * Why the page shows an alert. The return from a failed link of a Google or Microsoft account shows
+	 * its text at once.
+	 */
+	protected readonly failure = signal<Problem | null>(
+		returnedFailed(this.query) ? LINK_FAILED : null,
 	);
 	protected readonly providerNames = SSO_PROVIDER_NAMES;
 	protected readonly setupOpen = signal(false);
@@ -149,7 +153,22 @@ export class SecurityPage {
 	});
 	protected readonly listProblem = computed(() => {
 		const answer = this.passkeyList.value();
-		return answer !== undefined && !answer.ok ? problemText(answer.code) : null;
+		return answer !== undefined && !answer.ok ? problemText(answer.code, this.translator) : null;
+	});
+	/** The text of the alert at the top, in the language shown. */
+	protected readonly problem = computed(() => {
+		const failure = this.failure();
+		return failure === null ? null : problemText(failure, this.translator);
+	});
+	/** The text under the field of the current password, in the language shown. */
+	protected readonly currentProblem = computed(() => {
+		const failure = this.currentFailure();
+		return failure === null ? null : problemText(failure, this.translator);
+	});
+	/** The text in the dialog that removes the password, in the language shown. */
+	protected readonly dialogProblem = computed(() => {
+		const failure = this.dialogFailure();
+		return failure === null ? null : problemText(failure, this.translator);
 	});
 
 	/** The person's state changed: the store and the list learn it. */
@@ -198,14 +217,13 @@ export class SecurityPage {
 
 	protected async changePassword(event: Event, current: string, next: string): Promise<void> {
 		event.preventDefault();
-		this.currentProblem.set(current === '' ? problemText('invalid_credentials') : null);
+		this.currentFailure.set(current === '' ? 'invalid_credentials' : null);
 		this.newTooShort.set(!createPasswordRequestSchema.safeParse({ password: next }).success);
 		if (current === '' || this.newTooShort()) return;
 		await this.run(async () => {
 			const result = await this.actions.changePassword(current, next);
 			if (!result.ok) {
-				if (result.code === 'invalid_credentials')
-					this.currentProblem.set(problemText(result.code));
+				if (result.code === 'invalid_credentials') this.currentFailure.set(result.code);
 				else this.showProblem(result.code);
 				return;
 			}
@@ -215,7 +233,7 @@ export class SecurityPage {
 	}
 
 	protected askRemovePassword(): void {
-		this.dialogProblem.set(null);
+		this.dialogFailure.set(null);
 		const field = this.removePasswordField();
 		if (field !== undefined) field.nativeElement.value = '';
 		this.passwordDialog().nativeElement.showModal();
@@ -224,13 +242,13 @@ export class SecurityPage {
 	protected async removePassword(event: Event, password: string): Promise<void> {
 		event.preventDefault();
 		if (password === '') {
-			this.dialogProblem.set(problemText('invalid_credentials'));
+			this.dialogFailure.set('invalid_credentials');
 			return;
 		}
 		await this.run(async () => {
 			const result = await this.actions.disableTotp(password);
 			if (!result.ok && result.code === 'invalid_credentials') {
-				this.dialogProblem.set(problemText(result.code));
+				this.dialogFailure.set(result.code);
 				return;
 			}
 			this.passwordDialog().nativeElement.close();
@@ -281,7 +299,7 @@ export class SecurityPage {
 	private async run(action: () => Promise<void>): Promise<void> {
 		if (this.busy()) return;
 		this.busy.set(true);
-		this.problem.set(null);
+		this.failure.set(null);
 		this.status.set(null);
 		try {
 			await action();
@@ -291,7 +309,7 @@ export class SecurityPage {
 	}
 
 	private showProblem(code: AuthErrorCode): void {
-		this.problem.set(problemText(code));
+		this.failure.set(code);
 		afterNextRender(() => this.pageAlert()?.focus(), { injector: this.injector });
 	}
 }
