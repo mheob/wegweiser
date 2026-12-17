@@ -1,6 +1,9 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '#support/fixtures';
+import { SIGNED_OUT } from '#support/stack';
 
-test('shows the shell with wordmark and title @smoke', async ({ page }) => {
+// Signed in as the admin of the setup project, except where a test says otherwise.
+
+test('shows the shell with wordmark and title', async ({ page }) => {
 	await page.goto('/');
 
 	await expect(page).toHaveTitle('Übersicht – WEGweiser');
@@ -9,11 +12,19 @@ test('shows the shell with wordmark and title @smoke', async ({ page }) => {
 	await expect(page.locator('html[lang="de"]')).toHaveCount(1);
 });
 
-test('reload on a deep link returns the app @smoke', async ({ page }) => {
-	await page.goto('/einstellungen');
-	await page.reload();
+test.describe('signed out', () => {
+	test.use({ storageState: SIGNED_OUT });
 
-	await expect(page.getByRole('heading', { name: 'Einstellungen' })).toBeVisible();
+	// The server answers a deep link with the app, not with JSON: the app's sign-in page shows.
+	test('reload on a deep link returns the app @smoke', async ({ page }) => {
+		await page.goto('/einstellungen');
+		const response = await page.reload();
+
+		expect(response?.headers()['content-type']).toContain('text/html');
+
+		await expect(page).toHaveURL(/\/anmelden\?ziel=%2Feinstellungen$/u);
+		await expect(page.getByRole('heading', { level: 1, name: 'Anmelden' })).toBeVisible();
+	});
 });
 
 test('unknown page shows not found', async ({ page }) => {
@@ -24,6 +35,10 @@ test('unknown page shows not found', async ({ page }) => {
 
 test('skip link is the first tab stop and focus is visible', async ({ page }) => {
 	await page.goto('/');
+
+	// The shell renders once the app knows the session: a Tab before that finds no tab stop.
+	await expect(page.getByRole('heading', { level: 1, name: 'Übersicht' })).toBeVisible();
+
 	await page.keyboard.press('Tab');
 	const focused = page.locator(':focus');
 
@@ -36,6 +51,9 @@ test('skip link is the first tab stop and focus is visible', async ({ page }) =>
 
 test('skip link keeps the page and moves focus to the content', async ({ page }) => {
 	await page.goto('/einstellungen');
+
+	await expect(page.getByRole('heading', { level: 1, name: 'Einstellungen' })).toBeVisible();
+
 	await page.keyboard.press('Tab');
 	await page.keyboard.press('Enter');
 

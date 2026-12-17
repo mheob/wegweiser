@@ -1,4 +1,9 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { BrowserContext, Page, Response } from '@playwright/test';
+
+import { exampleEmail, expect, newPersonContext, test } from '#support/fixtures';
+import { acceptInvitation, invitePerson, setUpPasskey } from '#support/people';
+import { SIGNED_OUT } from '#support/stack';
+import { addVirtualAuthenticator } from '#support/virtual-authenticator';
 
 declare global {
 	interface Window {
@@ -10,41 +15,120 @@ declare global {
 // A well-formed invitation token (43 characters), invented. The page sends nothing before a click.
 const TOKEN = 'abcdefghijklmnopqrstuvwxyz0123456789_-ABCDE';
 
-test.beforeEach(async ({ page }) => {
-	await page.addInitScript(() => {
+/**
+ * Collects the policy violations of every page of the context from its first script on.
+ *
+ * @param context - The browser context.
+ */
+async function collectViolations(context: BrowserContext): Promise<void> {
+	await context.addInitScript(() => {
 		window.cspViolations = [];
 		document.addEventListener('securitypolicyviolation', (event) => {
 			window.cspViolations?.push(`${event.violatedDirective}: ${event.blockedURI}`);
 		});
 	});
-});
+}
 
+/**
+ * @param page - The page.
+ * @returns The violations of the page so far, after its requests have settled.
+ */
 async function violations(page: Page): Promise<string[]> {
 	await page.waitForLoadState('networkidle');
 	return page.evaluate(() => window.cspViolations ?? []);
 }
 
+/**
+ * A page without the header would pass the violation check: the check proves nothing without it.
+ *
+ * @param response - The answer of the page's navigation.
+ */
+function expectPolicy(response: Response | null): void {
+	const policy = response?.headers()['content-security-policy'];
+
+	expect(policy, 'Content-Security-Policy').toBeDefined();
+	expect(policy).toContain("script-src 'self'");
+	expect(policy).toContain("require-trusted-types-for 'script'");
+}
+
+test.beforeEach(async ({ context }) => {
+	await collectViolations(context);
+});
+
 test.describe('content security policy, signed out', () => {
+	test.use({ storageState: SIGNED_OUT });
+
 	test('no violations on the sign-in page @smoke', async ({ page }) => {
-		await page.goto('/anmelden');
+		expectPolicy(await page.goto('/anmelden'));
 
 		await expect(page.getByRole('heading', { level: 1, name: 'Anmelden' })).toBeVisible();
 		expect(await violations(page)).toStrictEqual([]);
 	});
 
 	test('no violations on the invitation page', async ({ page }) => {
-		await page.goto(`/einladung#${TOKEN}`);
+		expectPolicy(await page.goto(`/einladung#${TOKEN}`));
 
 		await expect(page.getByRole('button', { name: 'Einladung annehmen' })).toBeVisible();
 		expect(await violations(page)).toStrictEqual([]);
 	});
 });
 
-// Needs the admin's signed-in state, which Task 12 adds to the e2e setup.
-test.fixme('no violations on the signed-in pages (Task 12)', async ({ page }) => {
-	for (const path of ['/', '/einstellungen', '/einstellungen/sicherheit', '/personen']) {
-		await page.goto(path);
+test('no violations on the signed-in pages', async ({ page }) => {
+	const pages = [
+		{ heading: 'Übersicht', path: '/' },
+		{ heading: 'Einstellungen', path: '/einstellungen' },
+		{ heading: 'Sicherheit', path: '/einstellungen/sicherheit' },
+		{ heading: 'Personen', path: '/personen' },
+	];
+	for (const { heading, path } of pages) {
+		expectPolicy(await page.goto(path));
 
+		await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
 		expect(await violations(page), path).toStrictEqual([]);
 	}
+});
+
+// The QR code is an SVG the app builds, and the passkey ceremonies run the browser's WebAuthn API:
+// both under the policy. A person of this test, so that the shared admin keeps their methods.
+test('no violations while a person adds a passkey and an authenticator app', async ({
+	baseURL,
+	browser,
+	request,
+}, testInfo) => {
+	const link = await invitePerson(request, baseURL, {
+		email: exampleEmail(testInfo, 'paula.probe', 'csp'),
+		name: 'Paula Probe',
+		roles: ['board'],
+	});
+	const context = await newPersonContext(browser);
+	await collectViolations(context);
+	const person = await context.newPage();
+	await addVirtualAuthenticator(person);
+	await acceptInvitation(person, link);
+	await setUpPasskey(person);
+
+	expect(await violations(person), 'setup').toStrictEqual([]);
+
+	expectPolicy(await person.goto('/einstellungen/sicherheit'));
+	const section = person.getByRole('region', { name: 'Passwort und Authenticator-App' });
+	await section.getByRole('button', { name: 'Einrichten' }).click();
+	await section.getByLabel('Passwort', { exact: true }).fill('Beispiel-Passwort-für-Tests');
+	await section.getByLabel('Passwort wiederholen').fill('Beispiel-Passwort-für-Tests');
+	await section.getByRole('button', { name: 'Weiter' }).click();
+
+	await expect(
+		section.getByRole('img', { name: 'QR-Code für die Authenticator-App' }),
+	).toBeVisible();
+	expect(await violations(person), 'authenticator app').toStrictEqual([]);
+
+	// The first authenticator holds this person's passkey and would refuse a second one.
+	const second = await context.newPage();
+	await addVirtualAuthenticator(second);
+	expectPolicy(await second.goto('/einstellungen/sicherheit'));
+	await second.getByRole('button', { name: 'Passkey hinzufügen' }).click();
+
+	await expect(second.getByText('Der Passkey wurde hinzugefügt.')).toBeVisible();
+	expect(await violations(second), 'passkey').toStrictEqual([]);
+
+	await context.close();
 });

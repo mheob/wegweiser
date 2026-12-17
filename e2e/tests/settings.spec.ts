@@ -1,4 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '#support/fixtures';
+
+// Signed in as the admin of the setup project.
 
 declare global {
 	interface Window {

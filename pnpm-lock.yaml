@@ -651,6 +651,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
+      otpauth:
+        specifier: 'catalog:'
+        version: 9.6.0
       typescript:
         specifier: 'catalog:'
         version: 6.0.3

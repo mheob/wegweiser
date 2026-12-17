@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '#support/fixtures';
+import { SIGNED_OUT } from '#support/stack';
 
 // Pinned literals: `e2e` does not import the API's sources. They mirror `SECURITY_HEADERS` in
 // `apps/api/src/security-headers.ts`, so a changed value fails here as well as in the API's pin test.
@@ -17,6 +18,8 @@ const SECURITY_HEADERS: Readonly<Record<string, string>> = {
 };
 
 const paths = ['/', '/robots.txt', '/api/health', '/api/nope'];
+
+test.use({ storageState: SIGNED_OUT });
 
 for (const path of paths) {
 	test(`${path} carries every security header exactly once @smoke`, async ({ request }) => {
