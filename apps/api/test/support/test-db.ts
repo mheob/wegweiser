@@ -1,9 +1,12 @@
 import { openAsBlob } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
 import { inject } from 'vite-plus/test';
+import { z } from 'zod';
 
 import type { Db } from '#/db/client';
 import { MIGRATIONS_FOLDER } from '#/db/migrate';
@@ -38,6 +41,17 @@ async function createMigratedTestDb(): Promise<Db> {
 const cache: { dump?: Promise<Blob> } = {};
 
 /**
+ * The number of migrations in drizzle-kit's journal.
+ *
+ * @returns How many migrations the folder holds.
+ */
+async function journalLength(): Promise<number> {
+	const text = await readFile(path.join(MIGRATIONS_FOLDER, 'meta/_journal.json'), 'utf8');
+	const journal = z.object({ entries: z.array(z.unknown()) }).parse(JSON.parse(text));
+	return journal.entries.length;
+}
+
+/**
  * Creates an isolated, migrated in-memory Postgres for one test. Starting Postgres and migrating
  * it take the most of the time of a test app, so the global setup (`global-setup.ts`) does both
  * once per run and every call loads that dump into a new PGlite. A test never shares data with
@@ -48,7 +62,18 @@ const cache: { dump?: Promise<Blob> } = {};
 async function createTestDb(): Promise<Db> {
 	cache.dump ??= openAsBlob(inject('migratedDbDump'));
 	const client = new PGlite({ loadDataDir: await cache.dump });
-	return drizzle({ client, schema });
+	const db = drizzle({ client, schema });
+	// A guard against a dump that is older than the migrations folder.
+	const applied = await db.execute(
+		'select count(*)::int as count from drizzle.__drizzle_migrations',
+	);
+	const expected = await journalLength();
+	if (JSON.stringify(applied.rows) !== JSON.stringify([{ count: expected }])) {
+		throw new Error(
+			`The test database dump is stale: the journal has ${String(expected)} migrations`,
+		);
+	}
+	return db;
 }
 
 export { createMigratedTestDb, createTestDb };
