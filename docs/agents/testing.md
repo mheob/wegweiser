@@ -17,6 +17,9 @@ Run them from the repository root. On a fresh checkout run `pnpm run gen` first:
 - Web unit tests: `pnpm --filter @wegweiser/web test`.
 - Stories: `pnpm --filter @wegweiser/web run test:stories` runs every story in headless Chromium, once in light and once in dark. `pnpm --filter @wegweiser/web run storybook` shows them on <http://localhost:6006>. Install Chromium once per Playwright version: `pnpm --filter @wegweiser/web exec playwright install chromium`.
 - End-to-end: `pnpm --filter @wegweiser/e2e run test:e2e`. It needs Docker, the ports 5432 and 8080 free, and `@wegweiser/shared` built (`pnpm --filter @wegweiser/shared build`; `pnpm run build` does it too). Playwright runs `docker compose up --build` and stops the stack at the end; `docker compose down -v` removes it.
+  - Run `docker compose down -v` before every local re-run. Postgres keeps its volume when the stack stops, and the project `setup` refuses to invite the first admin a second time.
+  - The project `setup` invites the first admin with the operator's command and saves the signed-in state; `desktop` and `phone` start from it. The project `last-admin` runs last, because it takes the admin role from the first admin for a moment.
+  - The artifacts of a failed test (traces, `error-context.md`, screenshots) hold test invitation links, authenticator secrets and cookies of the throwaway stack only. So the full suite never runs against a real deployment; only `@smoke` does, signed out.
 - Against a deployed app: `BASE_URL=<url> pnpm --filter @wegweiser/e2e run test:e2e --grep @smoke`; with `BASE_URL` nothing is started locally. With `EXPECTED_VERSION=<version>` the health test also checks the version the app reports.
 - Everything: `pnpm run ci` runs what the CI jobs run (the pull-request-only and network checks stay in the CI `check` job).
 

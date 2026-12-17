@@ -37,7 +37,8 @@ export default defineConfig({
 						// A second attempt would find the admin of the first one and refuse.
 						retries: 0,
 						testMatch: /auth\.setup\.ts/u,
-						// No trace: it would hold the first admin's invitation link.
+						// No trace: it would hold the first admin's invitation link. Its `error-context.md`
+						// holds none: the helpers keep links out of error messages, and no page shows it.
 						use: { ...desktop, trace: 'off' as const },
 					},
 				]
@@ -71,6 +72,9 @@ export default defineConfig({
 	use: {
 		baseURL: remoteBaseURL ?? 'http://localhost:8080',
 		locale: 'de-DE',
+		// The artifacts of a failed test (trace, `error-context.md`, screenshots; CI uploads them) hold
+		// invitation links, authenticator secrets and cookies, all of the throwaway Compose stack. So the
+		// full suite never runs against a real deployment: there only `@smoke` runs, signed out.
 		trace: 'retain-on-failure',
 	},
 	// Against a deployed app (`BASE_URL`) nothing is started. Otherwise Playwright runs the Docker
