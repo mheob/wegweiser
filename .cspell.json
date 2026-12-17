@@ -126,6 +126,7 @@
 		"tsconfigs",
 		"tsgolint",
 		"tsrs",
+		"undici",
 		"unpooled",
 		"unstub",
 		"vercel",
