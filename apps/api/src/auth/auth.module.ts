@@ -1,6 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 
+import { AccountController } from '#/auth/account.controller';
 import { AUTH, AUTH_TEST_UTILS, createAuth } from '#/auth/auth';
 import { AuthOptionsController } from '#/auth/auth-options.controller';
 import { MeController } from '#/auth/me.controller';
@@ -12,7 +13,7 @@ import { DB, type Db } from '#/db/client';
 // Global, so that `configureApp` and later feature modules can inject `AUTH`.
 @Global()
 @Module({
-	controllers: [MeController, AuthOptionsController],
+	controllers: [MeController, AuthOptionsController, AccountController],
 	exports: [AUTH],
 	providers: [
 		// The tests override it with `true` (`createTestApp`).

@@ -7,6 +7,9 @@ import { accounts, passkeys, twoFactors, userRoles, users } from '#/db/schema';
 /** Better Auth's provider id of the account that holds the password hash. */
 const CREDENTIAL_PROVIDER = 'credential';
 
+// Ids are `uuid` columns: Postgres refuses to compare one with text of another shape.
+const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/iu;
+
 /**
  * A person's roles, in the order of `ROLES`, so that every answer lists them the same way.
  *
@@ -150,3 +153,53 @@ export async function findUserIdByEmail(db: Db, email: string): Promise<string |
 		.where(eq(users.email, email.toLowerCase()));
 	return rows.at(0)?.id ?? null;
 }
+
+/**
+ * The provider of one of a person's accounts, as `/unlink-account` names it: by the row's id.
+ *
+ * @param db - The database.
+ * @param userId - The person.
+ * @param accountId - The id of the `accounts` row, in any shape a client sends.
+ * @returns `credential`, `google` or `microsoft`, or `null` when the person has no such account.
+ */
+export async function findAccountProvider(
+	db: Db,
+	userId: string,
+	accountId: string,
+): Promise<string | null> {
+	if (!UUID.test(accountId)) return null;
+	const rows = await db
+		.select({ providerId: accounts.providerId })
+		.from(accounts)
+		.where(and(eq(accounts.id, accountId), eq(accounts.userId, userId)));
+	return rows.at(0)?.providerId ?? null;
+}
+
+/**
+ * @param db - The database.
+ * @param userId - The person.
+ * @param passkeyId - The id of the `passkeys` row, in any shape a client sends.
+ * @returns Whether the passkey is one of the person's.
+ */
+export async function isOwnPasskey(db: Db, userId: string, passkeyId: string): Promise<boolean> {
+	if (!UUID.test(passkeyId)) return false;
+	const rows = await db
+		.select({ id: passkeys.id })
+		.from(passkeys)
+		.where(and(eq(passkeys.id, passkeyId), eq(passkeys.userId, userId)));
+	return rows.length > 0;
+}
+
+/**
+ * Removes a person's password: the `credential` account that holds its hash.
+ *
+ * @param db - The database.
+ * @param userId - The person.
+ */
+export async function deletePassword(db: Db, userId: string): Promise<void> {
+	await db
+		.delete(accounts)
+		.where(and(eq(accounts.userId, userId), eq(accounts.providerId, CREDENTIAL_PROVIDER)));
+}
+
+export { CREDENTIAL_PROVIDER };

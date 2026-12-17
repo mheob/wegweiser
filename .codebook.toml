@@ -21,6 +21,7 @@ words = [
 	"codebook",
 	"commitlint",
 	"contentinfo",
+	"csrf",
 	"ctap",
 	"czg",
 	"dmarc",

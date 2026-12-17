@@ -2,9 +2,13 @@ import { passkey } from '@better-auth/passkey';
 import { type BetterAuthOptions, type ValidateUserInfoResult, betterAuth } from 'better-auth';
 import { testUtils as testUtilsPlugin, twoFactor } from 'better-auth/plugins';
 
+import { authLogger } from '#/auth/auth-logger';
+import { invitationPlugin } from '#/auth/invitation-plugin';
+import { createSignInRules } from '#/auth/sign-in-rules';
 import type { AppConfig } from '#/config';
 import { createAuthDatabase } from '#/db/auth-adapter';
 import type { Db } from '#/db/client';
+import { createInvitationsRepository } from '#/db/invitations-repository';
 
 const DAY_SECONDS = 86_400;
 const SESSION_DAYS = 30;
@@ -12,6 +16,9 @@ const MIN_PASSWORD_LENGTH = 12;
 const MAX_PASSWORD_LENGTH = 128;
 const TOTP_DIGITS = 6;
 const TOTP_PERIOD_SECONDS = 30;
+// Guessing invitation links: five attempts per minute and client address.
+const INVITATION_ATTEMPTS = 5;
+const INVITATION_WINDOW_SECONDS = 60;
 
 /** The argument Better Auth passes to `user.validateUserInfo`. */
 type UserInfoCheck = Parameters<
@@ -59,6 +66,7 @@ export const AUTH_TEST_UTILS = Symbol('AUTH_TEST_UTILS');
 // oxlint-disable-next-line typescript/explicit-function-return-type, typescript/explicit-module-boundary-types -- see @returns
 export function buildAuthOptions({ config, db, testUtils = false }: AuthDeps) {
 	return {
+		...createSignInRules(db),
 		advanced: {
 			// With an `https` origin Better Auth adds `__Secure-`: `__Secure-wg.session_token`.
 			cookiePrefix: 'wg',
@@ -92,6 +100,11 @@ export function buildAuthOptions({ config, db, testUtils = false }: AuthDeps) {
 			minPasswordLength: MIN_PASSWORD_LENGTH,
 			revokeSessionsOnPasswordReset: true,
 		},
+		// Never the message of an error: it can carry a query and its parameters (`auth-logger.ts`).
+		logger: authLogger,
+		// An unexpected error leaves the handler instead of reaching better-call's own `console.error`,
+		// which prints it whole; `configureApp` logs it like `authLogger` and answers 500.
+		onAPIError: { throw: true },
 		plugins: [
 			passkey({
 				authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
@@ -99,14 +112,22 @@ export function buildAuthOptions({ config, db, testUtils = false }: AuthDeps) {
 				rpID: new URL(config.appOrigin).hostname,
 				rpName: 'WEGweiser',
 			}),
+			// Backup codes stay at Better Auth's default but are never shown: an admin resets a lost access.
 			twoFactor({
 				issuer: 'WEGweiser',
 				totpOptions: { digits: TOTP_DIGITS, period: TOTP_PERIOD_SECONDS },
 			}),
+			invitationPlugin(createInvitationsRepository(db)),
 			...(testUtils ? [testUtilsPlugin()] : []),
 		],
 		// In the database: memory does not reach across serverless instances.
-		rateLimit: { enabled: true, storage: 'database' },
+		rateLimit: {
+			customRules: {
+				'/invitation/accept': { max: INVITATION_ATTEMPTS, window: INVITATION_WINDOW_SECONDS },
+			},
+			enabled: true,
+			storage: 'database',
+		},
 		secret: config.authSecret,
 		// 30 days, renewed daily. Changes to passkeys need a sign-in within 24 hours. No cookie
 		// cache, so a revoked session ends at once.

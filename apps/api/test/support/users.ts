@@ -1,24 +1,26 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 
 import type { Role } from '@wegweiser/shared';
-import { symmetricEncrypt } from 'better-auth/crypto';
 import type { TestHelpers } from 'better-auth/plugins';
 import { eq } from 'drizzle-orm';
 import request from 'supertest';
 
 import { AUTH, type Auth } from '#/auth/auth';
 import { DB, type Db } from '#/db/client';
-import { accounts, passkeys, sessions, twoFactors, userRoles, users } from '#/db/schema';
+import { accounts, passkeys, sessions, userRoles, users } from '#/db/schema';
 import { TEST_CONFIG, type TestApp } from '#test/test-app';
+import { totpCode, totpSecretOf } from '#test/totp';
 
 // An invented example password, long enough for `minPasswordLength`.
 const TEST_PASSWORD = 'Beispiel-Passwort-2027';
-// Random stand-ins of realistic size: an authenticator app's secret, a credential id and a COSE key.
-const TOTP_SECRET_BYTES = 20;
+// Random stand-ins of realistic size: a credential id and a COSE key.
 const CREDENTIAL_ID_BYTES = 32;
 const PUBLIC_KEY_BYTES = 77;
+// The host part of `clientAddress`, below the broadcast address.
+const CLIENT_ADDRESSES = 250;
 
 let userCount = 0;
+let addressCount = 0;
 
 /**
  * Better Auth's `testUtils` helpers, which `createTestApp` turns on.
@@ -56,22 +58,24 @@ async function addPassword(app: TestApp, userId: string): Promise<void> {
 }
 
 /**
- * Adds a verified authenticator app whose secret no test knows.
+ * Adds an authenticator app the way a person does: in a session, Better Auth adds it with the
+ * password, then a first code verifies it. The session ends afterwards, so the person has none.
+ * Through `auth.api`, which no rate limit counts.
  *
  * @param app - The app under test.
- * @param userId - The person.
+ * @param userId - The person, who already has a password.
+ * @returns The app's secret in Base32.
  */
-async function addTotp(app: TestApp, userId: string): Promise<void> {
-	const db = app.get<Db>(DB);
-	const { secretConfig: key } = await app.get<Auth>(AUTH).$context;
-	const secret = randomBytes(TOTP_SECRET_BYTES).toString('hex');
-	await db.insert(twoFactors).values({
-		backupCodes: await symmetricEncrypt({ data: '[]', key }),
-		secret: await symmetricEncrypt({ data: secret, key }),
-		userId,
-		verified: true,
-	});
-	await db.update(users).set({ twoFactorEnabled: true }).where(eq(users.id, userId));
+async function addTotp(app: TestApp, userId: string): Promise<string> {
+	const auth = app.get<Auth>(AUTH);
+	const helpers = await testHelpers(app);
+	const { headers } = await helpers.login({ userId });
+	const enabled = await auth.api.enableTwoFactor({ body: { password: TEST_PASSWORD }, headers });
+	if (!('totpURI' in enabled)) throw new TypeError('Better Auth answered no TOTP URI');
+	const secret = totpSecretOf(enabled.totpURI);
+	await auth.api.verifyTOTP({ body: { code: totpCode(secret) }, headers });
+	await app.get<Db>(DB).delete(sessions).where(eq(sessions.userId, userId));
+	return secret;
 }
 
 /**
@@ -109,16 +113,65 @@ async function addGoogle(app: TestApp, userId: string): Promise<void> {
 		.values({ accountId: randomUUID(), providerId: 'google', userId });
 }
 
-// What `createUser` adds per sign-in method.
+/**
+ * Inserts an active person with roles.
+ *
+ * @param db - The database.
+ * @param person - The person.
+ * @param person.email - The e-mail address.
+ * @param person.name - The name.
+ * @param person.roles - The roles.
+ * @returns The person's id.
+ */
+async function insertUser(
+	db: Db,
+	person: { readonly email: string; readonly name: string; readonly roles: readonly Role[] },
+): Promise<string> {
+	const [{ id }] = await db
+		.insert(users)
+		.values({ email: person.email, emailVerified: true, name: person.name })
+		.returning({ id: users.id });
+	if (person.roles.length > 0) {
+		await db.insert(userRoles).values(person.roles.map((role) => ({ role, userId: id })));
+	}
+	return id;
+}
+
+// What `createUser` adds per sign-in method, besides the authenticator app (`addTotp`), which
+// needs the password first.
 const ADD_METHOD = {
 	google: addGoogle,
 	passkey: addPasskey,
 	password: addPassword,
-	totp: addTotp,
 } as const;
 
-/** A sign-in method that `createUser` sets up. */
-export type TestSignInMethod = keyof typeof ADD_METHOD;
+/**
+ * Adds sign-in methods to a person, the authenticator app last.
+ *
+ * @param app - The app under test.
+ * @param userId - The person.
+ * @param methods - The methods.
+ * @returns The app's secret in Base32, with the method `totp`.
+ * @throws {Error} For the method `totp` without `password`: Better Auth adds an app only with it.
+ */
+async function addMethods(
+	app: TestApp,
+	userId: string,
+	methods: readonly (keyof typeof ADD_METHOD | 'totp')[],
+): Promise<string | undefined> {
+	if (methods.includes('totp') && !methods.includes('password')) {
+		throw new Error('The method totp needs the method password');
+	}
+	await Promise.all(
+		methods.map(async (method) => {
+			if (method !== 'totp') await ADD_METHOD[method](app, userId);
+		}),
+	);
+	return methods.includes('totp') ? addTotp(app, userId) : undefined;
+}
+
+/** A sign-in method that `createUser` sets up. `totp` needs `password` as well. */
+export type TestSignInMethod = keyof typeof ADD_METHOD | 'totp';
 
 export interface CreateUserOptions {
 	readonly name?: string;
@@ -136,15 +189,18 @@ export interface CreatedUser {
 	readonly email: string;
 	/** Set with the method `password`. */
 	readonly password?: string;
+	/** Set with the method `totp`: the authenticator app's secret in Base32, for `totpCode`. */
+	readonly totpSecret?: string;
 }
 
 /**
  * Creates a person directly in the database, past Better Auth (which refuses every new user) and
- * past the invitation.
+ * past the invitation. The authenticator app goes through Better Auth's own flow.
  *
  * @param app - The app under test.
  * @param options - The person and their sign-in methods.
- * @returns The person's id and e-mail address, and the password if one was set.
+ * @returns The person's id and e-mail address, and the password and the app's secret if set.
+ * @throws {Error} For the method `totp` without `password`: Better Auth adds an app only with it.
  */
 export async function createUser(
 	app: TestApp,
@@ -153,22 +209,23 @@ export async function createUser(
 	userCount += 1;
 	const db = app.get<Db>(DB);
 	const email = (options.email ?? `erika.beispiel.${String(userCount)}@example.org`).toLowerCase();
-	const [{ id }] = await db
-		.insert(users)
-		.values({
-			deactivatedAt: options.deactivated === true ? new Date() : null,
-			email,
-			emailVerified: true,
-			name: options.name ?? 'Erika Beispiel',
-		})
-		.returning({ id: users.id });
-	const roles = options.roles ?? ['board'];
-	if (roles.length > 0) {
-		await db.insert(userRoles).values(roles.map((role) => ({ role, userId: id })));
+	const methods = [...new Set(options.methods)];
+	const id = await insertUser(db, {
+		email,
+		name: options.name ?? 'Erika Beispiel',
+		roles: options.roles ?? ['board'],
+	});
+	const totpSecret = await addMethods(app, id, methods);
+	// Last: Better Auth gives a deactivated person no session, and `addTotp` needs one.
+	if (options.deactivated === true) {
+		await db.update(users).set({ deactivatedAt: new Date() }).where(eq(users.id, id));
 	}
-	const methods = new Set(options.methods);
-	await Promise.all([...methods].map(async (method) => ADD_METHOD[method](app, id)));
-	return { email, id, ...(methods.has('password') ? { password: TEST_PASSWORD } : {}) };
+	return {
+		email,
+		id,
+		...(methods.includes('password') ? { password: TEST_PASSWORD } : {}),
+		...(totpSecret === undefined ? {} : { totpSecret }),
+	};
 }
 
 /**
@@ -197,6 +254,18 @@ export function authPost(app: TestApp, path: string): request.Test {
 	return request(app.getHttpServer()).post(path).set('Origin', TEST_CONFIG.appOrigin);
 }
 
+/**
+ * A client address of its own for a request, as `X-Forwarded-For`. Better Auth's rate limits count
+ * per address and path (three per 10 seconds on sign-in and the two-factor routes, five per minute on
+ * accepting an invitation), so the tests that do not test them send each request from a new one.
+ *
+ * @returns An address from the documentation range `198.51.100.0/24`.
+ */
+export function clientAddress(): string {
+	addressCount += 1;
+	return `198.51.100.${String(addressCount % CLIENT_ADDRESSES)}`;
+}
+
 /** The methods that change data. The origin guard checks them on every Nest route. */
 export type WriteMethod = 'delete' | 'patch' | 'post' | 'put';
 
@@ -214,6 +283,21 @@ export function writeRequest(app: TestApp, method: WriteMethod, path: string): r
 }
 
 /**
+ * The status and body of a response, to check both in one assertion.
+ *
+ * @param res - The response.
+ * @param res.status - Its status.
+ * @param res.body - Its parsed body.
+ * @returns Both.
+ */
+export function answerOf({ body, status }: { readonly body: unknown; readonly status: number }): {
+	body: unknown;
+	status: number;
+} {
+	return { body, status };
+}
+
+/**
  * The `Set-Cookie` headers of a response as one string.
  *
  * @param res - The response.
@@ -226,6 +310,38 @@ export function setCookies({ headers }: { readonly headers: unknown }): string {
 			? headers['set-cookie']
 			: undefined;
 	return Array.isArray(header) ? header.join('\n') : '';
+}
+
+/**
+ * What a client sees of a response, byte for byte: to check that two answers do not differ.
+ *
+ * @param res - The response.
+ * @param res.headers - Its headers.
+ * @param res.status - Its status.
+ * @param res.text - Its raw body.
+ * @returns Its status, raw body and the cookies it sets.
+ */
+export function rawAnswerOf(res: {
+	readonly headers: unknown;
+	readonly status: number;
+	readonly text: string;
+}): { cookies: string; status: number; text: string } {
+	return { cookies: setCookies(res), status: res.status, text: res.text };
+}
+
+/**
+ * The cookies a response sets, as the `Cookie` header a browser sends with its next request.
+ *
+ * @param res - The response.
+ * @param res.headers - Its headers.
+ * @returns Each cookie as `name=value`, separated by `; `, without the cookies the response clears.
+ */
+export function cookieHeader(res: { readonly headers: unknown }): string {
+	return setCookies(res)
+		.split('\n')
+		.map((line) => line.split(';', 1)[0])
+		.filter((pair) => pair.includes('=') && !pair.endsWith('='))
+		.join('; ');
 }
 
 /**

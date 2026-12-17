@@ -1,13 +1,28 @@
-import request from 'supertest';
-import { afterEach, describe, expect, it } from 'vite-plus/test';
+import { inspect } from 'node:util';
 
-import { buildAuthOptions } from '#/auth/auth';
+import { Logger } from '@nestjs/common';
+import { API_PATHS } from '@wegweiser/shared';
+import { eq, sql } from 'drizzle-orm';
+import request from 'supertest';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+
+import { AUTH, type Auth, buildAuthOptions } from '#/auth/auth';
 import type { AppConfig } from '#/config';
-import { passkeys, users } from '#/db/schema';
+import { DB, type Db } from '#/db/client';
+import { passkeys, sessions, users } from '#/db/schema';
 import { ProbeController } from '#test/probe.controller';
 import { TEST_CONFIG, createTestApp, type TestApp } from '#test/test-app';
 import { createTestDb } from '#test/test-db';
-import { authPost, createUser, listSessionIds, setCookies, writeRequest } from '#test/users';
+import {
+	answerOf,
+	authPost,
+	cookieHeader,
+	createUser,
+	listSessionIds,
+	setCookies,
+	signInAs,
+	writeRequest,
+} from '#test/users';
 
 const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/u;
 const WRONG_PASSWORD = 'falsches-Passwort-123';
@@ -78,33 +93,34 @@ describe('better auth in the API', () => {
 
 	it('refuses a wrong password', async () => {
 		app = await createTestApp();
-		const user = await createUser(app, { methods: ['password'] });
+		const user = await createUser(app, { methods: ['password', 'totp'] });
 		const res = await authPost(app, SIGN_IN).send({ email: user.email, password: WRONG_PASSWORD });
 
 		expect(res.status).toBe(401);
 		expect(setCookies(res)).toBe('');
 	});
 
-	it('issues a session for the right password', async () => {
+	it('asks for the code after the right password', async () => {
 		app = await createTestApp();
-		const user = await createUser(app, { methods: ['password'] });
+		const user = await createUser(app, { methods: ['password', 'totp'] });
 		const res = await authPost(app, SIGN_IN).send({ email: user.email, password: user.password });
 
-		expect(res.status).toBe(200);
+		expect(answerOf(res)).toMatchObject({ body: { twoFactorRedirect: true }, status: 200 });
 
-		const cookies = setCookies(res);
+		// No session yet: only the short-lived cookie of the pending second factor.
+		const cookies = cookieHeader(res);
 
-		expect(cookies).toContain('wg.session_token=');
-		expect(cookies).toContain('HttpOnly');
-		expect(cookies).toContain('SameSite=Lax');
+		expect(cookies).not.toContain('wg.session_token=');
+		expect(cookies).toContain('wg.two_factor=');
+		expect(setCookies(res)).toContain('HttpOnly');
+		expect(setCookies(res)).toContain('SameSite=Lax');
 	});
 
 	it('stores ids as uuid', async () => {
 		app = await createTestApp();
-		const user = await createUser(app, { methods: ['password'] });
-		const res = await authPost(app, SIGN_IN).send({ email: user.email, password: user.password });
+		const user = await createUser(app, { methods: ['passkey'] });
+		await signInAs(app, user.id);
 
-		expect(res.status).toBe(200);
 		expect(user.id).toMatch(UUID);
 
 		// The session is Better Auth's own insert: Postgres generates its id.
@@ -134,47 +150,46 @@ describe('better auth in the API', () => {
 
 	it('refuses a large body on the auth routes', async () => {
 		app = await createTestApp();
-		const user = await createUser(app, { methods: ['password'] });
+		const user = await createUser(app, { methods: ['password', 'totp'] });
 		const large = JSON.stringify({ email: user.email, password: 'x'.repeat(LARGE_BODY_LENGTH) });
 		const declared = await authPost(app, SIGN_IN)
 			.set('Content-Type', 'application/json')
 			.send(large);
 
-		expect(declared.status).toBe(413);
 		// Better Auth's error format `{ code, message }`, as every answer below `/api/auth`.
-		expect(declared.body).toStrictEqual(PAYLOAD_TOO_LARGE);
+		expect(answerOf(declared)).toStrictEqual({ body: PAYLOAD_TOO_LARGE, status: 413 });
 
 		// Written before the end: without `Content-Length`, as `Transfer-Encoding: chunked`.
 		const chunked = authPost(app, SIGN_IN).set('Content-Type', 'application/json');
 		chunked.write(large);
 		const res = await chunked;
 
-		expect(res.status).toBe(413);
-		expect(res.body).toStrictEqual(PAYLOAD_TOO_LARGE);
+		expect(answerOf(res)).toStrictEqual({ body: PAYLOAD_TOO_LARGE, status: 413 });
 
 		const normal = await authPost(app, SIGN_IN).send({
 			email: user.email,
 			password: user.password,
 		});
 
-		expect(normal.status).toBe(200);
+		expect(answerOf(normal)).toMatchObject({ body: { twoFactorRedirect: true }, status: 200 });
 	});
 
 	it('reads a chunked body within the limit', async () => {
 		app = await createTestApp();
-		const user = await createUser(app, { methods: ['password'] });
+		const user = await createUser(app, { methods: ['password', 'totp'] });
 		const chunked = authPost(app, SIGN_IN).set('Content-Type', 'application/json');
 		chunked.write(JSON.stringify({ email: user.email, password: user.password }));
 		const res = await chunked;
 
+		// Only the right password leads to the second factor: Better Auth read the whole body.
 		expect(res.status).toBe(200);
-		expect(setCookies(res)).toContain('wg.session_token=');
+		expect(res.body).toMatchObject({ twoFactorRedirect: true });
 	});
 
 	it('limits repeated password attempts', async () => {
 		const current = await createTestApp();
 		app = current;
-		const user = await createUser(current, { methods: ['password'] });
+		const user = await createUser(current, { methods: ['password', 'totp'] });
 		const attempt = async (address: string): Promise<number> => {
 			const res = await authPost(current, SIGN_IN)
 				.set('X-Forwarded-For', address)
@@ -257,5 +272,125 @@ describe('better auth in the API', () => {
 				user,
 			}),
 		).toBeUndefined();
+	});
+});
+
+/** Stands in for a console or logger method: what it gets is captured, not printed. */
+function quiet(): void {
+	// Nothing.
+}
+
+/**
+ * Catches everything the app writes to the console or to Nest's logger from now on, and keeps it out
+ * of the test output.
+ *
+ * @returns A function that returns all of it as text, objects and errors fully expanded, or an empty
+ *   string when nothing was written.
+ */
+function captureLogs(): () => string {
+	const spies = [
+		vi.spyOn(console, 'debug').mockImplementation(quiet),
+		vi.spyOn(console, 'error').mockImplementation(quiet),
+		vi.spyOn(console, 'info').mockImplementation(quiet),
+		vi.spyOn(console, 'log').mockImplementation(quiet),
+		vi.spyOn(console, 'warn').mockImplementation(quiet),
+		vi.spyOn(Logger.prototype, 'debug').mockImplementation(quiet),
+		vi.spyOn(Logger.prototype, 'error').mockImplementation(quiet),
+		vi.spyOn(Logger.prototype, 'fatal').mockImplementation(quiet),
+		vi.spyOn(Logger.prototype, 'log').mockImplementation(quiet),
+		vi.spyOn(Logger.prototype, 'verbose').mockImplementation(quiet),
+		vi.spyOn(Logger.prototype, 'warn').mockImplementation(quiet),
+	];
+	return () => {
+		const calls: unknown[] = [];
+		for (const spy of spies) calls.push(...spy.mock.calls);
+		if (calls.length === 0) return '';
+		return inspect(calls, { depth: 10, maxArrayLength: null, maxStringLength: null });
+	};
+}
+
+describe('logging of better auth', () => {
+	let app: TestApp | undefined;
+
+	afterEach(async () => {
+		await app?.close();
+		app = undefined;
+		vi.restoreAllMocks();
+	});
+
+	it('never logs the parameters of a failed database query', async () => {
+		const current = await createTestApp();
+		app = current;
+		const db = current.get<Db>(DB);
+		const user = await createUser(current, { methods: ['passkey'] });
+		const cookie = await signInAs(current, user.id);
+		const [{ token }] = await db
+			.select({ token: sessions.token })
+			.from(sessions)
+			.where(eq(sessions.userId, user.id));
+		const logs = captureLogs();
+		// As if the database failed: every query on `sessions` fails, and the error Drizzle throws
+		// carries the session token as a parameter of the query.
+		await db.execute(sql`alter table sessions rename to sessions_unreachable`);
+		const server = current.getHttpServer();
+		const session = await request(server).get('/api/auth/get-session').set('Cookie', cookie);
+		const signOut = await authPost(current, '/api/auth/sign-out').set('Cookie', cookie).send({});
+		const me = await request(server).get(API_PATHS.me).set('Cookie', cookie);
+		const text = logs();
+
+		expect({ me: answerOf(me), session: session.status }).toStrictEqual({
+			me: { body: { error: 'internal_error' }, status: 500 },
+			session: 500,
+		});
+		// Logged: what failed, by its name and its code (Postgres: undefined table).
+		expect({
+			code: text.includes('42P01'),
+			name: text.includes('DrizzleQueryError'),
+		}).toStrictEqual({ code: true, name: true });
+		// Never: the query and its parameters.
+		expect({ query: text.includes('Failed query'), token: text.includes(token) }).toStrictEqual({
+			query: false,
+			token: false,
+		});
+		expect([session.text, signOut.text, me.text].join('\n')).not.toContain(token);
+	});
+
+	it('never prints an unexpected error', async () => {
+		const current = await createTestApp();
+		app = current;
+		const secret = 'beispiel-parameter-0815';
+		const { internalAdapter } = await current.get<Auth>(AUTH).$context;
+		const failure = new Error(`Failed query: select from users\nparams: ${secret}`);
+		failure.name = 'DrizzleQueryError';
+		vi.spyOn(internalAdapter, 'findUserByEmail').mockRejectedValue(failure);
+		const logs = captureLogs();
+		const res = await authPost(current, SIGN_IN).send({
+			email: 'paula.probe@example.org',
+			password: WRONG_PASSWORD,
+		});
+		const text = logs();
+
+		expect(res.status).toBe(500);
+		// Better Auth's error format, as every answer below `/api/auth`.
+		expect(res.body).toStrictEqual({
+			code: 'INTERNAL_SERVER_ERROR',
+			message: 'Internal Server Error',
+		});
+		expect(text).toContain('DrizzleQueryError');
+		expect(text).not.toContain(secret);
+	});
+
+	it('does not warn about a wrong password', async () => {
+		const current = await createTestApp();
+		app = current;
+		const user = await createUser(current, { methods: ['password', 'totp'] });
+		const logs = captureLogs();
+		const res = await authPost(current, SIGN_IN).send({
+			email: user.email,
+			password: WRONG_PASSWORD,
+		});
+
+		expect(res.status).toBe(401);
+		expect(logs()).toBe('');
 	});
 });
