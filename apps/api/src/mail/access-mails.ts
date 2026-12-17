@@ -1,6 +1,5 @@
-import { formOfAddress, type Role } from '@wegweiser/shared';
+import { formatBerlinDate, formOfAddress, type Role } from '@wegweiser/shared';
 
-import { formatBerlinDate } from '#/common/dates';
 import type { OutgoingMail } from '#/mail/mail-sender';
 
 interface AccessMailInput {

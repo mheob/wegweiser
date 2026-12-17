@@ -11,7 +11,7 @@ import {
 	signal,
 	viewChild,
 } from '@angular/core';
-import { createPasswordRequestSchema } from '@wegweiser/shared';
+import { createPasswordRequestSchema, formatBerlinDate } from '@wegweiser/shared';
 
 import { byAddress } from '#/auth/address';
 import type { AuthErrorCode } from '#/auth/auth-actions';
@@ -20,7 +20,6 @@ import { PasswordSetupComponent } from '#/auth/password-setup';
 import { ProblemAlertComponent } from '#/auth/problem-alert';
 import { problemText } from '#/auth/problem-text';
 import { SessionStore } from '#/auth/session-store';
-import { formatBerlinDate } from '#/ui/berlin-date';
 import { IconComponent } from '#/ui/icon';
 import { passkeyName } from '#/ui/passkey-name';
 

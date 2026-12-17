@@ -2,9 +2,9 @@ import { parseArgs } from 'node:util';
 
 import { type INestApplicationContext, Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { formatBerlinDate } from '@wegweiser/shared';
 
 import { AppModule } from '#/app.module';
-import { formatBerlinDate } from '#/common/dates';
 import { logError } from '#/common/error-log';
 import { FirstAdminRefusedError } from '#/users/first-admin-refused-error';
 import { UsersService } from '#/users/users.service';

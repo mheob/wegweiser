@@ -1,4 +1,4 @@
-import { formatBerlinDate } from '#/ui/berlin-date';
+import { formatBerlinDate } from '@wegweiser/shared';
 
 /**
  * The name a new passkey gets: the day it was made, so a person can tell several apart in the list.
