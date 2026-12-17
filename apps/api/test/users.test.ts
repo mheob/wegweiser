@@ -388,6 +388,30 @@ describe('people administration (/api/users)', () => {
 		expect(sender.sent[0].text).toContain('Hallo Erika Beispiel,');
 	});
 
+	it('mails an English invitation to a person invited in English', async () => {
+		const sender = new MemoryMailSender();
+		const current = await start(sender);
+		const admin = await signedIn(current);
+		const res = await write(current, admin.cookie, ['post', USERS]).send({
+			...ERIKA,
+			locale: 'en',
+		});
+		const answer = invitationLinkResponseSchema.parse(res.body);
+
+		expect({ mailSent: answer.mailSent, status: res.status }).toStrictEqual({
+			mailSent: true,
+			status: 201,
+		});
+		expect(sender.sent).toHaveLength(1);
+		expect(sender.sent[0]).toMatchObject({
+			kind: 'invitation',
+			subject: 'Invitation to WEGweiser',
+			to: 'erika@example.org',
+		});
+		expect(sender.sent[0].text).toContain('Hello Erika Beispiel,');
+		expect(sender.sent[0].text.split('\n')).toContain(answer.link);
+	});
+
 	it('answers with the link when the mail fails', async () => {
 		const current = await start(new FailingMailSender());
 		const admin = await signedIn(current);

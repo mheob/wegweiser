@@ -62,6 +62,7 @@ type Invitee = Readonly<Omit<NewUser, 'locale'>> & { readonly locale?: Locale | 
 interface Recipient {
 	readonly name: string;
 	readonly email: string;
+	readonly locale: Locale;
 	readonly roles: readonly Role[];
 }
 
@@ -156,8 +157,9 @@ export class UsersService {
 	 * @throws {ApiCodeException} 409 `email_taken` when another person has the address.
 	 */
 	public async invite(actorId: string, input: Invitee): Promise<InvitationLinkResponse> {
-		const link = await this.createPerson(input, actorId);
-		return this.deliver(input, link, 'invite');
+		const person = { ...input, locale: input.locale ?? DEFAULT_LOCALE };
+		const link = await this.createPerson(person, actorId);
+		return this.deliver(person, link, 'invite');
 	}
 
 	/**
@@ -177,7 +179,7 @@ export class UsersService {
 	}): Promise<InvitationLinkResponse> {
 		const parsed = inviteRequestSchema.safeParse({ ...input, roles: FIRST_ADMIN_ROLES });
 		if (!parsed.success) throw new FirstAdminRefusedError('Invalid name or e-mail address');
-		const person = parsed.data;
+		const person = { ...parsed.data, locale: parsed.data.locale ?? DEFAULT_LOCALE };
 		const link = await this.createPerson(person, null);
 		return this.deliver(person, link, 'invite');
 	}
@@ -291,7 +293,7 @@ export class UsersService {
 	 * @throws {ApiCodeException} 409 `email_taken`.
 	 * @throws {FirstAdminRefusedError} For the first admin, when an admin exists.
 	 */
-	private async createPerson(person: Invitee, actorId: string | null): Promise<NewLink> {
+	private async createPerson(person: Readonly<NewUser>, actorId: string | null): Promise<NewLink> {
 		try {
 			return await this.users.transaction(async (users, tx) => {
 				if (actorId === null) {
@@ -302,10 +304,7 @@ export class UsersService {
 				if (await users.emailExists(person.email)) {
 					throw new ApiCodeException(HttpStatus.CONFLICT, 'email_taken');
 				}
-				const userId = await users.insertUser({
-					...person,
-					locale: person.locale ?? DEFAULT_LOCALE,
-				});
+				const userId = await users.insertUser(person);
 				return this.createLink(tx, { createdBy: actorId, purpose: 'invite', userId });
 			});
 		} catch (error) {
@@ -346,7 +345,7 @@ export class UsersService {
 		const answer = { expiresAt: newLink.expiresAt.toISOString(), link: newLink.link };
 		if (!this.mail.enabled) return { ...answer, mailSent: false };
 		try {
-			const mail = accessMail({ ...recipient, ...newLink, purpose });
+			const mail = await accessMail({ ...recipient, ...newLink, purpose });
 			await this.mail.send({ ...mail, to: recipient.email });
 			return { ...answer, mailSent: true };
 		} catch (error) {
