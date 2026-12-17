@@ -1,0 +1,33 @@
+<main class="auth-page">
+	<wg-weg-logo alt="Logo der WEG" />
+	<wg-wordmark />
+	@if (welcome()) {
+		<h1 class="wg-title">Willkommen bei WEGweiser</h1>
+		<p>
+			Mit dieser Einladung wird der Zugang zu WEGweiser eingerichtet. Das dauert etwa zwei Minuten.
+		</p>
+	} @else {
+		<h1 class="wg-title">Einladung</h1>
+	}
+
+	@if (problem() !== null) {
+		<div class="wg-banner wg-banner--danger auth-banner" role="alert">
+			<wg-icon name="x-circle" />
+			<div>
+				<span class="wg-banner__title">Fehler</span>
+				<p>{{ problemText() }}</p>
+			</div>
+		</div>
+	}
+
+	@if (canAccept()) {
+		<button
+			type="button"
+			class="wg-btn wg-btn--primary"
+			[attr.aria-disabled]="busy()"
+			(click)="accept()"
+		>
+			Einladung annehmen
+		</button>
+	}
+</main>

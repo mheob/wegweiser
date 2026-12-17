@@ -7,25 +7,25 @@ import {
 	signedInGuard,
 	signedOutGuard,
 } from '#/auth/guards';
+import { InvitationPage } from '#/auth/invitation-page';
+import { SignInPage } from '#/auth/sign-in-page';
 import { NotFoundPage } from '#/pages/not-found-page';
 import { OverviewPage } from '#/pages/overview-page';
 import { PlaceholderPage } from '#/pages/placeholder-page';
 import { SettingsPage } from '#/settings/settings-page';
 import { Shell } from '#/shell/shell';
 
-// The pages of sign-in, invitation, setup, security settings and people are placeholders until the
-// tasks 8 to 10 of stage 1b replace them.
+// The pages of setup, security settings and people are placeholders until the
+// tasks 9 and 10 of stage 1b replace them.
 export const routes: Routes = [
 	{
 		canActivate: [signedOutGuard],
-		component: PlaceholderPage,
-		data: { heading: 'Anmelden' },
+		component: SignInPage,
 		path: 'anmelden',
 		title: 'Anmelden – WEGweiser',
 	},
 	{
-		component: PlaceholderPage,
-		data: { heading: 'Einladung' },
+		component: InvitationPage,
 		path: 'einladung',
 		title: 'Einladung – WEGweiser',
 	},
