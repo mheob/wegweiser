@@ -23,6 +23,10 @@ import {
 // in. These rules add both on its hook API.
 
 const SIGN_IN_EMAIL = '/sign-in/email';
+// `/two-factor/verify-totp`, `-otp` and `-backup-code`: each takes `trustDevice`.
+const VERIFY_SECOND_FACTOR = '/two-factor/verify-';
+// Better Auth's cookie of a trusted device (`TRUST_DEVICE_COOKIE_NAME`, not exported).
+const TRUST_DEVICE_COOKIE = 'trust_device';
 const DISABLE_TOTP = '/two-factor/disable';
 const DELETE_PASSKEY = '/passkey/delete-passkey';
 const UNLINK_ACCOUNT = '/unlink-account';
@@ -40,6 +44,10 @@ const LAST_SIGN_IN_METHOD = {
 	code: 'LAST_SIGN_IN_METHOD',
 	message: 'The last sign-in method cannot be removed',
 };
+const TRUST_DEVICE_DISABLED = {
+	code: 'TRUST_DEVICE_DISABLED',
+	message: 'Trusted devices are not supported',
+};
 // Better Auth's answer to a request without a valid session.
 const UNAUTHORIZED = { code: 'UNAUTHORIZED', message: 'Unauthorized' };
 
@@ -47,6 +55,7 @@ const UNAUTHORIZED = { code: 'UNAUTHORIZED', message: 'Unauthorized' };
 const signInBodySchema = z.object({ email: z.string(), password: z.string() });
 const passkeyBodySchema = z.object({ id: z.string() });
 const unlinkBodySchema = z.object({ accountId: z.string() });
+const trustDeviceBodySchema = z.object({ trustDevice: z.literal(true) });
 
 /** What the sign-in rule needs of Better Auth's password functions (`ctx.context.password`). */
 interface PasswordHasher {
@@ -135,20 +144,66 @@ async function remainingMethods(db: Db, removal: Removal, methods: Methods): Pro
  * none yet, so nothing is refused then.
  *
  * @param db - The database.
- * @param removal - The removal.
+ * @param userId - The signed-in person; without a session, the route answers 401 itself.
+ * @param request - The removal route and its raw body.
  * @throws {APIError} 400 `LAST_SIGN_IN_METHOD` when the setup would no longer be complete.
  */
-async function refuseLastMethodRemoval(db: Db, removal: Removal): Promise<void> {
-	const data = await loadPrincipalData(db, removal.userId);
+async function refuseLastMethodRemoval(
+	db: Db,
+	userId: string | undefined,
+	request: Omit<Removal, 'userId'>,
+): Promise<void> {
+	if (userId === undefined) return;
+	const data = await loadPrincipalData(db, userId);
 	if (data === null || !isSetupComplete(data.methods)) return;
-	const remaining = await remainingMethods(db, removal, data.methods);
+	const remaining = await remainingMethods(db, { ...request, userId }, data.methods);
 	if (!isSetupComplete(remaining)) throw APIError.from('BAD_REQUEST', LAST_SIGN_IN_METHOD);
+}
+
+/**
+ * Refuses to remember a device. Better Auth would set a cookie that skips the code at every sign-in
+ * for 30 days, and the second factor is mandatory at every sign-in (design §6).
+ *
+ * @param body - The raw body of a `/two-factor/verify-*` request.
+ * @throws {APIError} 400 `TRUST_DEVICE_DISABLED` for `trustDevice: true`.
+ */
+function refuseTrustedDevice(body: unknown): void {
+	if (trustDeviceBodySchema.safeParse(body).success) {
+		throw APIError.from('BAD_REQUEST', TRUST_DEVICE_DISABLED);
+	}
+}
+
+/** A before hook's answer that sets headers on the request, before the route and its hooks. */
+interface RequestHeadersChange {
+	readonly context: { readonly headers: Headers };
+}
+
+/**
+ * Drops the cookie of a trusted device from a sign-in. No device gets one any more
+ * (`refuseTrustedDevice`), but one from earlier would still skip the code until it expires.
+ *
+ * @param cookie - The request's `Cookie` header.
+ * @param trustDeviceCookie - The cookie's full name, with the app's prefix.
+ * @returns For a request with that cookie, the change to a `Cookie` header without it; otherwise
+ *   `null`, which changes nothing.
+ */
+function withoutTrustedDevice(
+	cookie: string | null,
+	trustDeviceCookie: string,
+): RequestHeadersChange | null {
+	if (cookie === null) return null;
+	const pairs = cookie.split(';').map((pair) => pair.trim());
+	const kept = pairs.filter((pair) => pair.split('=', 1)[0] !== trustDeviceCookie);
+	if (kept.length === pairs.length) return null;
+	return { context: { headers: new Headers({ cookie: kept.join('; ') }) } };
 }
 
 /**
  * The second-factor rules, as options for `betterAuth`. `buildAuthOptions` merges them in.
  *
- * - Before `/sign-in/email`: a password signs in only with a verified authenticator app.
+ * - Before `/sign-in/email`: a password signs in only with a verified authenticator app, and always
+ *   with its code: the cookie of a trusted device is dropped from the request.
+ * - Before `/two-factor/verify-*`: no device is remembered (`trustDevice`).
  * - Before `/passkey/delete-passkey`, `/two-factor/disable` and `/unlink-account`: the last way to
  *   sign in cannot be removed.
  * - After a successful `/two-factor/disable`: the password goes too. It counts only together with
@@ -186,26 +241,27 @@ export function createSignInRules(
 				const userId = ctx.context.session?.user.id;
 				if (userId !== undefined) await deletePassword(db, userId);
 			}),
+			// Typed: Better Auth ignores an answer of another shape without a word.
 			// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- as above
-			before: createAuthMiddleware(async (ctx) => {
+			before: createAuthMiddleware(async (ctx): Promise<RequestHeadersChange | null> => {
 				if (ctx.path === SIGN_IN_EMAIL) {
 					// The route checks the origin of a request without cookies only after these hooks.
 					// Checked first here, a request from another site gets the route's 403 for every
 					// address, not a 401 that tells which persons have no app yet.
 					await formCsrfMiddleware(ctx);
 					await refusePasswordWithoutApp(db, ctx.body, ctx.context.password);
-					return;
+					return withoutTrustedDevice(
+						ctx.headers?.get('cookie') ?? null,
+						ctx.context.createAuthCookie(TRUST_DEVICE_COOKIE).name,
+					);
 				}
-				if (!REMOVALS.has(ctx.path)) return;
-				// A request with cookies passed Better Auth's origin check before the hooks.
-				const session = await getSessionFromCtx(ctx);
-				// Without a session, the route answers 401 itself.
-				if (session === null) return;
-				await refuseLastMethodRemoval(db, {
-					body: ctx.body,
-					path: ctx.path,
-					userId: session.user.id,
-				});
+				if (ctx.path.startsWith(VERIFY_SECOND_FACTOR)) refuseTrustedDevice(ctx.body);
+				if (REMOVALS.has(ctx.path)) {
+					// A request with cookies passed Better Auth's origin check before the hooks.
+					const session = await getSessionFromCtx(ctx);
+					await refuseLastMethodRemoval(db, session?.user.id, { body: ctx.body, path: ctx.path });
+				}
+				return null;
 			}),
 		},
 	};
