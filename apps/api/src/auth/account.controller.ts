@@ -88,8 +88,8 @@ export class AccountController {
 	/**
 	 * A new way to sign in needs a session from the last day: an old, possibly stolen session must
 	 * not add a lasting way in. Better Auth's rule for a new passkey (`freshSessionMiddleware`), with
-	 * its `freshAge`. Linking a Google account (`/link-social`) needs the same rule; it comes with the
-	 * Google sign-in (plan 1b, task 13).
+	 * its `freshAge`. Linking a Google or Microsoft account (`/link-social`) has the same rule, as a
+	 * before hook (`sign-in-rules.ts`).
 	 *
 	 * @param headers - The request's headers, with the session cookie.
 	 * @throws {ApiCodeException} 403 `session_not_fresh` for an older session, 401 `unauthenticated`

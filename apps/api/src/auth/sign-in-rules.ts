@@ -4,6 +4,7 @@ import {
 	APIError,
 	createAuthMiddleware,
 	formCsrfMiddleware,
+	freshSessionMiddleware,
 	getSessionFromCtx,
 	isAPIError,
 } from 'better-auth/api';
@@ -19,8 +20,8 @@ import {
 	loadPrincipalData,
 } from '#/db/sign-in-methods';
 
-// Better Auth enforces neither the mandatory second factor nor that a person keeps a way to sign
-// in. These rules add both on its hook API.
+// Better Auth enforces neither the mandatory second factor, nor that a person keeps a way to sign
+// in, nor a fresh session for linking an SSO account. These rules add them on its hook API.
 
 const SIGN_IN_EMAIL = '/sign-in/email';
 // `/two-factor/verify-totp`, `-otp` and `-backup-code`: each takes `trustDevice`.
@@ -30,6 +31,7 @@ const TRUST_DEVICE_COOKIE = 'trust_device';
 const DISABLE_TOTP = '/two-factor/disable';
 const DELETE_PASSKEY = '/passkey/delete-passkey';
 const UNLINK_ACCOUNT = '/unlink-account';
+const LINK_SOCIAL = '/link-social';
 
 /** The routes that remove a sign-in method. */
 const REMOVALS = new Set([DISABLE_TOTP, DELETE_PASSKEY, UNLINK_ACCOUNT]);
@@ -206,6 +208,10 @@ function withoutTrustedDevice(
  * - Before `/two-factor/verify-*`: no device is remembered (`trustDevice`).
  * - Before `/passkey/delete-passkey`, `/two-factor/disable` and `/unlink-account`: the last way to
  *   sign in cannot be removed.
+ * - Before `/link-social`: a Google or Microsoft account is linked only from a session of the last
+ *   day, as a new passkey or a first password (`AccountController`). An old, possibly stolen session
+ *   must not add a lasting way in. Better Auth's own rule (`freshSessionMiddleware`, `freshAge`),
+ *   which answers 403 `SESSION_NOT_FRESH`.
  * - After a successful `/two-factor/disable`: the password goes too. It counts only together with
  *   the app, so no password stays behind that can no longer sign in.
  * - Before every new session: none for a deactivated person, whatever the route.
@@ -256,6 +262,7 @@ export function createSignInRules(
 					);
 				}
 				if (ctx.path.startsWith(VERIFY_SECOND_FACTOR)) refuseTrustedDevice(ctx.body);
+				if (ctx.path === LINK_SOCIAL) await freshSessionMiddleware(ctx);
 				if (REMOVALS.has(ctx.path)) {
 					// A request with cookies passed Better Auth's origin check before the hooks.
 					const session = await getSessionFromCtx(ctx);

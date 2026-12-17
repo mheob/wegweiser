@@ -1,7 +1,8 @@
 import { Logger } from '@nestjs/common';
+import type { SsoProvider } from '@wegweiser/shared';
 import type { BetterAuthOptions } from 'better-auth';
 
-import { describeErrors, logError } from '#/common/error-log';
+import { asIdentifier, describeErrors, logError } from '#/common/error-log';
 
 // Better Auth logs errors with their message, and Drizzle puts a failed query with its parameters
 // into the message. So nothing Better Auth logs about an error is printed as it is: `logError` names
@@ -37,6 +38,21 @@ function objectsOf(args: readonly unknown[]): unknown[] {
  */
 export function logAuthFailure(error: unknown): void {
 	logError(logger, 'Better Auth failed', error);
+}
+
+/**
+ * Logs a failed return from Google or Microsoft with Better Auth's code of the failure, such as
+ * `account_not_linked` or `state_mismatch`. Better Auth logs it only as an error without text
+ * (`createAuthLogger`), so this line tells the cases apart. Never more than provider and code: no
+ * e-mail address, no account id, no token and not the URL.
+ *
+ * @param provider - The provider of the callback, if it is one of the app's.
+ * @param code - The `error` of Better Auth's redirect. The provider can put its own text there, so
+ *   only a value of an identifier's shape is logged.
+ */
+export function logSsoFailure(provider: SsoProvider | undefined, code: string): void {
+	const readable = asIdentifier(code) ?? 'an unreadable code';
+	logger.warn(`SSO callback of ${provider ?? 'an unknown provider'} failed: ${readable}`);
 }
 
 /**

@@ -129,3 +129,11 @@ export function describeErrors(errors: readonly unknown[]): string {
 		return 'errors that cannot be described';
 	}
 }
+
+/**
+ * @param value - A code from outside, such as the `error` of a redirect.
+ * @returns The value, if it has the shape of an identifier: never free text, so it may be logged.
+ */
+export function asIdentifier(value: unknown): string | undefined {
+	return identifier(value);
+}
