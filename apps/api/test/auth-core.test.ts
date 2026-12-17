@@ -7,7 +7,7 @@ import { passkeys, users } from '#/db/schema';
 import { ProbeController } from '#test/probe.controller';
 import { TEST_CONFIG, createTestApp, type TestApp } from '#test/test-app';
 import { createTestDb } from '#test/test-db';
-import { authPost, createUser, listSessionIds } from '#test/users';
+import { authPost, createUser, listSessionIds, setCookies, writeRequest } from '#test/users';
 
 const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/u;
 const WRONG_PASSWORD = 'falsches-Passwort-123';
@@ -36,21 +36,6 @@ const OTHER_DISABLED_PATHS = [
 async function optionsFor(appOrigin: string): Promise<ReturnType<typeof buildAuthOptions>> {
 	const config: AppConfig = { ...TEST_CONFIG, appOrigin };
 	return buildAuthOptions({ config, db: await createTestDb() });
-}
-
-/**
- * The `Set-Cookie` headers of a response as one string.
- *
- * @param res - The response.
- * @param res.headers - Its headers.
- * @returns All cookies, or an empty string.
- */
-function setCookies({ headers }: { readonly headers: unknown }): string {
-	const header: unknown =
-		typeof headers === 'object' && headers !== null && 'set-cookie' in headers
-			? headers['set-cookie']
-			: undefined;
-	return Array.isArray(header) ? header.join('\n') : '';
 }
 
 describe('better auth in the API', () => {
@@ -131,9 +116,7 @@ describe('better auth in the API', () => {
 
 	it('keeps JSON bodies working for Nest routes', async () => {
 		app = await createTestApp({ controllers: [ProbeController] });
-		const res = await request(app.getHttpServer())
-			.post('/api/probe/echo')
-			.send({ name: 'Beispiel' });
+		const res = await writeRequest(app, 'post', '/api/probe/echo').send({ name: 'Beispiel' });
 
 		expect(res.status).toBe(201);
 		expect(res.body).toStrictEqual({ name: 'Beispiel' });
@@ -141,9 +124,9 @@ describe('better auth in the API', () => {
 
 	it('refuses a large body', async () => {
 		app = await createTestApp({ controllers: [ProbeController] });
-		const res = await request(app.getHttpServer())
-			.post('/api/probe/echo')
-			.send({ name: 'x'.repeat(200 * 1024) });
+		const res = await writeRequest(app, 'post', '/api/probe/echo').send({
+			name: 'x'.repeat(200 * 1024),
+		});
 
 		expect(res.status).toBe(413);
 		expect(res.body).toStrictEqual({ error: 'request_failed' });

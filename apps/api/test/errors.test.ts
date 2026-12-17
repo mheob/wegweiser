@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { ProbeController } from '#test/probe.controller';
 import { createTestApp, type TestApp } from '#test/test-app';
+import { writeRequest } from '#test/users';
 
 describe('error responses', () => {
 	let app: TestApp | undefined;
@@ -25,7 +26,7 @@ describe('error responses', () => {
 
 	it('rejects an invalid body with a JSON 400', async () => {
 		app = await createTestApp({ controllers: [ProbeController] });
-		const res = await request(app.getHttpServer()).post('/api/probe/echo').send({ name: '' });
+		const res = await writeRequest(app, 'post', '/api/probe/echo').send({ name: '' });
 
 		expect(res.status).toBe(400);
 		expect(res.body).toStrictEqual({ error: 'invalid_request' });
@@ -33,8 +34,7 @@ describe('error responses', () => {
 
 	it('rejects malformed JSON with a JSON 400', async () => {
 		app = await createTestApp({ controllers: [ProbeController] });
-		const res = await request(app.getHttpServer())
-			.post('/api/probe/echo')
+		const res = await writeRequest(app, 'post', '/api/probe/echo')
 			.set('content-type', 'application/json')
 			.send('{"name":');
 
@@ -44,12 +44,21 @@ describe('error responses', () => {
 
 	it('accepts a valid body', async () => {
 		app = await createTestApp({ controllers: [ProbeController] });
-		const res = await request(app.getHttpServer())
-			.post('/api/probe/echo')
-			.send({ name: 'Beispiel' });
+		const res = await writeRequest(app, 'post', '/api/probe/echo').send({ name: 'Beispiel' });
 
 		expect(res.status).toBe(201);
 		expect(res.body).toStrictEqual({ name: 'Beispiel' });
+	});
+
+	it.each([
+		['/api/probe/unauthorized', 401, 'unauthenticated'],
+		['/api/probe/forbidden', 403, 'forbidden'],
+	])('answers a plain error at %s with its code', async (path, status, error) => {
+		app = await createTestApp({ controllers: [ProbeController] });
+		const res = await request(app.getHttpServer()).get(path);
+
+		expect(res.status).toBe(status);
+		expect(res.body).toStrictEqual({ error });
 	});
 
 	it('hides internal errors', async () => {

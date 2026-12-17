@@ -1,0 +1,152 @@
+import { ROLES, type Role, SSO_PROVIDERS, type SignInMethods } from '@wegweiser/shared';
+import { and, count, eq } from 'drizzle-orm';
+
+import type { Db } from '#/db/client';
+import { accounts, passkeys, twoFactors, userRoles, users } from '#/db/schema';
+
+/** Better Auth's provider id of the account that holds the password hash. */
+const CREDENTIAL_PROVIDER = 'credential';
+
+/**
+ * A person's roles, in the order of `ROLES`, so that every answer lists them the same way.
+ *
+ * @param db - The database.
+ * @param userId - The person.
+ * @returns The roles; `user_roles` is their only source.
+ */
+async function loadRoles(db: Db, userId: string): Promise<Role[]> {
+	const rows = await db
+		.select({ role: userRoles.role })
+		.from(userRoles)
+		.where(eq(userRoles.userId, userId));
+	const held = new Set(rows.map((row) => row.role));
+	return ROLES.filter((role) => held.has(role));
+}
+
+/**
+ * @param db - The database.
+ * @param userId - The person.
+ * @returns How many passkeys the person has.
+ */
+async function countPasskeys(db: Db, userId: string): Promise<number> {
+	const [{ value }] = await db
+		.select({ value: count() })
+		.from(passkeys)
+		.where(eq(passkeys.userId, userId));
+	return value;
+}
+
+/**
+ * @param db - The database.
+ * @param userId - The person.
+ * @returns The provider ids of the person's accounts: `credential` for the password, and the linked
+ *   SSO providers.
+ */
+async function loadProviderIds(db: Db, userId: string): Promise<Set<string>> {
+	const rows = await db
+		.select({ providerId: accounts.providerId })
+		.from(accounts)
+		.where(eq(accounts.userId, userId));
+	return new Set(rows.map((row) => row.providerId));
+}
+
+/**
+ * @param db - The database.
+ * @param userId - The person.
+ * @returns Whether the person verified their authenticator app with a first code. Better Auth
+ *   writes `verified: false` when the app is added.
+ */
+async function hasVerifiedTotp(db: Db, userId: string): Promise<boolean> {
+	const rows = await db
+		.select({ id: twoFactors.id })
+		.from(twoFactors)
+		.where(and(eq(twoFactors.userId, userId), eq(twoFactors.verified, true)))
+		.limit(1);
+	return rows.length > 0;
+}
+
+/**
+ * A person's sign-in methods.
+ *
+ * @param db - The database.
+ * @param userId - The person.
+ * @param twoFactorEnabled - `users.two_factor_enabled` of the person.
+ * @returns The methods. An authenticator app counts only when it is verified and Better Auth asks
+ *   for its code at sign-in (`two_factor_enabled`); a password counts with its `credential` account;
+ *   linked accounts count per provider, in the order of `SSO_PROVIDERS`.
+ */
+async function loadMethods(
+	db: Db,
+	userId: string,
+	twoFactorEnabled: boolean,
+): Promise<SignInMethods> {
+	const [passkeyCount, providerIds, totpVerified] = await Promise.all([
+		countPasskeys(db, userId),
+		loadProviderIds(db, userId),
+		hasVerifiedTotp(db, userId),
+	]);
+	return {
+		passkeys: passkeyCount,
+		password: providerIds.has(CREDENTIAL_PROVIDER),
+		sso: SSO_PROVIDERS.filter((provider) => providerIds.has(provider)),
+		totp: twoFactorEnabled && totpVerified,
+	};
+}
+
+/** What the session guard and `/api/me` need to know about a person. */
+export interface PrincipalData {
+	readonly name: string;
+	readonly email: string;
+	/** In the order of `ROLES`. */
+	readonly roles: Role[];
+	readonly methods: SignInMethods;
+	readonly deactivated: boolean;
+}
+
+/**
+ * Loads what the session guard and `/api/me` need about a person.
+ *
+ * @param db - The database.
+ * @param userId - The person's id.
+ * @returns The person's name, address, roles, sign-in methods and whether they are deactivated, or
+ *   `null` when no such person exists.
+ */
+export async function loadPrincipalData(db: Db, userId: string): Promise<PrincipalData | null> {
+	const rows = await db
+		.select({
+			deactivatedAt: users.deactivatedAt,
+			email: users.email,
+			name: users.name,
+			twoFactorEnabled: users.twoFactorEnabled,
+		})
+		.from(users)
+		.where(eq(users.id, userId));
+	const user = rows.at(0);
+	if (user === undefined) return null;
+	const [roles, methods] = await Promise.all([
+		loadRoles(db, userId),
+		loadMethods(db, userId, user.twoFactorEnabled),
+	]);
+	return {
+		deactivated: user.deactivatedAt !== null,
+		email: user.email,
+		methods,
+		name: user.name,
+		roles,
+	};
+}
+
+/**
+ * Finds a person by e-mail address. Addresses are stored in lowercase, so the lookup is too.
+ *
+ * @param db - The database.
+ * @param email - The address, in any case.
+ * @returns The person's id, or `null`.
+ */
+export async function findUserIdByEmail(db: Db, email: string): Promise<string | null> {
+	const rows = await db
+		.select({ id: users.id })
+		.from(users)
+		.where(eq(users.email, email.toLowerCase()));
+	return rows.at(0)?.id ?? null;
+}

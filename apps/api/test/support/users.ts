@@ -197,6 +197,37 @@ export function authPost(app: TestApp, path: string): request.Test {
 	return request(app.getHttpServer()).post(path).set('Origin', TEST_CONFIG.appOrigin);
 }
 
+/** The methods that change data. The origin guard checks them on every Nest route. */
+export type WriteMethod = 'delete' | 'patch' | 'post' | 'put';
+
+/**
+ * Starts a write to a Nest route as the web app sends it: from the app's own origin. Every test that
+ * writes through a Nest route uses it; the routes below `/api/auth` use `authPost`.
+ *
+ * @param app - The app under test.
+ * @param method - The HTTP method.
+ * @param path - The full path, for example `/api/users`.
+ * @returns The supertest request, to add a body, a cookie and other headers to.
+ */
+export function writeRequest(app: TestApp, method: WriteMethod, path: string): request.Test {
+	return request(app.getHttpServer())[method](path).set('Origin', TEST_CONFIG.appOrigin);
+}
+
+/**
+ * The `Set-Cookie` headers of a response as one string.
+ *
+ * @param res - The response.
+ * @param res.headers - Its headers.
+ * @returns All cookies, one per line, or an empty string.
+ */
+export function setCookies({ headers }: { readonly headers: unknown }): string {
+	const header: unknown =
+		typeof headers === 'object' && headers !== null && 'set-cookie' in headers
+			? headers['set-cookie']
+			: undefined;
+	return Array.isArray(header) ? header.join('\n') : '';
+}
+
 /**
  * The ids of a person's sessions.
  *

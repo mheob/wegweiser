@@ -64,6 +64,10 @@ export function buildAuthOptions({ config, db, testUtils = false }: AuthDeps) {
 			cookiePrefix: 'wg',
 			database: { generateId: 'uuid' },
 			defaultCookieAttributes: { httpOnly: true, sameSite: 'lax' },
+			// Pinned: by default Better Auth skips its origin and CSRF checks whenever `NODE_ENV` is `test`
+			// or `TEST` is set, so the tests would not cover them and a stray variable could turn them off.
+			disableCSRFCheck: false,
+			disableOriginCheck: false,
 			useSecureCookies: config.appOrigin.startsWith('https://'),
 		},
 		appName: 'WEGweiser',

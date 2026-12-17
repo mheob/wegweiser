@@ -4,6 +4,7 @@ import { Controller, Get, HttpStatus, Inject, Res } from '@nestjs/common';
 import { API_PATHS, type HealthResponse } from '@wegweiser/shared';
 import type { Response } from 'express';
 
+import { Public } from '#/auth/decorators';
 import { APP_CONFIG, type AppConfig } from '#/config';
 import { DB, type Db } from '#/db/client';
 import { pingDb } from '#/db/ping';
@@ -27,6 +28,8 @@ export class HealthController {
 		@Inject(APP_CONFIG) private readonly config: AppConfig,
 	) {}
 
+	// Public: Docker, the deploy checks and monitoring call it without a session.
+	@Public()
 	// The global prefix `api` (configure-app.ts) adds the first segment of the shared path.
 	@Get(API_PATHS.health.replace(/^\/api\//u, ''))
 	public async health(@Res({ passthrough: true }) res: Response): Promise<HealthResponse> {
