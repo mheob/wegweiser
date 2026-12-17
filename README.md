@@ -70,7 +70,7 @@ Run these from the repository root:
 | Raise versions, used by the release workflow | `pnpm version-packages` |
 | Tag the new versions, used by the release workflow | `pnpm release` |
 
-`pnpm run ci` runs, in this order: `gen`, `vp check --deny-warnings`, `check:catalog`, `check:vite-plus`, `cspell`, `lint:css`, the web `lint:templates`, `vp test run`, the web `test`, `build`, the web `test:stories` and `test:e2e`. It needs Docker running, the ports 5432 and 8080 free and Playwright's Chromium (`pnpm --filter @wegweiser/web exec playwright install chromium`, once per Playwright version). Afterwards `docker compose down -v` removes the stopped test stack.
+`pnpm run ci` runs, in this order: `gen`, `vp check --deny-warnings`, `check:catalog`, `check:vite-plus`, `cspell`, `lint:css`, the web `lint:templates`, `vp test run`, the web `test`, `build`, the API `build:vercel` (the Vercel output and its check), the web `test:stories` and `test:e2e`. It needs Docker running, the ports 5432 and 8080 free and Playwright's Chromium (`pnpm --filter @wegweiser/web exec playwright install chromium`, once per Playwright version). Afterwards `docker compose down -v` removes the stopped test stack.
 
 A change is done when `vp check` reports 0 errors and 0 warnings and the tests pass.
 

@@ -27,7 +27,7 @@ cp .env.example .env
    - web logic: `pnpm --filter @wegweiser/web test`
    - components: `pnpm --filter @wegweiser/web run test:stories`
    - user flows: `pnpm --filter @wegweiser/e2e run test:e2e` (needs Docker)
-3. Run `pnpm run ci`: format, lint and types with 0 errors and 0 warnings, catalog and Vite+ versions, spelling, CSS and template lint, all tests and the build. It needs Docker and Playwright's Chromium (see the [README](../README.md#local-development)). After a dependency change also run `pnpm cve` (dependency advisories; the `pre-push` hook and CI run it too). After editing prose run `pnpm cspell`.
+3. Run `pnpm run ci`: format, lint and types with 0 errors and 0 warnings, catalog and Vite+ versions, spelling, CSS and template lint, all tests, the build and the check of the Vercel output. It needs Docker and Playwright's Chromium (see the [README](../README.md#local-development)). After a dependency change also run `pnpm cve` (dependency advisories; the `pre-push` hook and CI run it too). After editing prose run `pnpm cspell`.
 4. For a user-facing change, add a changeset: `pnpm changeset`, choose the bump (`patch` for a fix, `minor` for a feature, `major` for a breaking change) and write the changelog text in English. Commit the file in `.changeset/` with the change. Docs, tests, CI and dependency updates need none; for them `pnpm changeset --empty` satisfies the `pre-push` hook.
 5. Commit with `pnpm commit` and open a pull request.
 

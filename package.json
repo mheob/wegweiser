@@ -12,7 +12,7 @@
 		"check": "vp check",
 		"check:catalog": "node scripts/check-catalog.ts",
 		"check:vite-plus": "node scripts/check-vite-plus-versions.ts",
-		"ci": "pnpm run gen && vp check --deny-warnings && pnpm check:catalog && pnpm check:vite-plus && pnpm cspell && pnpm lint:css && pnpm --filter @wegweiser/web run lint:templates && vp test run && pnpm --filter @wegweiser/web run test && pnpm run build && pnpm --filter @wegweiser/web run test:stories && pnpm --filter @wegweiser/e2e run test:e2e",
+		"ci": "pnpm run gen && vp check --deny-warnings && pnpm check:catalog && pnpm check:vite-plus && pnpm cspell && pnpm lint:css && pnpm --filter @wegweiser/web run lint:templates && vp test run && pnpm --filter @wegweiser/web run test && pnpm run build && pnpm --filter @wegweiser/api run build:vercel && pnpm --filter @wegweiser/web run test:stories && pnpm --filter @wegweiser/e2e run test:e2e",
 		"commit": "czg",
 		"cspell": "node scripts/sync-spell-words.ts --check && cspell .",
 		"cspell:sync": "node scripts/sync-spell-words.ts && vp fmt .cspell.json .codebook.toml",
