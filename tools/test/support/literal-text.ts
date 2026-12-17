@@ -25,24 +25,44 @@ const TEXT_ATTRIBUTES: ReadonlySet<string> = new Set([
 	'alt',
 	'aria-description',
 	'aria-label',
+	'aria-placeholder',
+	'aria-roledescription',
+	'aria-valuetext',
 	'label',
 	'placeholder',
 	'title',
 ]);
 
+/**
+ * Static attributes that hold a person's text or a machine value (`<input value="en">`), so only a
+ * value that reads as text counts, as in `readsAsText`.
+ */
+const VALUE_ATTRIBUTES: ReadonlySet<string> = new Set(['value']);
+
 /** Function words that mark a string as German. They are rare in English and in identifiers. */
 const GERMAN_WORDS: ReadonlySet<string> = new Set([
+	'auf',
 	'bitte',
+	'das',
 	'dem',
 	'den',
+	'der',
+	'des',
 	'ein',
 	'eine',
 	'für',
+	'im',
 	'ist',
 	'mit',
 	'nicht',
+	'noch',
+	'nur',
 	'oder',
+	'schon',
+	'sich',
+	'sind',
 	'und',
+	'von',
 	'wird',
 	'zum',
 	'zur',
@@ -89,6 +109,20 @@ const POSITION_KEYS: ReadonlySet<string> = new Set([
 	'startSourceSpan',
 	'valueSpan',
 ]);
+
+/**
+ * Whether a literal reads as text and not as a value: it starts with a
+ * capital letter and is no constant (`INVALID_CODE`) and no machine value. Keys of the catalog
+ * (`settings.language.legend`), enum values (`signed-in`, `property_management`) and CSS classes
+ * are lowercase and pass.
+ *
+ * @param text - A literal's value.
+ * @returns True when the text looks like something a person reads.
+ */
+function readsAsText(text: string): boolean {
+	const trimmed = text.trimStart();
+	return CAPITALIZED.test(trimmed) && !CONSTANT.test(trimmed) && !MACHINE_VALUES.has(trimmed);
+}
 
 /**
  * Whether a string is recognized as German: it has an umlaut or an ß, or it has at least two
@@ -164,7 +198,8 @@ function letteredParts(value: AST): string {
 
 /**
  * @param node - An object of the template tree.
- * @returns The literal text it is, if it is a text, or a string with German in a binding.
+ * @returns The literal text it is, if it is a text, or a string in a binding that looks German or
+ *   reads as text.
  */
 function textFinding(node: object): string | undefined {
 	if (node instanceof TextNode) {
@@ -175,7 +210,8 @@ function textFinding(node: object): string | undefined {
 		return parts ? `text "${parts}"` : undefined;
 	}
 	if (node instanceof LiteralPrimitive && typeof node.value === 'string') {
-		return looksGerman(node.value) ? `binding "${node.value}"` : undefined;
+		const text = looksGerman(node.value) || readsAsText(node.value);
+		return text ? `binding "${node.value}"` : undefined;
 	}
 	return undefined;
 }
@@ -186,7 +222,10 @@ function textFinding(node: object): string | undefined {
  */
 function attributeFinding(node: object): string | undefined {
 	if (node instanceof TextAttribute) {
-		const readable = TEXT_ATTRIBUTES.has(node.name.toLowerCase()) && LETTER.test(node.value);
+		const name = node.name.toLowerCase();
+		const readable =
+			(TEXT_ATTRIBUTES.has(name) && LETTER.test(node.value)) ||
+			(VALUE_ATTRIBUTES.has(name) && (looksGerman(node.value) || readsAsText(node.value)));
 		return readable ? `${node.name}="${node.value}"` : undefined;
 	}
 	if (node instanceof BoundAttribute && TEXT_ATTRIBUTES.has(node.name.toLowerCase())) {
@@ -272,20 +311,6 @@ function inHumanTextPosition(literal: ts.Node): boolean {
 		);
 	}
 	return ts.isReturnStatement(parent) || (ts.isArrowFunction(parent) && parent.body === value);
-}
-
-/**
- * Whether a literal in a human-text position reads as text and not as a value: it starts with a
- * capital letter and is no constant (`INVALID_CODE`) and no machine value. Keys of the catalog
- * (`settings.language.legend`), enum values (`signed-in`, `property_management`) and CSS classes
- * are lowercase and pass.
- *
- * @param text - A literal's value.
- * @returns True when the text looks like something a person reads.
- */
-function readsAsText(text: string): boolean {
-	const trimmed = text.trimStart();
-	return CAPITALIZED.test(trimmed) && !CONSTANT.test(trimmed) && !MACHINE_VALUES.has(trimmed);
 }
 
 /**

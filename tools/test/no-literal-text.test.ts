@@ -49,6 +49,29 @@ describe('the detector: templates', () => {
 		expect(templateFindings(`<p [title]="'Größe'"></p>`)).toHaveLength(1);
 	});
 
+	it('flags a capitalized string literal in a binding or an interpolation', () => {
+		expect(templateFindings(`<span>{{ ok ? 'Fertig' : 'Offen' }}</span>`)).toHaveLength(2);
+		expect(templateFindings(`<app-button [label]="'Speichern'" />`)).toHaveLength(1);
+		expect(templateFindings(`<p [class.x]="a">{{ name ?? 'Unbekannt' }}</p>`)).toHaveLength(1);
+		expect(templateFindings(`<p [attr.data-x]="'Aktiv'"></p>`)).toHaveLength(1);
+	});
+
+	it.each(['aria-valuetext', 'aria-roledescription', 'aria-placeholder'])(
+		'flags a static %s',
+		(attribute) => {
+			expect(templateFindings(`<div ${attribute}="Seite eins" ></div>`)).toHaveLength(1);
+		},
+	);
+
+	it('flags a static value that reads as text, not a machine value', () => {
+		expect(templateFindings('<input type="submit" value="Senden" />')).toHaveLength(1);
+		expect(templateFindings('<input value="Bitte warten" />')).toHaveLength(1);
+	});
+
+	it.each(['en', 'Sie', 'INVALID_CODE', 'signed-in'])('passes the machine value %s', (value) => {
+		expect(templateFindings(`<input type="radio" value="${value}" />`)).toStrictEqual([]);
+	});
+
 	it('passes interpolation-only text, punctuation, keys and pipes', () => {
 		expect(templateFindings('<span>{{ person.name }}</span>')).toStrictEqual([]);
 		expect(templateFindings('<span>{{ a }} · {{ b }} – {{ c }}</span>')).toStrictEqual([]);
@@ -57,6 +80,11 @@ describe('the detector: templates', () => {
 		);
 		expect(templateFindings(`<nav [attr.aria-label]="'shell.nav' | t"></nav>`)).toStrictEqual([]);
 		expect(templateFindings(`<input [placeholder]="'people.search' | t" />`)).toStrictEqual([]);
+	});
+
+	it('passes keys and machine values in a binding', () => {
+		expect(templateFindings(`<span>{{ ok ? 'shell.on' : 'shell.off' }}</span>`)).toStrictEqual([]);
+		expect(templateFindings(`<p [class]="x === 'Sie' ? 'a' : 'b'">{{ x }}</p>`)).toStrictEqual([]);
 	});
 
 	it('passes classes, URLs, route paths, ids and other technical attributes', () => {
@@ -89,6 +117,13 @@ describe('the detector: code', () => {
 		expect(codeFindings(`const x = 'Das ist falsch.';`)).toHaveLength(1);
 		expect(codeFindings(`const x = 'Anmeldung mit Passkey';`)).toHaveLength(1);
 	});
+
+	it.each(['der', 'das', 'des', 'von', 'auf', 'im', 'sich', 'noch', 'nur', 'schon', 'sind'])(
+		'flags two words with the function word %s',
+		(word) => {
+			expect(codeFindings(`const x = 'Name ${word} Adresse';`)).toHaveLength(1);
+		},
+	);
 
 	it('reads a template literal as one text', () => {
 		expect(codeFindings('const x = `Hallo ${name}, bitte warten`;')).toHaveLength(1);
