@@ -38,9 +38,11 @@ class I18n {
 
 	public constructor() {
 		// A language that is loaded already applies at once; otherwise German until `init` is done.
+		// Either way `<html lang>` is set to the language shown, whatever the boot script left there.
 		const initial = this.settings.language() ?? DEFAULT_LOCALE;
 		const ready = peekTranslator(initial);
 		if (ready) this.apply(initial, ready);
+		else this.apply(DEFAULT_LOCALE, germanTranslator);
 	}
 
 	/**

@@ -1,0 +1,35 @@
+import { TestBed } from '@angular/core/testing';
+import type { getTranslator } from '@wegweiser/shared';
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+
+import { I18n, MESSAGE_LOADER } from '#/i18n/i18n';
+import { SETTINGS_STORAGE } from '#/settings/settings-store';
+
+// A file of its own: the translator cache is per module registry, and English must not be loaded
+// yet here, as on a fresh page.
+describe(I18n, () => {
+	beforeEach(() => {
+		localStorage.clear();
+	});
+
+	it('puts html lang back to the shown language when the stored one cannot load', async () => {
+		localStorage.setItem('wg.settings', '{"language":"en"}');
+		// The boot script leaves the stored language on the page before the app starts.
+		document.documentElement.lang = 'en';
+		TestBed.configureTestingModule({
+			providers: [
+				{ provide: SETTINGS_STORAGE, useValue: localStorage },
+				{
+					provide: MESSAGE_LOADER,
+					useValue: vi.fn<typeof getTranslator>().mockRejectedValue(new Error('offline')),
+				},
+			],
+		});
+		const i18n = TestBed.inject(I18n);
+
+		await i18n.init();
+
+		expect(i18n.locale()).toBe('de');
+		expect(document.documentElement.lang).toBe('de');
+	});
+});
