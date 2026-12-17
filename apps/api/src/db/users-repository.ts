@@ -1,4 +1,10 @@
-import { APP_PERMISSION_ROLES, ROLES, type Role, isSetupComplete } from '@wegweiser/shared';
+import {
+	APP_PERMISSION_ROLES,
+	type Locale,
+	ROLES,
+	type Role,
+	isSetupComplete,
+} from '@wegweiser/shared';
 import { and, eq, gt, inArray, isNull, max, sql } from 'drizzle-orm';
 
 import type { Db } from '#/db/client';
@@ -32,6 +38,7 @@ interface UserRecord {
 	readonly id: string;
 	readonly name: string;
 	readonly email: string;
+	readonly locale: Locale;
 	/** In the order of `ROLES`. */
 	readonly roles: readonly Role[];
 	/** Null while the person is active. */
@@ -49,6 +56,7 @@ interface PersonRecord extends UserRecord {
 interface NewUser {
 	readonly name: string;
 	readonly email: string;
+	readonly locale: Locale;
 	readonly roles: readonly Role[];
 }
 
@@ -67,6 +75,8 @@ interface UsersRepository {
 	/** @returns The new person's id. A taken address throws (`isEmailTaken`). */
 	readonly insertUser: (input: NewUser) => Promise<string>;
 	readonly replaceRoles: (userId: string, roles: readonly Role[]) => Promise<void>;
+	/** Sets the language of the interface and of the mails the person gets. */
+	readonly setLocale: (userId: string, locale: Locale) => Promise<void>;
 	/**
 	 * Waits until no other transaction changes admins, and holds that until this transaction ends.
 	 * Only inside `transaction`.
@@ -152,6 +162,7 @@ async function listPeople(db: Db): Promise<PersonRecord[]> {
 			deactivatedAt: users.deactivatedAt,
 			email: users.email,
 			id: users.id,
+			locale: users.locale,
 			name: users.name,
 			twoFactorEnabled: users.twoFactorEnabled,
 		})
@@ -162,12 +173,13 @@ async function listPeople(db: Db): Promise<PersonRecord[]> {
 	const methods = await loadSignInMethodsOf(db, rows);
 	const links = await openLinks(db);
 	const people: PersonRecord[] = [];
-	for (const [index, { deactivatedAt, email, id, name }] of rows.entries()) {
+	for (const [index, { deactivatedAt, email, id, locale, name }] of rows.entries()) {
 		people.push({
 			deactivatedAt,
 			email,
 			id,
 			invitationExpiresAt: links.get(id) ?? null,
+			locale,
 			methods: methods[index],
 			name,
 			roles: roles.get(id) ?? [],
@@ -222,6 +234,7 @@ function createUsersRepository(db: Db): UsersRepository {
 					deactivatedAt: users.deactivatedAt,
 					email: users.email,
 					id: users.id,
+					locale: users.locale,
 					name: users.name,
 				})
 				.from(users)
@@ -244,7 +257,7 @@ function createUsersRepository(db: Db): UsersRepository {
 		async insertUser(input) {
 			const [{ id }] = await db
 				.insert(users)
-				.values({ email: input.email, name: input.name })
+				.values({ email: input.email, locale: input.locale, name: input.name })
 				.returning({ id: users.id });
 			await db.insert(userRoles).values(input.roles.map((role) => ({ role, userId: id })));
 			return id;
@@ -263,6 +276,10 @@ function createUsersRepository(db: Db): UsersRepository {
 		async replaceRoles(userId, roles) {
 			await db.delete(userRoles).where(eq(userRoles.userId, userId));
 			await db.insert(userRoles).values(roles.map((role) => ({ role, userId })));
+		},
+
+		async setLocale(userId, locale) {
+			await db.update(users).set({ locale }).where(eq(users.id, userId));
 		},
 
 		async setDeactivated(userId, at) {

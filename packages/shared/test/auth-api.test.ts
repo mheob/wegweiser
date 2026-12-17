@@ -6,6 +6,9 @@ import {
 	apiErrorSchema,
 	createPasswordRequestSchema,
 	inviteRequestSchema,
+	meResponseSchema,
+	personSchema,
+	setLocaleRequestSchema,
 	setRolesRequestSchema,
 } from '#/index';
 
@@ -81,5 +84,60 @@ describe('api error schema', () => {
 				'person_active',
 			]),
 		);
+	});
+});
+
+describe('the language of a person', () => {
+	const invitation = { email: 'erika@example.org', name: 'Erika Beispiel', roles: ['board'] };
+
+	it('accepts a known language on an invitation and leaves it optional', () => {
+		expect(inviteRequestSchema.parse({ ...invitation, locale: 'en' })).toMatchObject({
+			locale: 'en',
+		});
+		expect(inviteRequestSchema.parse({ ...invitation, locale: 'de' })).toMatchObject({
+			locale: 'de',
+		});
+		expect(inviteRequestSchema.parse(invitation)).not.toHaveProperty('locale');
+	});
+
+	it('rejects an unknown language on an invitation', () => {
+		expect(() => inviteRequestSchema.parse({ ...invitation, locale: 'xx' })).toThrow();
+		expect(() => inviteRequestSchema.parse({ ...invitation, locale: '' })).toThrow();
+	});
+
+	it('knows a language request only with a known language', () => {
+		expect(setLocaleRequestSchema.parse({ locale: 'de' })).toStrictEqual({ locale: 'de' });
+		expect(setLocaleRequestSchema.parse({ locale: 'en' })).toStrictEqual({ locale: 'en' });
+		expect(() => setLocaleRequestSchema.parse({ locale: 'xx' })).toThrow();
+		expect(() => setLocaleRequestSchema.parse({})).toThrow();
+	});
+
+	it('answers a person and the signed-in person with a known language', () => {
+		const person = {
+			email: 'erika@example.org',
+			id: '3f1c1a0e-6a46-4d9a-9a52-0c2f0b1d7a11',
+			invitationExpiresAt: null,
+			locale: 'en',
+			name: 'Erika Beispiel',
+			roles: ['board'],
+			state: 'active',
+		};
+		const me = {
+			email: 'erika@example.org',
+			formOfAddress: 'du',
+			id: person.id,
+			locale: 'en',
+			methods: { passkeys: 1, password: false, sso: [], totp: false },
+			name: 'Erika Beispiel',
+			permissions: [],
+			roles: ['board'],
+			setupComplete: true,
+		};
+
+		expect(personSchema.parse(person)).toStrictEqual(person);
+		expect(meResponseSchema.parse(me)).toStrictEqual(me);
+		expect(() => personSchema.parse({ ...person, locale: 'xx' })).toThrow();
+		expect(() => meResponseSchema.parse({ ...me, locale: 'xx' })).toThrow();
+		expect(() => meResponseSchema.parse({ ...me, locale: undefined })).toThrow();
 	});
 });

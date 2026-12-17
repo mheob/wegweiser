@@ -1,21 +1,11 @@
 import { ROLES } from '@wegweiser/shared';
-import { type SQL, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { check, index, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 import { users } from '#/db/auth-tables';
+import { sqlList } from '#/db/sql-list';
 
 // Our own tables next to Better Auth's: roles and invitations.
-
-/**
- * The values of a check constraint. They are constants of the code, so they go into the DDL as
- * literals.
- *
- * @param values - The allowed values.
- * @returns The SQL list `'a', 'b', …`.
- */
-function sqlList(values: readonly string[]): SQL {
-	return sql.raw(values.map((value) => `'${value}'`).join(', '));
-}
 
 /** Why an invitation link exists: the first setup, or a setup again after an admin reset. */
 export const INVITATION_PURPOSES = ['invite', 'reset'] as const;

@@ -1,10 +1,12 @@
-import { Controller, Get, HttpStatus, Inject } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Put } from '@nestjs/common';
 import {
 	API_PATHS,
 	type MeResponse,
+	type SetLocaleRequest,
 	appPermissionsOf,
 	formOfAddress,
 	isSetupComplete,
+	setLocaleRequestSchema,
 } from '@wegweiser/shared';
 
 import { AllowDuringSetup, CurrentPrincipal } from '#/auth/decorators';
@@ -12,6 +14,7 @@ import type { Principal } from '#/auth/principal';
 import { ApiCodeException } from '#/common/api-error';
 import { DB, type Db } from '#/db/client';
 import { loadPrincipalData } from '#/db/sign-in-methods';
+import { createUsersRepository } from '#/db/users-repository';
 
 @Controller()
 export class MeController {
@@ -29,11 +32,30 @@ export class MeController {
 			email: data.email,
 			formOfAddress: formOfAddress(data.roles),
 			id: principal.userId,
+			locale: data.locale,
 			methods: data.methods,
 			name: data.name,
 			permissions: appPermissionsOf(data.roles),
 			roles: data.roles,
 			setupComplete: isSetupComplete(data.methods),
 		};
+	}
+
+	/**
+	 * Sets the signed-in person's language. Only their own: the id comes from the session.
+	 *
+	 * @param principal - The signed-in person.
+	 * @param body - The language, one of `LOCALES`.
+	 */
+	// Open during setup: the person may pick a language before the setup is done.
+	@AllowDuringSetup()
+	// The global prefix `api` (configure-app.ts) adds the first segment of the shared path.
+	@Put(API_PATHS.meLocale.replace(/^\/api\//u, ''))
+	@HttpCode(HttpStatus.NO_CONTENT)
+	public async setLocale(
+		@CurrentPrincipal() principal: Principal,
+		@Body({ schema: setLocaleRequestSchema }) body: SetLocaleRequest,
+	): Promise<void> {
+		await createUsersRepository(this.db).setLocale(principal.userId, body.locale);
 	}
 }

@@ -11,6 +11,7 @@ import {
 	nullable,
 	number,
 	object,
+	optional,
 	refine,
 	regex,
 	string,
@@ -22,6 +23,7 @@ import {
 } from 'zod/mini';
 
 import { APP_PERMISSIONS, SSO_PROVIDERS } from '#/access';
+import { localeSchema } from '#/i18n/locales';
 import { roleSchema } from '#/roles';
 
 const MAX_NAME_LENGTH = 100;
@@ -48,6 +50,7 @@ export const meResponseSchema = object({
 	email: string(),
 	formOfAddress: formOfAddressSchema,
 	id: uuid(),
+	locale: localeSchema,
 	methods: signInMethodsSchema,
 	name: string(),
 	permissions: array(zodEnum(APP_PERMISSIONS)),
@@ -62,6 +65,8 @@ export type AuthOptionsResponse = Infer<typeof authOptionsResponseSchema>;
 export const inviteRequestSchema = object({
 	// Normalization runs before the format check, so ' Erika@Example.org ' is accepted.
 	email: string().check(trim(), toLowerCase(), email()),
+	// Left out, the person gets German.
+	locale: optional(localeSchema),
 	name: string().check(trim(), minLength(1), maxLength(MAX_NAME_LENGTH)),
 	roles: rolesSchema,
 });
@@ -70,6 +75,9 @@ export type InviteRequest = Infer<typeof inviteRequestSchema>;
 export const setRolesRequestSchema = object({ roles: rolesSchema });
 export type SetRolesRequest = Infer<typeof setRolesRequestSchema>;
 
+export const setLocaleRequestSchema = object({ locale: localeSchema });
+export type SetLocaleRequest = Infer<typeof setLocaleRequestSchema>;
+
 export const PERSON_STATES = ['active', 'setup_open', 'deactivated'] as const;
 export type PersonState = (typeof PERSON_STATES)[number];
 
@@ -77,6 +85,7 @@ export const personSchema = object({
 	email: string(),
 	id: uuid(),
 	invitationExpiresAt: nullable(iso.datetime()),
+	locale: localeSchema,
 	name: string(),
 	roles: array(roleSchema),
 	state: zodEnum(PERSON_STATES),

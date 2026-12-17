@@ -15,6 +15,7 @@ const LIST = {
 			email: 'erika@example.org',
 			id: ERIKA_ID,
 			invitationExpiresAt: null,
+			locale: 'de',
 			name: 'Erika Beispiel',
 			roles: ['board'],
 			state: 'active',

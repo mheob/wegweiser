@@ -1,6 +1,8 @@
 import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import {
+	DEFAULT_LOCALE,
 	type InvitationLinkResponse,
+	type Locale,
 	type Person,
 	type PersonState,
 	type Role,
@@ -53,6 +55,9 @@ interface LinkRequest {
 	readonly createdBy: string | null;
 }
 
+/** A new person as the invitation names them: the language is optional. */
+type Invitee = Readonly<Omit<NewUser, 'locale'>> & { readonly locale?: Locale | undefined };
+
 /** Whom a link is for, for the mail. */
 interface Recipient {
 	readonly name: string;
@@ -78,6 +83,7 @@ function personOf(person: PersonRecord): Person {
 		email: person.email,
 		id: person.id,
 		invitationExpiresAt: person.invitationExpiresAt?.toISOString() ?? null,
+		locale: person.locale,
 		name: person.name,
 		roles: [...person.roles],
 		state: stateOf(person),
@@ -144,11 +150,12 @@ export class UsersService {
 	 * Invites a new person.
 	 *
 	 * @param actorId - The admin who invites.
-	 * @param input - The person, normalized by `inviteRequestSchema`.
+	 * @param input - The person, normalized by `inviteRequestSchema`; without a language they get
+	 *   German.
 	 * @returns The link.
 	 * @throws {ApiCodeException} 409 `email_taken` when another person has the address.
 	 */
-	public async invite(actorId: string, input: NewUser): Promise<InvitationLinkResponse> {
+	public async invite(actorId: string, input: Invitee): Promise<InvitationLinkResponse> {
 		const link = await this.createPerson(input, actorId);
 		return this.deliver(input, link, 'invite');
 	}
@@ -284,7 +291,7 @@ export class UsersService {
 	 * @throws {ApiCodeException} 409 `email_taken`.
 	 * @throws {FirstAdminRefusedError} For the first admin, when an admin exists.
 	 */
-	private async createPerson(person: NewUser, actorId: string | null): Promise<NewLink> {
+	private async createPerson(person: Invitee, actorId: string | null): Promise<NewLink> {
 		try {
 			return await this.users.transaction(async (users, tx) => {
 				if (actorId === null) {
@@ -295,7 +302,10 @@ export class UsersService {
 				if (await users.emailExists(person.email)) {
 					throw new ApiCodeException(HttpStatus.CONFLICT, 'email_taken');
 				}
-				const userId = await users.insertUser(person);
+				const userId = await users.insertUser({
+					...person,
+					locale: person.locale ?? DEFAULT_LOCALE,
+				});
 				return this.createLink(tx, { createdBy: actorId, purpose: 'invite', userId });
 			});
 		} catch (error) {

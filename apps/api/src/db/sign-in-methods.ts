@@ -1,4 +1,5 @@
 import {
+	type Locale,
 	ROLES,
 	type Role,
 	SSO_PROVIDERS,
@@ -192,6 +193,7 @@ export async function loadSignInMethodsOf(
 export interface PrincipalData {
 	readonly name: string;
 	readonly email: string;
+	readonly locale: Locale;
 	/** In the order of `ROLES`. */
 	readonly roles: Role[];
 	readonly methods: SignInMethods;
@@ -203,14 +205,15 @@ export interface PrincipalData {
  *
  * @param db - The database.
  * @param userId - The person's id.
- * @returns The person's name, address, roles, sign-in methods and whether they are deactivated, or
- *   `null` when no such person exists.
+ * @returns The person's name, address, language, roles, sign-in methods and whether they are
+ *   deactivated, or `null` when no such person exists.
  */
 export async function loadPrincipalData(db: Db, userId: string): Promise<PrincipalData | null> {
 	const rows = await db
 		.select({
 			deactivatedAt: users.deactivatedAt,
 			email: users.email,
+			locale: users.locale,
 			name: users.name,
 			twoFactorEnabled: users.twoFactorEnabled,
 		})
@@ -225,6 +228,7 @@ export async function loadPrincipalData(db: Db, userId: string): Promise<Princip
 	return {
 		deactivated: user.deactivatedAt !== null,
 		email: user.email,
+		locale: user.locale,
 		methods,
 		name: user.name,
 		roles,

@@ -319,6 +319,43 @@ describe('people administration (/api/users)', () => {
 		});
 	});
 
+	it('invites with a language and lists it', async () => {
+		const current = await start();
+		const admin = await signedIn(current);
+		const res = await write(current, admin.cookie, ['post', USERS]).send({
+			...ERIKA,
+			locale: 'en',
+		});
+		const all = await people(current, admin.cookie);
+
+		expect(res.status).toBe(201);
+		expect(all.find((person) => person.email === 'erika@example.org')?.locale).toBe('en');
+		expect(all.find((person) => person.id === admin.id)?.locale).toBe('de');
+	});
+
+	it('an invitation without a language gets German', async () => {
+		const current = await start();
+		const admin = await signedIn(current);
+		const res = await write(current, admin.cookie, ['post', USERS]).send(ERIKA);
+		const all = await people(current, admin.cookie);
+
+		expect(res.status).toBe(201);
+		expect(all.find((person) => person.email === 'erika@example.org')?.locale).toBe('de');
+	});
+
+	it('refuses an invitation with an unknown language', async () => {
+		const current = await start();
+		const admin = await signedIn(current);
+		const res = await write(current, admin.cookie, ['post', USERS]).send({
+			...ERIKA,
+			locale: 'xx',
+		});
+		const all = await people(current, admin.cookie);
+
+		expect(answerOf(res)).toStrictEqual({ body: INVALID, status: 400 });
+		expect(all.some((person) => person.email === 'erika@example.org')).toBe(false);
+	});
+
 	it('records who invited, and the link starts the setup', async () => {
 		const current = await start();
 		const admin = await signedIn(current);
@@ -386,7 +423,12 @@ describe('people administration (/api/users)', () => {
 	it('knows a taken address also when the insert finds it', async () => {
 		const current = await start();
 		const repository = createUsersRepository(current.get<Db>(DB));
-		const erika = { email: 'erika@example.org', name: 'Erika Beispiel', roles: ['board'] } as const;
+		const erika = {
+			email: 'erika@example.org',
+			locale: 'de',
+			name: 'Erika Beispiel',
+			roles: ['board'],
+		} as const;
 		await repository.insertUser(erika);
 		const failure: unknown = await repository.insertUser(erika).catch((error: unknown) => error);
 
