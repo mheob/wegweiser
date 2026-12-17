@@ -1,17 +1,20 @@
-import {
-	DEFAULT_LOCALE,
-	germanTranslator,
-	type Locale,
-	type MessageKey,
-	type MessageParams,
-	type Translator,
-} from '@wegweiser/shared';
+import type { Locale, MessageKey, MessageParams, Translator } from '@wegweiser/shared';
 
-/** The language of the running story and its translator. `preview.ts` sets them before each story. */
-let current: { locale: Locale; translator: Translator } = {
-	locale: DEFAULT_LOCALE,
-	translator: germanTranslator,
-};
+/**
+ * The language of the running story and its translator. `preview.ts` sets them before each story;
+ * until then there is none, and asking for it throws instead of answering in German.
+ */
+let current: { locale: Locale; translator: Translator } | null = null;
+
+/**
+ * @returns The language state of the running story.
+ */
+function story(): { locale: Locale; translator: Translator } {
+	if (current === null) {
+		throw new Error('No story language yet: the preview loader sets it before a story runs');
+	}
+	return current;
+}
 
 /**
  * Sets the language the stories run in. Only the Storybook preview calls this, from its loader.
@@ -25,7 +28,7 @@ export function setStoryLanguage(locale: Locale, translator: Translator): void {
 
 /** @returns The language of the story that runs now. */
 export function storyLanguage(): Locale {
-	return current.locale;
+	return story().locale;
 }
 
 /**
@@ -38,5 +41,5 @@ export function storyLanguage(): Locale {
  * @returns The text.
  */
 export function t(key: MessageKey, params?: MessageParams): string {
-	return current.translator(key, { form: 'Sie', ...params });
+	return story().translator(key, { form: 'Sie', ...params });
 }

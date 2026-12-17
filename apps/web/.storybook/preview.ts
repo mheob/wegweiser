@@ -36,11 +36,17 @@ function storyTheme(picked: unknown): 'dark' | 'light' {
  * The language a story renders in.
  *
  * @param picked - The `locale` global, set when the toolbar has picked a language.
- * @returns The picked language, else the language of the Vitest project, else German.
+ * @returns The picked language, else the language of the Vitest project, else German in the
+ *   Storybook UI. A Vitest run without the project's language throws: it would silently run the
+ *   English project in German, and every `t()` assertion would still agree with the page.
  */
 function pickedLocale(picked: unknown): Locale {
 	if (isLocale(picked)) return picked;
-	return typeof __WG_LOCALE__ === 'undefined' ? DEFAULT_LOCALE : __WG_LOCALE__;
+	if (typeof __WG_LOCALE__ !== 'undefined') return __WG_LOCALE__;
+	if (import.meta.env.MODE === 'test') {
+		throw new Error('__WG_LOCALE__ is not defined: check `define` in vitest.storybook.config.ts');
+	}
+	return DEFAULT_LOCALE;
 }
 
 export default definePreview({

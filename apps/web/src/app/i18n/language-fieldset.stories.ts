@@ -43,6 +43,9 @@ export const LegendInTheProjectLanguage = meta.story({
 		applicationConfig({ providers: [{ provide: OFFERED_LOCALES_TOKEN, useValue: ['de', 'en'] }] }),
 	],
 	async play({ canvas }) {
+		// Anchored outside `t()`: the page and `t()` share the story language, so they would agree on a
+		// wrong one. The define of the project does not go through them.
+		await expect(document.documentElement.lang).toBe(__WG_LOCALE__);
 		// The page renders in the language of the running project, so the legend is its translation.
 		await expect(canvas.getByRole('group', { name: t('settings.language.legend') })).toBeVisible();
 	},

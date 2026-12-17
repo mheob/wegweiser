@@ -81,6 +81,11 @@ export default defineConfig({
 				},
 			},
 			{
+				// The probe story compares with the language the Vitest project defines, not with `t()`.
+				files: ['apps/web/src/app/i18n/language-fieldset.stories.ts'],
+				rules: { 'no-underscore-dangle': ['error', { allow: ['__WG_LOCALE__'] }] },
+			},
+			{
 				// The entry files of both apps and the migration script are ES modules that nothing
 				// `require()`s.
 				files: ['apps/*/src/main.ts', 'apps/api/src/db/migrate.ts'],
