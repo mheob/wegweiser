@@ -1,15 +1,9 @@
 import { TestBed } from '@angular/core/testing';
-import {
-	createTranslator,
-	type getTranslator,
-	type Locale,
-	type MessageKey,
-} from '@wegweiser/shared';
+import { createTranslator, getTranslator, type Locale, type MessageKey } from '@wegweiser/shared';
 import { firstValueFrom, Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { I18n, MESSAGE_LOADER } from '#/i18n/i18n';
-import { uncachedLoader } from '#/i18n/testing/uncached-loader';
 import { SETTINGS_STORAGE } from '#/settings/settings-store';
 
 const KEY = 'wg.settings';
@@ -27,7 +21,7 @@ function createI18n(loader?: Loader): I18n {
 	TestBed.configureTestingModule({
 		providers: [
 			{ provide: SETTINGS_STORAGE, useValue: localStorage },
-			{ provide: MESSAGE_LOADER, useValue: loader ?? uncachedLoader },
+			...(loader ? [{ provide: MESSAGE_LOADER, useValue: loader }] : []),
 		],
 	});
 	return TestBed.inject(I18n);
@@ -78,7 +72,7 @@ describe(I18n, () => {
 		};
 		const loader: Loader = async (locale) => {
 			await gates[locale]();
-			return uncachedLoader(locale);
+			return getTranslator(locale);
 		};
 		const i18n = createI18n(loader);
 

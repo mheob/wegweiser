@@ -8,7 +8,6 @@ import { FakeSession } from '#/auth/testing/fake-session-store';
 import { I18n, MESSAGE_LOADER } from '#/i18n/i18n';
 import { LanguageChoice } from '#/i18n/language-choice';
 import { LocaleApi } from '#/i18n/locale-api';
-import { uncachedLoader } from '#/i18n/testing/uncached-loader';
 import { SETTINGS_STORAGE, SettingsStore } from '#/settings/settings-store';
 
 type Save = (locale: Locale) => Promise<boolean>;
@@ -40,7 +39,7 @@ function setup(
 			{ provide: SETTINGS_STORAGE, useValue: null },
 			{ provide: SessionStore, useValue: session },
 			{ provide: LocaleApi, useValue: { save: saved } },
-			{ provide: MESSAGE_LOADER, useValue: loader ?? uncachedLoader },
+			...(loader ? [{ provide: MESSAGE_LOADER, useValue: loader }] : []),
 		],
 	});
 	return {

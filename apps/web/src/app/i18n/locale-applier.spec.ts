@@ -4,9 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { SessionStore } from '#/auth/session-store';
 import { ADMIN_ME, BOARD_ME } from '#/auth/testing/example-people';
 import { FakeSession } from '#/auth/testing/fake-session-store';
-import { I18n, MESSAGE_LOADER } from '#/i18n/i18n';
+import { I18n } from '#/i18n/i18n';
 import { LocaleApplier } from '#/i18n/locale-applier';
-import { uncachedLoader } from '#/i18n/testing/uncached-loader';
 import { SETTINGS_STORAGE, SettingsStore } from '#/settings/settings-store';
 
 const KEY = 'roles.board';
@@ -28,7 +27,6 @@ function setup(me: typeof BOARD_ME | null): {
 		providers: [
 			{ provide: SETTINGS_STORAGE, useValue: null },
 			{ provide: SessionStore, useValue: session },
-			{ provide: MESSAGE_LOADER, useValue: uncachedLoader },
 		],
 	});
 	TestBed.inject(LocaleApplier);

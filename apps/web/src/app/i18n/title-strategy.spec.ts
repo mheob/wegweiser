@@ -3,8 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, TitleStrategy } from '@angular/router';
 import { beforeEach, describe, expect, it } from 'vite-plus/test';
 
-import { I18n, MESSAGE_LOADER } from '#/i18n/i18n';
-import { uncachedLoader } from '#/i18n/testing/uncached-loader';
+import { I18n } from '#/i18n/i18n';
 import { I18nTitleStrategy } from '#/i18n/title-strategy';
 import { SETTINGS_STORAGE } from '#/settings/settings-store';
 
@@ -20,7 +19,6 @@ describe(I18nTitleStrategy, () => {
 		TestBed.configureTestingModule({
 			providers: [
 				{ provide: SETTINGS_STORAGE, useValue: null },
-				{ provide: MESSAGE_LOADER, useValue: uncachedLoader },
 				provideRouter([
 					{ component: Page, path: 'beirat', title: 'roles.board' },
 					{ children: [{ component: Page, path: 'inner', title: 'roles.owner' }], path: 'outer' },

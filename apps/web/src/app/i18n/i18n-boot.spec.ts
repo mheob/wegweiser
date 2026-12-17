@@ -5,8 +5,9 @@ import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { I18n, MESSAGE_LOADER } from '#/i18n/i18n';
 import { SETTINGS_STORAGE } from '#/settings/settings-store';
 
-// A file of its own: the translator cache is per module registry, and English must not be loaded
-// yet here, as on a fresh page.
+// English must not be loaded yet here, as on a fresh page. The translator cache of the shared
+// package is module state, so this relies on `"isolate": true` for the unit tests in `angular.json`:
+// every spec file gets its own module registry.
 describe(I18n, () => {
 	beforeEach(() => {
 		localStorage.clear();
