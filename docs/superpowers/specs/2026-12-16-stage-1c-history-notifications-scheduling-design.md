@@ -148,3 +148,11 @@ Exact table and column names, the Scaleway API path and request shape (checked a
 ## 8. Out of scope
 
 Push and an in-app notification list (later extension), notification settings per area, replies by mail, bounce webhooks, a hash chain, document retention and the deletion hold (stage 2), reminder rules (stage 2 onwards), the simple history of normal tasks (stage 2), and history producers for costs, resolutions, approvals and the reserve (stages 4 to 6).
+
+## 9. Language (added 2026-12-17)
+
+Alex made the app multilingual (`2026-12-17-multilingual-design.md`). For this stage it means:
+
+- A mail is written in the recipient's language (`users.locale`), next to the address (du or Sie). Digests are built per person, so no grouping by language is needed.
+- Every text of mails, settings and the history page is a message key with a German source text; dates follow the language (`formatBerlinDate(date, locale)`).
+- The history stores codes and values, not translated text. An anonymized person is stored with a technical marker, and the API answers `name: null`; the web app shows the words "deleted person" in the reader's language. The automatic reason of the retention job is a code (`retention.deactivated_3_years`); a reason an admin types is written content and stays as typed.
