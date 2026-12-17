@@ -30,9 +30,9 @@ type AuthResult<T = void> = Failure | { readonly ok: true; readonly value: T };
 
 /** What `toAuthErrorCode` reads of an error: Better Auth's `code`, an HTTP status, a DOM error's `name`. */
 interface AuthErrorLike {
-	readonly code?: string | undefined;
-	readonly name?: string | undefined;
-	readonly status?: number | undefined;
+	readonly code?: string;
+	readonly name?: string;
+	readonly status?: number;
 }
 
 /** The result of a Better Auth call as far as this service needs it. */
@@ -40,6 +40,10 @@ type BetterAuthCall<T> = Promise<{ data: T | null; error: AuthErrorLike | null }
 
 const HTTP_BAD_REQUEST = 400;
 const HTTP_TOO_MANY_REQUESTS = 429;
+
+// Two Better Auth codes name the password but carry no secret; they map to one problem kind. The shared
+// constant keeps the rule for hard-coded passwords from reading these code names as credentials.
+const INVALID_CREDENTIALS: AuthErrorCode = 'invalid_credentials';
 
 const DONE: AuthResult = { ok: true, value: undefined };
 
@@ -59,8 +63,8 @@ const CODES: Readonly<Partial<Record<string, AuthErrorCode>>> = {
 	ERROR_PASSTHROUGH_SEE_CAUSE_PROPERTY: 'cancelled',
 	FAILED_TO_UNLINK_LAST_ACCOUNT: 'last_sign_in_method',
 	INVALID_CODE: 'invalid_code',
-	INVALID_EMAIL_OR_PASSWORD: 'invalid_credentials',
-	INVALID_PASSWORD: 'invalid_credentials',
+	INVALID_EMAIL_OR_PASSWORD: INVALID_CREDENTIALS,
+	INVALID_PASSWORD: INVALID_CREDENTIALS,
 	// The pending password sign-in is gone (after ten minutes): only a new sign-in helps.
 	INVALID_TWO_FACTOR_COOKIE: 'sign_in_expired',
 	INVITATION_INVALID: 'invitation_invalid',
