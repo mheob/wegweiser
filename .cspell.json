@@ -93,6 +93,7 @@
 		"oxfmt",
 		"oxlint",
 		"paramtypes",
+		"paula",
 		"pcre",
 		"personen",
 		"pglite",
@@ -136,6 +137,7 @@
 		"wcag",
 		"webauthn",
 		"wegweiser",
-		"wordmark"
+		"wordmark",
+		"xact"
 	]
 }

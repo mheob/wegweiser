@@ -73,7 +73,7 @@ describe('guards', () => {
 			signedInGuard({}, [new UrlSegment('personen', {})]),
 		);
 
-		expect(redirectOf(result)).toBe('/anmelden?ziel=%2Fpersonen');
+		expect(redirectOf(result)).toBe(`/anmelden?ziel=${encodeURIComponent('/personen')}`);
 	});
 
 	it('loads the person first while the store has not answered', async () => {

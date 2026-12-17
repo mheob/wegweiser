@@ -1,6 +1,7 @@
 import type { AuthActions, AuthResult } from '#/auth/auth-actions';
 
 const OK: AuthResult = { ok: true, value: undefined };
+// cspell:disable-next-line
 const EXAMPLE_TOTP_URI = 'otpauth://totp/WEGweiser:erika@example.org?secret=JBSWY3DPEHPK3PXP';
 
 /**

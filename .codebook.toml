@@ -73,6 +73,7 @@ words = [
 	"oxfmt",
 	"oxlint",
 	"paramtypes",
+	"paula",
 	"pcre",
 	"personen",
 	"pglite",
@@ -117,4 +118,5 @@ words = [
 	"webauthn",
 	"wegweiser",
 	"wordmark",
+	"xact",
 ]

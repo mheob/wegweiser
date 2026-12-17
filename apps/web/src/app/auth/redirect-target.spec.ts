@@ -5,7 +5,7 @@ import { safeRedirectTarget } from '#/auth/redirect-target';
 describe(safeRedirectTarget, () => {
 	it('keeps a path of the app', () => {
 		expect(safeRedirectTarget('/personen')).toBe('/personen');
-		expect(safeRedirectTarget('/personen?seite=2')).toBe('/personen?seite=2');
+		expect(safeRedirectTarget('/personen?page=2')).toBe('/personen?page=2');
 	});
 
 	it.each([
