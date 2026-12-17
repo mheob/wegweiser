@@ -1,5 +1,6 @@
 import { formOfAddress, type Role } from '@wegweiser/shared';
 
+import { formatBerlinDate } from '#/common/dates';
 import type { OutgoingMail } from '#/mail/mail-sender';
 
 interface AccessMailInput {
@@ -47,13 +48,6 @@ const WORDINGS = {
 	},
 } as const satisfies Record<AccessMailInput['purpose'], Record<'du' | 'Sie', Wording>>;
 
-const DATE_FORMAT = new Intl.DateTimeFormat('de-DE', {
-	day: '2-digit',
-	month: '2-digit',
-	timeZone: 'Europe/Berlin',
-	year: 'numeric',
-});
-
 // `Date` is mutable by type, but this function only reads it.
 // Plain German text: paragraphs separated by a blank line, the link alone on its own line.
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types
@@ -63,7 +57,7 @@ export function accessMail(input: Readonly<AccessMailInput>): Omit<OutgoingMail,
 		`${wording.greeting} ${input.name},`,
 		wording.intro,
 		input.link,
-		`Der Link gilt bis zum ${DATE_FORMAT.format(input.expiresAt)} und funktioniert nur einmal.`,
+		`Der Link gilt bis zum ${formatBerlinDate(input.expiresAt)} und funktioniert nur einmal.`,
 		'Viele Grüße',
 		'WEGweiser',
 	].join('\n\n');

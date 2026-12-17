@@ -69,4 +69,10 @@ describe('api error schema', () => {
 		expect(API_ERROR_CODES).toContain('password_exists');
 		expect(API_ERROR_CODES).toContain('session_not_fresh');
 	});
+
+	it('lists the codes of the people routes', () => {
+		expect(API_ERROR_CODES).toStrictEqual(
+			expect.arrayContaining(['email_taken', 'last_admin', 'self_deactivation', 'not_found']),
+		);
+	});
 });

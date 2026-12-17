@@ -1,5 +1,11 @@
-import { ROLES, type Role, SSO_PROVIDERS, type SignInMethods } from '@wegweiser/shared';
-import { and, count, eq } from 'drizzle-orm';
+import {
+	ROLES,
+	type Role,
+	SSO_PROVIDERS,
+	type SignInMethods,
+	type SsoProvider,
+} from '@wegweiser/shared';
+import { and, count, eq, inArray } from 'drizzle-orm';
 
 import type { Db } from '#/db/client';
 import { accounts, passkeys, twoFactors, userRoles, users } from '#/db/schema';
@@ -68,15 +74,38 @@ async function hasVerifiedTotp(db: Db, userId: string): Promise<boolean> {
 	return rows.length > 0;
 }
 
+/** What the database holds about a person's sign-in methods. */
+interface MethodRows {
+	readonly passkeys: number;
+	readonly providerIds: ReadonlySet<string>;
+	readonly totpVerified: boolean;
+	readonly twoFactorEnabled: boolean;
+}
+
+/**
+ * The one place that says which rows count as which sign-in method.
+ *
+ * @param rows - What the database holds about the person.
+ * @returns The methods. An authenticator app counts only when it is verified and Better Auth asks
+ *   for its code at sign-in (`two_factor_enabled`); a password counts with its `credential` account;
+ *   linked accounts count per provider, in the order of `SSO_PROVIDERS`.
+ */
+function methodsFrom(rows: MethodRows): SignInMethods {
+	return {
+		passkeys: rows.passkeys,
+		password: rows.providerIds.has(CREDENTIAL_PROVIDER),
+		sso: SSO_PROVIDERS.filter((provider) => rows.providerIds.has(provider)),
+		totp: rows.twoFactorEnabled && rows.totpVerified,
+	};
+}
+
 /**
  * A person's sign-in methods.
  *
  * @param db - The database.
  * @param userId - The person.
  * @param twoFactorEnabled - `users.two_factor_enabled` of the person.
- * @returns The methods. An authenticator app counts only when it is verified and Better Auth asks
- *   for its code at sign-in (`two_factor_enabled`); a password counts with its `credential` account;
- *   linked accounts count per provider, in the order of `SSO_PROVIDERS`.
+ * @returns The methods, as `methodsFrom` counts them.
  */
 async function loadMethods(
 	db: Db,
@@ -88,12 +117,75 @@ async function loadMethods(
 		loadProviderIds(db, userId),
 		hasVerifiedTotp(db, userId),
 	]);
-	return {
-		passkeys: passkeyCount,
-		password: providerIds.has(CREDENTIAL_PROVIDER),
-		sso: SSO_PROVIDERS.filter((provider) => providerIds.has(provider)),
-		totp: twoFactorEnabled && totpVerified,
-	};
+	return methodsFrom({ passkeys: passkeyCount, providerIds, totpVerified, twoFactorEnabled });
+}
+
+/**
+ * @param rows - Accounts: their person and provider.
+ * @returns The provider ids of each person's accounts, by the person's id.
+ */
+function providerIdsByUser(
+	rows: readonly { readonly providerId: string; readonly userId: string }[],
+): Map<string, Set<string>> {
+	const byUser = new Map<string, Set<string>>();
+	for (const { providerId, userId } of rows) {
+		const own = byUser.get(userId) ?? new Set<string>();
+		own.add(providerId);
+		byUser.set(userId, own);
+	}
+	return byUser;
+}
+
+/** A person whose sign-in methods `loadSignInMethodsOf` loads. */
+export interface MethodOwner {
+	readonly id: string;
+	/** `users.two_factor_enabled` of the person. */
+	readonly twoFactorEnabled: boolean;
+}
+
+/** `SignInMethods`, to read only. */
+export type ReadonlySignInMethods = Readonly<Omit<SignInMethods, 'sso'>> & {
+	readonly sso: readonly SsoProvider[];
+};
+
+/**
+ * The sign-in methods of several people at once, with three queries in all: for the people list
+ * and the count of admins. The queries run one after another, so that it works inside a
+ * transaction, whose queries share one connection.
+ *
+ * @param db - The database, or a transaction.
+ * @param people - The people.
+ * @returns Each person's methods, in the order of `people`, as `loadPrincipalData` counts them.
+ */
+export async function loadSignInMethodsOf(
+	db: Db,
+	people: readonly MethodOwner[],
+): Promise<ReadonlySignInMethods[]> {
+	const ids = people.map((person) => person.id);
+	const passkeyRows = await db
+		.select({ userId: passkeys.userId, value: count() })
+		.from(passkeys)
+		.where(inArray(passkeys.userId, ids))
+		.groupBy(passkeys.userId);
+	const accountRows = await db
+		.select({ providerId: accounts.providerId, userId: accounts.userId })
+		.from(accounts)
+		.where(inArray(accounts.userId, ids));
+	const totpRows = await db
+		.selectDistinct({ userId: twoFactors.userId })
+		.from(twoFactors)
+		.where(and(inArray(twoFactors.userId, ids), eq(twoFactors.verified, true)));
+	const passkeyCounts = new Map(passkeyRows.map((row) => [row.userId, row.value]));
+	const verified = new Set(totpRows.map((row) => row.userId));
+	const providerIds = providerIdsByUser(accountRows);
+	return people.map((person) =>
+		methodsFrom({
+			passkeys: passkeyCounts.get(person.id) ?? 0,
+			providerIds: providerIds.get(person.id) ?? new Set(),
+			totpVerified: verified.has(person.id),
+			twoFactorEnabled: person.twoFactorEnabled,
+		}),
+	);
 }
 
 /** What the session guard and `/api/me` need to know about a person. */

@@ -16,6 +16,7 @@
 		"#test/*": "./test/support/*.ts"
 	},
 	"scripts": {
+		"admin:invite-first": "node dist/cli/invite-first-admin.js",
 		"build": "nest build",
 		"build:vercel": "node scripts/build-vercel-output.ts",
 		"db:generate": "NODE_OPTIONS=--conditions=@wegweiser/source drizzle-kit generate",

@@ -9,6 +9,7 @@ import { DbModule } from '#/db/db.module';
 import { HealthController } from '#/health/health.controller';
 import { IdentityController } from '#/identity/identity.controller';
 import { MailModule } from '#/mail/mail.module';
+import { UsersModule } from '#/users/users.module';
 
 const NOT_FOUND: ApiError = { error: 'not_found' };
 
@@ -21,6 +22,7 @@ const NOT_FOUND: ApiError = { error: 'not_found' };
 		DbModule,
 		AuthModule,
 		MailModule,
+		UsersModule,
 		// The Docker image serves the web build itself (`WEB_DIST_DIR`): its files as they are, and
 		// `index.html` for every other GET outside `/api`, so the Angular router handles deep links.
 		// Without the variable (Vercel, and the tests by default) nothing is served from disk.
@@ -54,6 +56,10 @@ export class AppModule implements OnApplicationBootstrap {
 	 */
 	public onApplicationBootstrap(): void {
 		const { httpAdapter } = this.adapterHost;
+		// An application context (the first-admin command) has no HTTP server: there, the adapter is
+		// `null` (`NestFactory`) or `undefined` (Nest's testing module), whatever its type says.
+		// oxlint-disable-next-line typescript/no-unnecessary-condition -- see above
+		if (httpAdapter === null || httpAdapter === undefined) return;
 		httpAdapter.use((_request: unknown, response: unknown) => {
 			httpAdapter.reply(response, NOT_FOUND, HttpStatus.NOT_FOUND);
 		});
