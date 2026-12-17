@@ -1,3 +1,4 @@
+import { API_PATHS, meResponseSchema } from '@wegweiser/shared';
 import { and, eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
@@ -32,6 +33,7 @@ const GOOGLE_CALLBACK = '/api/auth/callback/google';
 const GOOGLE_TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
 const SIGN_IN_ERROR = '/anmelden?fehler=sso';
 const SECURITY_PAGE = '/einstellungen/sicherheit';
+const SETUP_PAGE = '/einrichten';
 // Invented test credentials, never real ones.
 const GOOGLE = { clientId: 'test-google', clientSecret: 'test-google-secret' };
 const MICROSOFT = { clientId: 'test-microsoft', clientSecret: 'test-microsoft-secret' };
@@ -172,16 +174,17 @@ async function startSignIn(app: TestApp, body: object = {}): Promise<Flow> {
 }
 
 /**
- * Starts linking a Google account as the security page does.
+ * Starts linking a Google account as the security page (or the setup page) does.
  *
  * @param app - The app under test.
  * @param session - The `Cookie` header of the person's session.
+ * @param page - The page Google returns to.
  * @returns The flow.
  */
-async function startLink(app: TestApp, session: string): Promise<Flow> {
+async function startLink(app: TestApp, session: string, page = SECURITY_PAGE): Promise<Flow> {
 	const res = await post(app, LINK_SOCIAL, session).send({
-		callbackURL: `${SECURITY_PAGE}?verknuepft=1`,
-		errorCallbackURL: `${SECURITY_PAGE}?fehler=sso`,
+		callbackURL: `${page}?verknuepft=1`,
+		errorCallbackURL: `${page}?fehler=sso`,
 		provider: 'google',
 	});
 	return flowOf(res, session);
@@ -478,6 +481,26 @@ describe('sign-in with google and microsoft', () => {
 		await expect(accountsOf(current, 'google')).resolves.toStrictEqual([
 			{ accountId: GOOGLE_SUB, userId: user.id },
 		]);
+	});
+
+	it('completes the setup of an invited person with a linked account', async () => {
+		const current = await start();
+		// No sign-in method yet: the session comes from the invitation link.
+		const user = await createUser(current);
+		const session = await signInAs(current, user.id);
+		stubGoogle({ email: user.email, name: 'Erika Beispiel', sub: GOOGLE_SUB });
+		const res = await returnFromGoogle(current, await startLink(current, session, SETUP_PAGE));
+		const me = await request(current.getHttpServer()).get(API_PATHS.me).set('Cookie', session);
+
+		expect(redirectOf(res)).toStrictEqual({
+			location: `${SETUP_PAGE}?verknuepft=1`,
+			session: false,
+			status: 302,
+		});
+		expect(meResponseSchema.parse(me.body)).toMatchObject({
+			methods: { passkeys: 0, password: false, sso: ['google'], totp: false },
+			setupComplete: true,
+		});
 	});
 
 	it("never links an account that is another person's", async () => {
