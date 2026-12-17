@@ -10,6 +10,7 @@ import type { ApiError, ApiErrorCode } from '@wegweiser/shared';
 import type { Response } from 'express';
 
 import { ApiCodeException } from '#/common/api-error';
+import { logError } from '#/common/error-log';
 
 // Every other HTTP status keeps its code with `request_failed`.
 const ERROR_CODES = new Map<number, ApiErrorCode>([
@@ -41,7 +42,8 @@ export class ApiExceptionFilter implements ExceptionFilter {
 			const status = exception.getStatus();
 			return [status, { error: ERROR_CODES.get(status) ?? 'request_failed' }];
 		}
-		this.logger.error(exception instanceof Error ? exception.stack : String(exception));
+		// Never the message or the stack as it is: both can hold a query's parameters.
+		logError(this.logger, 'Unexpected error', exception);
 		return [HttpStatus.INTERNAL_SERVER_ERROR, { error: 'internal_error' }];
 	}
 }

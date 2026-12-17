@@ -2,9 +2,10 @@ import { Logger } from '@nestjs/common';
 import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
-import { ProbeController } from '#test/probe.controller';
+import { captureLogs } from '#test/logs';
+import { PROBE_SECRET, ProbeController } from '#test/probe.controller';
 import { createTestApp, type TestApp } from '#test/test-app';
-import { writeRequest } from '#test/users';
+import { answerOf, writeRequest } from '#test/users';
 
 describe('error responses', () => {
 	let app: TestApp | undefined;
@@ -72,5 +73,18 @@ describe('error responses', () => {
 		expect(res.body).toStrictEqual({ error: 'internal_error' });
 		expect(res.text).not.toContain('boom');
 		expect(logError).toHaveBeenCalledOnce();
+	});
+
+	it('never logs the message of an internal error', async () => {
+		app = await createTestApp({ controllers: [ProbeController] });
+		const logs = captureLogs();
+		const res = await request(app.getHttpServer()).get('/api/probe/fail-with-secret');
+		const text = logs();
+
+		expect(answerOf(res)).toStrictEqual({ body: { error: 'internal_error' }, status: 500 });
+		// What failed and where: the class and code of the error and its cause, and the stack's frames.
+		expect(text).toContain('Unexpected error: Error, caused by Error 23505');
+		expect(text).toMatch(/ {4}at .*probe\.controller\.ts:\d+:\d+/u);
+		expect(text).not.toContain(PROBE_SECRET);
 	});
 });

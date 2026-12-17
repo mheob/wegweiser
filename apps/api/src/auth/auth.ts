@@ -2,7 +2,7 @@ import { passkey } from '@better-auth/passkey';
 import { type BetterAuthOptions, type ValidateUserInfoResult, betterAuth } from 'better-auth';
 import { testUtils as testUtilsPlugin, twoFactor } from 'better-auth/plugins';
 
-import { authLogger } from '#/auth/auth-logger';
+import { createAuthLogger } from '#/auth/auth-logger';
 import { invitationPlugin } from '#/auth/invitation-plugin';
 import { createSignInRules } from '#/auth/sign-in-rules';
 import type { AppConfig } from '#/config';
@@ -101,7 +101,8 @@ export function buildAuthOptions({ config, db, testUtils = false }: AuthDeps) {
 			revokeSessionsOnPasswordReset: true,
 		},
 		// Never the message of an error: it can carry a query and its parameters (`auth-logger.ts`).
-		logger: authLogger,
+		// Without warnings in tests: they sign in with wrong passwords on purpose.
+		logger: createAuthLogger({ warnings: !testUtils }),
 		// An unexpected error leaves the handler instead of reaching better-call's own `console.error`,
 		// which prints it whole; `configureApp` logs it like `authLogger` and answers 500.
 		onAPIError: { throw: true },

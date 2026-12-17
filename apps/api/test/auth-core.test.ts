@@ -1,15 +1,14 @@
-import { inspect } from 'node:util';
-
-import { Logger } from '@nestjs/common';
 import { API_PATHS } from '@wegweiser/shared';
 import { eq, sql } from 'drizzle-orm';
 import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { AUTH, type Auth, buildAuthOptions } from '#/auth/auth';
+import { createAuthLogger } from '#/auth/auth-logger';
 import type { AppConfig } from '#/config';
 import { DB, type Db } from '#/db/client';
 import { passkeys, sessions, users } from '#/db/schema';
+import { captureLogs } from '#test/logs';
 import { ProbeController } from '#test/probe.controller';
 import { TEST_CONFIG, createTestApp, type TestApp } from '#test/test-app';
 import { createTestDb } from '#test/test-db';
@@ -275,40 +274,6 @@ describe('better auth in the API', () => {
 	});
 });
 
-/** Stands in for a console or logger method: what it gets is captured, not printed. */
-function quiet(): void {
-	// Nothing.
-}
-
-/**
- * Catches everything the app writes to the console or to Nest's logger from now on, and keeps it out
- * of the test output.
- *
- * @returns A function that returns all of it as text, objects and errors fully expanded, or an empty
- *   string when nothing was written.
- */
-function captureLogs(): () => string {
-	const spies = [
-		vi.spyOn(console, 'debug').mockImplementation(quiet),
-		vi.spyOn(console, 'error').mockImplementation(quiet),
-		vi.spyOn(console, 'info').mockImplementation(quiet),
-		vi.spyOn(console, 'log').mockImplementation(quiet),
-		vi.spyOn(console, 'warn').mockImplementation(quiet),
-		vi.spyOn(Logger.prototype, 'debug').mockImplementation(quiet),
-		vi.spyOn(Logger.prototype, 'error').mockImplementation(quiet),
-		vi.spyOn(Logger.prototype, 'fatal').mockImplementation(quiet),
-		vi.spyOn(Logger.prototype, 'log').mockImplementation(quiet),
-		vi.spyOn(Logger.prototype, 'verbose').mockImplementation(quiet),
-		vi.spyOn(Logger.prototype, 'warn').mockImplementation(quiet),
-	];
-	return () => {
-		const calls: unknown[] = [];
-		for (const spy of spies) calls.push(...spy.mock.calls);
-		if (calls.length === 0) return '';
-		return inspect(calls, { depth: 10, maxArrayLength: null, maxStringLength: null });
-	};
-}
-
 describe('logging of better auth', () => {
 	let app: TestApp | undefined;
 
@@ -380,7 +345,7 @@ describe('logging of better auth', () => {
 		expect(text).not.toContain(secret);
 	});
 
-	it('does not warn about a wrong password', async () => {
+	it('keeps Better Auth warnings out of the tests', async () => {
 		const current = await createTestApp();
 		app = current;
 		const user = await createUser(current, { methods: ['password', 'totp'] });
@@ -392,5 +357,26 @@ describe('logging of better auth', () => {
 
 		expect(res.status).toBe(401);
 		expect(logs()).toBe('');
+	});
+
+	it('passes warnings on outside the tests, never the message of an error', () => {
+		const secret = 'beispiel-parameter-0815';
+		const failure = Object.assign(new Error(`Failed query: select 1\nparams: ${secret}`), {
+			code: '42P01',
+		});
+		const logs = captureLogs();
+		const { log } = createAuthLogger({ warnings: true });
+		log('warn', 'Rate limiting could not determine a client IP');
+		log('warn', 'Could not update user info', failure);
+		// Better Auth's router passes the message of a database error as the text of the log call.
+		log('error', failure.message, failure);
+		const text = logs();
+
+		expect(text).toContain('Rate limiting could not determine a client IP');
+		expect(text).toContain('Could not update user info (Error 42P01)');
+		// What failed and where: the error's class and code, and the frames of its stack.
+		expect(text).toContain('Better Auth reported an error: Error 42P01');
+		expect(text).toMatch(/ {4}at .*auth-core\.test\.ts:\d+:\d+/u);
+		expect(text).not.toContain(secret);
 	});
 });
