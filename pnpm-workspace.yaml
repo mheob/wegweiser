@@ -19,6 +19,11 @@ catalog:
   "@angular/platform-browser": ^22.3.3
   "@angular/router": ^22.3.3
   "@axe-core/playwright": ^4.14.1
+  # Exact, and the same version for all three Better Auth packages: `better-auth` depends on its
+  # adapters and its core at its own exact version, and the passkey plugin must match them, so a
+  # range here could install a second version. Renovate moves them together (group "better-auth").
+  "@better-auth/drizzle-adapter": 1.7.30
+  "@better-auth/passkey": 1.7.30
   "@changesets/cli": ^3.2.0
   "@commitlint/cli": ^21.3.0
   "@commitlint/lint": ^21.3.0
@@ -51,6 +56,8 @@ catalog:
   # Pinned to `vitest` below: the coverage provider must be the Vitest it measures for.
   "@vitest/coverage-v8": 5.1.2
   angular-eslint: ^22.8.0
+  # See `@better-auth/drizzle-adapter` above.
+  better-auth: 1.7.30
   cspell: ^10.7.0
   cve-lite-cli: ^1.48.0
   czg: ^1.14.1
@@ -61,6 +68,8 @@ catalog:
   eslint-plugin-regexp: ^3.3.3
   helmet: ^9.0.0
   jsdom: ^31.3.0
+  # TOTP codes in the API tests only.
+  otpauth: ^9.6.0
   pg: ^8.23.1
   # Required peer of `@vitest/browser-playwright`; `playwright install chromium` gets the browser.
   # Keep `@playwright/test` on the same version line, so one Playwright and one Chromium exist.

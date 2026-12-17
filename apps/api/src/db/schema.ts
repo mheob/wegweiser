@@ -1,2 +1,4 @@
-/* oxlint-disable unicorn/no-empty-file -- the first tables arrive in stage 1b */
-// The Drizzle tables of the app.
+// The Drizzle tables of the app: Better Auth's (`auth-tables.ts`) and our own (`user-tables.ts`).
+// oxlint-disable oxc/no-barrel-file -- drizzle-kit and the Drizzle client read every table from this one module
+export * from '#/db/auth-tables';
+export * from '#/db/user-tables';

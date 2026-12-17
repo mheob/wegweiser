@@ -20,6 +20,7 @@
 	"useGitignore": true,
 	"version": "0.2",
 	"words": [
+		"aaguid",
 		"absenderdomain",
 		"actionlint",
 		"analogjs",
@@ -45,6 +46,7 @@
 		"dmarc",
 		"dsgvo",
 		"emnapi",
+		"erika",
 		"esbuild",
 		"esnext",
 		"execpath",

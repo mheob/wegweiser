@@ -1,0 +1,138 @@
+import { passkey } from '@better-auth/passkey';
+import { type BetterAuthOptions, type ValidateUserInfoResult, betterAuth } from 'better-auth';
+import { testUtils as testUtilsPlugin, twoFactor } from 'better-auth/plugins';
+
+import type { AppConfig } from '#/config';
+import { createAuthDatabase } from '#/db/auth-adapter';
+import type { Db } from '#/db/client';
+
+const DAY_SECONDS = 86_400;
+const SESSION_DAYS = 30;
+const MIN_PASSWORD_LENGTH = 12;
+const MAX_PASSWORD_LENGTH = 128;
+const TOTP_DIGITS = 6;
+const TOTP_PERIOD_SECONDS = 30;
+
+/** The argument Better Auth passes to `user.validateUserInfo`. */
+type UserInfoCheck = Parameters<
+	NonNullable<NonNullable<BetterAuthOptions['user']>['validateUserInfo']>
+>[0];
+
+/**
+ * Refuses every new user that Better Auth would create, by any method: people are created only by
+ * our own code, from an invitation or as the first admin. Linking an account to an existing person
+ * and their next SSO sign-in stay allowed.
+ *
+ * @param check - Better Auth's identity check.
+ * @param check.source - What Better Auth is about to do, and by which method.
+ * @returns A rejection for `create-user`, otherwise nothing.
+ */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Better Auth's own argument type
+function validateUserInfo({ source }: UserInfoCheck): ValidateUserInfoResult | undefined {
+	return source.action === 'create-user' ? { error: 'invitation_required' } : undefined;
+}
+
+/** What `buildAuthOptions` needs. */
+export interface AuthDeps {
+	readonly db: Db;
+	readonly config: AppConfig;
+	/** Adds Better Auth's `testUtils` (sessions without sign-in). Only the tests turn it on. */
+	readonly testUtils?: boolean;
+}
+
+/** Injection token for the app's Better Auth instance (`Auth`). */
+export const AUTH = Symbol('AUTH');
+
+/** Injection token for `AuthDeps.testUtils`; `AuthModule` provides `false`, the tests `true`. */
+export const AUTH_TEST_UTILS = Symbol('AUTH_TEST_UTILS');
+
+/**
+ * The options of the app's Better Auth instance. Separate from `createAuth`, so the tests can check
+ * the security-relevant options directly.
+ *
+ * @param deps - The database, the configuration and whether to add `testUtils`.
+ * @param deps.config - The app's configuration.
+ * @param deps.db - The app's database.
+ * @param deps.testUtils - Whether to add `testUtils`.
+ * @returns The options for `betterAuth`. The type is inferred, so the plugins' endpoints stay typed.
+ */
+// oxlint-disable-next-line typescript/explicit-function-return-type, typescript/explicit-module-boundary-types -- see @returns
+export function buildAuthOptions({ config, db, testUtils = false }: AuthDeps) {
+	return {
+		advanced: {
+			// With an `https` origin Better Auth adds `__Secure-`: `__Secure-wg.session_token`.
+			cookiePrefix: 'wg',
+			database: { generateId: 'uuid' },
+			defaultCookieAttributes: { httpOnly: true, sameSite: 'lax' },
+			useSecureCookies: config.appOrigin.startsWith('https://'),
+		},
+		appName: 'WEGweiser',
+		basePath: '/api/auth',
+		baseURL: config.appOrigin,
+		database: createAuthDatabase(db),
+		// No self-service: no sign-up, no reset or verification mail, and changes to the person go
+		// through our own routes.
+		disabledPaths: [
+			'/sign-up/email',
+			'/request-password-reset',
+			'/change-email',
+			'/delete-user',
+			'/update-user',
+			'/send-verification-email',
+		],
+		// Without `sendResetPassword`: a lost access is reset by an admin.
+		emailAndPassword: {
+			disableSignUp: true,
+			enabled: true,
+			maxPasswordLength: MAX_PASSWORD_LENGTH,
+			minPasswordLength: MIN_PASSWORD_LENGTH,
+			revokeSessionsOnPasswordReset: true,
+		},
+		plugins: [
+			passkey({
+				authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+				origin: config.appOrigin,
+				rpID: new URL(config.appOrigin).hostname,
+				rpName: 'WEGweiser',
+			}),
+			twoFactor({
+				issuer: 'WEGweiser',
+				totpOptions: { digits: TOTP_DIGITS, period: TOTP_PERIOD_SECONDS },
+			}),
+			...(testUtils ? [testUtilsPlugin()] : []),
+		],
+		// In the database: memory does not reach across serverless instances.
+		rateLimit: { enabled: true, storage: 'database' },
+		secret: config.authSecret,
+		// 30 days, renewed daily. Changes to passkeys need a sign-in within 24 hours. No cookie
+		// cache, so a revoked session ends at once.
+		session: {
+			expiresIn: SESSION_DAYS * DAY_SECONDS,
+			freshAge: DAY_SECONDS,
+			updateAge: DAY_SECONDS,
+		},
+		// Pinned, so that no environment variable can turn it on.
+		telemetry: { enabled: false },
+		trustedOrigins: [config.appOrigin],
+		user: {
+			additionalFields: {
+				deactivatedAt: { input: false, required: false, type: 'date' },
+			},
+			validateUserInfo,
+		},
+	} satisfies BetterAuthOptions;
+}
+
+/**
+ * Creates the app's Better Auth instance.
+ *
+ * @param deps - See `buildAuthOptions`.
+ * @returns The instance; `toNodeHandler` mounts it, `auth.api` calls it from server code.
+ */
+// oxlint-disable-next-line typescript/explicit-function-return-type, typescript/explicit-module-boundary-types -- as `buildAuthOptions`
+export function createAuth(deps: AuthDeps) {
+	return betterAuth(buildAuthOptions(deps));
+}
+
+/** The app's Better Auth instance. */
+export type Auth = ReturnType<typeof createAuth>;

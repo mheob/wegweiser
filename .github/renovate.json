@@ -20,6 +20,11 @@
 			"groupName": "playwright"
 		},
 		{
+			"description": "better-auth depends on its adapters and its core at its own exact version, and @better-auth/passkey must match it, so the catalog pins all Better Auth packages to one exact version (pnpm-workspace.yaml) and they move together.",
+			"matchPackageNames": ["better-auth", "@better-auth/*"],
+			"groupName": "better-auth"
+		},
+		{
 			"description": "deploy-tools/ is a pnpm project of its own with the Vercel CLI for the deploy workflows (see docs/agents/tooling.md), so its packages update as one group. Its trust policy refuses every Vercel release (published without provenance since 58.5.1) except the exact versions in trustPolicyExclude of deploy-tools/pnpm-workspace.yaml: each update moves those versions along in the same pull request, until then its lockfile update fails.",
 			"matchFileNames": ["deploy-tools/**"],
 			"groupName": "Vercel CLI"

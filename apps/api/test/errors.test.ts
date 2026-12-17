@@ -1,26 +1,9 @@
-import { Body, Controller, Get, Logger, Post } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
-import { z } from 'zod';
 
+import { ProbeController } from '#test/probe.controller';
 import { createTestApp, type TestApp } from '#test/test-app';
-
-const echoSchema = z.object({ name: z.string().min(1) });
-type Echo = z.infer<typeof echoSchema>;
-
-// Test-only routes that fail on purpose or validate a body.
-@Controller('probe')
-class ProbeController {
-	@Get('fail')
-	public fail(): never {
-		throw new Error('boom');
-	}
-
-	@Post('echo')
-	public echo(@Body({ schema: echoSchema }) body: Echo): Echo {
-		return body;
-	}
-}
 
 describe('error responses', () => {
 	let app: TestApp | undefined;

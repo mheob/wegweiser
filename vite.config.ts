@@ -106,6 +106,20 @@ export default defineConfig({
 				},
 			},
 			{
+				// The API's test helpers take the app under test (`TestApp`) and its database, both classes,
+				// as the code in `apps/api/src` takes `Db`.
+				files: ['apps/api/test/**/*.ts'],
+				rules: {
+					'typescript/prefer-readonly-parameter-types': ['warn', { allow: ['Db', 'TestApp'] }],
+				},
+			},
+			{
+				// Drizzle tables: the order of the columns is the order in the migration and keeps the
+				// library's model readable, and the extra-config callback gets Drizzle's mutable column map.
+				files: ['apps/api/src/db/*-tables.ts'],
+				rules: { 'eslint/sort-keys': 'off', 'typescript/prefer-readonly-parameter-types': 'off' },
+			},
+			{
 				// Playwright is not Vitest: its specs and config are named `*.spec.ts`, read `process.env` for the
 				// target (`BASE_URL`), run `page.evaluate` callbacks in the browser, take Playwright's mutable
 				// objects (`page`, `request`) and check several pages in turn.

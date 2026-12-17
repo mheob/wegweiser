@@ -1,15 +1,40 @@
-import { type INestApplication, StandardSchemaValidationPipe } from '@nestjs/common';
+import { StandardSchemaValidationPipe } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { toNodeHandler } from 'better-auth/node';
+import type { Express } from 'express';
 import helmet from 'helmet';
 
+import { AUTH, type Auth } from '#/auth/auth';
 import { ApiExceptionFilter } from '#/common/api-exception.filter';
 import { setApiResponseHeaders, setSecurityHeaders } from '#/security-headers';
 
+/** The largest request body the Nest routes accept; a larger one gets 413. */
+const BODY_LIMIT = '100kb';
+
 /**
- * Sets up everything besides the module itself, for `main.ts` and the tests alike.
+ * Mounts Better Auth below `/api/auth`, then the body parsers for Nest's routes. Better Auth reads
+ * its own request bodies, so its handler must come first.
  *
- * @param app - The app, before `init()` or `listen()`.
+ * @param app - The app, created with `bodyParser: false`.
  */
-export function configureApp(app: INestApplication): void {
+function mountAuthAndBodyParsers(app: NestExpressApplication): void {
+	// A route, not `use`: Better Auth needs the full path in `req.url`.
+	const server: Express = app.getHttpAdapter().getInstance();
+	server.all('/api/auth/*splat', toNodeHandler(app.get<Auth>(AUTH)));
+	app.useBodyParser('json', { limit: BODY_LIMIT });
+	app.useBodyParser('urlencoded', { extended: false, limit: BODY_LIMIT });
+}
+
+/**
+ * Sets up everything besides the module itself, for `main.ts`, `vercel.ts` and the tests alike.
+ *
+ * The order of the middleware matters: the headers first, then Better Auth below `/api/auth`, which
+ * reads its own request bodies, then the body parsers. Nest's routes follow at `init()`. So the app
+ * must be created with `bodyParser: false`.
+ *
+ * @param app - The app, created with `bodyParser: false`, before `init()` or `listen()`.
+ */
+export function configureApp(app: NestExpressApplication): void {
 	app.setGlobalPrefix('api');
 	// The headers that Vercel's CDN sends as well come from `SECURITY_HEADERS` alone, so helmet leaves
 	// them out (its own HSTS would add `includeSubDomains`); its other defaults stay. The Content
@@ -28,6 +53,7 @@ export function configureApp(app: INestApplication): void {
 	);
 	app.use(setSecurityHeaders);
 	app.use('/api', setApiResponseHeaders);
+	mountAuthAndBodyParsers(app);
 	app.useGlobalPipes(new StandardSchemaValidationPipe());
 	app.useGlobalFilters(new ApiExceptionFilter());
 	app.enableShutdownHooks();

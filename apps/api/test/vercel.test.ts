@@ -95,6 +95,8 @@ describe(createHandler, () => {
 describe('the default export', () => {
 	// Invented example values. Nothing listens on port 1, and no route below queries the database.
 	const env = {
+		APP_ORIGIN: 'https://beirat.example.org',
+		AUTH_SECRET: 'Beispiel-Geheimnis-nur-fuer-Tests-9f3c2a7e',
 		DATABASE_URL: 'postgres://wegweiser:wegweiser@127.0.0.1:1/wegweiser',
 		WEG_ADDRESS: 'Musterstraße 1, 12345 Musterstadt',
 		WEG_CONTACT_EMAIL: 'beirat@example.org',
