@@ -44,8 +44,13 @@ const DONE: AuthResult = { ok: true, value: undefined };
  * WebAuthn error the person caused (they closed the dialog, the ceremony timed out) is `cancelled`.
  */
 const CODES: Readonly<Partial<Record<string, AuthErrorCode>>> = {
+	// The passkey client answers AUTH_CANCELLED for a sign-in that failed for any non-WebAuthn reason,
+	// which includes "WebAuthn not supported" in this browser; "try again" is the right message there too.
 	AUTH_CANCELLED: 'cancelled',
 	ERROR_CEREMONY_ABORTED: 'cancelled',
+	// SimpleWebAuthn 13 turns the browser's `NotAllowedError` (dialog closed, timeout) into this code.
+	// @better-auth/passkey resolves it as `{ error: { code, status: 400 } }` and does not throw it.
+	ERROR_PASSTHROUGH_SEE_CAUSE_PROPERTY: 'cancelled',
 	FAILED_TO_UNLINK_LAST_ACCOUNT: 'last_sign_in_method',
 	INVALID_CODE: 'invalid_code',
 	INVALID_EMAIL_OR_PASSWORD: 'invalid_credentials',
@@ -326,11 +331,16 @@ class AuthActions {
 		return this.runVoid(async () => this.client.unlinkAccount({ accountId: account.id }));
 	}
 
+	/**
+	 * Asks the server to end the session. The client resolves an HTTP error (5xx, 403) as `{ error }`
+	 * instead of throwing, so this method cannot tell whether it worked: `SessionStore.signOut` asks
+	 * `/api/me` afterwards. A throw (network) is ignored for the same reason.
+	 */
 	public async signOut(): Promise<void> {
 		try {
 			await this.client.signOut();
 		} catch {
-			// The session is cleared in the store either way; a dead network leaves a cookie the API refuses later.
+			// Nothing to do here: the caller checks the session afterwards.
 		}
 	}
 }

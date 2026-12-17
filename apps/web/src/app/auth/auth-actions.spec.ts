@@ -105,7 +105,25 @@ describe(AuthActions, () => {
 		});
 	});
 
-	it('turns a cancelled ceremony into cancelled', async () => {
+	// SimpleWebAuthn 13 turns the browser's NotAllowedError into this code, and @better-auth/passkey
+	// resolves it as an error (status 400) instead of throwing.
+	it.each(['signInPasskey', 'addPasskey'] as const)(
+		'turns a cancelled ceremony of %s into cancelled',
+		async (method) => {
+			const answer = vi.fn().mockResolvedValue({
+				data: null,
+				error: { code: 'ERROR_PASSTHROUGH_SEE_CAUSE_PROPERTY', status: 400 },
+			});
+			const actions = create({ passkey: { addPasskey: answer }, signIn: { passkey: answer } });
+
+			await expect(actions[method]('Mein Gerät')).resolves.toStrictEqual({
+				code: 'cancelled',
+				ok: false,
+			});
+		},
+	);
+
+	it('turns a thrown NotAllowedError into cancelled', async () => {
 		const notAllowed = new DOMException('The operation was cancelled', 'NotAllowedError');
 		const actions = create({ signIn: { passkey: vi.fn().mockRejectedValue(notAllowed) } });
 
