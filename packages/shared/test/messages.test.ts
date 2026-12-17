@@ -3,7 +3,7 @@ import { parse, TYPE, type MessageFormatElement } from '@formatjs/icu-messagefor
 import { IntlMessageFormat } from 'intl-messageformat';
 import { describe, expect, it } from 'vite-plus/test';
 
-import { DEFAULT_LOCALE, LOCALES, loadMessages, type Locale } from '#/index';
+import { DEFAULT_LOCALE, intlTag, LOCALES, loadMessages, type Locale } from '#/index';
 
 /** The select argument that carries the du/Sie distinction. A language without it may omit it. */
 const FORM_ARGUMENT = 'form';
@@ -76,35 +76,65 @@ function describeArguments(args: ReadonlyMap<string, string>): string {
 		.join(', ');
 }
 
+/** A count that picks each plural category in a language that has it. */
+const CATEGORY_COUNTS: Readonly<Record<string, number>> = {
+	few: 3,
+	many: 5,
+	one: 1,
+	other: 2,
+	two: 2,
+	zero: 0,
+};
+
+/**
+ * @param option - The key of a plural option: `=N` or a category.
+ * @returns A count that picks the option.
+ */
+function countFor(option: string): number {
+	return option.startsWith('=') ? Number(option.slice(1)) : (CATEGORY_COUNTS[option] ?? 2);
+}
+
 /**
  * @param text - A message in ICU syntax.
- * @returns Value sets that between them take every option of every `select`, one select at a time,
- *   so the real formatter walks every branch of the message.
+ * @returns Value sets that between them take every option of every `select` and every `plural`, in
+ *   every combination, so the real formatter walks every branch of the message: it only evaluates
+ *   the branch it picks, and a branch can be broken while the rest of the message is fine.
  */
 function samplesOf(text: string): readonly Values[] {
 	const base: Values = {};
-	const choices: Values[] = [];
-	const selects: [name: string, option: string][] = [];
+	const choices = new Map<string, Set<string | number>>();
 	walk(parse(text), (name, kind, element) => {
 		if (kind === 'argument') {
 			base[name] ??= 'x';
-		} else if (kind === 'number' || kind === 'plural') {
+		} else if (kind === 'number') {
 			base[name] = 2;
 		} else if (kind === 'date' || kind === 'time') {
 			base[name] = new Date(Date.UTC(2027, 0, 8, 12));
 		} else if (kind === 'tag') {
 			base[name] = (chunks) => chunks.join('');
-		} else if (element.type === TYPE.select) {
-			base[name] = 'other';
-			selects.push(
-				...Object.keys(element.options).map((option): [string, string] => [name, option]),
+		} else if (element.type === TYPE.select || element.type === TYPE.plural) {
+			const options = Object.keys(element.options);
+			const values = options.map((option) =>
+				element.type === TYPE.select ? option : countFor(option),
 			);
+			const known = choices.get(name) ?? new Set<string | number>();
+			for (const value of values) {
+				known.add(value);
+			}
+			choices.set(name, known);
 		}
 	});
-	for (const [name, option] of selects) {
-		choices.push({ ...base, [name]: option });
+	let samples: Values[] = [base];
+	for (const [name, values] of choices) {
+		const next: Values[] = [];
+		for (const sample of samples) {
+			for (const value of values) {
+				next.push({ ...sample, [name]: value });
+			}
+		}
+		samples = next;
 	}
-	return [base, ...choices];
+	return samples;
 }
 
 /**
@@ -157,7 +187,7 @@ function formatErrors(locale: Locale, messages: Catalog): string[] {
 	for (const [key, text] of entries(messages)) {
 		for (const values of samplesOf(text)) {
 			try {
-				new IntlMessageFormat(text, locale).format(values);
+				new IntlMessageFormat(text, intlTag(locale)).format(values);
 			} catch (error) {
 				errors.push(`${key} with ${JSON.stringify(values)}: ${String(error)}`);
 			}
@@ -274,6 +304,19 @@ describe('the catalog guard itself', () => {
 		expect(parseErrors({ 'x.y': text })).toStrictEqual([]);
 		expect(formatErrors('en', { 'x.y': text })).toHaveLength(1);
 		expect(formatErrors('en', { 'x.y': '{n, number, ::currency/EUR}' })).toStrictEqual([]);
+	});
+
+	it('finds a message that is broken in one branch of a plural only', () => {
+		const text = '{n, plural, one {{d, number, ::currency}} other {#}}';
+
+		expect(parseErrors({ 'x.y': text })).toStrictEqual([]);
+		expect(formatErrors('en', { 'x.y': text })).toHaveLength(1);
+		expect(
+			formatErrors('en', { 'x.y': '{n, plural, =0 {{d, number, ::currency}} other {#}}' }),
+		).toHaveLength(1);
+		expect(
+			formatErrors('en', { 'x.y': '{n, plural, one {{d, number, ::currency/EUR}} other {#}}' }),
+		).toStrictEqual([]);
 	});
 
 	it('flags an argument that differs in name or type', () => {
