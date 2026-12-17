@@ -17,3 +17,8 @@
 .auth-banner {
 	width: 100%;
 }
+
+/* A card of a choice on the page; the design's `.wg-card` sets no width. */
+.auth-card {
+	width: 100%;
+}

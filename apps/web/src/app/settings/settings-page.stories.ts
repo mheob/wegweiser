@@ -1,4 +1,5 @@
 import { provideAppInitializer, inject } from '@angular/core';
+import { provideRouter } from '@angular/router';
 import { applicationConfig } from '@storybook/angular-vite';
 import { expect, userEvent, waitFor } from 'storybook/test';
 
@@ -42,6 +43,7 @@ const meta = preview.meta({
 	decorators: [
 		applicationConfig({
 			providers: [
+				provideRouter([]),
 				{ provide: SETTINGS_STORAGE, useClass: MemoryStorage },
 				// The story does not load `app.config.ts`, so it starts the applier itself.
 				provideAppInitializer(() => {

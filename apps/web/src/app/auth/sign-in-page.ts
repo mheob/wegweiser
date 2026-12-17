@@ -52,7 +52,7 @@ function errorKey(code: AuthErrorCode, own: ErrorKey): ErrorKey {
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	imports: [IconComponent, WegLogoComponent, WordmarkComponent],
 	selector: 'app-sign-in-page',
-	styleUrl: './sign-in-page.css',
+	styleUrl: './auth-page.css',
 	templateUrl: './sign-in-page.html',
 })
 export class SignInPage {

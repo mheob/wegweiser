@@ -1,0 +1,20 @@
+.totp {
+	display: grid;
+	gap: var(--space-4);
+	justify-items: start;
+}
+
+.totp p {
+	margin: 0;
+}
+
+.totp__secret {
+	display: block;
+	letter-spacing: 0.05em;
+}
+
+.totp__form {
+	display: grid;
+	gap: var(--space-4);
+	width: 100%;
+}

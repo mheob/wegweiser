@@ -1,0 +1,37 @@
+@if (uri(); as value) {
+	<div class="totp">
+		<p>{{ intro() }}</p>
+		<app-qr-code [value]="value" />
+		<p>
+			Oder diesen Schlüssel von Hand eingeben:
+			<strong class="totp__secret">{{ secret() }}</strong>
+		</p>
+
+		@if (problem(); as text) {
+			<app-problem-alert [text]="text" />
+		}
+
+		<form class="totp__form" novalidate (submit)="confirm($event, code.value)">
+			<div class="wg-field">
+				<label class="wg-label" for="totp-code">Code aus der Authenticator-App</label>
+				<input
+					#code
+					id="totp-code"
+					class="wg-input"
+					type="text"
+					name="code"
+					inputmode="numeric"
+					autocomplete="one-time-code"
+					maxlength="6"
+				/>
+			</div>
+			<div class="wg-btnrow">
+				<button type="submit" class="wg-btn wg-btn--primary" [attr.aria-disabled]="busy()">
+					Bestätigen
+				</button>
+			</div>
+		</form>
+	</div>
+} @else {
+	<p role="status">Einen Moment bitte.</p>
+}

@@ -1,0 +1,224 @@
+<h1 class="wg-title">Sicherheit</h1>
+
+@if (onlyOneMethod()) {
+	<p class="wg-hint">{{ oneMethodHint() }}</p>
+}
+
+@if (problem(); as text) {
+	<app-problem-alert #pageAlert [text]="text" />
+}
+@if (status(); as text) {
+	<div class="wg-banner wg-banner--success" role="status">
+		<wg-icon name="check-circle" />
+		<div>
+			<span class="wg-banner__title">Erledigt</span>
+			<p>{{ text }}</p>
+		</div>
+	</div>
+}
+
+<section aria-labelledby="passkeys-heading">
+	<h2 id="passkeys-heading" class="wg-h2">Passkeys</h2>
+	@if (passkeys(); as list) {
+		@if (list.length === 0) {
+			<p>Es ist noch kein Passkey eingerichtet.</p>
+		} @else {
+			<ul class="wg-list">
+				@for (passkey of list; track passkey.id) {
+					<li class="wg-row">
+						<div class="wg-row__main">
+							<div class="wg-row__title" [id]="'passkey-name-' + passkey.id">
+								{{ passkey.name }}
+							</div>
+							<div class="wg-row__meta">angelegt am {{ passkey.created }}</div>
+						</div>
+						<button
+							type="button"
+							class="wg-btn wg-btn--secondary"
+							[attr.aria-describedby]="'passkey-name-' + passkey.id"
+							(click)="askRemovePasskey(passkey)"
+						>
+							Entfernen
+						</button>
+					</li>
+				}
+			</ul>
+		}
+	} @else if (listProblem(); as text) {
+		<app-problem-alert [text]="text" />
+	}
+	<div class="wg-btnrow security-actions">
+		<button
+			type="button"
+			class="wg-btn wg-btn--secondary"
+			[attr.aria-disabled]="busy()"
+			(click)="addPasskey()"
+		>
+			Passkey hinzufügen
+		</button>
+	</div>
+</section>
+
+<section aria-labelledby="password-heading">
+	<h2 id="password-heading" class="wg-h2">Passwort und Authenticator-App</h2>
+	<p>
+		@if (passwordSetUp()) {
+			<span class="wg-chip wg-chip--success"><wg-icon name="check-circle" />Eingerichtet</span>
+		} @else {
+			<span class="wg-chip wg-chip--neutral"
+				><wg-icon name="circle-dashed" />Nicht eingerichtet</span
+			>
+		}
+	</p>
+
+	@if (passwordSetUp()) {
+		<div class="wg-btnrow">
+			<button
+				type="button"
+				class="wg-btn wg-btn--secondary"
+				[attr.aria-expanded]="changeOpen()"
+				(click)="changeOpen.set(!changeOpen())"
+			>
+				Passwort ändern
+			</button>
+			<button type="button" class="wg-btn wg-btn--secondary" (click)="askRemovePassword()">
+				Entfernen
+			</button>
+		</div>
+		@if (changeOpen()) {
+			<form
+				class="security-form"
+				novalidate
+				(submit)="changePassword($event, current.value, next.value)"
+			>
+				<div class="wg-field" [class.wg-field--error]="currentProblem() !== null">
+					<label class="wg-label" for="current-password">Aktuelles Passwort</label>
+					<input
+						#current
+						id="current-password"
+						class="wg-input"
+						type="password"
+						name="current"
+						autocomplete="current-password"
+						[attr.aria-invalid]="currentProblem() !== null"
+						[attr.aria-describedby]="currentProblem() === null ? null : 'current-password-error'"
+					/>
+					@if (currentProblem(); as text) {
+						<p id="current-password-error" class="wg-error">
+							<wg-icon name="x-circle" />
+							{{ text }}
+						</p>
+					}
+				</div>
+				<div class="wg-field" [class.wg-field--error]="newTooShort()">
+					<label class="wg-label" for="next-password">Neues Passwort</label>
+					<input
+						#next
+						id="next-password"
+						class="wg-input"
+						type="password"
+						name="next"
+						autocomplete="new-password"
+						maxlength="128"
+						[attr.aria-invalid]="newTooShort()"
+						[attr.aria-describedby]="newTooShort() ? 'next-password-error' : null"
+					/>
+					@if (newTooShort()) {
+						<p id="next-password-error" class="wg-error">
+							<wg-icon name="x-circle" />
+							Mindestens 12 Zeichen.
+						</p>
+					}
+				</div>
+				<div class="wg-btnrow">
+					<button type="submit" class="wg-btn wg-btn--primary" [attr.aria-disabled]="busy()">
+						Passwort speichern
+					</button>
+				</div>
+			</form>
+		}
+	} @else if (setupOpen()) {
+		<app-password-setup (done)="finishSetup()" />
+	} @else {
+		<div class="wg-btnrow">
+			<button type="button" class="wg-btn wg-btn--secondary" (click)="setupOpen.set(true)">
+				Einrichten
+			</button>
+		</div>
+	}
+</section>
+
+<section aria-labelledby="devices-heading">
+	<h2 id="devices-heading" class="wg-h2">Angemeldete Geräte</h2>
+	<div class="wg-btnrow">
+		<button
+			type="button"
+			class="wg-btn wg-btn--secondary"
+			[attr.aria-disabled]="busy()"
+			(click)="revokeOthers()"
+		>
+			Auf allen anderen Geräten abmelden
+		</button>
+	</div>
+</section>
+
+<dialog
+	#passkeyDialog
+	class="wg-dialog"
+	aria-labelledby="passkey-dialog-title"
+	(close)="passkeyToRemove.set(null)"
+>
+	<h2 id="passkey-dialog-title">Passkey entfernen?</h2>
+	@if (passkeyToRemove(); as passkey) {
+		<p>Der Passkey „{{ passkey.name }}“ wird entfernt. {{ passkeyConsequence() }}</p>
+	}
+	<div class="wg-dialog__actions">
+		<button type="button" class="wg-btn wg-btn--secondary" (click)="passkeyDialog.close()">
+			Abbrechen
+		</button>
+		<button
+			type="button"
+			class="wg-btn wg-btn--danger"
+			[attr.aria-disabled]="busy()"
+			(click)="removePasskey()"
+		>
+			Ja, entfernen
+		</button>
+	</div>
+</dialog>
+
+<dialog #passwordDialog class="wg-dialog" aria-labelledby="password-dialog-title">
+	<h2 id="password-dialog-title">Passwort und Authenticator-App entfernen?</h2>
+	<p>
+		Passwort und Authenticator-App werden entfernt. Die Anmeldung geht danach nur noch mit den
+		anderen Zugängen.
+	</p>
+	@if (dialogProblem(); as text) {
+		<app-problem-alert [text]="text" />
+	}
+	<form
+		class="security-form"
+		novalidate
+		(submit)="removePassword($event, removePasswordField.value)"
+	>
+		<div class="wg-field">
+			<label class="wg-label" for="remove-password">Passwort</label>
+			<input
+				#removePasswordField
+				id="remove-password"
+				class="wg-input"
+				type="password"
+				name="password"
+				autocomplete="current-password"
+			/>
+		</div>
+		<div class="wg-dialog__actions">
+			<button type="button" class="wg-btn wg-btn--secondary" (click)="passwordDialog.close()">
+				Abbrechen
+			</button>
+			<button type="submit" class="wg-btn wg-btn--danger" [attr.aria-disabled]="busy()">
+				Ja, entfernen
+			</button>
+		</div>
+	</form>
+</dialog>

@@ -1,0 +1,24 @@
+/* The sections sit one below the other; the design's headings set the space above. */
+.security-actions {
+	margin-block-start: var(--space-4);
+}
+
+.security-form {
+	display: grid;
+	gap: var(--space-4);
+	max-width: 28rem;
+	margin-block-start: var(--space-4);
+}
+
+/* A modal dialog: the design's `.wg-dialog` is a box, the browser's `<dialog>` needs its frame removed. */
+dialog.wg-dialog {
+	border: 0;
+}
+
+dialog.wg-dialog::backdrop {
+	background: var(--scrim);
+}
+
+p {
+	max-width: var(--measure);
+}

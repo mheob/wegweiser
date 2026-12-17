@@ -88,6 +88,8 @@ catalog:
   typescript: ~6.0.3
   # Only `angular-eslint` imports it (ESLint for the templates).
   typescript-eslint: ^8.76.0
+  # QR code of the authenticator setup, as a data matrix the template draws (no dependencies).
+  uqr: ^0.1.3
   # vite-plus pins vite, vitest and its tools; the overrides below force these versions on every
   # package, and `pnpm check:vite-plus` checks that they still match vite-plus.
   vite: npm:@voidzero-dev/vite-plus-core@8.4.2000

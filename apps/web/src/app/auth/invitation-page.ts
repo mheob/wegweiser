@@ -59,7 +59,7 @@ function toProblem(code: AuthErrorCode): Problem {
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	imports: [IconComponent, WegLogoComponent, WordmarkComponent],
 	selector: 'app-invitation-page',
-	styleUrl: './invitation-page.css',
+	styleUrl: './auth-page.css',
 	templateUrl: './invitation-page.html',
 })
 export class InvitationPage {

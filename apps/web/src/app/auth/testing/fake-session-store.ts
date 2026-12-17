@@ -5,7 +5,7 @@ import { SessionStore } from '#/auth/session-store';
 
 /**
  * A provider that puts a person (or nobody) into `SessionStore` for a story or a spec, without a
- * request. `signOut` only counts the calls.
+ * request. `refresh` and `signOut` do nothing.
  *
  * @param me - The signed-in person, or `null` for signed out.
  * @returns A provider for `applicationConfig` or `TestBed`.
@@ -22,6 +22,9 @@ export function provideFakeSession(me: MeResponse | null): {
 			address: computed(() => person()?.formOfAddress ?? 'Sie'),
 			can: (permission: AppPermission) => person()?.permissions.includes(permission) ?? false,
 			me: person.asReadonly(),
+			refresh: async () => {
+				await Promise.resolve();
+			},
 			signOut: async () => {
 				await Promise.resolve();
 			},

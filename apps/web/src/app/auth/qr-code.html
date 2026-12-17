@@ -1,0 +1,11 @@
+<svg
+	class="qr-code"
+	role="img"
+	aria-label="QR-Code für die Authenticator-App"
+	shape-rendering="crispEdges"
+	[attr.viewBox]="'0 0 ' + size() + ' ' + size()"
+>
+	@for (module of modules(); track $index) {
+		<rect [attr.x]="module.x" [attr.y]="module.y" width="1" height="1" />
+	}
+</svg>

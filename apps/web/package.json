@@ -34,6 +34,7 @@
 		"better-auth": "catalog:",
 		"rxjs": "catalog:",
 		"tslib": "catalog:",
+		"uqr": "catalog:",
 		"zod": "catalog:"
 	},
 	"devDependencies": {

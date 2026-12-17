@@ -1,0 +1,56 @@
+<main class="auth-page">
+	<wg-weg-logo alt="Logo der WEG" />
+	<wg-wordmark />
+	<h1 class="wg-title">Zugang einrichten</h1>
+
+	@if (finished()) {
+		<section class="wg-card auth-card" aria-labelledby="done-title">
+			<h2 id="done-title" class="wg-card__title">Geschafft</h2>
+			<p>{{ doneText() }}</p>
+		</section>
+		<section class="wg-card auth-card" aria-labelledby="second-title">
+			<h3 id="second-title" class="wg-card__title">Zweiten Zugang einrichten</h3>
+			<p>{{ secondText() }}</p>
+			<div class="wg-btnrow">
+				<button
+					type="button"
+					class="wg-btn wg-btn--primary"
+					(click)="leave('/einstellungen/sicherheit')"
+				>
+					Jetzt einrichten
+				</button>
+				<button type="button" class="wg-btn wg-btn--secondary" (click)="leave('/')">Später</button>
+			</div>
+		</section>
+	} @else {
+		<p class="wg-lead">{{ lead() }}</p>
+
+		@if (problem(); as text) {
+			<app-problem-alert [text]="text" />
+		}
+
+		<section class="wg-card auth-card" aria-labelledby="passkey-title">
+			<h2 id="passkey-title" class="wg-card__title">Passkey (empfohlen)</h2>
+			<p>{{ passkeyText() }}</p>
+			@if (passkeySupported) {
+				<div class="wg-btnrow">
+					<button
+						type="button"
+						class="wg-btn wg-btn--primary"
+						[attr.aria-disabled]="busy()"
+						(click)="addPasskey()"
+					>
+						Passkey einrichten
+					</button>
+				</div>
+			} @else {
+				<p>Dieses Gerät unterstützt keine Passkeys.</p>
+			}
+		</section>
+
+		<section class="wg-card auth-card" aria-labelledby="password-title">
+			<h2 id="password-title" class="wg-card__title">Passwort und Authenticator-App</h2>
+			<app-password-setup (done)="finish()" />
+		</section>
+	}
+</main>

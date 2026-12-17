@@ -6,4 +6,8 @@
 	--logo-max-w: 24rem;
 	/* Size of the WEGweiser wordmark outside the navigation: the smallest one allowed. */
 	--wordmark-size: 1.375rem;
+	/* The QR code of the authenticator setup: dark modules on a light plate in both themes, or scanners fail. */
+	--qr-plate: #ffffff;
+	--qr-ink: #222222;
+	--qr-size: 16rem;
 }
