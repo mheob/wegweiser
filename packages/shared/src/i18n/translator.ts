@@ -82,6 +82,14 @@ export function createTranslator(
 	};
 }
 
+/**
+ * @param value - Anything, for example the `title` of a route.
+ * @returns Whether the value is a key of the catalog.
+ */
+export function isMessageKey(value: unknown): value is MessageKey {
+	return typeof value === 'string' && Object.hasOwn(de, value);
+}
+
 export const germanTranslator: Translator = createTranslator(DEFAULT_LOCALE, de);
 
 /**

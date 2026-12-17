@@ -4,6 +4,7 @@ import {
 	createTranslator,
 	germanTranslator,
 	getTranslator,
+	isMessageKey,
 	loadMessages,
 	peekTranslator,
 	type MessageKey,
@@ -88,5 +89,16 @@ describe(getTranslator, () => {
 	it('returns the German translator without loading anything', async () => {
 		await expect(getTranslator('de')).resolves.toBe(germanTranslator);
 		expect(peekTranslator('de')).toBe(germanTranslator);
+	});
+});
+
+describe(isMessageKey, () => {
+	it('knows the keys of the catalog and nothing else', () => {
+		expect(isMessageKey('roles.board')).toBe(true);
+		expect(isMessageKey('Anmelden – WEGweiser')).toBe(false);
+		expect(isMessageKey('roles.unknown')).toBe(false);
+		// Properties every object has are no keys.
+		expect(isMessageKey('toString')).toBe(false);
+		expect(isMessageKey('__proto__')).toBe(false);
 	});
 });

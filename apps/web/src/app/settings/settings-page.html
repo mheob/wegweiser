@@ -6,6 +6,11 @@
 	>
 </p>
 
+<app-language-fieldset [value]="i18n.locale()" (picked)="chooseLanguage($event)" />
+@if (languageFailed()) {
+	<p class="wg-hint" role="alert">{{ 'settings.language.failed' | t }}</p>
+}
+
 <fieldset class="wg-fieldset">
 	<legend>Darstellung</legend>
 	@for (theme of themes; track theme.value) {
