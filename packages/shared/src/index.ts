@@ -6,3 +6,4 @@ export * from '#/address';
 export * from '#/auth-api';
 export * from '#/i18n/format';
 export * from '#/i18n/locales';
+export * from '#/i18n/translator';

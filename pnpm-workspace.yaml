@@ -67,6 +67,7 @@ catalog:
   # Peer dependency of `@mheob/oxlint-config`: its base rules use it.
   eslint-plugin-regexp: ^3.3.3
   helmet: ^9.0.0
+  intl-messageformat: ^12.2.1
   jsdom: ^31.3.0
   # TOTP codes in the API tests only.
   otpauth: ^9.6.0
