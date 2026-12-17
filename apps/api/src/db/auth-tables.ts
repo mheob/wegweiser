@@ -110,7 +110,9 @@ export const passkeys = pgTable(
 		userId: uuid('user_id')
 			.notNull()
 			.references(() => users.id, { onDelete: 'cascade' }),
-		credentialID: text('credential_id').notNull(),
+		// Unique, unlike the plugin's model (`index: true`): the plugin inserts a new passkey without
+		// looking for its credential id, and WebAuthn has the relying party refuse a registered one.
+		credentialID: text('credential_id').notNull().unique(),
 		counter: integer('counter').notNull(),
 		deviceType: text('device_type').notNull(),
 		backedUp: boolean('backed_up').notNull(),
@@ -118,10 +120,7 @@ export const passkeys = pgTable(
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 		aaguid: text('aaguid'),
 	},
-	(table) => [
-		index('passkeys_user_id_idx').on(table.userId),
-		index('passkeys_credential_id_idx').on(table.credentialID),
-	],
+	(table) => [index('passkeys_user_id_idx').on(table.userId)],
 );
 
 // The twoFactor plugin's model. Better Auth writes `verified: false` when the authenticator app is

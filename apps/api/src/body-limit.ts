@@ -6,15 +6,18 @@ const MAX_BODY_BYTES = 102_400;
 const PAYLOAD_TOO_LARGE = 413;
 
 /**
- * Answers 413 in plain text, as Better Auth's routes do not answer in the Nest format. The rest of the
- * body is read and dropped, so the client gets the answer and the connection stays usable.
+ * Answers 413 in Better Auth's error format `{ code, message }`, as every answer below `/api/auth`
+ * (the Nest routes answer `{ error }`). The rest of the body is read and dropped, so the client gets
+ * the answer and the connection stays usable.
  *
  * @param request - The refused request.
  * @param response - Its response.
  */
 function refuse(request: Request, response: Response): void {
 	request.resume();
-	response.status(PAYLOAD_TOO_LARGE).type('text/plain').send('Payload Too Large');
+	response
+		.status(PAYLOAD_TOO_LARGE)
+		.json({ code: 'PAYLOAD_TOO_LARGE', message: 'Payload Too Large' });
 }
 
 /**

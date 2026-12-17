@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vite-plus/test';
 
 import { buildAuthOptions } from '#/auth/auth';
 import type { AppConfig } from '#/config';
+import { passkeys, users } from '#/db/schema';
 import { ProbeController } from '#test/probe.controller';
 import { TEST_CONFIG, createTestApp, type TestApp } from '#test/test-app';
 import { createTestDb } from '#test/test-db';
@@ -13,6 +14,9 @@ const WRONG_PASSWORD = 'falsches-Passwort-123';
 const SIGN_IN = '/api/auth/sign-in/email';
 // Twice the API's limit of 100 kB.
 const LARGE_BODY_LENGTH = 200 * 1024;
+const PAYLOAD_TOO_LARGE = { code: 'PAYLOAD_TOO_LARGE', message: 'Payload Too Large' };
+// Postgres' error code for a broken unique constraint.
+const UNIQUE_VIOLATION = '23505';
 
 // The paths that `disabledPaths` closes, besides the self sign-up.
 const OTHER_DISABLED_PATHS = [
@@ -154,8 +158,8 @@ describe('better auth in the API', () => {
 			.send(large);
 
 		expect(declared.status).toBe(413);
-		// Plain text, as Better Auth's own routes do not answer in the Nest format.
-		expect(declared.text).toBe('Payload Too Large');
+		// Better Auth's error format `{ code, message }`, as every answer below `/api/auth`.
+		expect(declared.body).toStrictEqual(PAYLOAD_TOO_LARGE);
 
 		// Written before the end: without `Content-Length`, as `Transfer-Encoding: chunked`.
 		const chunked = authPost(app, SIGN_IN).set('Content-Type', 'application/json');
@@ -163,6 +167,7 @@ describe('better auth in the API', () => {
 		const res = await chunked;
 
 		expect(res.status).toBe(413);
+		expect(res.body).toStrictEqual(PAYLOAD_TOO_LARGE);
 
 		const normal = await authPost(app, SIGN_IN).send({
 			email: user.email,
@@ -205,6 +210,30 @@ describe('better auth in the API', () => {
 		expect(statuses).toStrictEqual([401, 401, 401, 429]);
 		// The limit keys on the client address in `X-Forwarded-For`: another address still gets through.
 		await expect(attempt('203.0.113.8')).resolves.toBe(401);
+	});
+
+	it('refuses a second passkey with the same credential id', async () => {
+		const db = await createTestDb();
+		const [erika, max] = await db
+			.insert(users)
+			.values([
+				{ email: 'erika.beispiel@example.org', name: 'Erika Beispiel' },
+				{ email: 'max.muster@example.org', name: 'Max Muster' },
+			])
+			.returning({ id: users.id });
+		const passkey = {
+			backedUp: false,
+			counter: 0,
+			credentialID: 'beispiel-credential-id',
+			deviceType: 'singleDevice',
+			publicKey: 'beispiel-public-key',
+		};
+		await db.insert(passkeys).values({ ...passkey, userId: erika.id });
+
+		// The passkey plugin inserts without looking for the id first; the database refuses it.
+		await expect(db.insert(passkeys).values({ ...passkey, userId: max.id })).rejects.toMatchObject({
+			cause: { code: UNIQUE_VIOLATION },
+		});
 	});
 
 	it('sets safe cookie attributes', async () => {

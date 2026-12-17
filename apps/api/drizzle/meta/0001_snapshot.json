@@ -1,5 +1,5 @@
 {
-	"id": "358cacde-e728-470f-b1b6-77a036616b4d",
+	"id": "18c5fca2-a260-449b-af7c-26a6e3417643",
 	"prevId": "d5aa152f-b1f9-438d-9de8-88d1c0e62d3c",
 	"version": "7",
 	"dialect": "postgresql",
@@ -212,21 +212,6 @@
 					"concurrently": false,
 					"method": "btree",
 					"with": {}
-				},
-				"passkeys_credential_id_idx": {
-					"name": "passkeys_credential_id_idx",
-					"columns": [
-						{
-							"expression": "credential_id",
-							"isExpression": false,
-							"asc": true,
-							"nulls": "last"
-						}
-					],
-					"isUnique": false,
-					"concurrently": false,
-					"method": "btree",
-					"with": {}
 				}
 			},
 			"foreignKeys": {
@@ -241,7 +226,13 @@
 				}
 			},
 			"compositePrimaryKeys": {},
-			"uniqueConstraints": {},
+			"uniqueConstraints": {
+				"passkeys_credential_id_unique": {
+					"name": "passkeys_credential_id_unique",
+					"nullsNotDistinct": false,
+					"columns": ["credential_id"]
+				}
+			},
 			"policies": {},
 			"checkConstraints": {},
 			"isRLSEnabled": false
