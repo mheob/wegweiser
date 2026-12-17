@@ -28,6 +28,7 @@
 		"zod": "catalog:"
 	},
 	"devDependencies": {
+		"@formatjs/icu-messageformat-parser": "catalog:",
 		"typescript": "catalog:",
 		"vite-plus": "catalog:"
 	}
