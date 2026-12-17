@@ -105,6 +105,19 @@ catalog:
 overrides:
   vite@*: "catalog:"
   vitest@*: "catalog:"
+  # Optional peers of production dependencies that only the tests and the tooling provide. pnpm links
+  # an optional peer whenever the workspace has it, and `pnpm deploy --prod` (the Vercel function, the
+  # Docker image) installs such a snapshot as it is: with these, the function held Vitest, Playwright,
+  # jsdom, Sass and drizzle-kit, 336 MB and about 17,700 files, above Vercel's limit of 15,000 files.
+  # `-` removes the peer from that one package. The API never loads them: Better Auth imports Vitest
+  # only in `better-auth/test`, React only in `better-auth/react`, and drizzle-kit nowhere. The API
+  # tests still find PGlite from `drizzle-orm/pglite` through pnpm's hoisting into
+  # `node_modules/.pnpm/node_modules` (`hoist`, on by default). `build:vercel` refuses an output that
+  # holds a test or build tool (`apps/api/scripts/build-vercel-output.ts`).
+  better-auth>drizzle-kit: "-"
+  better-auth>react: "-"
+  better-auth>vitest: "-"
+  drizzle-orm>@electric-sql/pglite: "-"
 
 # Supply-chain protection, all supported by pnpm 12:
 # A dependency's install script runs only when `allowBuilds` lists it; any other fails the install.
