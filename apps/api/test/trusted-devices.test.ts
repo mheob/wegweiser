@@ -18,12 +18,9 @@ import {
 
 const SIGN_IN = '/api/auth/sign-in/email';
 const SIGN_OUT = '/api/auth/sign-out';
-// Every route that verifies a second factor takes `trustDevice`.
-const VERIFY_ROUTES = [
-	'/api/auth/two-factor/verify-totp',
-	'/api/auth/two-factor/verify-otp',
-	'/api/auth/two-factor/verify-backup-code',
-];
+// The one route that verifies a second factor and takes `trustDevice`; `-otp` and `-backup-code` are
+// disabled (`second-factor.test.ts`).
+const VERIFY_TOTP = '/api/auth/two-factor/verify-totp';
 // No session, and no cookie of a trusted device.
 const REFUSED = { body: { code: 'TRUST_DEVICE_DISABLED' }, cookies: '', status: 400 };
 
@@ -75,18 +72,14 @@ describe('trusted devices', () => {
 		const user = await createUser(current, { methods: ['password', 'totp'] });
 		const credentials = { email: user.email, password: String(user.password) };
 		const pending = cookieHeader(await post(current, SIGN_IN).send(credentials));
-		const refused = await Promise.all(
-			VERIFY_ROUTES.map(async (path) =>
-				post(current, path, pending).send({ code: currentCode(user), trustDevice: true }),
-			),
-		);
+		const refused = await post(current, VERIFY_TOTP, pending).send({
+			code: currentCode(user),
+			trustDevice: true,
+		});
 
-		const answers = [];
-		for (const res of refused) answers.push({ ...answerOf(res), cookies: setCookies(res) });
+		expect({ ...answerOf(refused), cookies: setCookies(refused) }).toMatchObject(REFUSED);
 
-		expect(answers).toMatchObject([REFUSED, REFUSED, REFUSED]);
-
-		const verified = await post(current, VERIFY_ROUTES[0], pending).send({
+		const verified = await post(current, VERIFY_TOTP, pending).send({
 			code: currentCode(user),
 		});
 		const signedOut = await post(current, SIGN_OUT, cookieHeader(verified)).send({});

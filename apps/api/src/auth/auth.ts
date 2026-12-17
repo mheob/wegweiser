@@ -168,6 +168,12 @@ export function buildAuthOptions({ config, db, testUtils = false }: AuthDeps) {
 			'/get-access-token',
 			'/refresh-token',
 			'/account-info',
+			// Unused: they hand out or accept a second factor that the security page never shows.
+			'/two-factor/get-totp-uri',
+			'/two-factor/generate-backup-codes',
+			'/two-factor/verify-backup-code',
+			'/two-factor/send-otp',
+			'/two-factor/verify-otp',
 		],
 		// Without `sendResetPassword`: a lost access is reset by an admin.
 		emailAndPassword: {
@@ -191,7 +197,8 @@ export function buildAuthOptions({ config, db, testUtils = false }: AuthDeps) {
 				rpID: new URL(config.appOrigin).hostname,
 				rpName: 'WEGweiser',
 			}),
-			// Backup codes stay at Better Auth's default but are never shown: an admin resets a lost access.
+			// `/two-factor/enable` still writes backup codes, but no route shows or accepts them (see
+			// `disabledPaths`): an admin resets a lost access.
 			twoFactor({
 				issuer: 'WEGweiser',
 				totpOptions: { digits: TOTP_DIGITS, period: TOTP_PERIOD_SECONDS },

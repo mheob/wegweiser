@@ -24,7 +24,8 @@ import {
 // in, nor a fresh session for linking an SSO account. These rules add them on its hook API.
 
 const SIGN_IN_EMAIL = '/sign-in/email';
-// `/two-factor/verify-totp`, `-otp` and `-backup-code`: each takes `trustDevice`.
+// `/two-factor/verify-totp` takes `trustDevice`; so would `-otp` and `-backup-code`, which `auth.ts`
+// disables.
 const VERIFY_SECOND_FACTOR = '/two-factor/verify-';
 // Better Auth's cookie of a trusted device (`TRUST_DEVICE_COOKIE_NAME`, not exported).
 const TRUST_DEVICE_COOKIE = 'trust_device';

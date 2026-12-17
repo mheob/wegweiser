@@ -31,6 +31,15 @@ const ENABLE_TOTP = '/api/auth/two-factor/enable';
 const DISABLE_TOTP = '/api/auth/two-factor/disable';
 const DELETE_PASSKEY = '/api/auth/passkey/delete-passkey';
 const UNLINK_ACCOUNT = '/api/auth/unlink-account';
+// Better Auth's two-factor routes the app does not use: they hand out or accept a second factor that
+// the security page never shows (the app's secret, backup codes, a mailed code).
+const UNUSED_TWO_FACTOR_ROUTES = [
+	'/api/auth/two-factor/get-totp-uri',
+	'/api/auth/two-factor/generate-backup-codes',
+	'/api/auth/two-factor/verify-backup-code',
+	'/api/auth/two-factor/send-otp',
+	'/api/auth/two-factor/verify-otp',
+];
 const NEW_PASSWORD = 'ein-langes-Beispielpasswort';
 const WRONG_PASSWORD = 'falsches-Passwort-123';
 const LAST_SIGN_IN_METHOD = { code: 'LAST_SIGN_IN_METHOD' };
@@ -434,6 +443,26 @@ describe('setup and the second factor', () => {
 			password: true,
 			totp: true,
 		});
+	});
+
+	it('offers no other way to read or use a second factor', async () => {
+		const current = await start();
+		const user = await createUser(current, { methods: ['password', 'totp'] });
+		const session = await signInAs(current, user.id);
+		const answers = await Promise.all(
+			UNUSED_TWO_FACTOR_ROUTES.map(async (path) => {
+				const res = await post(current, path, session).send({
+					code: currentCode(user),
+					password: user.password,
+				});
+				return { path, status: res.status, text: res.text } as const;
+			}),
+		);
+
+		expect(Object.fromEntries(answers.map(({ path, status }) => [path, status]))).toStrictEqual(
+			Object.fromEntries(UNUSED_TWO_FACTOR_ROUTES.map((path) => [path, 404])),
+		);
+		expect(answers.map(({ text }) => text).join('\n')).not.toContain(user.totpSecret);
 	});
 
 	it('a deactivated person gets no session', async () => {
