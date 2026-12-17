@@ -125,6 +125,107 @@ describe('the detector: code', () => {
 	});
 });
 
+describe('the detector: human-text positions in code', () => {
+	it('flags a capitalized literal that is the value of a label, title or similar', () => {
+		expect(codeFindings(`const s = { icon: 'check', label: 'Aktiv' };`)).toHaveLength(1);
+		expect(codeFindings(`const s = { title: 'Einrichtung offen' };`)).toHaveLength(1);
+		expect(codeFindings(`const s = { 'label': 'Deaktiviert' };`)).toHaveLength(1);
+		expect(codeFindings('const s = { label: `Einladung offen bis ${date}` };')).toHaveLength(1);
+	});
+
+	it.each([
+		'label',
+		'title',
+		'text',
+		'heading',
+		'placeholder',
+		'hint',
+		'caption',
+		'summary',
+		'description',
+	])('flags a capitalized literal under the key %s', (key) => {
+		expect(codeFindings(`const s = { ${key}: 'Offen' };`)).toHaveLength(1);
+	});
+
+	it('flags it in the branches of a condition and behind a cast', () => {
+		expect(codeFindings(`const s = { label: open ? 'Offen' : 'Zu' };`)).toHaveLength(2);
+		expect(codeFindings(`const s = { label: ('Aktiv' as const) };`)).toHaveLength(1);
+	});
+
+	it('flags a capitalized literal that a function returns', () => {
+		expect(
+			codeFindings('function name(d: Date) { return `Passkey vom ${format(d)}`; }'),
+		).toHaveLength(1);
+		expect(codeFindings(`const f = () => 'Aktiv';`)).toHaveLength(1);
+		expect(codeFindings(`function f() { return 'Erledigt'; }`)).toHaveLength(1);
+	});
+
+	it('passes lowercase machine values, enum values, catalog keys and constants', () => {
+		const source = `
+			const a = { label: 'settings.language.legend', title: 'shell.title' };
+			const b = { state: 'active', kind: 'signed-in', role: 'property_management' };
+			const c = { label: 'active', title: 'signed-in' };
+			const d = { label: 'INVALID_CODE', text: 'MAX_BODY_BYTES' };
+			function e() { return 'property_management'; }
+			function f() { return 'INVALID_CODE'; }
+			function g(form: string) { return form === 'du' ? 'du' : 'Sie'; }
+			const h = { label: undefined, title: name, text: \`\${a}\`, description: 42 };
+		`;
+
+		expect(codeFindings(source)).toStrictEqual([]);
+	});
+
+	it('passes a capitalized string that is not in a human-text position', () => {
+		const source = `
+			const logger = new Logger('Database');
+			const zone = { timeZone: 'Europe/Berlin' };
+			response.append('Set-Cookie', cookie);
+			const headers = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' };
+			const names = { appName: 'WEGweiser', issuer: 'WEGweiser' };
+			const form = ['du', 'Sie'];
+			const x = 'Aktiv';
+		`;
+
+		expect(codeFindings(source)).toStrictEqual([]);
+	});
+
+	it('leaves the English message of an API error alone', () => {
+		expect(
+			codeFindings(`const e = { code: 'PAYLOAD_TOO_LARGE', message: 'Payload Too Large' };`),
+		).toStrictEqual([]);
+		// A fallback is not followed: in the API `?? 'Error'` names a class for a log line.
+		expect(codeFindings(`function f() { return name ?? 'Error'; }`)).toStrictEqual([]);
+	});
+});
+
+describe('the guard: allow-list mechanics', () => {
+	const files = new Map([
+		['a/clean.ts', { findings: [], kind: 'code' as const }],
+		['a/german.ts', { findings: ['"Aktiv"'], kind: 'code' as const }],
+		['a/page.html', { findings: ['text "Hallo"'], kind: 'template' as const }],
+	]);
+
+	it('reports an offender that is not listed, by kind', () => {
+		expect(offenders(files, 'code', [])).toStrictEqual(['a/german.ts: "Aktiv"']);
+		expect(offenders(files, 'template', [])).toStrictEqual(['a/page.html: text "Hallo"']);
+	});
+
+	it('lets a listed file hold literal text', () => {
+		expect(offenders(files, 'code', ['a/german.ts'])).toStrictEqual([]);
+		expect(staleEntries(files, ['a/german.ts', 'a/page.html'])).toStrictEqual([]);
+	});
+
+	it('reports a listed file that no longer holds literal text', () => {
+		expect(staleEntries(files, ['a/clean.ts'])).toStrictEqual([
+			'a/clean.ts: holds no literal text any more, remove it from UNMIGRATED',
+		]);
+	});
+
+	it('reports a listed file that is missing or not scanned', () => {
+		expect(staleEntries(files, ['a/gone.ts', 'apps/api/src/config.ts'])).toHaveLength(2);
+	});
+});
+
 describe('the detector: exemptions', () => {
 	it.each([
 		'packages/shared/src/i18n/messages/de/shell.ts',
@@ -173,6 +274,7 @@ describe('literal text outside the catalog', () => {
 			]),
 		);
 		expect(paths).not.toContain('apps/api/src/config.ts');
+		expect(paths).not.toContain('apps/api/src/cli/invite-first-admin.ts');
 		expect(paths).not.toContain('apps/web/src/app/ui/wordmark.html');
 	});
 

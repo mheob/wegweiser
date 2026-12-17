@@ -48,8 +48,29 @@ const GERMAN_WORDS: ReadonlySet<string> = new Set([
 	'zur',
 ]);
 
+/**
+ * Property names that hold text a person reads. `message` is left out on purpose: the English
+ * `message` of an API error body is an operator text, and `name` holds names people type.
+ */
+const TEXT_KEYS: ReadonlySet<string> = new Set([
+	'caption',
+	'description',
+	'heading',
+	'hint',
+	'label',
+	'placeholder',
+	'summary',
+	'text',
+	'title',
+]);
+
+/** Capitalized strings that are machine values: the formal form of address (`du` or `Sie`). */
+const MACHINE_VALUES: ReadonlySet<string> = new Set(['Sie']);
+
 const UMLAUT = /[äöüÄÖÜß]/u;
 const LETTER = /\p{L}/u;
+const CAPITALIZED = /^\p{Lu}/u;
+const CONSTANT = /^[\p{Lu}\d_]+$/u;
 const EDGE_PUNCTUATION = /^\P{L}+|\P{L}+$/gu;
 
 /**
@@ -213,9 +234,75 @@ function literalText(node: ts.Node): string | undefined {
 }
 
 /**
+ * @param node - A node of a TypeScript file.
+ * @returns True when the node is the value of an expression that only passes it on: a
+ *   parenthesis, a cast or a branch of a condition. A fallback (`name ?? 'Error'`) is not followed:
+ *   in the API it names a class for a log line.
+ */
+function passesValueOn(node: ts.Node): boolean {
+	const parent = node.parent;
+	if (
+		ts.isParenthesizedExpression(parent) ||
+		ts.isAsExpression(parent) ||
+		ts.isSatisfiesExpression(parent) ||
+		ts.isNonNullExpression(parent)
+	) {
+		return true;
+	}
+	return ts.isConditionalExpression(parent) && parent.condition !== node;
+}
+
+/**
+ * @param literal - A string or template literal.
+ * @returns True when the literal is where a person's text sits: the value of a property named
+ *   like `label` or `title` (`TEXT_KEYS`), or what a function returns.
+ */
+function inHumanTextPosition(literal: ts.Node): boolean {
+	let value = literal;
+	while (passesValueOn(value)) {
+		value = value.parent;
+	}
+	const parent = value.parent;
+	if (ts.isPropertyAssignment(parent)) {
+		const name = parent.name;
+		return (
+			parent.initializer === value &&
+			(ts.isIdentifier(name) || ts.isStringLiteral(name)) &&
+			TEXT_KEYS.has(name.text)
+		);
+	}
+	return ts.isReturnStatement(parent) || (ts.isArrowFunction(parent) && parent.body === value);
+}
+
+/**
+ * Whether a literal in a human-text position reads as text and not as a value: it starts with a
+ * capital letter and is no constant (`INVALID_CODE`) and no machine value. Keys of the catalog
+ * (`settings.language.legend`), enum values (`signed-in`, `property_management`) and CSS classes
+ * are lowercase and pass.
+ *
+ * @param text - A literal's value.
+ * @returns True when the text looks like something a person reads.
+ */
+function readsAsText(text: string): boolean {
+	const trimmed = text.trimStart();
+	return CAPITALIZED.test(trimmed) && !CONSTANT.test(trimmed) && !MACHINE_VALUES.has(trimmed);
+}
+
+/**
+ * Two rules, because no single one catches German: (1) a literal that looks German by itself, see
+ * `looksGerman`; (2) a capitalized literal in a human-text position, see `inHumanTextPosition`,
+ * which finds `{ label: 'Aktiv' }` and `` return `Passkey vom ${day}` `` whatever the words are.
+ * Imports and exports are skipped: a module specifier is a path.
+ *
+ * Limits of rule 2. Precision: an English or brand text in such a position is flagged too (a file
+ * with only that needs an exemption); a capitalized word returned by a function that is no text is
+ * flagged. Recall: text under another key (`name`, `message`, `header`), in a variable, a fallback
+ * (`name ?? 'Unbekannt'`), an argument (`status.set('Gespeichert')`), a lowercase start, or built in
+ * several steps passes rule 2, and
+ * only rule 1 can find it.
+ *
  * @param source - The text of a TypeScript file.
- * @returns The string and template literals in it that look German. Imports and exports are
- *   skipped: a module specifier is a path.
+ * @returns The string and template literals in it that look German, or are text by their position.
  */
 function codeFindings(source: string): string[] {
 	const findings: string[] = [];
@@ -224,7 +311,10 @@ function codeFindings(source: string): string[] {
 			return;
 		}
 		const text = literalText(node);
-		if (text !== undefined && looksGerman(text)) {
+		if (
+			text !== undefined &&
+			(looksGerman(text) || (readsAsText(text) && inHumanTextPosition(node)))
+		) {
 			findings.push(`"${text}"`);
 		}
 		ts.forEachChild(node, visit);
