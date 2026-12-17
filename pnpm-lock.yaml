@@ -578,6 +578,9 @@ importers:
       better-auth:
         specifier: 'catalog:'
         version: 1.7.30(drizzle-orm@0.45.4(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1))(pg@8.23.1)
+      intl-messageformat:
+        specifier: 'catalog:'
+        version: 12.2.1
       rxjs:
         specifier: 'catalog:'
         version: 7.8.2
