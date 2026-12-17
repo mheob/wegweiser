@@ -39,8 +39,8 @@ function tryFormat(locale: Locale, text: string, params?: MessageParams): string
 
 // A static `import()` per language, so every bundler splits a chunk without a glob. A new language
 // must name its loader here: the record is typed by `Locale`.
-const LOADERS: Readonly<Record<Locale, () => Promise<Messages>>> = {
-	de: async () => de,
+const LOADERS: Readonly<Record<Locale, () => Messages | Promise<Messages>>> = {
+	de: () => de,
 	en: async () => {
 		const { en } = await import('#/i18n/messages/en/index');
 		return en;
@@ -50,27 +50,12 @@ const LOADERS: Readonly<Record<Locale, () => Promise<Messages>>> = {
 const translators = new Map<Locale, Translator>();
 const pending = new Map<Locale, Promise<Translator>>();
 
-/**
- * @param locale - A language other than German.
- * @returns Its translator, once its catalog has loaded. A failed load is not remembered, so the
- *   next call tries again.
- */
-async function load(locale: Locale): Promise<Translator> {
-	try {
-		const translator = createTranslator(locale, await loadMessages(locale));
-		translators.set(locale, translator);
-		return translator;
-	} finally {
-		pending.delete(locale);
-	}
-}
-
 /** Every key of the German catalog, each with its text. */
 export type Messages = { readonly [K in keyof typeof de]: string };
 export type MessageKey = keyof Messages;
 
 /** The values a message takes. Typed text is a value, so ICU characters in it stay as typed. */
-export type MessageParams = Readonly<Record<string, string | number | Date>>;
+export type MessageParams = Readonly<Record<string, string | number | Readonly<Date>>>;
 export type Translator = (key: MessageKey, params?: MessageParams) => string;
 
 /**
@@ -108,26 +93,33 @@ export async function loadMessages(locale: Locale): Promise<Messages> {
 }
 
 /**
+ * @param locale - A language of the app.
+ * @returns Its translator if it is loaded already, else `undefined`.
+ */
+export function peekTranslator(locale: Locale): Translator | undefined {
+	return locale === DEFAULT_LOCALE ? germanTranslator : translators.get(locale);
+}
+
+/**
  * @param locale - The language to translate into.
- * @returns Its translator, loaded once and cached. German never loads anything.
+ * @returns Its translator, loaded once and cached. German never loads anything. A failed load is
+ *   not remembered, so the next call tries again.
  */
 export async function getTranslator(locale: Locale): Promise<Translator> {
 	const ready = peekTranslator(locale);
 	if (ready) {
 		return ready;
 	}
-	let loading = pending.get(locale);
-	if (!loading) {
-		loading = load(locale);
-		pending.set(locale, loading);
-	}
+	const load = async (): Promise<Translator> => {
+		try {
+			const translator = createTranslator(locale, await loadMessages(locale));
+			translators.set(locale, translator);
+			return translator;
+		} finally {
+			pending.delete(locale);
+		}
+	};
+	const loading = pending.get(locale) ?? load();
+	pending.set(locale, loading);
 	return loading;
-}
-
-/**
- * @param locale - A language of the app.
- * @returns Its translator if it is loaded already, else `undefined`.
- */
-export function peekTranslator(locale: Locale): Translator | undefined {
-	return locale === DEFAULT_LOCALE ? germanTranslator : translators.get(locale);
 }
