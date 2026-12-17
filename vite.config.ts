@@ -72,12 +72,12 @@ export default defineConfig({
 				rules: { 'typescript/prefer-readonly-parameter-types': 'off' },
 			},
 			{
-				// The Storybook preview loads the global styles by import, and `__WG_THEME__` is the theme the
-				// Vitest project defines (`apps/web/vitest.storybook.config.ts`).
+				// The Storybook preview loads the global styles by import, and `__WG_THEME__` and `__WG_LOCALE__` are
+				// the theme and the language the Vitest project defines (`apps/web/vitest.storybook.config.ts`).
 				files: ['apps/web/.storybook/preview.ts'],
 				rules: {
 					'import/no-unassigned-import': ['error', { allow: ['**/*.css'] }],
-					'no-underscore-dangle': ['error', { allow: ['__WG_THEME__'] }],
+					'no-underscore-dangle': ['error', { allow: ['__WG_LOCALE__', '__WG_THEME__'] }],
 				},
 			},
 			{
