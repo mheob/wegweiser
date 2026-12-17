@@ -1,13 +1,15 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- stories build mutable doubles */
 import type { ApplicationConfig } from '@angular/core';
 import { applicationConfig } from '@storybook/angular-vite';
-import type { MeResponse } from '@wegweiser/shared';
+import type { MeResponse, SsoProvider } from '@wegweiser/shared';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { BOARD_ME } from '#/auth/testing/example-people';
 import { provideFakeSession } from '#/auth/testing/fake-session-store';
+import { provideSsoOptions } from '#/auth/testing/fake-sso-options';
 import type { ScriptedAnswers } from '#/auth/testing/scripted-auth-actions';
 import { ScriptedAuthActions, provideScripted } from '#/auth/testing/scripted-auth-actions';
+import { provideQuery } from '#/auth/testing/stub-route';
 import { SecurityPage } from '#/settings/security-page';
 import preview from '#storybook/preview';
 
@@ -24,21 +26,50 @@ const SECOND_PASSKEY = {
 
 const holder: { fake: ScriptedAuthActions } = { fake: new ScriptedAuthActions() };
 
+/** What a story changes besides the person and the passkeys. */
+interface PageOptions {
+	/** The answers of the actions. Default: success. */
+	readonly answers?: ScriptedAnswers;
+	/** The SSO providers the API names. Default: none. */
+	readonly providers?: readonly SsoProvider[];
+	/** The query the page was opened with. Default: none. */
+	readonly query?: Readonly<Record<string, string>>;
+}
+
 /**
  * The providers of the page for a story.
  *
  * @param me - The signed-in person.
  * @param passkeys - The passkeys the person has.
- * @param answers - The answers of the actions.
+ * @param page - The answers, the SSO providers and the query.
  * @returns The application config.
  */
 function setup(
 	me: MeResponse,
 	passkeys: readonly (typeof PASSKEY)[],
-	answers: ScriptedAnswers = {},
+	page: PageOptions = {},
 ): ApplicationConfig {
-	return { providers: [provideScripted(holder, answers, passkeys), provideFakeSession(me)] };
+	return {
+		providers: [
+			provideScripted(holder, page.answers, passkeys),
+			provideFakeSession(me),
+			provideQuery(page.query),
+			provideSsoOptions(page.providers),
+		],
+	};
 }
+
+/** A person with a passkey and a linked Google account. */
+const WITH_GOOGLE: MeResponse = {
+	...BOARD_ME,
+	methods: { passkeys: 1, password: false, sso: ['google'], totp: false },
+};
+
+/** A person whose only way in is the linked Google account. */
+const ONLY_GOOGLE: MeResponse = {
+	...BOARD_ME,
+	methods: { passkeys: 0, password: false, sso: ['google'], totp: false },
+};
 
 const meta = preview.meta({
 	component: SecurityPage,
@@ -57,6 +88,104 @@ export const OnePasskey = meta.story({
 			),
 		).toBeVisible();
 		await expect(canvas.getByText('Nicht eingerichtet')).toBeVisible();
+		// Without configured providers and linked accounts, no section for them.
+		await expect(canvas.queryByRole('heading', { name: 'Google und Microsoft' })).toBeNull();
+	},
+});
+
+export const SsoLinked = meta.story({
+	decorators: [
+		applicationConfig(setup(WITH_GOOGLE, [PASSKEY], { providers: ['google', 'microsoft'] })),
+	],
+	async play({ canvas }) {
+		const section = within(await canvas.findByRole('region', { name: 'Google und Microsoft' }));
+		await expect(section.getByText('Google')).toBeVisible();
+		await expect(section.getByRole('button', { name: 'Verknüpfung lösen' })).toBeVisible();
+		await expect(section.getByRole('button', { name: 'Microsoft-Konto verknüpfen' })).toBeVisible();
+		await expect(section.queryByRole('button', { name: 'Google-Konto verknüpfen' })).toBeNull();
+	},
+});
+
+export const SsoUnlink = meta.story({
+	decorators: [applicationConfig(setup(WITH_GOOGLE, [PASSKEY], { providers: ['google'] }))],
+	async play({ canvas }) {
+		const section = within(await canvas.findByRole('region', { name: 'Google und Microsoft' }));
+		await userEvent.click(section.getByRole('button', { name: 'Verknüpfung lösen' }));
+		await expect(await canvas.findByText('Die Verknüpfung wurde gelöst.')).toBeVisible();
+		await expect(holder.fake.received['unlinkSocial']).toEqual(['google']);
+	},
+});
+
+export const SsoLastMethod = meta.story({
+	decorators: [
+		applicationConfig(
+			setup(ONLY_GOOGLE, [], {
+				answers: { unlinkSocial: { code: 'last_sign_in_method', ok: false } },
+				providers: ['google'],
+			}),
+		),
+	],
+	async play({ canvas }) {
+		const section = within(await canvas.findByRole('region', { name: 'Google und Microsoft' }));
+		await userEvent.click(section.getByRole('button', { name: 'Verknüpfung lösen' }));
+		const alert = await canvas.findByRole('alert');
+		await expect(alert).toHaveTextContent(
+			'Das ist der letzte Zugang. Bitte zuerst einen anderen einrichten.',
+		);
+		await waitFor(async () => expect(alert).toHaveFocus());
+	},
+});
+
+export const SsoNotLinkedYet = meta.story({
+	decorators: [applicationConfig(setup(BOARD_ME, [PASSKEY], { providers: ['google'] }))],
+	async play({ canvas }) {
+		const section = within(await canvas.findByRole('region', { name: 'Google und Microsoft' }));
+		await expect(section.getByText('Es ist noch kein Konto verknüpft.')).toBeVisible();
+		await userEvent.click(section.getByRole('button', { name: 'Google-Konto verknüpfen' }));
+		await expect(holder.fake.received['linkSocial']).toEqual([
+			['google', '/einstellungen/sicherheit'],
+		]);
+	},
+});
+
+export const SsoLinkRefused = meta.story({
+	decorators: [
+		applicationConfig(
+			setup(BOARD_ME, [PASSKEY], {
+				answers: { linkSocial: { code: 'session_not_fresh', ok: false } },
+				providers: ['google'],
+			}),
+		),
+	],
+	async play({ canvas }) {
+		await userEvent.click(await canvas.findByRole('button', { name: 'Google-Konto verknüpfen' }));
+		const alert = await canvas.findByRole('alert');
+		await expect(alert).toHaveTextContent('Bitte zur Sicherheit erst ab- und wieder anmelden.');
+		await waitFor(async () => expect(alert).toHaveFocus());
+	},
+});
+
+export const SsoLinkFailed = meta.story({
+	decorators: [
+		applicationConfig(
+			setup(BOARD_ME, [PASSKEY], { providers: ['google'], query: { fehler: 'sso' } }),
+		),
+	],
+	async play({ canvas }) {
+		await expect(await canvas.findByRole('alert')).toHaveTextContent(
+			'Das Konto ließ sich nicht verknüpfen. Vielleicht ist es schon mit einem anderen Zugang verknüpft.',
+		);
+	},
+});
+
+export const SsoJustLinked = meta.story({
+	decorators: [
+		applicationConfig(
+			setup(WITH_GOOGLE, [PASSKEY], { providers: ['google'], query: { verknuepft: '1' } }),
+		),
+	],
+	async play({ canvas }) {
+		await expect(await canvas.findByRole('status')).toHaveTextContent('Das Konto wurde verknüpft.');
 	},
 });
 
@@ -79,7 +208,9 @@ export const TwoMethods = meta.story({
 export const LastMethod = meta.story({
 	decorators: [
 		applicationConfig(
-			setup(BOARD_ME, [PASSKEY], { deletePasskey: { code: 'last_sign_in_method', ok: false } }),
+			setup(BOARD_ME, [PASSKEY], {
+				answers: { deletePasskey: { code: 'last_sign_in_method', ok: false } },
+			}),
 		),
 	],
 	async play({ canvas }) {
@@ -145,7 +276,7 @@ export const RemovePassword = meta.story({
 			setup(
 				{ ...BOARD_ME, methods: { passkeys: 1, password: true, sso: [], totp: true } },
 				[PASSKEY],
-				{ disableTotp: { code: 'invalid_credentials', ok: false } },
+				{ answers: { disableTotp: { code: 'invalid_credentials', ok: false } } },
 			),
 		),
 	],

@@ -159,6 +159,52 @@ describe(AuthActions, () => {
 		});
 	});
 
+	it('signs in with a provider and comes back to the sign-in page on a failure', async () => {
+		const social = vi.fn().mockResolvedValue({ data: { redirect: true, url: 'x' }, error: null });
+		const actions = create({ signIn: { social } });
+
+		await expect(actions.signInSocial('google')).resolves.toStrictEqual({
+			ok: true,
+			value: undefined,
+		});
+		expect(social).toHaveBeenCalledWith({
+			callbackURL: '/',
+			errorCallbackURL: '/anmelden?fehler=sso',
+			provider: 'google',
+		});
+	});
+
+	it('links an account and comes back to the page, with a mark for success or failure', async () => {
+		const linkSocial = vi
+			.fn()
+			.mockResolvedValue({ data: { redirect: true, url: 'x' }, error: null });
+		const actions = create({ linkSocial });
+
+		await expect(actions.linkSocial('microsoft', '/einrichten')).resolves.toStrictEqual({
+			ok: true,
+			value: undefined,
+		});
+		expect(linkSocial).toHaveBeenCalledWith({
+			callbackURL: '/einrichten?verknuepft=1',
+			errorCallbackURL: '/einrichten?fehler=sso',
+			provider: 'microsoft',
+		});
+	});
+
+	it('reports an old session when linking', async () => {
+		const actions = create({
+			linkSocial: vi.fn().mockResolvedValue({
+				data: null,
+				error: { code: 'SESSION_NOT_FRESH', status: 403 },
+			}),
+		});
+
+		await expect(actions.linkSocial('google', '/einstellungen/sicherheit')).resolves.toStrictEqual({
+			code: 'session_not_fresh',
+			ok: false,
+		});
+	});
+
 	it('unlinks an account by its id', async () => {
 		const unlinkAccount = vi.fn().mockResolvedValue({ data: { status: true }, error: null });
 		const actions = create({

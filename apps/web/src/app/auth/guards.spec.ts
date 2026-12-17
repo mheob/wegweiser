@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router, UrlSegment, UrlTree } from '@angular/router';
+import { convertToParamMap, provideRouter, Router, UrlSegment, UrlTree } from '@angular/router';
 import type { MeResponse } from '@wegweiser/shared';
 import { API_PATHS } from '@wegweiser/shared';
 import { assert, afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
@@ -94,9 +94,31 @@ describe('guards', () => {
 	it('sends a person with a complete setup away from the setup page', async () => {
 		await answerMe(BOARD_ME);
 
-		const result = await TestBed.runInInjectionContext(async () => setupPendingGuard());
+		const result = await TestBed.runInInjectionContext(async () =>
+			setupPendingGuard({ queryParamMap: convertToParamMap({}) }),
+		);
 
 		expect(redirectOf(result)).toBe('/');
+	});
+
+	it('keeps a person on the setup page who has just linked an account there', async () => {
+		await answerMe(BOARD_ME);
+
+		const result = await TestBed.runInInjectionContext(async () =>
+			setupPendingGuard({ queryParamMap: convertToParamMap({ verknuepft: '1' }) }),
+		);
+
+		expect(result).toBe(true);
+	});
+
+	it('keeps a person on the setup page while the setup is open', async () => {
+		await answerMe({ ...BOARD_ME, setupComplete: false });
+
+		const result = await TestBed.runInInjectionContext(async () =>
+			setupPendingGuard({ queryParamMap: convertToParamMap({}) }),
+		);
+
+		expect(result).toBe(true);
 	});
 
 	it('sends a signed-in person away from the sign-in page', async () => {

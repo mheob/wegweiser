@@ -6,6 +6,7 @@ import { API_PATHS } from '@wegweiser/shared';
 import { firstValueFrom } from 'rxjs';
 
 import { AUTH_CLIENT } from '#/auth/auth-client';
+import { SSO_FAILED_QUERY, SSO_LINKED_PARAM } from '#/auth/sso-return';
 
 type AuthErrorCode =
 	| 'cancelled'
@@ -297,20 +298,39 @@ class AuthActions {
 		return this.runVoid(async () => this.client.revokeOtherSessions());
 	}
 
+	/**
+	 * Signs in with a linked SSO account; on success the browser leaves for the provider. A failed
+	 * return, such as an account that is linked to nobody, comes back to the sign-in page with
+	 * `?fehler=sso`, never to Better Auth's own error page.
+	 *
+	 * @param provider - The provider.
+	 * @returns The result of starting the sign-in.
+	 */
 	public async signInSocial(provider: SsoProvider): Promise<AuthResult> {
-		return this.runVoid(async () => this.client.signIn.social({ callbackURL: '/', provider }));
+		return this.runVoid(async () =>
+			this.client.signIn.social({
+				callbackURL: '/',
+				errorCallbackURL: `/anmelden?${SSO_FAILED_QUERY}`,
+				provider,
+			}),
+		);
 	}
 
 	/**
-	 * Links an SSO account to the signed-in person; the browser leaves for the provider.
+	 * Links an SSO account to the signed-in person; on success the browser leaves for the provider. It
+	 * returns to the page with `?verknuepft=1`, or with `?fehler=sso` when the link failed.
 	 *
 	 * @param provider - The provider.
-	 * @param callbackPath - The path of the app the provider returns to.
-	 * @returns The result.
+	 * @param callbackPath - The path of the app the provider returns to, without a query.
+	 * @returns The result of starting the link; `session_not_fresh` for a session older than a day.
 	 */
 	public async linkSocial(provider: SsoProvider, callbackPath: string): Promise<AuthResult> {
 		return this.runVoid(async () =>
-			this.client.linkSocial({ callbackURL: callbackPath, provider }),
+			this.client.linkSocial({
+				callbackURL: `${callbackPath}?${SSO_LINKED_PARAM}=1`,
+				errorCallbackURL: `${callbackPath}?${SSO_FAILED_QUERY}`,
+				provider,
+			}),
 		);
 	}
 

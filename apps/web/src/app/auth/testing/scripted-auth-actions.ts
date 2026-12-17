@@ -1,4 +1,6 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- a story's doubles are mutable */
+import type { SsoProvider } from '@wegweiser/shared';
+
 import type { AuthResult } from '#/auth/auth-actions';
 import { AuthActions } from '#/auth/auth-actions';
 import { FakeAuthActions } from '#/auth/testing/fake-auth-actions';
@@ -21,7 +23,10 @@ interface ScriptedAnswers {
 	readonly deletePasskey?: AuthResult;
 	readonly disableTotp?: AuthResult;
 	readonly enableTotp?: AuthResult<{ totpUri: string }>;
+	readonly linkSocial?: AuthResult;
 	readonly revokeOtherSessions?: AuthResult;
+	readonly signInSocial?: AuthResult;
+	readonly unlinkSocial?: AuthResult;
 }
 
 // cspell:disable-next-line
@@ -86,12 +91,32 @@ class ScriptedAuthActions extends FakeAuthActions {
 		);
 	}
 
+	/**
+	 * @param provider - The provider.
+	 * @param callbackPath - The page the provider returns to.
+	 * @returns The scripted answer; `received` keeps both arguments as one entry.
+	 */
+	public override async linkSocial(
+		provider?: SsoProvider,
+		callbackPath?: string,
+	): Promise<AuthResult> {
+		return this.scripted('linkSocial', [provider, callbackPath], this.answers.linkSocial ?? OK);
+	}
+
 	public override async listPasskeys(): Promise<AuthResult<readonly ExamplePasskey[]>> {
 		return this.scripted('listPasskeys', undefined, { ok: true, value: this.passkeys });
 	}
 
 	public override async revokeOtherSessions(): Promise<AuthResult> {
 		return this.scripted('revokeOtherSessions', undefined, this.answers.revokeOtherSessions ?? OK);
+	}
+
+	public override async signInSocial(provider?: SsoProvider): Promise<AuthResult> {
+		return this.scripted('signInSocial', provider, this.answers.signInSocial ?? OK);
+	}
+
+	public override async unlinkSocial(provider?: SsoProvider): Promise<AuthResult> {
+		return this.scripted('unlinkSocial', provider, this.answers.unlinkSocial ?? OK);
 	}
 }
 

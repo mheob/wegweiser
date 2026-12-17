@@ -2,14 +2,16 @@
 import type { ApplicationConfig } from '@angular/core';
 import { Router } from '@angular/router';
 import { applicationConfig } from '@storybook/angular-vite';
-import type { MeResponse } from '@wegweiser/shared';
+import type { MeResponse, SsoProvider } from '@wegweiser/shared';
 import { expect, userEvent, waitFor } from 'storybook/test';
 
 import { SetupPage } from '#/auth/setup-page';
 import { BOARD_ME } from '#/auth/testing/example-people';
 import { provideFakeSession } from '#/auth/testing/fake-session-store';
+import { provideSsoOptions } from '#/auth/testing/fake-sso-options';
 import type { ScriptedAnswers } from '#/auth/testing/scripted-auth-actions';
 import { ScriptedAuthActions, provideScripted } from '#/auth/testing/scripted-auth-actions';
+import { provideQuery } from '#/auth/testing/stub-route';
 import { StubRouter } from '#/auth/testing/stub-router';
 import { WEBAUTHN_SUPPORTED } from '#/auth/webauthn-support';
 import preview from '#storybook/preview';
@@ -31,21 +33,37 @@ const MANAGEMENT_SETUP: MeResponse = {
 
 const holder: { fake: ScriptedAuthActions } = { fake: new ScriptedAuthActions() };
 
+/** What a story changes besides the person and the answers. */
+interface PageOptions {
+	/** Whether the browser supports passkeys. Default: yes. */
+	readonly webauthn?: boolean;
+	/** The SSO providers the API names. Default: none. */
+	readonly providers?: readonly SsoProvider[];
+	/** The query the page was opened with. Default: none. */
+	readonly query?: Readonly<Record<string, string>>;
+}
+
 /**
  * The providers of the page for a story.
  *
  * @param me - The person who sets up.
  * @param answers - The answers of the actions.
- * @param webauthn - Whether the browser supports passkeys.
+ * @param page - Passkey support, SSO providers and the query.
  * @returns The application config.
  */
-function setup(me: MeResponse, answers: ScriptedAnswers = {}, webauthn = true): ApplicationConfig {
+function setup(
+	me: MeResponse,
+	answers: ScriptedAnswers = {},
+	page: PageOptions = {},
+): ApplicationConfig {
 	return {
 		providers: [
 			provideScripted(holder, answers),
 			provideFakeSession(me),
+			provideQuery(page.query),
+			provideSsoOptions(page.providers),
 			{ provide: Router, useClass: StubRouter },
-			{ provide: WEBAUTHN_SUPPORTED, useValue: webauthn },
+			{ provide: WEBAUTHN_SUPPORTED, useValue: page.webauthn ?? true },
 		],
 	};
 }
@@ -95,6 +113,84 @@ export const ChooseMethodBoard = meta.story({
 			canvas.getByRole('heading', { name: 'Passwort und Authenticator-App' }),
 		).toBeVisible();
 		await expect(canvas.getByRole('button', { name: 'Passkey einrichten' })).toBeVisible();
+		// Without configured providers, no third card.
+		await expect(canvas.queryByRole('heading', { name: 'Google oder Microsoft' })).toBeNull();
+	},
+});
+
+export const SsoCardBoard = meta.story({
+	decorators: [applicationConfig(setup(BOARD_SETUP, {}, { providers: ['google', 'microsoft'] }))],
+	async play({ canvas }) {
+		await expect(canvas.getByRole('heading', { name: 'Google oder Microsoft' })).toBeVisible();
+		await expect(
+			canvas.getByText(
+				'Du meldest dich mit deinem Google- oder Microsoft-Konto an. Die Sicherheit hängt dann an diesem Konto: Schalte dort die Bestätigung in zwei Schritten ein.',
+			),
+		).toBeVisible();
+		await expect(canvas.getByRole('button', { name: 'Microsoft-Konto verknüpfen' })).toBeVisible();
+
+		await userEvent.click(canvas.getByRole('button', { name: 'Google-Konto verknüpfen' }));
+		await expect(holder.fake.received['linkSocial']).toEqual([['google', '/einrichten']]);
+	},
+});
+
+export const SsoCardManagement = meta.story({
+	decorators: [applicationConfig(setup(MANAGEMENT_SETUP, {}, { providers: ['microsoft'] }))],
+	async play({ canvas }) {
+		await expect(
+			canvas.getByText(
+				'Sie melden sich mit Ihrem Google- oder Microsoft-Konto an. Die Sicherheit hängt dann an diesem Konto: Schalten Sie dort die Bestätigung in zwei Schritten ein.',
+			),
+		).toBeVisible();
+		await expect(canvas.queryByRole('button', { name: 'Google-Konto verknüpfen' })).toBeNull();
+	},
+});
+
+export const SsoLinked = meta.story({
+	decorators: [
+		applicationConfig(
+			setup(
+				{ ...BOARD_ME, methods: { ...NO_METHODS, sso: ['google'] }, setupComplete: true },
+				{},
+				{ providers: ['google'], query: { verknuepft: '1' } },
+			),
+		),
+	],
+	async play({ canvas }) {
+		await expect(canvas.getByRole('heading', { name: 'Geschafft' })).toBeVisible();
+		await expect(canvas.getByText('Dein Zugang ist eingerichtet.')).toBeVisible();
+	},
+});
+
+export const SsoLinkFailed = meta.story({
+	decorators: [
+		applicationConfig(setup(BOARD_SETUP, {}, { providers: ['google'], query: { fehler: 'sso' } })),
+	],
+	async play({ canvas }) {
+		await expect(await canvas.findByRole('alert')).toHaveTextContent(
+			'Das Konto ließ sich nicht verknüpfen. Vielleicht ist es schon mit einem anderen Zugang verknüpft.',
+		);
+		await expect(canvas.getByRole('heading', { name: 'Google oder Microsoft' })).toBeVisible();
+	},
+});
+
+export const SsoLinkRefused = meta.story({
+	decorators: [
+		applicationConfig(
+			setup(
+				BOARD_SETUP,
+				{ linkSocial: { code: 'session_not_fresh', ok: false } },
+				{
+					providers: ['google'],
+				},
+			),
+		),
+	],
+	async play({ canvas }) {
+		await userEvent.click(canvas.getByRole('button', { name: 'Google-Konto verknüpfen' }));
+		const alert = await canvas.findByRole('alert');
+		await expect(alert).toHaveTextContent('Bitte zur Sicherheit erst ab- und wieder anmelden.');
+		await waitFor(async () => expect(alert).toHaveFocus());
 	},
 });
 
@@ -111,7 +207,7 @@ export const ChooseMethodManagement = meta.story({
 });
 
 export const NoPasskeySupport = meta.story({
-	decorators: [applicationConfig(setup(BOARD_SETUP, {}, false))],
+	decorators: [applicationConfig(setup(BOARD_SETUP, {}, { webauthn: false }))],
 	async play({ canvas }) {
 		await expect(canvas.getByText('Dieses Gerät unterstützt keine Passkeys.')).toBeVisible();
 		await expect(canvas.queryByRole('button', { name: 'Passkey einrichten' })).toBeNull();

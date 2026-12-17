@@ -1,7 +1,8 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- stories build mutable doubles */
 import type { ApplicationConfig } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { Router } from '@angular/router';
 import { applicationConfig } from '@storybook/angular-vite';
+import type { SsoProvider } from '@wegweiser/shared';
 import { expect, userEvent, waitFor } from 'storybook/test';
 
 import type { AuthResult } from '#/auth/auth-actions';
@@ -9,6 +10,8 @@ import { AuthActions } from '#/auth/auth-actions';
 import { SessionStore } from '#/auth/session-store';
 import { SignInPage } from '#/auth/sign-in-page';
 import { FakeAuthActions } from '#/auth/testing/fake-auth-actions';
+import { provideSsoOptions } from '#/auth/testing/fake-sso-options';
+import { provideQuery } from '#/auth/testing/stub-route';
 import { StubRouter } from '#/auth/testing/stub-router';
 import { StubSessionStore } from '#/auth/testing/stub-session-store';
 import { WEBAUTHN_SUPPORTED } from '#/auth/webauthn-support';
@@ -27,25 +30,33 @@ class SignInFake extends FakeAuthActions {
 	}
 }
 
+/** What a story changes besides the answer of the password sign-in. */
+interface PageOptions {
+	/** Whether the browser supports passkeys. Default: yes. */
+	readonly webauthn?: boolean;
+	/** The SSO providers the API names. Default: none. */
+	readonly providers?: readonly SsoProvider[];
+	/** The query the page was opened with. Default: none. */
+	readonly query?: Readonly<Record<string, string>>;
+}
+
 /**
  * The providers of the page for a story: the fake actions, a store that only counts, and a router that
  * only records where the page navigates.
  *
  * @param answer - The answer of the password sign-in.
- * @param webauthn - Whether the browser supports passkeys.
+ * @param options - Passkey support, SSO providers and the query.
  * @returns The application config.
  */
-function setup(answer: AuthResult<'done' | 'totp'>, webauthn = true): ApplicationConfig {
+function setup(answer: AuthResult<'done' | 'totp'>, options: PageOptions = {}): ApplicationConfig {
 	return {
 		providers: [
 			{ provide: AuthActions, useValue: new SignInFake(answer) },
 			{ provide: SessionStore, useClass: StubSessionStore },
 			{ provide: Router, useClass: StubRouter },
-			{
-				provide: ActivatedRoute,
-				useValue: { snapshot: { queryParamMap: { get: () => null } } },
-			},
-			{ provide: WEBAUTHN_SUPPORTED, useValue: webauthn },
+			provideQuery(options.query),
+			provideSsoOptions(options.providers),
+			{ provide: WEBAUTHN_SUPPORTED, useValue: options.webauthn ?? true },
 		],
 	};
 }
@@ -65,6 +76,31 @@ export const Default = meta.story({
 		await expect(
 			canvas.getByText('Kein Zugang mehr? Der Admin schickt einen neuen Einladungslink.'),
 		).toBeVisible();
+		// Without configured providers, no SSO buttons.
+		await expect(canvas.queryByRole('button', { name: /Google|Microsoft/u })).toBeNull();
+	},
+});
+
+export const WithSso = meta.story({
+	decorators: [
+		applicationConfig(setup({ ok: true, value: 'totp' }, { providers: ['google', 'microsoft'] })),
+	],
+	async play({ canvas }) {
+		await expect(canvas.getByRole('button', { name: 'Mit Google anmelden' })).toBeVisible();
+		await expect(canvas.getByRole('button', { name: 'Mit Microsoft anmelden' })).toBeVisible();
+	},
+});
+
+export const SsoNotLinked = meta.story({
+	decorators: [
+		applicationConfig(
+			setup({ ok: true, value: 'totp' }, { providers: ['google'], query: { fehler: 'sso' } }),
+		),
+	],
+	async play({ canvas }) {
+		await expect(await canvas.findByRole('alert')).toHaveTextContent(
+			'Dieses Konto ist mit keinem Zugang verknüpft. Ein Google- oder Microsoft-Konto lässt sich erst nach der Einrichtung über den Einladungslink verwenden.',
+		);
 	},
 });
 
@@ -95,7 +131,7 @@ export const WrongPassword = meta.story({
 });
 
 export const NoPasskeySupport = meta.story({
-	decorators: [applicationConfig(setup({ ok: true, value: 'totp' }, false))],
+	decorators: [applicationConfig(setup({ ok: true, value: 'totp' }, { webauthn: false }))],
 	async play({ canvas }) {
 		await expect(canvas.queryByRole('button', { name: 'Mit Passkey anmelden' })).toBeNull();
 		await expect(canvas.getByLabelText('E-Mail-Adresse')).toBeVisible();

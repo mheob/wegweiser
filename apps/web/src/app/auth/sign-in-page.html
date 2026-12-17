@@ -58,6 +58,10 @@
 				</button>
 			</div>
 		</form>
+		@if (ssoProviders().length > 0) {
+			<p>oder</p>
+			<app-sso-buttons [providers]="ssoProviders()" mode="sign-in" (failed)="ssoFailed($event)" />
+		}
 	} @else {
 		<form class="auth-form" novalidate (submit)="submitCode($event, code.value)">
 			<div class="wg-field">

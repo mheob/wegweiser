@@ -11,6 +11,8 @@ import {
 	signal,
 	viewChild,
 } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
+import type { SsoProvider } from '@wegweiser/shared';
 import { createPasswordRequestSchema, formatBerlinDate } from '@wegweiser/shared';
 
 import { byAddress } from '#/auth/address';
@@ -18,8 +20,11 @@ import type { AuthErrorCode } from '#/auth/auth-actions';
 import { AuthActions } from '#/auth/auth-actions';
 import { PasswordSetupComponent } from '#/auth/password-setup';
 import { ProblemAlertComponent } from '#/auth/problem-alert';
-import { problemText } from '#/auth/problem-text';
+import { LINK_FAILED_TEXT, problemText } from '#/auth/problem-text';
 import { SessionStore } from '#/auth/session-store';
+import { SSO_PROVIDER_NAMES, SsoButtonsComponent } from '#/auth/sso-buttons';
+import { SsoOptions } from '#/auth/sso-options';
+import { returnedFailed, returnedLinked } from '#/auth/sso-return';
 import { IconComponent } from '#/ui/icon';
 import { passkeyName } from '#/ui/passkey-name';
 
@@ -52,7 +57,7 @@ function toRow(passkey: PasskeyEntry): PasskeyRow {
 /** The sign-in methods of the person: passkeys, password with app, linked accounts. */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [IconComponent, PasswordSetupComponent, ProblemAlertComponent],
+	imports: [IconComponent, PasswordSetupComponent, ProblemAlertComponent, SsoButtonsComponent],
 	selector: 'app-security-page',
 	styleUrl: './security-page.css',
 	templateUrl: './security-page.html',
@@ -60,7 +65,9 @@ function toRow(passkey: PasskeyEntry): PasskeyRow {
 export class SecurityPage {
 	private readonly actions = inject(AuthActions);
 	private readonly injector = inject(Injector);
+	private readonly query = inject(ActivatedRoute).snapshot.queryParamMap;
 	private readonly session = inject(SessionStore);
+	private readonly ssoProviders = inject(SsoOptions).providers;
 
 	private readonly passkeyList = resource({ loader: async () => this.actions.listPasskeys() });
 	private readonly pageAlert = viewChild<ProblemAlertComponent>('pageAlert');
@@ -77,9 +84,28 @@ export class SecurityPage {
 	protected readonly dialogProblem = signal<string | null>(null);
 	protected readonly newTooShort = signal(false);
 	protected readonly passkeyToRemove = signal<PasskeyRow | null>(null);
-	protected readonly problem = signal<string | null>(null);
+	/** The return from a failed link of a Google or Microsoft account shows its text at once. */
+	protected readonly problem = signal<string | null>(
+		returnedFailed(this.query) ? LINK_FAILED_TEXT : null,
+	);
+	protected readonly providerNames = SSO_PROVIDER_NAMES;
 	protected readonly setupOpen = signal(false);
-	protected readonly status = signal<string | null>(null);
+	protected readonly status = signal<string | null>(
+		returnedLinked(this.query) ? 'Das Konto wurde verknüpft.' : null,
+	);
+
+	/** The person's linked Google and Microsoft accounts. */
+	protected readonly linkedSso = computed<readonly SsoProvider[]>(
+		() => this.session.me()?.methods.sso ?? [],
+	);
+	/** The configured providers the person has not linked yet. */
+	protected readonly unlinkedSso = computed(() =>
+		this.ssoProviders().filter((provider) => !this.linkedSso().includes(provider)),
+	);
+	/** Shown while a provider is configured, or an account is linked that can still be unlinked. */
+	protected readonly ssoSection = computed(
+		() => this.ssoProviders().length > 0 || this.linkedSso().length > 0,
+	);
 
 	/** Password and app are both set up: only then the method counts for the sign-in. */
 	protected readonly passwordSetUp = computed(() => {
@@ -212,6 +238,28 @@ export class SecurityPage {
 			await this.reload();
 			this.status.set('Passwort und Authenticator-App wurden entfernt.');
 		});
+	}
+
+	protected async unlinkSso(provider: SsoProvider): Promise<void> {
+		await this.run(async () => {
+			const result = await this.actions.unlinkSocial(provider);
+			if (!result.ok) {
+				this.showProblem(result.code);
+				return;
+			}
+			await this.reload();
+			this.status.set('Die Verknüpfung wurde gelöst.');
+		});
+	}
+
+	/**
+	 * Shows why linking could not start, such as a session older than a day.
+	 *
+	 * @param code - The code of the failed call.
+	 */
+	protected linkFailed(code: AuthErrorCode): void {
+		this.status.set(null);
+		this.showProblem(code);
 	}
 
 	protected async revokeOthers(): Promise<void> {

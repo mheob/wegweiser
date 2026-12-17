@@ -13,6 +13,13 @@ const TEXTS: Readonly<Record<AuthErrorCode, string>> = {
 };
 
 /**
+ * The text on the setup and the security page after a failed return from linking a Google or Microsoft
+ * account (`?fehler=sso`). The server logs the reason; the most likely one for the person is named.
+ */
+export const LINK_FAILED_TEXT =
+	'Das Konto ließ sich nicht verknüpfen. Vielleicht ist es schon mit einem anderen Zugang verknüpft.';
+
+/**
  * The text for a failed call of the setup and the security pages. The texts avoid the address, so one
  * text serves "du" and "Sie".
  *

@@ -1,10 +1,16 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- Angular's router types and the store are mutable classes */
 import { inject } from '@angular/core';
-import type { RouterStateSnapshot, UrlSegment, UrlTree } from '@angular/router';
+import type {
+	ActivatedRouteSnapshot,
+	RouterStateSnapshot,
+	UrlSegment,
+	UrlTree,
+} from '@angular/router';
 import { Router } from '@angular/router';
 import type { AppPermission } from '@wegweiser/shared';
 
 import { SessionStore } from '#/auth/session-store';
+import { returnedLinked } from '#/auth/sso-return';
 
 /** What a guard gets of the route: `canActivate` a state with the URL, `canMatch` the segments. */
 type GuardTarget = RouterStateSnapshot | readonly UrlSegment[];
@@ -61,15 +67,21 @@ export async function setupDoneGuard(): Promise<UrlTree | true> {
 }
 
 /**
- * Keeps people with a complete setup away from the setup page.
+ * Keeps people with a complete setup away from the setup page. Only the return from a Google or
+ * Microsoft account linked there passes (`?verknuepft=1`): the link completed the setup, and the page
+ * shows it.
  *
- * @returns `true` while the setup is open.
+ * @param route - The route, with its query.
+ * @returns `true` while the setup is open, and on the return from a link.
  */
-export async function setupPendingGuard(): Promise<UrlTree | true> {
+export async function setupPendingGuard(
+	route: Pick<ActivatedRouteSnapshot, 'queryParamMap'>,
+): Promise<UrlTree | true> {
 	const store = inject(SessionStore);
 	const router = inject(Router);
 	await ensureLoaded(store);
-	return store.me()?.setupComplete === true ? router.createUrlTree(['/']) : true;
+	if (store.me()?.setupComplete !== true || returnedLinked(route.queryParamMap)) return true;
+	return router.createUrlTree(['/']);
 }
 
 /**

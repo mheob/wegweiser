@@ -15,13 +15,22 @@ import type { AuthErrorCode, AuthResult } from '#/auth/auth-actions';
 import { AuthActions } from '#/auth/auth-actions';
 import { safeRedirectTarget } from '#/auth/redirect-target';
 import { SessionStore } from '#/auth/session-store';
+import { SsoButtonsComponent } from '#/auth/sso-buttons';
+import { SsoOptions } from '#/auth/sso-options';
+import { returnedFailed } from '#/auth/sso-return';
 import { WEBAUTHN_SUPPORTED } from '#/auth/webauthn-support';
 import { IconComponent } from '#/ui/icon';
 import { WegLogoComponent } from '#/ui/weg-logo';
 import { WordmarkComponent } from '#/ui/wordmark';
 
 type Step = 'code' | 'credentials';
-type ErrorKey = 'invalid_code' | 'invalid_credentials' | 'passkey' | 'rate_limited' | 'unknown';
+type ErrorKey =
+	| 'invalid_code'
+	| 'invalid_credentials'
+	| 'passkey'
+	| 'rate_limited'
+	| 'sso'
+	| 'unknown';
 
 const ERROR_TEXTS: Readonly<Record<ErrorKey, string>> = {
 	invalid_code: 'Der Code stimmt nicht. Bitte den aktuellen Code aus der App eingeben.',
@@ -29,6 +38,9 @@ const ERROR_TEXTS: Readonly<Record<ErrorKey, string>> = {
 	passkey:
 		'Die Anmeldung mit dem Passkey hat nicht geklappt. Bitte noch einmal versuchen oder E-Mail und Passwort nutzen.',
 	rate_limited: 'Zu viele Versuche. Bitte in einer Minute noch einmal versuchen.',
+	// Every failed return from Google or Microsoft, also of a deactivated person: the text tells no one
+	// whether an account exists.
+	sso: 'Dieses Konto ist mit keinem Zugang verknüpft. Ein Google- oder Microsoft-Konto lässt sich erst nach der Einrichtung über den Einladungslink verwenden.',
 	unknown: 'Die Anmeldung hat nicht geklappt. Bitte später noch einmal versuchen.',
 };
 
@@ -47,10 +59,13 @@ function errorKey(code: AuthErrorCode, own: ErrorKey): ErrorKey {
 	return code === own ? own : 'unknown';
 }
 
-/** The sign-in page: passkey, or e-mail and password followed by the code of the authenticator app. */
+/**
+ * The sign-in page: passkey, or e-mail and password followed by the code of the authenticator app, or a
+ * linked Google or Microsoft account.
+ */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [IconComponent, WegLogoComponent, WordmarkComponent],
+	imports: [IconComponent, SsoButtonsComponent, WegLogoComponent, WordmarkComponent],
 	selector: 'app-sign-in-page',
 	styleUrl: './auth-page.css',
 	templateUrl: './sign-in-page.html',
@@ -66,8 +81,12 @@ export class SignInPage {
 	private readonly codeField = viewChild<ElementRef<HTMLInputElement>>('codeField');
 
 	protected readonly busy = signal(false);
-	protected readonly errorKey = signal<ErrorKey | null>(null);
+	/** The return from a failed Google or Microsoft sign-in shows its text at once. */
+	protected readonly errorKey = signal<ErrorKey | null>(
+		returnedFailed(this.route.snapshot.queryParamMap) ? 'sso' : null,
+	);
 	protected readonly passkeySupported = inject(WEBAUTHN_SUPPORTED);
+	protected readonly ssoProviders = inject(SsoOptions).providers;
 	protected readonly step = signal<Step>('credentials');
 	protected readonly texts = ERROR_TEXTS;
 
@@ -77,6 +96,15 @@ export class SignInPage {
 			if (!result.ok) this.fail(result.code === 'rate_limited' ? 'rate_limited' : 'passkey');
 			return result.ok;
 		});
+	}
+
+	/**
+	 * Shows why a Google or Microsoft sign-in could not start.
+	 *
+	 * @param code - The code of the failed call.
+	 */
+	protected ssoFailed(code: AuthErrorCode): void {
+		this.fail(code === 'rate_limited' ? 'rate_limited' : 'unknown');
 	}
 
 	protected async submitCredentials(event: Event, email: string, password: string): Promise<void> {
