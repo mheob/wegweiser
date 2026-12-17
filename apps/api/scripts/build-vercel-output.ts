@@ -32,6 +32,11 @@ interface OutputLimits {
 	readonly maxEntries: number;
 	/** The most bytes of the function's files, unzipped. */
 	readonly maxFunctionBytes: number;
+	/**
+	 * Packages the API always needs at run time. When one is missing, the check reads the wrong
+	 * layout (another `nodeLinker`, no `node_modules/.pnpm`) and would find no tool either.
+	 */
+	readonly runtimePackages: readonly string[];
 }
 
 /**
@@ -52,6 +57,8 @@ const OUTPUT_LIMITS: OutputLimits = {
 		'jsdom',
 		'playwright',
 		'playwright-core',
+		'react',
+		'react-dom',
 		'sass',
 		'sass-embedded',
 		'typescript',
@@ -60,6 +67,7 @@ const OUTPUT_LIMITS: OutputLimits = {
 	],
 	maxEntries: 15_000,
 	maxFunctionBytes: 250_000_000,
+	runtimePackages: ['better-auth'],
 };
 
 /** A route of the Build Output API v3 (only the fields used here). */
@@ -279,25 +287,47 @@ function packageNameOf(storeName: string): string | undefined {
 }
 
 /**
- * The test and build tools that `pnpm deploy` installed into the function.
+ * The packages that `pnpm deploy` installed into the function.
  *
  * @param entries - The files and links of the output, from `listEntries`.
  * @param functionDir - The function's folder.
- * @param devOnlyPackages - The packages to look for, from `OutputLimits`.
- * @returns Those of them that are in the function's `node_modules/.pnpm`.
+ * @returns The names of the packages in the function's `node_modules/.pnpm`, each once.
  */
-function devOnlyPackagesIn(
-	entries: readonly Entry[],
-	functionDir: string,
-	devOnlyPackages: readonly string[],
-): string[] {
+function packagesIn(entries: readonly Entry[], functionDir: string): string[] {
 	const storeDir = path.join(functionDir, 'node_modules/.pnpm');
-	const installed = new Set(
-		entries
-			.filter((entry) => entry.path.startsWith(storeDir + path.sep))
-			.map((entry) => packageNameOf(path.relative(storeDir, entry.path).split(path.sep)[0] ?? '')),
-	);
-	return devOnlyPackages.filter((name) => installed.has(name));
+	const names = entries
+		.filter((entry) => entry.path.startsWith(storeDir + path.sep))
+		.map((entry) => packageNameOf(path.relative(storeDir, entry.path).split(path.sep)[0] ?? ''))
+		.filter((name) => name !== undefined);
+	return [...new Set(names)];
+}
+
+/**
+ * Checks which packages the function holds.
+ *
+ * @param installed - The packages of the function, from `packagesIn`.
+ * @param limits - The limits, `OUTPUT_LIMITS` in the build.
+ * @throws {Error} When it holds no package at all or misses one of `runtimePackages` (the check
+ *   would be blind), or when it holds one of `devOnlyPackages`.
+ */
+function checkPackages(installed: readonly string[], limits: OutputLimits): void {
+	if (installed.length === 0) {
+		throw new Error(
+			"Found no packages in the function's node_modules/.pnpm: the check cannot see the install.",
+		);
+	}
+	const missing = limits.runtimePackages.filter((name) => !installed.includes(name));
+	if (missing.length > 0) {
+		throw new Error(
+			`The function lacks ${missing.join(', ')}, which the API needs: the check reads the wrong layout.`,
+		);
+	}
+	const devOnly = limits.devOnlyPackages.filter((name) => installed.includes(name));
+	if (devOnly.length > 0) {
+		throw new Error(
+			`The function holds test or build tools: ${devOnly.join(', ')}. Keep them out of the production install (the overrides in pnpm-workspace.yaml).`,
+		);
+	}
 }
 
 /**
@@ -327,20 +357,15 @@ async function bytesOf(entries: readonly Entry[], functionDir: string): Promise<
  * @param limits - The limits, `OUTPUT_LIMITS` in the build.
  * @returns The number of files and symbolic links of the whole output, and the bytes of the
  *   function's files.
- * @throws {Error} When the function holds a package of `devOnlyPackages`, or the output exceeds a
- *   limit.
+ * @throws {Error} When the function holds a package of `devOnlyPackages` or misses one of
+ *   `runtimePackages`, or the output exceeds a limit.
  */
 async function checkLimits(
 	output: string,
 	limits: OutputLimits,
 ): Promise<{ readonly entries: number; readonly functionBytes: number }> {
 	const entries = await listEntries(output);
-	const devOnly = devOnlyPackagesIn(entries, functionDirOf(output), limits.devOnlyPackages);
-	if (devOnly.length > 0) {
-		throw new Error(
-			`The function holds test or build tools: ${devOnly.join(', ')}. Keep them out of the production install (the overrides in pnpm-workspace.yaml).`,
-		);
-	}
+	checkPackages(packagesIn(entries, functionDirOf(output)), limits);
 	if (entries.length > limits.maxEntries) {
 		throw new Error(
 			`The output has ${entries.length} files and links; Vercel accepts at most ${limits.maxEntries}.`,
@@ -388,6 +413,7 @@ export {
 	functionConfig,
 	functionRuntime,
 	outputConfig,
+	packageNameOf,
 	pnpmCommand,
 	run,
 	writeConfigs,

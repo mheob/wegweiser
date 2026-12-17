@@ -15,6 +15,7 @@ import {
 	functionConfig,
 	functionRuntime,
 	outputConfig,
+	packageNameOf,
 	pnpmCommand,
 	run,
 	writeConfigs,
@@ -199,6 +200,7 @@ const LIMITS: OutputLimits = {
 	devOnlyPackages: ['vitest'],
 	maxEntries: 10,
 	maxFunctionBytes: 100,
+	runtimePackages: ['better-auth'],
 };
 
 /**
@@ -231,6 +233,7 @@ describe('the files of the output', () => {
 		await mkdir(inFunction(output, 'dist'), { recursive: true });
 		await writeFile(inFunction(output, config.handler), '');
 		await mkdir(inFunction(output, 'node_modules/@wegweiser/shared/dist'), { recursive: true });
+		await addPackage(output, 'better-auth@1.7.30');
 		return output;
 	}
 
@@ -297,33 +300,48 @@ describe('the files of the output', () => {
 		await writeFile(inFunction(output, config.handler), 'x'.repeat(40));
 		await writeFile(nodePath.join(output, 'static/index.html'), 'x'.repeat(500));
 
+		// The web app, the handler and the package.json (`{}`) of better-auth.
 		await expect(checkLimits(output, LIMITS)).resolves.toStrictEqual({
-			entries: 2,
-			functionBytes: 40,
+			entries: 3,
+			functionBytes: 42,
 		});
 	});
 
 	// Vercel counted 18,550 files of a function with about 17,700 regular files: links count too.
-	it('counts symbolic links as entries', async () => {
+	it('counts a symbolic link as one entry of no bytes, without following it', async () => {
 		const output = await completeOutput();
+		await writeFile(inFunction(output, config.handler), 'x'.repeat(40));
+		const before = await checkLimits(output, LIMITS);
 		await symlink('../dist', inFunction(output, 'node_modules/dist'));
 
-		await expect(checkLimits(output, LIMITS)).resolves.toMatchObject({ entries: 3 });
+		await expect(checkLimits(output, LIMITS)).resolves.toStrictEqual({
+			entries: before.entries + 1,
+			functionBytes: before.functionBytes,
+		});
 	});
 
-	it('refuses an output with more files and links than Vercel accepts', async () => {
+	it('accepts as many files and links as Vercel accepts, and refuses one more', async () => {
 		const output = await completeOutput();
+		const { entries } = await checkLimits(output, LIMITS);
 
-		await expect(checkLimits(output, { ...LIMITS, maxEntries: 1 })).rejects.toThrow(
-			'2 files and links',
+		await expect(checkLimits(output, { ...LIMITS, maxEntries: entries })).resolves.toMatchObject({
+			entries,
+		});
+		await expect(checkLimits(output, { ...LIMITS, maxEntries: entries - 1 })).rejects.toThrow(
+			`${entries} files and links`,
 		);
 	});
 
-	it('refuses a function larger than Vercel accepts', async () => {
+	it('accepts a function as large as Vercel accepts, and refuses one byte more', async () => {
 		const output = await completeOutput();
-		await writeFile(inFunction(output, config.handler), 'x'.repeat(101));
+		const { functionBytes } = await checkLimits(output, LIMITS);
 
-		await expect(checkLimits(output, LIMITS)).rejects.toThrow('101 bytes');
+		await expect(
+			checkLimits(output, { ...LIMITS, maxFunctionBytes: functionBytes }),
+		).resolves.toMatchObject({ functionBytes });
+		await expect(
+			checkLimits(output, { ...LIMITS, maxFunctionBytes: functionBytes - 1 }),
+		).rejects.toThrow(`${functionBytes} bytes`);
 	});
 
 	it.each(['vitest@5.1.2', 'vitest@5.1.2_@types+node@26.6.12_0123456789abcdef'])(
@@ -349,13 +367,67 @@ describe('the files of the output', () => {
 		const output = await completeOutput();
 		await addPackage(output, 'vitest-extra@1.0.0');
 
-		await expect(checkLimits(output, LIMITS)).resolves.toMatchObject({ entries: 3 });
+		await expect(checkLimits(output, LIMITS)).resolves.toMatchObject({ entries: 4 });
 	});
 
-	it('takes the limits of Vercel and keeps the test runners out', () => {
-		expect(OUTPUT_LIMITS).toMatchObject({ maxEntries: 15_000, maxFunctionBytes: 250_000_000 });
-		expect(OUTPUT_LIMITS.devOnlyPackages).toStrictEqual(
-			expect.arrayContaining(['vitest', 'playwright', 'drizzle-kit', '@electric-sql/pglite']),
+	// The hoisted packages are links to the folders next to them, which the check reads.
+	it("skips pnpm's own files and the hoisted packages in node_modules/.pnpm", async () => {
+		const output = await completeOutput();
+		const hoisted = inFunction(output, 'node_modules/.pnpm/node_modules/vitest');
+		await mkdir(hoisted, { recursive: true });
+		await writeFile(nodePath.join(hoisted, 'package.json'), '{}');
+		await writeFile(inFunction(output, 'node_modules/.pnpm/lock.yaml'), '');
+
+		await expect(checkLimits(output, LIMITS)).resolves.toMatchObject({ entries: 5 });
+	});
+
+	// The check reads `node_modules/.pnpm`. In another layout it would find nothing and pass.
+	it('refuses a function in which it finds no packages', async () => {
+		const output = await completeOutput();
+		await rm(inFunction(output, 'node_modules/.pnpm'), { recursive: true });
+
+		await expect(checkLimits(output, LIMITS)).rejects.toThrow('no packages');
+	});
+
+	it('refuses a function without a package the API needs', async () => {
+		const output = await completeOutput();
+		await addPackage(output, 'zod@4.6.7');
+		await rm(inFunction(output, 'node_modules/.pnpm/better-auth@1.7.30'), { recursive: true });
+
+		await expect(checkLimits(output, LIMITS)).rejects.toThrow('better-auth');
+	});
+
+	// Each override `<package>><peer>: "-"` removes a peer that only the tests and the tooling use.
+	it('keeps out every peer that pnpm-workspace.yaml removes', async () => {
+		const workspace = await readFile(
+			new URL('../../../pnpm-workspace.yaml', import.meta.url),
+			'utf8',
 		);
+		const removed = workspace
+			.split('\n')
+			.map((line) => /^ {2}[\w@/.-]+>(?<peer>[\w@/.-]+): "-"$/u.exec(line)?.groups?.peer)
+			.filter((peer) => peer !== undefined);
+
+		expect(removed.length).toBeGreaterThan(0);
+		expect(OUTPUT_LIMITS.devOnlyPackages).toStrictEqual(expect.arrayContaining(removed));
+	});
+
+	it('names the API runtime packages it expects in every function', () => {
+		expect(OUTPUT_LIMITS.runtimePackages).toContain('better-auth');
+	});
+});
+
+describe(packageNameOf, () => {
+	it.each([
+		['vitest@5.1.2', 'vitest'],
+		['vitest@5.1.2_@types+node@26.6.12_0123456789abcdef', 'vitest'],
+		['@vitest+ui@5.1.2', '@vitest/ui'],
+		['@types+pg@8.23.1', '@types/pg'],
+	])('reads %s as %s', (storeName, name) => {
+		expect(packageNameOf(storeName)).toBe(name);
+	});
+
+	it.each(['lock.yaml', 'node_modules'])("skips pnpm's own %s", (storeName) => {
+		expect(packageNameOf(storeName)).toBeUndefined();
 	});
 });
