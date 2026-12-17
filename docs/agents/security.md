@@ -7,10 +7,10 @@ Read this before you touch headers, cookies, sign-in, sessions, roles, rights, u
 - `SECURITY_HEADERS` in `apps/api/src/security-headers.ts` is the one source of every header that does not depend on the request. The app sends it (Docker image and Vercel Function), and the routes of `apps/api/scripts/build-vercel-output.ts` send it with the static files. A new header goes into the constant and into its pin test (`apps/api/test/security-headers.test.ts`, and the literals in `e2e/tests/security-headers.spec.ts`), never into `configure-app.ts` or the build script alone. Every value has a pin test.
 - `Strict-Transport-Security` has no `includeSubDomains` and no `preload`: the public site `weg-ths.de` comes later.
 - API answers are never cacheable: `API_RESPONSE_HEADERS` (`Cache-Control: no-store`) covers every response below `/api`, errors included, in the app and in the CDN routes.
-- No inline scripts and no new third-party host without Alex's decision (from the CSP in task 11 on).
+- No inline scripts and no new third-party host without Alex's decision, once the app has a Content Security Policy.
 - No CORS and no wildcard origins: the app never calls `enableCors`.
 - Every route validates its input with a schema from `packages/shared`.
-- The client IP is the one Express reports from `X-Forwarded-For`. Vercel overwrites that header; the Docker image must run behind a reverse proxy that does the same (see the README).
+- Rate limits (stored in the database, from the sign-in on) key on the client address in the `X-Forwarded-For` header. Vercel overwrites that header; the Docker image must run behind a reverse proxy that overwrites it too, because a directly exposed container would let a client choose its own address.
 
 ## Secrets
 

@@ -160,7 +160,7 @@ The app has two delivery paths with the same code: Vercel for production, and th
 
 - `Dockerfile` builds one image with the API and the web build. The API serves the web app itself (`WEB_DIST_DIR=/app/web`), migrates the database at start and listens on port 8080.
 - `docker compose up --build` runs the image against its own Postgres on <http://localhost:8080>. The image reads `DATABASE_URL` and the three `WEG_*` variables (all required), `PORT` (8080) and `WEB_DIST_DIR` (`/app/web`); the build argument `APP_VERSION` sets the version it reports.
-- Run the image behind a reverse proxy that sets `X-Forwarded-For` itself, as Vercel does. The app takes the client address from that header (rate limits); a container that is exposed directly would let a client choose its own address.
+- Run the image behind a reverse proxy that overwrites `X-Forwarded-For`, as Vercel does. The rate limits (from the sign-in on) key on the client address in that header; a directly exposed container would let a client choose its own address.
 - CI's `e2e` job builds and tests the image. It is not published; that waits until the app moves to an EU host.
 
 ### Storybook
