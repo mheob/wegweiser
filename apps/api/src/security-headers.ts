@@ -1,20 +1,24 @@
 import type { Response } from 'express';
 
+import { CONTENT_SECURITY_POLICY, PERMISSIONS_POLICY } from '#/security/content-security-policy';
+
 /**
  * The security headers of every response: the app sets them (`configure-app.ts`, in the Docker image
  * and in the Vercel Function), and Vercel's CDN sends them with the web build (the routes of our
  * build output, `scripts/build-vercel-output.ts`). This is their one source, so both paths stay the
  * same. The values must not depend on the request, because the CDN sends them as they are. helmet
- * adds its other headers to the app's responses only. The Content Security Policy arrives with the
- * web app's needs (stage 1b).
+ * adds its other headers to the app's responses only. The Content Security Policy is part of it
+ * (`security/content-security-policy.ts`); helmet's own is off.
  *
  * `Strict-Transport-Security` has neither `includeSubDomains` nor `preload`: the public site
  * `weg-ths.de` comes later, and the preload list covers every subdomain. Browsers ignore the header
  * over `http://localhost`, so the Docker stack is not affected.
  */
 export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
+	'Content-Security-Policy': CONTENT_SECURITY_POLICY,
 	'Cross-Origin-Opener-Policy': 'same-origin',
 	'Cross-Origin-Resource-Policy': 'same-origin',
+	'Permissions-Policy': PERMISSIONS_POLICY,
 	'Referrer-Policy': 'strict-origin-when-cross-origin',
 	'Strict-Transport-Security': 'max-age=63072000',
 	'X-Content-Type-Options': 'nosniff',

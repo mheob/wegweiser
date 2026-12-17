@@ -3,8 +3,12 @@ import { expect, test } from '@playwright/test';
 // Pinned literals: `e2e` does not import the API's sources. They mirror `SECURITY_HEADERS` in
 // `apps/api/src/security-headers.ts`, so a changed value fails here as well as in the API's pin test.
 const SECURITY_HEADERS: Readonly<Record<string, string>> = {
+	'Content-Security-Policy':
+		"base-uri 'self'; connect-src 'self'; default-src 'self'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; img-src 'self'; object-src 'none'; require-trusted-types-for 'script'; script-src 'self'; style-src 'self' 'unsafe-inline'; trusted-types angular angular#bundler",
 	'Cross-Origin-Opener-Policy': 'same-origin',
 	'Cross-Origin-Resource-Policy': 'same-origin',
+	'Permissions-Policy':
+		'camera=(), microphone=(), geolocation=(), payment=(), publickey-credentials-create=(self), publickey-credentials-get=(self)',
 	'Referrer-Policy': 'strict-origin-when-cross-origin',
 	'Strict-Transport-Security': 'max-age=63072000',
 	'X-Content-Type-Options': 'nosniff',
