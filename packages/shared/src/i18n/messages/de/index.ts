@@ -1,13 +1,21 @@
+import { common } from '#/i18n/messages/de/common';
 import { mail } from '#/i18n/messages/de/mail';
+import { pages } from '#/i18n/messages/de/pages';
 import { roles } from '#/i18n/messages/de/roles';
 import { settings } from '#/i18n/messages/de/settings';
+import { shell } from '#/i18n/messages/de/shell';
+import { status } from '#/i18n/messages/de/status';
 
 /**
  * The German catalog, the source of every key and the fallback of every other language. One file
  * per namespace (the first segment of a key), spread into one object.
  */
 export const de = {
+	...common,
 	...mail,
+	...pages,
 	...roles,
 	...settings,
+	...shell,
+	...status,
 } as const;

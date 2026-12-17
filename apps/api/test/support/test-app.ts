@@ -30,7 +30,6 @@ export const TEST_CONFIG: AppConfig = {
 	identity: {
 		address: 'Musterstraße 1, 12345 Musterstadt',
 		contactEmail: 'beirat@example.org',
-		logoAlt: 'Logo der WEG Musterstraße 1',
 	},
 	port: 0,
 	sso: {},

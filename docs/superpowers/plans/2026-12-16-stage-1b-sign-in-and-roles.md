@@ -1098,7 +1098,7 @@ Built last, as spec §12.1 says.
     ```bash
     pnpm --filter @wegweiser/shared build
     pnpm --filter @wegweiser/api build
-    DATABASE_URL='<direct URL>' APP_ORIGIN=https://beirat.weg-ths.de AUTH_SECRET="$(openssl rand -base64 32)" WEG_ADDRESS='Musterstraße 1, 12345 Musterstadt' WEG_CONTACT_EMAIL=beirat@example.org WEG_LOGO_ALT='Logo der WEG' pnpm --filter @wegweiser/api run admin:invite-first -- --name '<name>' --email '<address>'
+    DATABASE_URL='<direct URL>' APP_ORIGIN=https://beirat.weg-ths.de AUTH_SECRET="$(openssl rand -base64 32)" WEG_ADDRESS='Musterstraße 1, 12345 Musterstadt' WEG_CONTACT_EMAIL=beirat@example.org pnpm --filter @wegweiser/api run admin:invite-first -- --name '<name>' --email '<address>'
     ```
 
   - He opens the printed link, sets up a passkey and then a second method. The people page shows him as `Aktiv` with the roles Admin and Beirat.

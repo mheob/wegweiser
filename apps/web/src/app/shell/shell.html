@@ -1,14 +1,14 @@
-<a class="skip-link" href="#main" (click)="skipToMain($event)">Zum Inhalt springen</a>
+<a class="skip-link" href="#main" (click)="skipToMain($event)">{{ 'shell.skipLink' | t }}</a>
 <header class="shell-brand">
 	<wg-wordmark />
 	@if (session.me()) {
 		<button type="button" class="wg-btn wg-btn--tertiary wg-btn--sm" (click)="signOut()">
-			Abmelden
+			{{ 'shell.signOut' | t }}
 		</button>
 	}
 </header>
 <div class="wg-shell">
-	<nav class="wg-nav" aria-label="Hauptnavigation">
+	<nav class="wg-nav" [attr.aria-label]="'shell.navLabel' | t">
 		<div class="wg-nav__brand">
 			<wg-wordmark />
 			@if (identity(); as weg) {
@@ -25,7 +25,7 @@
 						[routerLinkActiveOptions]="{ exact: item.path === '' }"
 					>
 						<wg-icon [name]="item.icon" />
-						{{ item.label }}
+						{{ item.labelKey | t }}
 					</a>
 				</li>
 			}
@@ -34,7 +34,7 @@
 			<div class="shell-account">
 				<span>{{ me.name }}</span>
 				<button type="button" class="wg-btn wg-btn--tertiary wg-btn--sm" (click)="signOut()">
-					Abmelden
+					{{ 'shell.signOut' | t }}
 				</button>
 			</div>
 		}
@@ -45,15 +45,17 @@
 		</main>
 		<footer class="wg-footer">
 			@if (identity(); as weg) {
-				<wg-weg-logo [alt]="weg.logoAlt" />
-				<span>Verwaltungsbeirat der WEG {{ weg.address }} · {{ weg.contactEmail }}</span>
+				<wg-weg-logo [alt]="'shell.logoAlt' | t: { address: weg.address }" />
+				<span>{{
+					'shell.footer' | t: { address: weg.address, contactEmail: weg.contactEmail }
+				}}</span>
 			}
 			@if (version(); as version) {
-				<span>Version {{ version }}</span>
+				<span>{{ 'shell.version' | t: { version } }}</span>
 			}
 		</footer>
 	</div>
-	<nav class="wg-tabbar" aria-label="Hauptnavigation (schmal)">
+	<nav class="wg-tabbar" [attr.aria-label]="'shell.tabbarLabel' | t">
 		@for (item of navItems(); track item.path) {
 			<a
 				[routerLink]="'/' + item.path"
@@ -62,7 +64,7 @@
 				[routerLinkActiveOptions]="{ exact: item.path === '' }"
 			>
 				<wg-icon [name]="item.icon" />
-				{{ item.label }}
+				{{ item.labelKey | t }}
 			</a>
 		}
 	</nav>

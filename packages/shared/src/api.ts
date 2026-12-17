@@ -13,7 +13,6 @@ export type HealthResponse = Infer<typeof healthResponseSchema>;
 export const identityResponseSchema = object({
 	address: string().check(minLength(1)),
 	contactEmail: email(),
-	logoAlt: string().check(minLength(1)),
 });
 export type IdentityResponse = Infer<typeof identityResponseSchema>;
 

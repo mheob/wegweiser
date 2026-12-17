@@ -5,7 +5,6 @@ import { readConfig, readDatabaseConfig } from '#/config';
 const IDENTITY_ENV = {
 	WEG_ADDRESS: 'Musterstraße 1, 12345 Musterstadt',
 	WEG_CONTACT_EMAIL: 'beirat@example.org',
-	WEG_LOGO_ALT: 'Logo der WEG Musterstraße 1',
 };
 // Invented example values; the secret is not used anywhere.
 const AUTH_ENV = {
@@ -29,7 +28,6 @@ describe(readConfig, () => {
 				identity: {
 					address: 'Musterstraße 1, 12345 Musterstadt',
 					contactEmail: 'beirat@example.org',
-					logoAlt: 'Logo der WEG Musterstraße 1',
 				},
 				port: 8080,
 				sso: {},
@@ -74,7 +72,17 @@ describe(readConfig, () => {
 	});
 
 	it('does not name the variables that are fine', () => {
-		expect(() => readConfig({ ...ENV, WEG_LOGO_ALT: '' })).not.toThrow('WEG_ADDRESS');
+		expect(() => readConfig({ ...ENV, WEG_CONTACT_EMAIL: 'not-an-email' })).not.toThrow(
+			'WEG_ADDRESS',
+		);
+	});
+
+	// The alt text of the logo comes from the message catalog now; an old environment must still start.
+	it('ignores the retired WEG_LOGO_ALT', () => {
+		expect(readConfig({ ...ENV, WEG_LOGO_ALT: 'Logo der WEG' }).identity).toStrictEqual({
+			address: 'Musterstraße 1, 12345 Musterstadt',
+			contactEmail: 'beirat@example.org',
+		});
 	});
 
 	it('requires the app origin and the auth secret', () => {

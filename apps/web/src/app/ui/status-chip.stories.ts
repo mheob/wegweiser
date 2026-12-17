@@ -4,6 +4,7 @@ import { expect } from 'storybook/test';
 import { STATUS_META, type StatusKind } from '#/ui/status';
 import { StatusChipComponent } from '#/ui/status-chip';
 import preview from '#storybook/preview';
+import { t } from '#storybook/translate';
 
 const meta = preview.meta({ component: StatusChipComponent, title: 'UI/Status chip' });
 
@@ -17,11 +18,11 @@ function statusStory(status: StatusKind): {
 	args: { status: StatusKind };
 	play: (context: StoryContext) => Promise<void>;
 } {
-	const { icon, label, variant } = STATUS_META[status];
+	const { icon, labelKey, variant } = STATUS_META[status];
 	return {
 		args: { status },
 		async play({ canvas, canvasElement }: StoryContext) {
-			await expect(canvas.getByText(label)).toBeVisible();
+			await expect(canvas.getByText(t(labelKey))).toBeVisible();
 			await expect(canvasElement.querySelector('use')).toHaveAttribute('href', `icons.svg#${icon}`);
 			await expect(canvasElement.querySelector('.wg-chip')).toHaveClass(`wg-chip--${variant}`);
 		},

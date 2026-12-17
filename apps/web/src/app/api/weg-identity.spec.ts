@@ -10,7 +10,6 @@ import { WegIdentity } from '#/api/weg-identity';
 const EXAMPLE = {
 	address: 'Musterstraße 1, 12345 Musterstadt',
 	contactEmail: 'beirat@example.org',
-	logoAlt: 'Logo der WEG Musterstraße 1',
 };
 
 /** Runs the pending effects, so the resource sends its request. */

@@ -22,39 +22,39 @@ export const routes: Routes = [
 		canActivate: [signedOutGuard],
 		component: SignInPage,
 		path: 'anmelden',
-		title: 'Anmelden – WEGweiser',
+		title: 'pages.title.signIn',
 	},
 	{
 		component: InvitationPage,
 		path: 'einladung',
-		title: 'Einladung – WEGweiser',
+		title: 'pages.title.invitation',
 	},
 	{
 		canActivate: [signedInGuard, setupPendingGuard],
 		component: SetupPage,
 		path: 'einrichten',
-		title: 'Zugang einrichten – WEGweiser',
+		title: 'pages.title.setup',
 	},
 	{
 		// The shell frames every page after the sign-in; no route outside it may load the WEG identity.
 		canMatch: [signedInGuard, setupDoneGuard],
 		children: [
-			{ component: OverviewPage, path: '', title: 'Übersicht – WEGweiser' },
-			{ component: SettingsPage, path: 'einstellungen', title: 'Einstellungen – WEGweiser' },
+			{ component: OverviewPage, path: '', title: 'pages.title.overview' },
+			{ component: SettingsPage, path: 'einstellungen', title: 'pages.title.settings' },
 			{
 				component: SecurityPage,
 				path: 'einstellungen/sicherheit',
-				title: 'Sicherheit – WEGweiser',
+				title: 'pages.title.security',
 			},
 			{
 				canActivate: [permissionGuard('users.manage')],
 				component: PeoplePage,
 				path: 'personen',
-				title: 'Personen – WEGweiser',
+				title: 'pages.title.people',
 			},
 		],
 		component: Shell,
 		path: '',
 	},
-	{ component: NotFoundPage, path: '**', title: 'Seite nicht gefunden – WEGweiser' },
+	{ component: NotFoundPage, path: '**', title: 'pages.title.notFound' },
 ];

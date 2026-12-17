@@ -11,6 +11,7 @@ import { OverviewPage } from '#/pages/overview-page';
 import { SettingsPage } from '#/settings/settings-page';
 import { Shell } from '#/shell/shell';
 import preview from '#storybook/preview';
+import { t } from '#storybook/translate';
 
 const hashLocation = withHashLocation();
 
@@ -18,8 +19,12 @@ const hashLocation = withHashLocation();
 const EXAMPLE_IDENTITY = {
 	address: 'Musterstraße 1, 12345 Musterstadt',
 	contactEmail: 'beirat@example.org',
-	logoAlt: 'Logo der WEG Musterstraße 1',
 };
+
+/** @returns The footer line of the example identity, in the language of the story. */
+function footerLine(): string {
+	return t('shell.footer', EXAMPLE_IDENTITY);
+}
 
 /** The pages inside the shell. The guards are not part of the story: the session is set per story. */
 const pages = [
@@ -50,19 +55,21 @@ const meta = preview.meta({
 export const Default = meta.story({
 	async play({ canvas }) {
 		// Routing and rendering are asynchronous (zoneless), so every assertion waits for them.
-		const nav = await canvas.findByRole('navigation', { name: 'Hauptnavigation' });
+		const nav = await canvas.findByRole('navigation', { name: t('shell.navLabel') });
 		await expect(nav).toBeVisible();
 
 		await userEvent.tab();
-		await expect(canvas.getByRole('link', { name: 'Zum Inhalt springen' })).toHaveFocus();
+		await expect(canvas.getByRole('link', { name: t('shell.skipLink') })).toHaveFocus();
 
-		const overview = within(nav).getByRole('link', { name: 'Übersicht' });
-		await expect(within(nav).getByRole('link', { name: 'Einstellungen' })).toBeVisible();
+		const overview = within(nav).getByRole('link', { name: t('shell.nav.overview') });
+		await expect(within(nav).getByRole('link', { name: t('shell.nav.settings') })).toBeVisible();
 		await waitFor(async () => expect(overview).toHaveAttribute('aria-current', 'page'));
 
 		// The footer sits outside `main`, so it is the page's `contentinfo` landmark.
 		const footer = canvas.getByRole('contentinfo');
-		await expect(within(footer).getByText('Version abc1234')).toBeVisible();
+		await expect(
+			within(footer).getByText(t('shell.version', { version: 'abc1234' })),
+		).toBeVisible();
 	},
 });
 
@@ -70,13 +77,11 @@ export const Default = meta.story({
 export const IdentityLoaded = meta.story({
 	async play({ canvas }) {
 		const footer = await canvas.findByRole('contentinfo');
+		await expect(within(footer).getByText(footerLine())).toBeVisible();
 		await expect(
-			within(footer).getByText(
-				'Verwaltungsbeirat der WEG Musterstraße 1, 12345 Musterstadt · beirat@example.org',
-			),
-		).toBeVisible();
-		await expect(
-			within(footer).getAllByRole('img', { name: EXAMPLE_IDENTITY.logoAlt }),
+			within(footer).getAllByRole('img', {
+				name: t('shell.logoAlt', { address: EXAMPLE_IDENTITY.address }),
+			}),
 		).toHaveLength(1);
 	},
 });
@@ -89,11 +94,11 @@ export const IdentityLoading = meta.story({
 		}),
 	],
 	async play({ canvas, canvasElement }) {
-		const nav = await canvas.findByRole('navigation', { name: 'Hauptnavigation' });
+		const nav = await canvas.findByRole('navigation', { name: t('shell.navLabel') });
 		await expect(within(nav).getByText('WEG')).toBeVisible();
 
 		const footer = canvas.getByRole('contentinfo');
-		await expect(within(footer).queryByText(/Verwaltungsbeirat der WEG/u)).toBeNull();
+		await expect(within(footer).queryByText(footerLine())).toBeNull();
 		await expect(canvasElement.querySelectorAll('img')).toHaveLength(0);
 		await expect(within(nav).queryByText(EXAMPLE_IDENTITY.address)).toBeNull();
 	},
@@ -103,17 +108,17 @@ export const IdentityLoading = meta.story({
 export const AdminNavigation = meta.story({
 	decorators: [applicationConfig({ providers: [provideFakeSession(ADMIN_ME)] })],
 	async play({ canvas }) {
-		const nav = await canvas.findByRole('navigation', { name: 'Hauptnavigation' });
-		await expect(within(nav).getByRole('link', { name: 'Personen' })).toBeVisible();
+		const nav = await canvas.findByRole('navigation', { name: t('shell.navLabel') });
+		await expect(within(nav).getByRole('link', { name: t('shell.nav.people') })).toBeVisible();
 	},
 });
 
 /** A board member does not see "Personen", but sees their name and can sign out. */
 export const BoardNavigation = meta.story({
 	async play({ canvas }) {
-		const nav = await canvas.findByRole('navigation', { name: 'Hauptnavigation' });
-		await expect(within(nav).queryByRole('link', { name: 'Personen' })).toBeNull();
+		const nav = await canvas.findByRole('navigation', { name: t('shell.navLabel') });
+		await expect(within(nav).queryByRole('link', { name: t('shell.nav.people') })).toBeNull();
 		await expect(within(nav).getByText(BOARD_ME.name)).toBeVisible();
-		await expect(canvas.getByRole('button', { name: 'Abmelden' })).toBeVisible();
+		await expect(canvas.getByRole('button', { name: t('shell.signOut') })).toBeVisible();
 	},
 });

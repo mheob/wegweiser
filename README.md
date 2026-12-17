@@ -102,7 +102,6 @@ Start the API and the web app, open the printed link and set up a passkey, or a 
 | `DATABASE_URL` | Postgres connection URL, required. Locally the database of `compose.yaml`; on Vercel the pooled Neon URL, which the Neon integration sets. |
 | `WEG_ADDRESS` | Street address of the WEG, required, not empty. The API serves it at `GET /api/identity`; the app shows it in the side navigation and the footer. |
 | `WEG_CONTACT_EMAIL` | Contact e-mail address of the Verwaltungsbeirat, required, must be a valid address. Shown in the footer. |
-| `WEG_LOGO_ALT` | Alt text of the WEG logo, required, not empty. |
 | `APP_ORIGIN` | The origin the browser sees, required: `https://…` without a path or a trailing slash, or `http://localhost:<port>` locally. Better Auth, the passkeys and the invitation links use it. Locally `http://localhost:4200` (the dev server), `http://localhost:8080` in the Compose stack, `https://beirat.weg-ths.de` on Vercel. |
 | `AUTH_SECRET` | Signs and encrypts the sign-in cookies and the stored provider tokens, required, at least 32 characters (`openssl rand -base64 32`). A value of its own for each environment, never reused. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | The OAuth client for the sign-in with Google, optional: both or none. Its redirect URI is `<APP_ORIGIN>/api/auth/callback/google`. |
@@ -197,7 +196,7 @@ Once per production database, after the first deploy on `beirat.weg-ths.de`, the
 ```sh
 pnpm --filter @wegweiser/shared build
 pnpm --filter @wegweiser/api build
-DATABASE_URL='<direct URL>' APP_ORIGIN=https://beirat.weg-ths.de AUTH_SECRET="$(openssl rand -base64 32)" WEG_ADDRESS='Musterstraße 1, 12345 Musterstadt' WEG_CONTACT_EMAIL=beirat@example.org WEG_LOGO_ALT='Logo der WEG' pnpm --filter @wegweiser/api run admin:invite-first -- --name '<name>' --email '<address>'
+DATABASE_URL='<direct URL>' APP_ORIGIN=https://beirat.weg-ths.de AUTH_SECRET="$(openssl rand -base64 32)" WEG_ADDRESS='Musterstraße 1, 12345 Musterstadt' WEG_CONTACT_EMAIL=beirat@example.org pnpm --filter @wegweiser/api run admin:invite-first -- --name '<name>' --email '<address>'
 ```
 
 - Build shared first: the command runs from `apps/api/dist/`, where `@wegweiser/shared` resolves to its own `dist/`.

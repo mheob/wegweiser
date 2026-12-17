@@ -2,6 +2,7 @@
 import type { ApplicationConfig } from '@angular/core';
 import { applicationConfig } from '@storybook/angular-vite';
 import type { MeResponse, SsoProvider } from '@wegweiser/shared';
+import { formatBerlinDate } from '@wegweiser/shared';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { BOARD_ME } from '#/auth/testing/example-people';
@@ -12,10 +13,19 @@ import { ScriptedAuthActions, provideScripted } from '#/auth/testing/scripted-au
 import { provideQuery } from '#/auth/testing/stub-route';
 import { SecurityPage } from '#/settings/security-page';
 import preview from '#storybook/preview';
+import { storyLanguage, t } from '#storybook/translate';
 
 // Registered without a name, as the app does: the list names a passkey by its day.
 const PASSKEY = { createdAt: new Date('2026-12-16T12:00:00Z'), id: 'passkey-1' };
 const SECOND_PASSKEY = { createdAt: new Date('2026-12-20T12:00:00Z'), id: 'passkey-2' };
+
+/**
+ * @param passkey - An example passkey.
+ * @returns The name the list shows for it, in the language of the story.
+ */
+function nameOf(passkey: { readonly createdAt: Date }): string {
+	return t('common.passkeyName', { date: formatBerlinDate(passkey.createdAt, storyLanguage()) });
+}
 
 const holder: { fake: ScriptedAuthActions } = { fake: new ScriptedAuthActions() };
 
@@ -73,7 +83,7 @@ export const OnePasskey = meta.story({
 	decorators: [applicationConfig(setup(BOARD_ME, [PASSKEY]))],
 	async play({ canvas }) {
 		await expect(canvas.getByRole('heading', { level: 1, name: 'Sicherheit' })).toBeVisible();
-		await expect(await canvas.findByText('Passkey vom 16.12.2026')).toBeVisible();
+		await expect(await canvas.findByText(nameOf(PASSKEY))).toBeVisible();
 		await expect(canvas.getByText('angelegt am 16.12.2026')).toBeVisible();
 		await expect(
 			canvas.getByText(
@@ -192,7 +202,7 @@ export const TwoMethods = meta.story({
 		),
 	],
 	async play({ canvas }) {
-		await expect(await canvas.findByText('Passkey vom 20.12.2026')).toBeVisible();
+		await expect(await canvas.findByText(nameOf(SECOND_PASSKEY))).toBeVisible();
 		await expect(canvas.queryByText(/Es ist nur ein Zugang eingerichtet/u)).toBeNull();
 		await expect(canvas.getAllByRole('button', { name: 'Entfernen' })).toHaveLength(2);
 	},
@@ -227,17 +237,19 @@ export const RemovePasskey = meta.story({
 		),
 	],
 	async play({ canvas }) {
-		const name = await canvas.findByText('Passkey vom 20.12.2026');
+		const name = await canvas.findByText(nameOf(SECOND_PASSKEY));
 		const row = name.closest('li');
 		if (row === null) throw new Error('row missing');
 		await userEvent.click(within(row).getByRole('button', { name: 'Entfernen' }));
 		const dialog = within(await canvas.findByRole('dialog'));
 		await expect(
-			dialog.getByText(/^Der Passkey „Passkey vom 20\.12\.2026“ wird entfernt\./u),
+			dialog.getByText((text) =>
+				text.startsWith(`Der Passkey „${nameOf(SECOND_PASSKEY)}“ wird entfernt.`),
+			),
 		).toBeVisible();
 		await userEvent.click(dialog.getByRole('button', { name: 'Ja, entfernen' }));
 		await expect(await canvas.findByText('Der Passkey wurde entfernt.')).toBeVisible();
-		await waitFor(async () => expect(canvas.queryByText('Passkey vom 20.12.2026')).toBeNull());
+		await waitFor(async () => expect(canvas.queryByText(nameOf(SECOND_PASSKEY))).toBeNull());
 	},
 });
 

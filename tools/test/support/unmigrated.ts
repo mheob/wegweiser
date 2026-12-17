@@ -5,7 +5,6 @@
  * files it moved into the message catalog; Task 13, the last one, deletes this file.
  */
 export const UNMIGRATED: readonly string[] = [
-	'apps/web/src/app/app.routes.ts',
 	'apps/web/src/app/auth/invitation-page.html',
 	'apps/web/src/app/auth/invitation-page.ts',
 	'apps/web/src/app/auth/password-setup.html',
@@ -20,8 +19,6 @@ export const UNMIGRATED: readonly string[] = [
 	'apps/web/src/app/auth/sso-buttons.ts',
 	'apps/web/src/app/auth/totp-enrollment.html',
 	'apps/web/src/app/auth/totp-enrollment.ts',
-	'apps/web/src/app/pages/not-found-page.html',
-	'apps/web/src/app/pages/overview-page.html',
 	'apps/web/src/app/people/link-panel.html',
 	'apps/web/src/app/people/people-page.html',
 	'apps/web/src/app/people/people-problem-text.ts',
@@ -31,10 +28,6 @@ export const UNMIGRATED: readonly string[] = [
 	'apps/web/src/app/settings/security-page.ts',
 	'apps/web/src/app/settings/settings-page.html',
 	'apps/web/src/app/settings/settings-page.ts',
-	'apps/web/src/app/shell/nav-items.ts',
-	'apps/web/src/app/shell/shell.html',
-	'apps/web/src/app/ui/passkey-name.ts',
-	'apps/web/src/app/ui/status.ts',
 	'packages/shared/src/access.ts',
 	'packages/shared/src/roles.ts',
 ];

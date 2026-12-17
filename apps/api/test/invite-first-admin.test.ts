@@ -213,7 +213,6 @@ describe('the first-admin command without an HTTP server', () => {
 		vi.stubEnv('AUTH_SECRET', TEST_CONFIG.authSecret);
 		vi.stubEnv('WEG_ADDRESS', TEST_CONFIG.identity.address);
 		vi.stubEnv('WEG_CONTACT_EMAIL', TEST_CONFIG.identity.contactEmail);
-		vi.stubEnv('WEG_LOGO_ALT', TEST_CONFIG.identity.logoAlt);
 		// oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- Nest's options class has only fields
 		context = await NestFactory.createApplicationContext(AppModule, { logger: false });
 

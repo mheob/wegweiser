@@ -71,7 +71,7 @@ describe('the detector: templates', () => {
 	it('passes classes, URLs, route paths, ids and other technical attributes', () => {
 		const html = `
 			<a class="skip-link wg-btn" href="#main" routerLink="/einstellungen" [routerLink]="'/' + path" id="main" type="button" name="language" lang="de" target="_blank">{{ label }}</a>
-			<img src="https://example.com/logo und mehr.svg" [alt]="logoAlt" />
+			<img src="https://example.com/logo und mehr.svg" [alt]="description" />
 			<wg-icon [name]="'home'" />
 			@if (kind === 'primary') { <b [class]="'wg-btn--sm'">{{ x }}</b> }
 		`;

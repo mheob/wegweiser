@@ -25,6 +25,7 @@ import { SessionStore } from '#/auth/session-store';
 import { SSO_PROVIDER_NAMES, SsoButtonsComponent } from '#/auth/sso-buttons';
 import { SsoOptions } from '#/auth/sso-options';
 import { returnedFailed, returnedLinked } from '#/auth/sso-return';
+import { I18n } from '#/i18n/i18n';
 import { IconComponent } from '#/ui/icon';
 import { passkeyName } from '#/ui/passkey-name';
 
@@ -43,14 +44,19 @@ interface PasskeyRow extends PasskeyEntry {
  * A passkey of the list with its name and its day in Berlin time, both from the day it was made.
  *
  * @param passkey - The passkey.
+ * @param i18n - The language state, for the name.
  * @returns The row.
  */
-function toRow(passkey: PasskeyEntry): PasskeyRow {
+function toRow(passkey: PasskeyEntry, i18n: I18n): PasskeyRow {
 	return {
 		created: formatBerlinDate(passkey.createdAt),
 		createdAt: passkey.createdAt,
 		id: passkey.id,
-		name: passkeyName(passkey.createdAt),
+		name: passkeyName(
+			passkey.createdAt,
+			(key, params) => i18n.translate(key, params),
+			i18n.locale(),
+		),
 	};
 }
 
@@ -64,6 +70,7 @@ function toRow(passkey: PasskeyEntry): PasskeyRow {
 })
 export class SecurityPage {
 	private readonly actions = inject(AuthActions);
+	private readonly i18n = inject(I18n);
 	private readonly injector = inject(Injector);
 	private readonly query = inject(ActivatedRoute).snapshot.queryParamMap;
 	private readonly session = inject(SessionStore);
@@ -142,7 +149,7 @@ export class SecurityPage {
 	/** The passkeys of the person; `null` while loading and when the list failed. */
 	protected readonly passkeys = computed<readonly PasskeyRow[] | null>(() => {
 		const answer = this.passkeyList.value();
-		return answer?.ok === true ? answer.value.map(toRow) : null;
+		return answer?.ok === true ? answer.value.map((passkey) => toRow(passkey, this.i18n)) : null;
 	});
 	protected readonly listProblem = computed(() => {
 		const answer = this.passkeyList.value();

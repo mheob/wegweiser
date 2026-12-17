@@ -46,7 +46,6 @@ const envSchema = databaseEnvSchema
 		WEB_DIST_DIR: z.string().min(1).optional(),
 		WEG_ADDRESS: z.string().min(1),
 		WEG_CONTACT_EMAIL: z.email(),
-		WEG_LOGO_ALT: z.string().min(1),
 	})
 	.superRefine(
 		// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Zod's context collects the issues
@@ -89,7 +88,6 @@ function ssoClient(
 export interface WegIdentityConfig {
 	readonly address: string;
 	readonly contactEmail: string;
-	readonly logoAlt: string;
 }
 
 /** The OAuth client of one SSO provider. Secret: never logged. */
@@ -164,7 +162,6 @@ export function readConfig(
 		identity: {
 			address: data.WEG_ADDRESS,
 			contactEmail: data.WEG_CONTACT_EMAIL,
-			logoAlt: data.WEG_LOGO_ALT,
 		},
 		port: data.PORT,
 		sso: {
