@@ -524,4 +524,33 @@ describe('creating the first password (POST /api/account/password)', () => {
 		expect(res.status).toBe(204);
 		await expect(methodsOf(app, user.id)).resolves.toMatchObject({ password: true });
 	});
+
+	it('refuses a second password created at the same moment', async () => {
+		const current = await createTestApp();
+		app = current;
+		const user = await createUser(current);
+		const { internalAdapter } = await current.get<Auth>(AUTH).$context;
+		const findCredentialAccount = internalAdapter.findCredentialAccount.bind(internalAdapter);
+		// Another request stores its password after this one looked for one and before it inserts.
+		vi.spyOn(internalAdapter, 'findCredentialAccount').mockImplementation(async (userId) => {
+			const found = await findCredentialAccount(userId);
+			await current.get<Db>(DB).insert(accounts).values({
+				accountId: user.id,
+				password: 'beispiel-hash',
+				providerId: 'credential',
+				userId,
+			});
+			return found;
+		});
+		const res = await createPassword(current, await signInAs(current, user.id));
+
+		expect(answerOf(res)).toStrictEqual({ body: { error: 'password_exists' }, status: 409 });
+		await expect(
+			current
+				.get<Db>(DB)
+				.select({ id: accounts.id })
+				.from(accounts)
+				.where(eq(accounts.userId, user.id)),
+		).resolves.toHaveLength(1);
+	});
 });

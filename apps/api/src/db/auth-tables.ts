@@ -8,6 +8,7 @@ import {
 	pgTable,
 	text,
 	timestamp,
+	unique,
 	uuid,
 } from 'drizzle-orm/pg-core';
 
@@ -58,6 +59,9 @@ export const sessions = pgTable(
 	(table) => [index('sessions_user_id_idx').on(table.userId)],
 );
 
+/** The unique constraint on `accounts (provider_id, account_id)`: one password per person. */
+export const ONE_ACCOUNT_PER_PROVIDER = 'accounts_provider_id_account_id_unique';
+
 export const accounts = pgTable(
 	'accounts',
 	{
@@ -81,7 +85,13 @@ export const accounts = pgTable(
 			.defaultNow()
 			.$onUpdate(() => new Date()),
 	},
-	(table) => [index('accounts_user_id_idx').on(table.userId)],
+	(table) => [
+		index('accounts_user_id_idx').on(table.userId),
+		// Not in Better Auth's model: it checks before it inserts, so two requests at once could add a
+		// second row. For `credential` the account id is the user id, so a person has one password;
+		// an external SSO account can be linked to one person only.
+		unique(ONE_ACCOUNT_PER_PROVIDER).on(table.providerId, table.accountId),
+	],
 );
 
 export const verifications = pgTable(

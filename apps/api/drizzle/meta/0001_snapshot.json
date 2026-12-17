@@ -1,5 +1,5 @@
 {
-	"id": "18c5fca2-a260-449b-af7c-26a6e3417643",
+	"id": "8b55a062-9789-4522-9233-4a98e395703a",
 	"prevId": "d5aa152f-b1f9-438d-9de8-88d1c0e62d3c",
 	"version": "7",
 	"dialect": "postgresql",
@@ -119,7 +119,13 @@
 				}
 			},
 			"compositePrimaryKeys": {},
-			"uniqueConstraints": {},
+			"uniqueConstraints": {
+				"accounts_provider_id_account_id_unique": {
+					"name": "accounts_provider_id_account_id_unique",
+					"nullsNotDistinct": false,
+					"columns": ["provider_id", "account_id"]
+				}
+			},
 			"policies": {},
 			"checkConstraints": {},
 			"isRLSEnabled": false

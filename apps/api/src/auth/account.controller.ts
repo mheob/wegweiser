@@ -13,6 +13,8 @@ import { AllowDuringSetup, CurrentPrincipal } from '#/auth/decorators';
 import type { Principal } from '#/auth/principal';
 import { ApiCodeException } from '#/common/api-error';
 import { DB, type Db } from '#/db/client';
+import { isUniqueViolation } from '#/db/errors';
+import { ONE_ACCOUNT_PER_PROVIDER } from '#/db/schema';
 import { loadPrincipalData } from '#/db/sign-in-methods';
 
 // Better Auth's code when the person already has a password.
@@ -23,8 +25,12 @@ const PASSWORD_ALREADY_SET = 'PASSWORD_ALREADY_SET';
  * @returns The app's answer for the cases a client can cause, otherwise the error itself.
  */
 function setPasswordError(error: unknown): unknown {
+	// Stored by another request between Better Auth's check and its insert: the unique constraint.
+	if (isUniqueViolation(error, ONE_ACCOUNT_PER_PROVIDER)) {
+		return new ApiCodeException(HttpStatus.CONFLICT, 'password_exists');
+	}
 	if (!isAPIError(error)) return error;
-	// A password created at the same moment, by another request.
+	// Stored by another request between the check of `createPassword` and Better Auth's.
 	if (error.body?.code === PASSWORD_ALREADY_SET) {
 		return new ApiCodeException(HttpStatus.CONFLICT, 'password_exists');
 	}
