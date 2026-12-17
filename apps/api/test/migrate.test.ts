@@ -4,7 +4,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vite-plus/test';
 
 import { MIGRATIONS_FOLDER } from '#/db/migrate';
-import { createTestDb } from '#test/test-db';
+import { createMigratedTestDb } from '#test/test-db';
 
 /**
  * The number of migrations in drizzle-kit's journal.
@@ -21,7 +21,7 @@ async function journalLength(): Promise<number> {
 
 describe('migrations', () => {
 	it('applies the migrations to an empty database', async () => {
-		const db = await createTestDb();
+		const db = await createMigratedTestDb();
 		const result = await db.execute(
 			'select count(*)::int as count from drizzle.__drizzle_migrations',
 		);

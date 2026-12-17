@@ -130,11 +130,14 @@ describe('the default export', () => {
 		vi.resetModules();
 		const { default: handle } = await import('#/vercel');
 		const failedRequest = new IncomingMessage(new Socket());
+		// The failed start is what this test expects; Nest would print it as an error to stderr.
+		const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
 
 		await expect(handle(failedRequest, new ServerResponse(failedRequest))).rejects.toThrow(
 			'Invalid configuration: WEG_ADDRESS',
 		);
 
+		stderr.mockRestore();
 		vi.stubEnv('WEG_ADDRESS', env.WEG_ADDRESS);
 		const res = await request(serve(handle)).get(API_PATHS.authOptions);
 
