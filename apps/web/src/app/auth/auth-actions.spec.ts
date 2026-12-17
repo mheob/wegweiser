@@ -116,12 +116,22 @@ describe(AuthActions, () => {
 			});
 			const actions = create({ passkey: { addPasskey: answer }, signIn: { passkey: answer } });
 
-			await expect(actions[method]('Mein Gerät')).resolves.toStrictEqual({
+			await expect(actions[method]()).resolves.toStrictEqual({
 				code: 'cancelled',
 				ok: false,
 			});
 		},
 	);
+
+	// The passkey plugin would put a name into the credential as its WebAuthn `user.name`, which the
+	// person's devices show in their account picker. Without one, the plugin uses the e-mail address.
+	it('registers a passkey without a name', async () => {
+		const addPasskey = vi.fn().mockResolvedValue({ data: { id: 'passkey-1' }, error: null });
+		const actions = create({ passkey: { addPasskey } });
+
+		await expect(actions.addPasskey()).resolves.toStrictEqual({ ok: true, value: undefined });
+		expect(addPasskey).toHaveBeenCalledWith();
+	});
 
 	it('turns a thrown NotAllowedError into cancelled', async () => {
 		const notAllowed = new DOMException('The operation was cancelled', 'NotAllowedError');

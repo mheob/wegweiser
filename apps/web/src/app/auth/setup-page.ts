@@ -21,7 +21,6 @@ import { SsoButtonsComponent } from '#/auth/sso-buttons';
 import { SsoOptions } from '#/auth/sso-options';
 import { returnedFailed } from '#/auth/sso-return';
 import { WEBAUTHN_SUPPORTED } from '#/auth/webauthn-support';
-import { passkeyName } from '#/ui/passkey-name';
 import { WegLogoComponent } from '#/ui/weg-logo';
 import { WordmarkComponent } from '#/ui/wordmark';
 
@@ -112,7 +111,7 @@ export class SetupPage {
 		this.busy.set(true);
 		this.problem.set(null);
 		try {
-			const result = await this.actions.addPasskey(passkeyName(new Date()));
+			const result = await this.actions.addPasskey();
 			if (result.ok) this.finished.set(true);
 			else this.showProblem(result.code);
 		} finally {

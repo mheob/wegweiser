@@ -13,16 +13,9 @@ import { provideQuery } from '#/auth/testing/stub-route';
 import { SecurityPage } from '#/settings/security-page';
 import preview from '#storybook/preview';
 
-const PASSKEY = {
-	createdAt: new Date('2026-12-16T12:00:00Z'),
-	id: 'passkey-1',
-	name: 'Passkey vom 16.12.2026',
-};
-const SECOND_PASSKEY = {
-	createdAt: new Date('2026-12-20T12:00:00Z'),
-	id: 'passkey-2',
-	name: 'Büro-Laptop',
-};
+// Registered without a name, as the app does: the list names a passkey by its day.
+const PASSKEY = { createdAt: new Date('2026-12-16T12:00:00Z'), id: 'passkey-1' };
+const SECOND_PASSKEY = { createdAt: new Date('2026-12-20T12:00:00Z'), id: 'passkey-2' };
 
 const holder: { fake: ScriptedAuthActions } = { fake: new ScriptedAuthActions() };
 
@@ -199,7 +192,7 @@ export const TwoMethods = meta.story({
 		),
 	],
 	async play({ canvas }) {
-		await expect(await canvas.findByText('Büro-Laptop')).toBeVisible();
+		await expect(await canvas.findByText('Passkey vom 20.12.2026')).toBeVisible();
 		await expect(canvas.queryByText(/Es ist nur ein Zugang eingerichtet/u)).toBeNull();
 		await expect(canvas.getAllByRole('button', { name: 'Entfernen' })).toHaveLength(2);
 	},
@@ -234,15 +227,27 @@ export const RemovePasskey = meta.story({
 		),
 	],
 	async play({ canvas }) {
-		const name = await canvas.findByText('Büro-Laptop');
+		const name = await canvas.findByText('Passkey vom 20.12.2026');
 		const row = name.closest('li');
 		if (row === null) throw new Error('row missing');
 		await userEvent.click(within(row).getByRole('button', { name: 'Entfernen' }));
-		await userEvent.click(
-			within(await canvas.findByRole('dialog')).getByRole('button', { name: 'Ja, entfernen' }),
-		);
+		const dialog = within(await canvas.findByRole('dialog'));
+		await expect(
+			dialog.getByText(/^Der Passkey „Passkey vom 20\.12\.2026“ wird entfernt\./u),
+		).toBeVisible();
+		await userEvent.click(dialog.getByRole('button', { name: 'Ja, entfernen' }));
 		await expect(await canvas.findByText('Der Passkey wurde entfernt.')).toBeVisible();
-		await waitFor(async () => expect(canvas.queryByText('Büro-Laptop')).toBeNull());
+		await waitFor(async () => expect(canvas.queryByText('Passkey vom 20.12.2026')).toBeNull());
+	},
+});
+
+export const AddPasskey = meta.story({
+	decorators: [applicationConfig(setup(BOARD_ME, [PASSKEY]))],
+	async play({ canvas }) {
+		await userEvent.click(await canvas.findByRole('button', { name: 'Passkey hinzufügen' }));
+		await expect(await canvas.findByText('Der Passkey wurde hinzugefügt.')).toBeVisible();
+		// No name: the passkey plugin would put it into the credential (`AuthActions.addPasskey`).
+		await expect(holder.fake.received['addPasskey']).toEqual([undefined]);
 	},
 });
 

@@ -307,9 +307,8 @@ export const Done = meta.story({
 	async play({ canvas }) {
 		await userEvent.click(canvas.getByRole('button', { name: 'Passkey einrichten' }));
 		await expect(await canvas.findByRole('heading', { name: 'Geschafft' })).toBeVisible();
-		await expect(holder.fake.received['addPasskey']).toEqual([
-			expect.stringMatching(/^Passkey vom \d{2}\.\d{2}\.\d{4}$/u),
-		]);
+		// No name: the passkey plugin would put it into the credential (`AuthActions.addPasskey`).
+		await expect(holder.fake.received['addPasskey']).toEqual([undefined]);
 		await expect(canvas.getByText('Dein Zugang ist eingerichtet.')).toBeVisible();
 		await expect(canvas.getByRole('button', { name: 'Jetzt einrichten' })).toBeVisible();
 		await expect(canvas.getByRole('button', { name: 'Später' })).toBeVisible();

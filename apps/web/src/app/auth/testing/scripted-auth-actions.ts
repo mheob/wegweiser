@@ -11,7 +11,6 @@ const OK: AuthResult = { ok: true, value: undefined };
 interface ExamplePasskey {
 	readonly createdAt: Date;
 	readonly id: string;
-	readonly name: string;
 }
 
 /** The answers a story picks; a method without an answer succeeds. */
@@ -57,7 +56,11 @@ class ScriptedAuthActions extends FakeAuthActions {
 		return answer;
 	}
 
-	public override async addPasskey(name?: string): Promise<AuthResult> {
+	/**
+	 * @param name - A name the page should never pass (`AuthActions.addPasskey`).
+	 * @returns The scripted answer.
+	 */
+	public override async addPasskey(name?: unknown): Promise<AuthResult> {
 		return this.scripted('addPasskey', name, this.answers.addPasskey ?? OK);
 	}
 

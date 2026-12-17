@@ -54,9 +54,7 @@ export class FakeAuthActions implements Record<keyof AuthActions, unknown> {
 		return this.answer('linkSocial', OK);
 	}
 
-	public async listPasskeys(): Promise<
-		AuthResult<readonly { createdAt: Date; id: string; name: string }[]>
-	> {
+	public async listPasskeys(): Promise<AuthResult<readonly { createdAt: Date; id: string }[]>> {
 		return this.answer('listPasskeys', { ok: true, value: [] });
 	}
 

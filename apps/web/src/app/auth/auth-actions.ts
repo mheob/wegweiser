@@ -244,21 +244,27 @@ class AuthActions {
 		return this.post(API_PATHS.accountPassword, { password });
 	}
 
-	public async addPasskey(name: string): Promise<AuthResult> {
-		return this.runVoid(async () => this.client.passkey.addPasskey({ name }));
+	/**
+	 * Registers a passkey for the signed-in person. Never with a name: the passkey plugin would put it
+	 * into the credential as its WebAuthn `user.name`, which the person's devices show in their account
+	 * picker and which cannot change later. Without one, the credential carries the e-mail address.
+	 *
+	 * @returns The result.
+	 */
+	public async addPasskey(): Promise<AuthResult> {
+		return this.runVoid(async () => this.client.passkey.addPasskey());
 	}
 
-	public async listPasskeys(): Promise<
-		AuthResult<readonly { createdAt: Date; id: string; name: string }[]>
-	> {
+	/**
+	 * Lists the person's passkeys. The list names each by its day (`passkeyName`), so the stored name
+	 * is left out.
+	 *
+	 * @returns The passkeys.
+	 */
+	public async listPasskeys(): Promise<AuthResult<readonly { createdAt: Date; id: string }[]>> {
 		return this.run(
 			async () => this.client.passkey.listUserPasskeys(),
-			(passkeys) =>
-				passkeys.map(({ createdAt, id, name }) => ({
-					createdAt: new Date(createdAt),
-					id,
-					name: name ?? '',
-				})),
+			(passkeys) => passkeys.map(({ createdAt, id }) => ({ createdAt: new Date(createdAt), id })),
 		);
 	}
 

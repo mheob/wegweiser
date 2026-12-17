@@ -31,16 +31,16 @@ import { passkeyName } from '#/ui/passkey-name';
 interface PasskeyEntry {
 	readonly createdAt: Date;
 	readonly id: string;
-	readonly name: string;
 }
 
 /** A passkey as the list shows it. */
 interface PasskeyRow extends PasskeyEntry {
 	readonly created: string;
+	readonly name: string;
 }
 
 /**
- * A passkey of the list with its day in Berlin time.
+ * A passkey of the list with its name and its day in Berlin time, both from the day it was made.
  *
  * @param passkey - The passkey.
  * @returns The row.
@@ -50,7 +50,7 @@ function toRow(passkey: PasskeyEntry): PasskeyRow {
 		created: formatBerlinDate(passkey.createdAt),
 		createdAt: passkey.createdAt,
 		id: passkey.id,
-		name: passkey.name,
+		name: passkeyName(passkey.createdAt),
 	};
 }
 
@@ -157,7 +157,7 @@ export class SecurityPage {
 
 	protected async addPasskey(): Promise<void> {
 		await this.run(async () => {
-			const result = await this.actions.addPasskey(passkeyName(new Date()));
+			const result = await this.actions.addPasskey();
 			if (!result.ok) {
 				this.showProblem(result.code);
 				return;
