@@ -1,8 +1,10 @@
+import { Logger } from '@nestjs/common';
 import { API_PATHS } from '@wegweiser/shared';
 import { eq } from 'drizzle-orm';
 import request from 'supertest';
-import { afterEach, describe, expect, it } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
+import { AUTH, type Auth } from '#/auth/auth';
 import { DB, type Db } from '#/db/client';
 import { sessions, users } from '#/db/schema';
 import { GuardProbeController } from '#test/guard-probe.controller';
@@ -38,6 +40,21 @@ async function sessionExpiry(app: TestApp, userId: string): Promise<number> {
 }
 
 /**
+ * Moves a person's session to where Better Auth renews it, as if it had been issued two days ago.
+ * Better Auth renews by `expires_at`, not by `updated_at`.
+ *
+ * @param app - The app under test.
+ * @param userId - The person.
+ */
+async function makeRenewalDue(app: TestApp, userId: string): Promise<void> {
+	await app
+		.get<Db>(DB)
+		.update(sessions)
+		.set({ expiresAt: new Date(Date.now() + RENEWAL_DUE_DAYS * DAY_MS) })
+		.where(eq(sessions.userId, userId));
+}
+
+/**
  * A GET below `/api/guard-probe`.
  *
  * @param app - The app under test.
@@ -66,6 +83,7 @@ describe('session guard', () => {
 	afterEach(async () => {
 		await app?.close();
 		app = undefined;
+		vi.restoreAllMocks();
 	});
 
 	it('lets public routes through', async () => {
@@ -165,12 +183,7 @@ describe('session guard', () => {
 		const current = await start();
 		const user = await createUser(current, { methods: ['passkey'] });
 		const cookie = await signInAs(current, user.id);
-		// Better Auth renews by `expires_at`, not by `updated_at`.
-		await current
-			.get<Db>(DB)
-			.update(sessions)
-			.set({ expiresAt: new Date(Date.now() + RENEWAL_DUE_DAYS * DAY_MS) })
-			.where(eq(sessions.userId, user.id));
+		await makeRenewalDue(current, user.id);
 		const res = await probe(current, 'closed', cookie);
 
 		expect(res.status).toBe(200);
@@ -178,5 +191,23 @@ describe('session guard', () => {
 		expect(
 			Math.abs((await sessionExpiry(current, user.id)) - (Date.now() + SESSION_DAYS * DAY_MS)),
 		).toBeLessThan(MINUTE_MS);
+	});
+
+	it('answers 401 when the session ends while Better Auth renews it', async () => {
+		const logError = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {
+			// Nothing to log: an ended session is no internal error.
+		});
+		const current = await start();
+		const user = await createUser(current, { methods: ['passkey'] });
+		const cookie = await signInAs(current, user.id);
+		await makeRenewalDue(current, user.id);
+		// As if an admin deactivated the person between Better Auth's lookup and its renewal.
+		const { internalAdapter } = await current.get<Auth>(AUTH).$context;
+		vi.spyOn(internalAdapter, 'updateSession').mockResolvedValue(null);
+		const res = await probe(current, 'closed', cookie);
+
+		expect(res.status).toBe(401);
+		expect(res.body).toStrictEqual(UNAUTHENTICATED);
+		expect(logError).not.toHaveBeenCalled();
 	});
 });

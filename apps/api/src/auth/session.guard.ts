@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { hasAppPermission, isSetupComplete } from '@wegweiser/shared';
+import { isAPIError } from 'better-auth/api';
 import { fromNodeHeaders } from 'better-auth/node';
 import type { Request, Response } from 'express';
 
@@ -47,19 +48,28 @@ export class SessionGuard implements CanActivate {
 	 * @param request - The request with the session cookie.
 	 * @param response - The response, which gets Better Auth's cookies.
 	 * @returns The id of the session's person.
-	 * @throws {ApiCodeException} 401 `unauthenticated` without a valid session.
+	 * @throws {ApiCodeException} 401 `unauthenticated` without a valid session, also when Better Auth
+	 *   refuses the session itself: it does so when the session is deleted while it renews it, for
+	 *   example by a deactivation at that moment. Any other error stays an internal error.
 	 */
 	private async sessionUserId(request: Request, response: Response): Promise<string> {
-		const { headers, response: session } = await this.auth.api.getSession({
-			headers: fromNodeHeaders(request.headers),
-			returnHeaders: true,
-		});
-		// Better Auth renews the session cookie along the way, or clears an expired one. Without the
-		// renewed cookie the browser keeps the old expiry, and the session ends early. Appended, so no
-		// other cookie of the response is lost; `getSetCookie` keeps each cookie whole.
-		for (const cookie of headers.getSetCookie()) response.append('Set-Cookie', cookie);
-		if (session === null) throw new ApiCodeException(HttpStatus.UNAUTHORIZED, 'unauthenticated');
-		return session.user.id;
+		try {
+			const { headers, response: session } = await this.auth.api.getSession({
+				headers: fromNodeHeaders(request.headers),
+				returnHeaders: true,
+			});
+			// Better Auth renews the session cookie along the way, or clears an expired one. Without the
+			// renewed cookie the browser keeps the old expiry, and the session ends early. Appended, so
+			// no other cookie of the response is lost; `getSetCookie` keeps each cookie whole.
+			for (const cookie of headers.getSetCookie()) response.append('Set-Cookie', cookie);
+			if (session === null) throw new ApiCodeException(HttpStatus.UNAUTHORIZED, 'unauthenticated');
+			return session.user.id;
+		} catch (error) {
+			if (isAPIError(error) && error.status === 'UNAUTHORIZED') {
+				throw new ApiCodeException(HttpStatus.UNAUTHORIZED, 'unauthenticated');
+			}
+			throw error;
+		}
 	}
 
 	/**
