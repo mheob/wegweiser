@@ -1,4 +1,5 @@
 import { provideAppInitializer, inject } from '@angular/core';
+import { provideRouter } from '@angular/router';
 import { applicationConfig } from '@storybook/angular-vite';
 import { expect, userEvent, waitFor } from 'storybook/test';
 
@@ -37,11 +38,15 @@ class MemoryStorage implements Storage {
 	}
 }
 
+/** The smallest height of a control (`docs/agents/ui.md`, the token `--touch-min`). */
+const MIN_TARGET_PX = 44;
+
 const meta = preview.meta({
 	component: SettingsPage,
 	decorators: [
 		applicationConfig({
 			providers: [
+				provideRouter([]),
 				{ provide: SETTINGS_STORAGE, useClass: MemoryStorage },
 				// The story does not load `app.config.ts`, so it starts the applier itself.
 				provideAppInitializer(() => {
@@ -51,6 +56,14 @@ const meta = preview.meta({
 		}),
 	],
 	title: 'Settings/Settings page',
+});
+
+export const SecurityLink = meta.story({
+	async play({ canvas }) {
+		// The only way to the security page: a full-size target.
+		const security = canvas.getByRole('link', { name: 'Anmeldung und Sicherheit' });
+		await expect(security.getBoundingClientRect().height).toBeGreaterThanOrEqual(MIN_TARGET_PX);
+	},
 });
 
 export const Settings = meta.story({

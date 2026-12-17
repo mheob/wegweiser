@@ -5,21 +5,70 @@
 // - `static/`: the web build, which Vercel's CDN serves.
 // - `functions/api.func/`: the API as one Vercel Function: the production install of this package
 //   (`pnpm deploy`, as in the Dockerfile) with `dist/vercel.js` as its entry.
-// - `config.json`: the routes. Every response gets `SECURITY_HEADERS`; files and the function answer
-//   by their own paths; `/api` and below go to the function; every other path gets the web app.
+// - `config.json`: the routes. Every response gets `SECURITY_HEADERS`, and `/api` and below also get
+//   `API_RESPONSE_HEADERS` (never cached); files and the function answer by their own paths; `/api` and below go to the function; every other path gets the web app.
+//
+// Then it checks the output: no test or build tool in the function, and the limits of Vercel
+// (`checkLimits`).
 
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { access, cp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { access, cp, lstat, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { z } from 'zod';
 
-import { SECURITY_HEADERS } from '#/security-headers';
+import { API_RESPONSE_HEADERS, SECURITY_HEADERS } from '#/security-headers';
 
 /** The name of the API's function, and with it the path that reaches it: `/api`. */
 const FUNCTION_NAME = 'api';
+
+/** What the output may hold, checked by `checkLimits`. */
+interface OutputLimits {
+	/** Packages that only the tests and the build use: none of them may be in the function. */
+	readonly devOnlyPackages: readonly string[];
+	/** The most files and symbolic links in the whole output, which Vercel counts per deployment. */
+	readonly maxEntries: number;
+	/** The most bytes of the function's files, unzipped. */
+	readonly maxFunctionBytes: number;
+	/**
+	 * Packages the API always needs at run time. When one is missing, the check reads the wrong
+	 * layout (another `nodeLinker`, no `node_modules/.pnpm`) and would find no tool either.
+	 */
+	readonly runtimePackages: readonly string[];
+}
+
+/**
+ * The limits of a deployment on Vercel. `vercel deploy --prebuilt` refused a function with 336 MB
+ * and about 17,700 files ("`files` should NOT have more than 15000 items, received 18550"): optional
+ * peers of Better Auth had brought Vitest, Playwright and Sass into the production install (see the
+ * overrides in `pnpm-workspace.yaml`). A function may hold at most 250 MB unzipped.
+ */
+const OUTPUT_LIMITS: OutputLimits = {
+	devOnlyPackages: [
+		'@electric-sql/pglite',
+		'@playwright/test',
+		'@testing-library/dom',
+		'@vitest/browser',
+		'@vitest/ui',
+		'@voidzero-dev/vite-plus-core',
+		'drizzle-kit',
+		'jsdom',
+		'playwright',
+		'playwright-core',
+		'react',
+		'react-dom',
+		'sass',
+		'sass-embedded',
+		'typescript',
+		'vite-plus',
+		'vitest',
+	],
+	maxEntries: 15_000,
+	maxFunctionBytes: 250_000_000,
+	runtimePackages: ['better-auth'],
+};
 
 /** A route of the Build Output API v3 (only the fields used here). */
 interface Route {
@@ -59,6 +108,8 @@ function outputConfig(headers: Readonly<Record<string, string>>): {
 	return {
 		routes: [
 			{ continue: true, headers, src: '^/.*$' },
+			// The CDN never stores an API answer (the app sends the same header itself).
+			{ continue: true, headers: API_RESPONSE_HEADERS, src: '^/api(?:/.*)?$' },
 			{ handle: 'filesystem' },
 			// The function answers at `/api`. Without the transform it would get that path, but Nest serves
 			// its routes below the prefix `api` and needs the path of the request. `check` makes Vercel
@@ -197,6 +248,138 @@ async function checkOutput(output: string, config: FunctionConfig): Promise<void
 	await access(path.join(functionDir, 'node_modules/@wegweiser/shared/dist'));
 }
 
+/** A file or a symbolic link of the output. */
+interface Entry {
+	readonly isLink: boolean;
+	readonly path: string;
+}
+
+/**
+ * Lists the files and symbolic links below a folder. Unlike `readdir` with `recursive`, it does not
+ * descend into a linked folder: `pnpm deploy` links every package, and Vercel counts a link once.
+ *
+ * @param directory - The folder.
+ * @returns The files and links, at any depth.
+ */
+async function listEntries(directory: string): Promise<Entry[]> {
+	const folders: string[] = [];
+	const entries: Entry[] = [];
+	for (const dirent of await readdir(directory, { withFileTypes: true })) {
+		const file = path.join(directory, dirent.name);
+		if (dirent.isDirectory()) folders.push(file);
+		else if (dirent.isFile() || dirent.isSymbolicLink()) {
+			entries.push({ isLink: dirent.isSymbolicLink(), path: file });
+		}
+	}
+	const nested = await Promise.all(folders.map(async (folder) => listEntries(folder)));
+	return [...entries, ...nested.flat()];
+}
+
+/**
+ * The name of a package from the name of its folder in `node_modules/.pnpm`.
+ *
+ * @param storeName - Such as `vitest@5.1.2_@types+node@26.6.12_…` or `@vitest+ui@5.1.2`.
+ * @returns The name, such as `vitest` or `@vitest/ui`; `undefined` for pnpm's own files and
+ *   folders (`lock.yaml`, `node_modules` with the hoisted packages).
+ */
+function packageNameOf(storeName: string): string | undefined {
+	return /^(?<name>@?[^@]+)@/u.exec(storeName)?.groups?.name.replace('+', '/');
+}
+
+/**
+ * The packages that `pnpm deploy` installed into the function.
+ *
+ * @param entries - The files and links of the output, from `listEntries`.
+ * @param functionDir - The function's folder.
+ * @returns The names of the packages in the function's `node_modules/.pnpm`, each once.
+ */
+function packagesIn(entries: readonly Entry[], functionDir: string): string[] {
+	const storeDir = path.join(functionDir, 'node_modules/.pnpm');
+	const names = entries
+		.filter((entry) => entry.path.startsWith(storeDir + path.sep))
+		.map((entry) => packageNameOf(path.relative(storeDir, entry.path).split(path.sep)[0] ?? ''))
+		.filter((name) => name !== undefined);
+	return [...new Set(names)];
+}
+
+/**
+ * Checks which packages the function holds.
+ *
+ * @param installed - The packages of the function, from `packagesIn`.
+ * @param limits - The limits, `OUTPUT_LIMITS` in the build.
+ * @throws {Error} When it holds no package at all or misses one of `runtimePackages` (the check
+ *   would be blind), or when it holds one of `devOnlyPackages`.
+ */
+function checkPackages(installed: readonly string[], limits: OutputLimits): void {
+	if (installed.length === 0) {
+		throw new Error(
+			"Found no packages in the function's node_modules/.pnpm: the check cannot see the install.",
+		);
+	}
+	const missing = limits.runtimePackages.filter((name) => !installed.includes(name));
+	if (missing.length > 0) {
+		throw new Error(
+			`The function lacks ${missing.join(', ')}, which the API needs: the check reads the wrong layout.`,
+		);
+	}
+	const devOnly = limits.devOnlyPackages.filter((name) => installed.includes(name));
+	if (devOnly.length > 0) {
+		throw new Error(
+			`The function holds test or build tools: ${devOnly.join(', ')}. Keep them out of the production install (the overrides in pnpm-workspace.yaml).`,
+		);
+	}
+}
+
+/**
+ * The size of the function, unzipped.
+ *
+ * @param entries - The files and links of the output, from `listEntries`.
+ * @param functionDir - The function's folder.
+ * @returns The bytes of the function's files; a link counts as nothing, its target counts once.
+ */
+async function bytesOf(entries: readonly Entry[], functionDir: string): Promise<number> {
+	const sizes = await Promise.all(
+		entries
+			.filter((entry) => !entry.isLink && entry.path.startsWith(functionDir + path.sep))
+			.map(async (entry) => {
+				const stats = await lstat(entry.path);
+				return stats.size;
+			}),
+	);
+	return sizes.reduce((sum, size) => sum + size, 0);
+}
+
+/**
+ * Checks the output against what Vercel accepts, so that a deploy fails here, before the
+ * migrations, and not at the upload.
+ *
+ * @param output - The path of `.vercel/output`, with the function's folder in it.
+ * @param limits - The limits, `OUTPUT_LIMITS` in the build.
+ * @returns The number of files and symbolic links of the whole output, and the bytes of the
+ *   function's files.
+ * @throws {Error} When the function holds a package of `devOnlyPackages` or misses one of
+ *   `runtimePackages`, or the output exceeds a limit.
+ */
+async function checkLimits(
+	output: string,
+	limits: OutputLimits,
+): Promise<{ readonly entries: number; readonly functionBytes: number }> {
+	const entries = await listEntries(output);
+	checkPackages(packagesIn(entries, functionDirOf(output)), limits);
+	if (entries.length > limits.maxEntries) {
+		throw new Error(
+			`The output has ${entries.length} files and links; Vercel accepts at most ${limits.maxEntries}.`,
+		);
+	}
+	const functionBytes = await bytesOf(entries, functionDirOf(output));
+	if (functionBytes > limits.maxFunctionBytes) {
+		throw new Error(
+			`The function has ${functionBytes} bytes; Vercel accepts at most ${limits.maxFunctionBytes} unzipped.`,
+		);
+	}
+	return { entries: entries.length, functionBytes };
+}
+
 if (import.meta.main) {
 	const root = fileURLToPath(new URL('../../../', import.meta.url));
 	const output = path.join(root, '.vercel/output');
@@ -215,15 +398,22 @@ if (import.meta.main) {
 	await run(pnpm.command, [...pnpm.args, ...deploy]);
 	await writeConfigs(output, config);
 	await checkOutput(output, config);
-	console.info(`Wrote ${output} (${config.runtime}).`);
+	const { entries, functionBytes } = await checkLimits(output, OUTPUT_LIMITS);
+	console.info(
+		`Wrote ${output} (${config.runtime}): ${entries} files and links, function ${functionBytes} bytes.`,
+	);
 }
 
 export {
 	FUNCTION_NAME,
+	OUTPUT_LIMITS,
+	type OutputLimits,
+	checkLimits,
 	checkOutput,
 	functionConfig,
 	functionRuntime,
 	outputConfig,
+	packageNameOf,
 	pnpmCommand,
 	run,
 	writeConfigs,

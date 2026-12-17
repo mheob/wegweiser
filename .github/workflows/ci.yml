@@ -110,9 +110,10 @@ jobs:
         run: pnpm --filter @wegweiser/web run test --coverage --coverage-reporters=lcov
       - name: Install Chromium
         run: pnpm --filter @wegweiser/web exec playwright install --with-deps chromium
-      # Every story with its play function and its axe check, in light and in dark.
+      # Every story with its play function and its axe check, in light and in dark; writes
+      # apps/web/coverage/stories/lcov.info (the stories are the tests of the components).
       - name: Component tests
-        run: pnpm --filter @wegweiser/web run test:stories
+        run: pnpm --filter @wegweiser/web run test:stories --coverage
       # Pushes (main only, see the trigger) and pull requests of this repository only: pull
       # requests from forks get no secrets.
       - name: SonarQube Cloud scan
@@ -137,6 +138,10 @@ jobs:
             - args: ['--frozen-lockfile']
       - name: Build
         run: pnpm run build
+      # The deploy workflow writes the same output; failing here catches a function the deploy would
+      # refuse (a test or build tool in it, or over Vercel's size limits) before the merge.
+      - name: Vercel output
+        run: pnpm --filter @wegweiser/api run build:vercel
 
   # The Playwright tests against the Docker image with its own Postgres (compose.yaml). The image
   # is built and tested here, not published.

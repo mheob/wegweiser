@@ -7,8 +7,14 @@ const IDENTITY_ENV = {
 	WEG_CONTACT_EMAIL: 'beirat@example.org',
 	WEG_LOGO_ALT: 'Logo der WEG Musterstraße 1',
 };
+// Invented example values; the secret is not used anywhere.
+const AUTH_ENV = {
+	APP_ORIGIN: 'https://beirat.example.org',
+	AUTH_SECRET: 'Beispiel-Geheimnis-nur-fuer-Tests-9f3c2a7e',
+};
 const ENV: Readonly<Record<string, string>> = {
 	DATABASE_URL: 'postgres://u:p@h:5432/d',
+	...AUTH_ENV,
 	...IDENTITY_ENV,
 };
 
@@ -16,7 +22,9 @@ describe(readConfig, () => {
 	it('reads a complete configuration', () => {
 		expect(readConfig({ ...ENV, PORT: '8080', WEB_DIST_DIR: '/app/web' }, 'abc1234')).toStrictEqual(
 			{
+				appOrigin: 'https://beirat.example.org',
 				appVersion: 'abc1234',
+				authSecret: AUTH_ENV.AUTH_SECRET,
 				databaseUrl: 'postgres://u:p@h:5432/d',
 				identity: {
 					address: 'Musterstraße 1, 12345 Musterstadt',
@@ -24,6 +32,7 @@ describe(readConfig, () => {
 					logoAlt: 'Logo der WEG Musterstraße 1',
 				},
 				port: 8080,
+				sso: {},
 				webDistDir: '/app/web',
 			},
 		);
@@ -66,6 +75,67 @@ describe(readConfig, () => {
 
 	it('does not name the variables that are fine', () => {
 		expect(() => readConfig({ ...ENV, WEG_LOGO_ALT: '' })).not.toThrow('WEG_ADDRESS');
+	});
+
+	it('requires the app origin and the auth secret', () => {
+		const { APP_ORIGIN: _origin, AUTH_SECRET: _secret, ...env } = ENV;
+
+		expect(() => readConfig(env)).toThrow('APP_ORIGIN');
+		expect(() => readConfig(env)).toThrow('AUTH_SECRET');
+	});
+
+	it('refuses a short secret without printing it', () => {
+		const env = { ...ENV, AUTH_SECRET: 'kurz-und-geheim' };
+
+		expect(() => readConfig(env)).toThrow('AUTH_SECRET');
+		expect(() => readConfig(env)).not.toThrow('kurz-und-geheim');
+	});
+
+	it.each([
+		'https://beirat.example.org/app',
+		'https://beirat.example.org/',
+		'http://beirat.example.org',
+		'http://localhost',
+		'beirat.example.org',
+	])('refuses the origin %s', (origin) => {
+		expect(() => readConfig({ ...ENV, APP_ORIGIN: origin })).toThrow('APP_ORIGIN');
+	});
+
+	it('accepts http://localhost with a port', () => {
+		expect(readConfig({ ...ENV, APP_ORIGIN: 'http://localhost:4200' }).appOrigin).toBe(
+			'http://localhost:4200',
+		);
+	});
+
+	it('needs both values of a provider', () => {
+		const env = { ...ENV, GOOGLE_CLIENT_ID: 'beispiel-client-id' };
+
+		expect(() => readConfig(env)).toThrow('GOOGLE_CLIENT_ID');
+		expect(() => readConfig(env)).toThrow('GOOGLE_CLIENT_SECRET');
+		expect(() => readConfig(env)).not.toThrow('MICROSOFT');
+		expect(() => readConfig({ ...ENV, MICROSOFT_CLIENT_SECRET: 'geheim' })).toThrow(
+			'MICROSOFT_CLIENT_ID, MICROSOFT_CLIENT_SECRET',
+		);
+	});
+
+	it('names an incomplete provider together with the other problems', () => {
+		const { AUTH_SECRET: _secret, ...rest } = ENV;
+		const env = { ...rest, GOOGLE_CLIENT_ID: 'beispiel-client-id' };
+
+		expect(() => readConfig(env)).toThrow('AUTH_SECRET');
+		expect(() => readConfig(env)).toThrow('GOOGLE_CLIENT_SECRET');
+	});
+
+	it('reads both values of a provider', () => {
+		const config = readConfig({
+			...ENV,
+			GOOGLE_CLIENT_ID: 'beispiel-client-id',
+			GOOGLE_CLIENT_SECRET: 'beispiel-client-secret',
+		});
+
+		expect(config.sso).toStrictEqual({
+			google: { clientId: 'beispiel-client-id', clientSecret: 'beispiel-client-secret' },
+		});
 	});
 });
 

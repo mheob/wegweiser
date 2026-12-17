@@ -1,4 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '#support/fixtures';
+
+// Signed in as the admin of the setup project.
 
 declare global {
 	interface Window {
@@ -20,7 +22,8 @@ test('theme choice survives a reload', async ({ page }) => {
 
 // Limit: deferred module scripts run before `DOMContentLoaded`, so the sampled theme alone would also
 // pass if Angular set it before that event. The second assertion therefore checks that the served HTML
-// carries the inline (non-module) boot script that reads `wg.settings`.
+// loads the boot script as a blocking classic script (no module, no defer, no async) and that the
+// file serves the logic that reads `wg.settings`.
 test('dark system preference applies before first paint', async ({ browser, baseURL }) => {
 	const context = await browser.newContext({ baseURL, colorScheme: 'dark', locale: 'de-DE' });
 	const page = await context.newPage();
@@ -37,7 +40,13 @@ test('dark system preference applies before first paint', async ({ browser, base
 	const response = await context.request.get('/');
 	const html = await response.text();
 
-	expect(html).toMatch(/<script>[^<]*wg\.settings/u);
+	expect(html).toMatch(/<head>[\s\S]*<script src="boot-theme\.js"><\/script>[\s\S]*<\/head>/u);
+	expect(html).not.toMatch(/<script>/u);
+
+	const boot = await context.request.get('/boot-theme.js');
+
+	expect(boot.status()).toBe(200);
+	expect(await boot.text()).toContain('wg.settings');
 
 	await context.close();
 });

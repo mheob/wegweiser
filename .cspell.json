@@ -20,6 +20,7 @@
 	"useGitignore": true,
 	"version": "0.2",
 	"words": [
+		"aaguid",
 		"absenderdomain",
 		"actionlint",
 		"analogjs",
@@ -40,11 +41,13 @@
 		"codebook",
 		"commitlint",
 		"contentinfo",
+		"csrf",
 		"ctap",
 		"czg",
 		"dmarc",
 		"dsgvo",
 		"emnapi",
+		"erika",
 		"esbuild",
 		"esnext",
 		"execpath",
@@ -90,6 +93,7 @@
 		"oxfmt",
 		"oxlint",
 		"paramtypes",
+		"paula",
 		"pcre",
 		"personen",
 		"pglite",
@@ -122,6 +126,7 @@
 		"tsconfigs",
 		"tsgolint",
 		"tsrs",
+		"undici",
 		"unpooled",
 		"unstub",
 		"vercel",
@@ -133,6 +138,7 @@
 		"wcag",
 		"webauthn",
 		"wegweiser",
-		"wordmark"
+		"wordmark",
+		"xact"
 	]
 }

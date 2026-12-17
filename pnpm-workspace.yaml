@@ -19,6 +19,11 @@ catalog:
   "@angular/platform-browser": ^22.3.3
   "@angular/router": ^22.3.3
   "@axe-core/playwright": ^4.14.1
+  # Exact, and the same version for all three Better Auth packages: `better-auth` depends on its
+  # adapters and its core at its own exact version, and the passkey plugin must match them, so a
+  # range here could install a second version. Renovate moves them together (group "better-auth").
+  "@better-auth/drizzle-adapter": 1.7.30
+  "@better-auth/passkey": 1.7.30
   "@changesets/cli": ^3.2.0
   "@commitlint/cli": ^21.3.0
   "@commitlint/lint": ^21.3.0
@@ -30,17 +35,17 @@ catalog:
   "@mheob/oxfmt-config": ^1.3.3
   "@mheob/oxlint-config": ^4.1.3
   "@nestjs/cli": ^12.0.15
-  "@nestjs/common": ^12.7.0
-  "@nestjs/core": ^12.7.0
-  "@nestjs/platform-express": ^12.7.0
+  "@nestjs/common": ^12.7.2
+  "@nestjs/core": ^12.7.2
+  "@nestjs/platform-express": ^12.7.2
   "@nestjs/schematics": ^12.0.17
   "@nestjs/serve-static": ^12.1.1
-  "@nestjs/testing": ^12.7.0
+  "@nestjs/testing": ^12.7.2
   "@playwright/test": ^1.66.0
   "@resvg/resvg-js": ^2.6.2
-  "@storybook/addon-a11y": ^11.0.6
-  "@storybook/addon-vitest": ^11.0.6
-  "@storybook/angular-vite": ^11.0.6
+  "@storybook/addon-a11y": ^11.0.7
+  "@storybook/addon-vitest": ^11.0.7
+  "@storybook/angular-vite": ^11.0.7
   "@types/express": ^5.0.6
   "@types/node": ^26.6.12
   "@types/pg": ^8.23.1
@@ -51,6 +56,8 @@ catalog:
   # Pinned to `vitest` below: the coverage provider must be the Vitest it measures for.
   "@vitest/coverage-v8": 5.1.2
   angular-eslint: ^22.8.0
+  # See `@better-auth/drizzle-adapter` above.
+  better-auth: 1.7.30
   cspell: ^10.7.0
   cve-lite-cli: ^1.48.0
   czg: ^1.14.1
@@ -61,6 +68,8 @@ catalog:
   eslint-plugin-regexp: ^3.3.3
   helmet: ^9.0.0
   jsdom: ^31.3.0
+  # TOTP codes in the API tests only.
+  otpauth: ^9.6.0
   pg: ^8.23.1
   # Required peer of `@vitest/browser-playwright`; `playwright install chromium` gets the browser.
   # Keep `@playwright/test` on the same version line, so one Playwright and one Chromium exist.
@@ -68,7 +77,7 @@ catalog:
   reflect-metadata: ^0.2.2
   rxjs: ^7.8.2
   smol-toml: ^1.9.1
-  storybook: ^11.0.6
+  storybook: ^11.0.7
   stylelint: ^18.2.0
   supertest: ^7.3.2
   tslib: ^2.9.1
@@ -79,11 +88,15 @@ catalog:
   typescript: ~6.0.3
   # Only `angular-eslint` imports it (ESLint for the templates).
   typescript-eslint: ^8.76.0
+  # QR code of the authenticator setup, as a data matrix the template draws (no dependencies).
+  uqr: ^0.1.3
   # vite-plus pins vite, vitest and its tools; the overrides below force these versions on every
   # package, and `pnpm check:vite-plus` checks that they still match vite-plus.
   vite: npm:@voidzero-dev/vite-plus-core@8.4.2000
   # Exact, so a lockfile refresh cannot move it away from the `vite` and `vitest` pins it declares.
-  # Not 1.11.0: published less than 24 hours ago (minimumReleaseAge), move to it with its toolchain.
+  # Not 1.11.0: with it, pnpm installs vite-plus twice (two peer variants, jsdom with `@noble/hashes`
+  # 1.8.2 and with 2.5.0), `tools` and `packages/shared` get the second copy, and every `tools` test
+  # fails before it starts (`Cannot read properties of undefined (reading 'config')`).
   vite-plus: 1.10.0
   # Pinned to the Vitest that vite-plus bundles (`vp toolchain`).
   vitest: 5.1.2
@@ -92,6 +105,25 @@ catalog:
 overrides:
   vite@*: "catalog:"
   vitest@*: "catalog:"
+  # Optional peers of production dependencies that only the tests and the tooling provide. pnpm links
+  # an optional peer whenever the workspace has it, and `pnpm deploy --prod` (the Vercel function, the
+  # Docker image) installs such a snapshot as it is: with these, the function held Vitest, Playwright,
+  # jsdom, Sass and drizzle-kit, 336 MB and about 17,700 files, above Vercel's limit of 15,000 files.
+  # `-` removes the peer from that one package. The API never loads them: Better Auth imports Vitest
+  # only in `better-auth/test`, React only in `better-auth/react`, and drizzle-kit nowhere. The API
+  # tests still find PGlite from `drizzle-orm/pglite` through pnpm's hoisting into
+  # `node_modules/.pnpm/node_modules` (`hoist`, on by default). `build:vercel` refuses an output that
+  # holds a test or build tool (`devOnlyPackages` in `apps/api/scripts/build-vercel-output.ts`), and a
+  # test checks that every peer removed here is on that list. Dropping an override here means
+  # removing its peer from that list too, or `build:vercel` fails.
+  # Accepted exception: `drizzle-orm` keeps its optional peer `@types/pg`, which brings `@types/node`
+  # and `undici-types` into the function (about 3 MB and 147 files that nothing loads). Removed, the
+  # types of `drizzle-orm/node-postgres` would rest on the hidden hoisting, and with `skipLibCheck` a
+  # broken hoist would silently turn the database layer's types into `any`.
+  better-auth>drizzle-kit: "-"
+  better-auth>react: "-"
+  better-auth>vitest: "-"
+  drizzle-orm>@electric-sql/pglite: "-"
 
 # Supply-chain protection, all supported by pnpm 12:
 # A dependency's install script runs only when `allowBuilds` lists it; any other fails the install.

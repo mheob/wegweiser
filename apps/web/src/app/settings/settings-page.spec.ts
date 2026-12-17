@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { assert, describe, expect, it } from 'vite-plus/test';
 
 import { SettingsPage } from '#/settings/settings-page';
@@ -6,7 +7,9 @@ import { SETTINGS_STORAGE, SettingsStore } from '#/settings/settings-store';
 
 describe(SettingsPage, () => {
 	it('shows the stored choice and stores a new one', async () => {
-		TestBed.configureTestingModule({ providers: [{ provide: SETTINGS_STORAGE, useValue: null }] });
+		TestBed.configureTestingModule({
+			providers: [{ provide: SETTINGS_STORAGE, useValue: null }, provideRouter([])],
+		});
 		const fixture = TestBed.createComponent(SettingsPage);
 		await fixture.whenStable();
 

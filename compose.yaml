@@ -29,6 +29,10 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL: postgres://wegweiser:wegweiser@db:5432/wegweiser
+      # For this local stack only: the origin of the published port, and a throwaway secret that
+      # nothing outside this container uses. Production sets its own values.
+      APP_ORIGIN: http://localhost:8080
+      AUTH_SECRET: lokaler-Stack-nur-zum-Testen-kein-Geheimnis
       # Invented example values; production sets the real ones in its own environment.
       WEG_ADDRESS: Musterstraße 1, 12345 Musterstadt
       WEG_CONTACT_EMAIL: beirat@example.org

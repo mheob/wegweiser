@@ -1,6 +1,7 @@
 import {
 	ChangeDetectionStrategy,
 	Component,
+	computed,
 	type ElementRef,
 	inject,
 	viewChild,
@@ -9,6 +10,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 import { AppVersion } from '#/api/app-version';
 import { WegIdentity } from '#/api/weg-identity';
+import { SessionStore } from '#/auth/session-store';
 import { NAV_ITEMS } from '#/shell/nav-items';
 import { IconComponent } from '#/ui/icon';
 import { WegLogoComponent } from '#/ui/weg-logo';
@@ -31,10 +33,18 @@ import { WordmarkComponent } from '#/ui/wordmark';
 })
 export class Shell {
 	protected readonly identity = inject(WegIdentity).identity;
-	protected readonly navItems = NAV_ITEMS;
+	protected readonly session = inject(SessionStore);
+	/** Only the items the person may use. */
+	protected readonly navItems = computed(() =>
+		NAV_ITEMS.filter((item) => item.permission === undefined || this.session.can(item.permission)),
+	);
 	protected readonly version = inject(AppVersion).version;
 
 	private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
+
+	protected async signOut(): Promise<void> {
+		await this.session.signOut();
+	}
 
 	/**
 	 * Moves focus to `main` and keeps the route. A plain `href="#main"` would resolve against

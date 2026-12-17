@@ -1,5 +1,6 @@
 dictionaries = ["de", "en_us"]
 words = [
+	"aaguid",
 	"absenderdomain",
 	"actionlint",
 	"analogjs",
@@ -20,11 +21,13 @@ words = [
 	"codebook",
 	"commitlint",
 	"contentinfo",
+	"csrf",
 	"ctap",
 	"czg",
 	"dmarc",
 	"dsgvo",
 	"emnapi",
+	"erika",
 	"esbuild",
 	"esnext",
 	"execpath",
@@ -70,6 +73,7 @@ words = [
 	"oxfmt",
 	"oxlint",
 	"paramtypes",
+	"paula",
 	"pcre",
 	"personen",
 	"pglite",
@@ -102,6 +106,7 @@ words = [
 	"tsconfigs",
 	"tsgolint",
 	"tsrs",
+	"undici",
 	"unpooled",
 	"unstub",
 	"vercel",
@@ -114,4 +119,5 @@ words = [
 	"webauthn",
 	"wegweiser",
 	"wordmark",
+	"xact",
 ]

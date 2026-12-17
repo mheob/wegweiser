@@ -8,26 +8,7 @@
 		<link rel="icon" type="image/png" href="app-icons/icon-32.png" />
 		<link rel="apple-touch-icon" href="app-icons/icon-180.png" />
 		<link rel="manifest" href="manifest.webmanifest" />
-		<script>
-			// Sets the theme and the text size before Angular starts, so the first paint already uses
-			// them (no light flash on a dark system). The settings page writes `wg.settings`:
-			// { theme: 'system' | 'light' | 'dark', textSize: 'normal' | 'large' }.
-			{
-				let settings = null;
-				try {
-					settings = JSON.parse(localStorage.getItem('wg.settings') ?? 'null');
-				} catch {
-					// Storage blocked (private mode) or unreadable: the defaults apply.
-				}
-				const theme = settings?.theme;
-				const dark =
-					theme === 'dark' ||
-					(theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
-				const root = document.documentElement;
-				root.dataset.theme = dark ? 'dark' : 'light';
-				if (settings?.textSize === 'large') root.dataset.textsize = 'large';
-			}
-		</script>
+		<script src="boot-theme.js"></script>
 	</head>
 	<body>
 		<app-root></app-root>

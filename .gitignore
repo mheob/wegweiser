@@ -17,6 +17,8 @@ coverage
 test-results
 playwright-report
 *storybook.log
+# The end-to-end tests' signed-in admin and client addresses (`e2e/support/`)
+e2e/.auth/
 
 # Local secrets and environment, only the example is committed
 .env*

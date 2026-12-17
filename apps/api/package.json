@@ -16,6 +16,7 @@
 		"#test/*": "./test/support/*.ts"
 	},
 	"scripts": {
+		"admin:invite-first": "node dist/cli/invite-first-admin.js",
 		"build": "nest build",
 		"build:vercel": "node scripts/build-vercel-output.ts",
 		"db:generate": "NODE_OPTIONS=--conditions=@wegweiser/source drizzle-kit generate",
@@ -29,11 +30,14 @@
 		"test": "vp test run"
 	},
 	"dependencies": {
+		"@better-auth/drizzle-adapter": "catalog:",
+		"@better-auth/passkey": "catalog:",
 		"@nestjs/common": "catalog:",
 		"@nestjs/core": "catalog:",
 		"@nestjs/platform-express": "catalog:",
 		"@nestjs/serve-static": "catalog:",
 		"@wegweiser/shared": "workspace:*",
+		"better-auth": "catalog:",
 		"drizzle-orm": "catalog:",
 		"helmet": "catalog:",
 		"pg": "catalog:",
@@ -51,6 +55,7 @@
 		"@types/pg": "catalog:",
 		"@types/supertest": "catalog:",
 		"drizzle-kit": "catalog:",
+		"otpauth": "catalog:",
 		"supertest": "catalog:",
 		"typescript": "catalog:",
 		"vite-plus": "catalog:"

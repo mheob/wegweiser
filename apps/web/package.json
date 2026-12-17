@@ -29,9 +29,12 @@
 		"@angular/forms": "catalog:",
 		"@angular/platform-browser": "catalog:",
 		"@angular/router": "catalog:",
+		"@better-auth/passkey": "catalog:",
 		"@wegweiser/shared": "workspace:*",
+		"better-auth": "catalog:",
 		"rxjs": "catalog:",
 		"tslib": "catalog:",
+		"uqr": "catalog:",
 		"zod": "catalog:"
 	},
 	"devDependencies": {

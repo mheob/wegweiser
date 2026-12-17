@@ -94,16 +94,34 @@ export default defineConfig({
 				rules: {
 					'typescript/consistent-type-imports': 'off',
 					// Injected services, the database handle (`Db`) and framework objects (the app, the
-					// arguments host, the Express response) are classes, not readonly data.
+					// arguments host, the Express request and response) are classes, not readonly data.
 					'typescript/prefer-readonly-parameter-types': [
 						'warn',
 						{
-							allow: ['Db', { from: 'package', name: 'Response', package: 'express' }],
+							allow: [
+								'Db',
+								{ from: 'package', name: 'Request', package: 'express' },
+								{ from: 'package', name: 'Response', package: 'express' },
+							],
 							checkParameterProperties: false,
 							treatMethodsAsReadonly: true,
 						},
 					],
 				},
+			},
+			{
+				// The API's test helpers take the app under test (`TestApp`) and its database, both classes,
+				// as the code in `apps/api/src` takes `Db`.
+				files: ['apps/api/test/**/*.ts'],
+				rules: {
+					'typescript/prefer-readonly-parameter-types': ['warn', { allow: ['Db', 'TestApp'] }],
+				},
+			},
+			{
+				// Drizzle tables: the order of the columns is the order in the migration and keeps the
+				// library's model readable, and the extra-config callback gets Drizzle's mutable column map.
+				files: ['apps/api/src/db/*-tables.ts'],
+				rules: { 'eslint/sort-keys': 'off', 'typescript/prefer-readonly-parameter-types': 'off' },
 			},
 			{
 				// Playwright is not Vitest: its specs and config are named `*.spec.ts`, read `process.env` for the

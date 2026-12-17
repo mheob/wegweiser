@@ -2,6 +2,9 @@
 	"name": "@wegweiser/e2e",
 	"private": true,
 	"type": "module",
+	"imports": {
+		"#support/*": "./support/*.ts"
+	},
 	"scripts": {
 		"test:e2e": "playwright test"
 	},
@@ -12,6 +15,7 @@
 		"@axe-core/playwright": "catalog:",
 		"@playwright/test": "catalog:",
 		"@types/node": "catalog:",
+		"otpauth": "catalog:",
 		"typescript": "catalog:"
 	}
 }

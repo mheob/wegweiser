@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import nodePath from 'node:path';
 
@@ -8,10 +8,14 @@ import { z } from 'zod';
 import { SECURITY_HEADERS } from '#/security-headers';
 import {
 	FUNCTION_NAME,
+	OUTPUT_LIMITS,
+	type OutputLimits,
+	checkLimits,
 	checkOutput,
 	functionConfig,
 	functionRuntime,
 	outputConfig,
+	packageNameOf,
 	pnpmCommand,
 	run,
 	writeConfigs,
@@ -41,8 +45,8 @@ describe(outputConfig, () => {
 		expect(outputConfig(HEADERS).version).toBe(3);
 	});
 
-	it('has four routes', () => {
-		expect(routes).toHaveLength(4);
+	it('has five routes', () => {
+		expect(routes).toHaveLength(5);
 	});
 
 	it('first sets the headers on every path and lets routing continue', () => {
@@ -50,30 +54,48 @@ describe(outputConfig, () => {
 		expect(ALL_PATHS.filter((path) => !patternAt(0).test(path))).toStrictEqual([]);
 	});
 
+	it('carries the headers of SECURITY_HEADERS in the build', () => {
+		expect(outputConfig(SECURITY_HEADERS).routes[0]).toMatchObject({
+			continue: true,
+			headers: SECURITY_HEADERS,
+			src: '^/.*$',
+		});
+	});
+
+	// Vercel's CDN must never store an API answer.
+	it('then marks /api and every path below it as not cacheable and continues', () => {
+		expect(routes[1]).toMatchObject({
+			continue: true,
+			headers: { 'Cache-Control': 'no-store' },
+		});
+		expect(API_PATHS.filter((path) => !patternAt(1).test(path))).toStrictEqual([]);
+		expect(WEB_PATHS.filter((path) => patternAt(1).test(path))).toStrictEqual([]);
+	});
+
 	it('then serves the static files and the function by their own paths', () => {
-		expect(routes[1]).toStrictEqual({ handle: 'filesystem' });
+		expect(routes[2]).toStrictEqual({ handle: 'filesystem' });
 	});
 
 	// Without `check`, a preview on 2026-12-16 answered `/api/health` with the web app's index.html.
 	it('then sends /api and every path below it to the function, and stops there', () => {
-		expect(routes[2]).toMatchObject({ check: true, dest: `/${FUNCTION_NAME}` });
-		expect(API_PATHS.filter((path) => !patternAt(2).test(path))).toStrictEqual([]);
-		expect(WEB_PATHS.filter((path) => patternAt(2).test(path))).toStrictEqual([]);
+		expect(routes[3]).toMatchObject({ check: true, dest: `/${FUNCTION_NAME}` });
+		expect(API_PATHS.filter((path) => !patternAt(3).test(path))).toStrictEqual([]);
+		expect(WEB_PATHS.filter((path) => patternAt(3).test(path))).toStrictEqual([]);
 	});
 
 	// Nest serves every route below the prefix `api`, so it must see `/api/health`, not `/api`.
 	it('hands the function the path of the request, not the path of the function', () => {
 		const transform = { args: '/$1', op: 'set', type: 'request.path' };
 
-		expect(routes[2]?.transforms).toStrictEqual([transform]);
-		expect(API_PATHS.map((path) => path.replace(patternAt(2), transform.args))).toStrictEqual(
+		expect(routes[3]?.transforms).toStrictEqual([transform]);
+		expect(API_PATHS.map((path) => path.replace(patternAt(3), transform.args))).toStrictEqual(
 			API_PATHS,
 		);
 	});
 
 	it('finally sends every other path to the web app, whose router handles deep links', () => {
-		expect(routes[3]).toMatchObject({ dest: '/index.html' });
-		expect(WEB_PATHS.filter((path) => !patternAt(3).test(path))).toStrictEqual([]);
+		expect(routes[4]).toMatchObject({ dest: '/index.html' });
+		expect(WEB_PATHS.filter((path) => !patternAt(4).test(path))).toStrictEqual([]);
 	});
 });
 
@@ -173,6 +195,27 @@ function inFunction(output: string, file: string): string {
 	return nodePath.join(output, `functions/${FUNCTION_NAME}.func`, file);
 }
 
+/** Limits that a complete output from `completeOutput` meets. */
+const LIMITS: OutputLimits = {
+	devOnlyPackages: ['vitest'],
+	maxEntries: 10,
+	maxFunctionBytes: 100,
+	runtimePackages: ['better-auth'],
+};
+
+/**
+ * Installs a package into the function the way `pnpm deploy` does: a folder in
+ * `node_modules/.pnpm`, named by the package (`/` becomes `+`), its version and its peers.
+ *
+ * @param output - The output.
+ * @param storeName - The name of the folder in `node_modules/.pnpm`.
+ */
+async function addPackage(output: string, storeName: string): Promise<void> {
+	const folder = inFunction(output, `node_modules/.pnpm/${storeName}/node_modules/x`);
+	await mkdir(folder, { recursive: true });
+	await writeFile(nodePath.join(folder, 'package.json'), '{}');
+}
+
 describe('the files of the output', () => {
 	const config = functionConfig('nodejs26.x');
 	const outputs: string[] = [];
@@ -190,6 +233,7 @@ describe('the files of the output', () => {
 		await mkdir(inFunction(output, 'dist'), { recursive: true });
 		await writeFile(inFunction(output, config.handler), '');
 		await mkdir(inFunction(output, 'node_modules/@wegweiser/shared/dist'), { recursive: true });
+		await addPackage(output, 'better-auth@1.7.30');
 		return output;
 	}
 
@@ -249,5 +293,141 @@ describe('the files of the output', () => {
 		await rm(inFunction(output, 'node_modules/@wegweiser/shared/dist'), { recursive: true });
 
 		await expect(checkOutput(output, config)).rejects.toThrow('@wegweiser/shared/dist');
+	});
+
+	it('measures the files and links of the output and the bytes of the function', async () => {
+		const output = await completeOutput();
+		await writeFile(inFunction(output, config.handler), 'x'.repeat(40));
+		await writeFile(nodePath.join(output, 'static/index.html'), 'x'.repeat(500));
+
+		// The web app, the handler and the package.json (`{}`) of better-auth.
+		await expect(checkLimits(output, LIMITS)).resolves.toStrictEqual({
+			entries: 3,
+			functionBytes: 42,
+		});
+	});
+
+	// Vercel counted 18,550 files of a function with about 17,700 regular files: links count too.
+	it('counts a symbolic link as one entry of no bytes, without following it', async () => {
+		const output = await completeOutput();
+		await writeFile(inFunction(output, config.handler), 'x'.repeat(40));
+		const before = await checkLimits(output, LIMITS);
+		await symlink('../dist', inFunction(output, 'node_modules/dist'));
+
+		await expect(checkLimits(output, LIMITS)).resolves.toStrictEqual({
+			entries: before.entries + 1,
+			functionBytes: before.functionBytes,
+		});
+	});
+
+	it('accepts as many files and links as Vercel accepts, and refuses one more', async () => {
+		const output = await completeOutput();
+		const { entries } = await checkLimits(output, LIMITS);
+
+		await expect(checkLimits(output, { ...LIMITS, maxEntries: entries })).resolves.toMatchObject({
+			entries,
+		});
+		await expect(checkLimits(output, { ...LIMITS, maxEntries: entries - 1 })).rejects.toThrow(
+			`${entries} files and links`,
+		);
+	});
+
+	it('accepts a function as large as Vercel accepts, and refuses one byte more', async () => {
+		const output = await completeOutput();
+		const { functionBytes } = await checkLimits(output, LIMITS);
+
+		await expect(
+			checkLimits(output, { ...LIMITS, maxFunctionBytes: functionBytes }),
+		).resolves.toMatchObject({ functionBytes });
+		await expect(
+			checkLimits(output, { ...LIMITS, maxFunctionBytes: functionBytes - 1 }),
+		).rejects.toThrow(`${functionBytes} bytes`);
+	});
+
+	it.each(['vitest@5.1.2', 'vitest@5.1.2_@types+node@26.6.12_0123456789abcdef'])(
+		'refuses a function with a test or build tool (%s)',
+		async (storeName) => {
+			const output = await completeOutput();
+			await addPackage(output, storeName);
+
+			await expect(checkLimits(output, LIMITS)).rejects.toThrow('vitest');
+		},
+	);
+
+	it('reads the scope of a package from its folder', async () => {
+		const output = await completeOutput();
+		await addPackage(output, '@vitest+ui@5.1.2');
+
+		await expect(
+			checkLimits(output, { ...LIMITS, devOnlyPackages: ['@vitest/ui'] }),
+		).rejects.toThrow('@vitest/ui');
+	});
+
+	it('accepts a package whose name only starts like a test tool', async () => {
+		const output = await completeOutput();
+		await addPackage(output, 'vitest-extra@1.0.0');
+
+		await expect(checkLimits(output, LIMITS)).resolves.toMatchObject({ entries: 4 });
+	});
+
+	// The hoisted packages are links to the folders next to them, which the check reads.
+	it("skips pnpm's own files and the hoisted packages in node_modules/.pnpm", async () => {
+		const output = await completeOutput();
+		const hoisted = inFunction(output, 'node_modules/.pnpm/node_modules/vitest');
+		await mkdir(hoisted, { recursive: true });
+		await writeFile(nodePath.join(hoisted, 'package.json'), '{}');
+		await writeFile(inFunction(output, 'node_modules/.pnpm/lock.yaml'), '');
+
+		await expect(checkLimits(output, LIMITS)).resolves.toMatchObject({ entries: 5 });
+	});
+
+	// The check reads `node_modules/.pnpm`. In another layout it would find nothing and pass.
+	it('refuses a function in which it finds no packages', async () => {
+		const output = await completeOutput();
+		await rm(inFunction(output, 'node_modules/.pnpm'), { recursive: true });
+
+		await expect(checkLimits(output, LIMITS)).rejects.toThrow('no packages');
+	});
+
+	it('refuses a function without a package the API needs', async () => {
+		const output = await completeOutput();
+		await addPackage(output, 'zod@4.6.7');
+		await rm(inFunction(output, 'node_modules/.pnpm/better-auth@1.7.30'), { recursive: true });
+
+		await expect(checkLimits(output, LIMITS)).rejects.toThrow('better-auth');
+	});
+
+	// Each override `<package>><peer>: "-"` removes a peer that only the tests and the tooling use.
+	it('keeps out every peer that pnpm-workspace.yaml removes', async () => {
+		const workspace = await readFile(
+			new URL('../../../pnpm-workspace.yaml', import.meta.url),
+			'utf8',
+		);
+		const removed = workspace
+			.split('\n')
+			.map((line) => /^ {2}[\w@/.-]+>(?<peer>[\w@/.-]+): "-"$/u.exec(line)?.groups?.peer)
+			.filter((peer) => peer !== undefined);
+
+		expect(removed.length).toBeGreaterThan(0);
+		expect(OUTPUT_LIMITS.devOnlyPackages).toStrictEqual(expect.arrayContaining(removed));
+	});
+
+	it('names the API runtime packages it expects in every function', () => {
+		expect(OUTPUT_LIMITS.runtimePackages).toContain('better-auth');
+	});
+});
+
+describe(packageNameOf, () => {
+	it.each([
+		['vitest@5.1.2', 'vitest'],
+		['vitest@5.1.2_@types+node@26.6.12_0123456789abcdef', 'vitest'],
+		['@vitest+ui@5.1.2', '@vitest/ui'],
+		['@types+pg@8.23.1', '@types/pg'],
+	])('reads %s as %s', (storeName, name) => {
+		expect(packageNameOf(storeName)).toBe(name);
+	});
+
+	it.each(['lock.yaml', 'node_modules'])("skips pnpm's own %s", (storeName) => {
+		expect(packageNameOf(storeName)).toBeUndefined();
 	});
 });

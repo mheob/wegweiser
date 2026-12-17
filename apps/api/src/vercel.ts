@@ -24,7 +24,11 @@ import { configureApp } from '#/configure-app';
  */
 async function createNestApp(): Promise<NestExpressApplication> {
 	// oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- Nest's options class has only fields
-	const app = await NestFactory.create<NestExpressApplication>(AppModule, { abortOnError: false });
+	const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+		abortOnError: false,
+		// The body parsers come from `configureApp`, after Better Auth's handler.
+		bodyParser: false,
+	});
 	configureApp(app);
 	await app.init();
 	return app;

@@ -31,5 +31,17 @@ function storiesProject(theme: 'dark' | 'light') {
 }
 
 export default defineConfig({
-	test: { projects: [storiesProject('light'), storiesProject('dark')] },
+	test: {
+		// Only with `--coverage` (CI passes it; SonarQube Cloud reads the lcov file). Both themes run the
+		// same stories, so the one report covers the app code they render; the stories themselves and the
+		// test doubles are test code.
+		coverage: {
+			exclude: ['**/*.stories.ts', '**/*.spec.ts', '**/testing/**'],
+			include: ['src/**/*.ts'],
+			provider: 'v8',
+			reporter: ['lcov'],
+			reportsDirectory: 'coverage/stories',
+		},
+		projects: [storiesProject('light'), storiesProject('dark')],
+	},
 });

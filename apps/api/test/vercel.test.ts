@@ -1,7 +1,7 @@
 import { IncomingMessage, type Server, ServerResponse, createServer } from 'node:http';
 import { Socket } from 'node:net';
 
-import { API_PATHS, healthResponseSchema, identityResponseSchema } from '@wegweiser/shared';
+import { API_PATHS, authOptionsResponseSchema, healthResponseSchema } from '@wegweiser/shared';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
@@ -95,7 +95,11 @@ describe(createHandler, () => {
 describe('the default export', () => {
 	// Invented example values. Nothing listens on port 1, and no route below queries the database.
 	const env = {
+		APP_ORIGIN: 'https://beirat.example.org',
+		AUTH_SECRET: 'Beispiel-Geheimnis-nur-fuer-Tests-9f3c2a7e',
 		DATABASE_URL: 'postgres://wegweiser:wegweiser@127.0.0.1:1/wegweiser',
+		GOOGLE_CLIENT_ID: 'beispiel-client-id',
+		GOOGLE_CLIENT_SECRET: 'beispiel-client-secret',
 		WEG_ADDRESS: 'Musterstraße 1, 12345 Musterstadt',
 		WEG_CONTACT_EMAIL: 'beirat@example.org',
 		WEG_LOGO_ALT: 'Logo der WEG Musterstraße 1',
@@ -126,13 +130,16 @@ describe('the default export', () => {
 		vi.resetModules();
 		const { default: handle } = await import('#/vercel');
 		const failedRequest = new IncomingMessage(new Socket());
+		// The failed start is what this test expects; Nest would print it as an error to stderr.
+		const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
 
 		await expect(handle(failedRequest, new ServerResponse(failedRequest))).rejects.toThrow(
 			'Invalid configuration: WEG_ADDRESS',
 		);
 
+		stderr.mockRestore();
 		vi.stubEnv('WEG_ADDRESS', env.WEG_ADDRESS);
-		const res = await request(serve(handle)).get(API_PATHS.identity);
+		const res = await request(serve(handle)).get(API_PATHS.authOptions);
 
 		expect(res.status).toBe(200);
 		expect(exit).not.toHaveBeenCalled();
@@ -140,14 +147,15 @@ describe('the default export', () => {
 	});
 
 	it('starts the app from the environment, like main.ts', async () => {
-		const res = await request(serve(handler)).get(API_PATHS.identity);
+		const options = await request(serve(handler)).get(API_PATHS.authOptions);
+		// Deny by default holds in the function as well.
+		const identity = await request(serve(handler)).get(API_PATHS.identity);
 
-		expect(res.status).toBe(200);
-		expect(identityResponseSchema.parse(res.body)).toStrictEqual({
-			address: env.WEG_ADDRESS,
-			contactEmail: env.WEG_CONTACT_EMAIL,
-			logoAlt: env.WEG_LOGO_ALT,
-		});
+		expect(options.status).toBe(200);
+		// Google comes from the variables above.
+		expect(authOptionsResponseSchema.parse(options.body)).toStrictEqual({ sso: ['google'] });
+		expect(identity.status).toBe(401);
+		expect(identity.body).toStrictEqual({ error: 'unauthenticated' });
 	});
 
 	it('sets the security headers and the JSON 404', async () => {

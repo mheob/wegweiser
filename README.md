@@ -4,7 +4,7 @@ Internal web app of the Verwaltungsbeirat (advisory board) of a WEG (Wohnungseig
 
 The design is the [spec](docs/superpowers/specs/2026-12-01-wegweiser-design.md); the plans are next to it in `docs/superpowers/`. The app itself is not public. This repository is. Work happens through pull requests. [AGENTS.md](AGENTS.md) holds the rules for coding agents and [docs/agents/tooling.md](docs/agents/tooling.md) the toolchain rules.
 
-The pnpm workspace holds the Angular app (`apps/web`), the NestJS API (`apps/api`, every route under `/api`), the Zod schemas that both use as the API contract (`packages/shared`), the design tooling (`tools`) and the end-to-end tests (`e2e`). On Vercel the API runs as one function and Vercel's CDN serves the web app from the same origin; the Docker image serves both from one Node process.
+The pnpm workspace holds the Angular app (`apps/web`), the NestJS API (`apps/api`, every route under `/api`), the Zod schemas that both use as the API contract (`packages/shared`), the design tooling (`tools`) and the end-to-end tests (`e2e`). On Vercel the API runs as one function and Vercel's CDN serves the web app from the same origin; the Docker image serves both from one Node process. The sign-in runs on [Better Auth](https://www.better-auth.com) inside the API, at `/api/auth/*`; only people an admin invited can sign in.
 
 ## Requirements
 
@@ -24,7 +24,7 @@ docker compose up -d db
 
 - `pnpm install` also installs the Git hooks (`.vite-hooks/`) through `vp config`. The `pre-commit` hook runs `vp staged`, the `commit-msg` hook runs Commitlint, and the `pre-push` hook runs `pnpm exec changeset status --since=origin/main` and `pnpm cve`. The `pre-push` hook is skipped when `CI` is set: CI runs `pnpm cve` itself and has no changeset check.
 - `pnpm run gen` writes the generated, git-ignored files: `apps/api/src/version.ts` (the version `/api/health` reports) and the app icons in `apps/web/public/app-icons/`. Type checks and tests need them, so run it once after a fresh checkout. The apps' `build` and `test` scripts, the API's `dev` and the web app's `start` run it themselves.
-- `.env` holds the local values (see [Environment variables](#environment-variables)).
+- `.env` holds the local values (see [Environment variables](#environment-variables)). Set `AUTH_SECRET` in it (`openssl rand -base64 32`): the API does not start without it.
 - `docker compose up -d db` starts only the local Postgres 18 on port 5432, in the background. Without `-d` it holds the terminal; `docker compose stop db` stops it again. `compose.yaml` holds throwaway credentials for it, no secrets.
 
 Build `@wegweiser/shared` once, and again after changing it. The API's `dev` and `start` run Node against `dist/` (`dev` rebuilds it), where `@wegweiser/shared` resolves to its `dist/` too:
@@ -70,11 +70,28 @@ Run these from the repository root:
 | Raise versions, used by the release workflow | `pnpm version-packages` |
 | Tag the new versions, used by the release workflow | `pnpm release` |
 
-`pnpm run ci` runs, in this order: `gen`, `vp check --deny-warnings`, `check:catalog`, `check:vite-plus`, `cspell`, `lint:css`, the web `lint:templates`, `vp test run`, the web `test`, `build`, the web `test:stories` and `test:e2e`. It needs Docker running, the ports 5432 and 8080 free and Playwright's Chromium (`pnpm --filter @wegweiser/web exec playwright install chromium`, once per Playwright version). Afterwards `docker compose down -v` removes the stopped test stack.
+`pnpm run ci` runs, in this order: `gen`, `vp check --deny-warnings`, `check:catalog`, `check:vite-plus`, `cspell`, `lint:css`, the web `lint:templates`, `vp test run`, the web `test`, `build`, the API `build:vercel` (the Vercel output and its check), the web `test:stories` and `test:e2e`. It needs Docker running, the ports 5432 and 8080 free and Playwright's Chromium (`pnpm --filter @wegweiser/web exec playwright install chromium`, once per Playwright version). Afterwards `docker compose down -v` removes the stopped test stack.
 
 A change is done when `vp check` reports 0 errors and 0 warnings and the tests pass.
 
 Besides the workspace, TypeScript, Vite+ and editor files, the root holds only these tool configs: `commitlint.config.ts`, `sonar-project.properties`, `.cspell.json`, `.codebook.toml`. A tool config that can live in `.github/` or `.claude/` goes there (`renovate.json`, `SECURITY.md`, `CONTRIBUTING.md`, `CODEOWNERS`, the workflows). The toolchain rules for agents are in [docs/agents/tooling.md](docs/agents/tooling.md). Dependencies are declared as `catalog:`, and their versions live only in `pnpm-workspace.yaml`. The one exception is `deploy-tools/`, the Vercel CLI as a pnpm project of its own outside the workspace (see [Vercel](#vercel)).
+
+### Sign-in in development
+
+Only invited people can sign in, so a fresh local database needs a first admin.
+
+- Keep `APP_ORIGIN=http://localhost:4200` in `.env`: the browser talks to the dev server, which forwards `/api` to the API, and Better Auth and the passkeys compare `APP_ORIGIN` with the browser's origin.
+- Passkeys work on `localhost`, because browsers treat it as a secure context. A passkey belongs to the host it was created on, so one made on `localhost` works nowhere else.
+- Google and Microsoft stay off unless both variables of a provider are set.
+
+After `pnpm --filter @wegweiser/shared build` and `pnpm --filter @wegweiser/api build`, migrate the local database and invite yourself with invented data. Neither script loads `.env` itself, so `node` loads it here:
+
+```sh
+pnpm --filter @wegweiser/api exec node --env-file=../../.env dist/db/migrate.js
+pnpm --filter @wegweiser/api exec node --env-file=../../.env dist/cli/invite-first-admin.js --name 'Erika Beispiel' --email erika@example.org
+```
+
+Start the API and the web app, open the printed link and set up a passkey, or a password with an authenticator app. The command refuses a second first admin; `docker compose down -v` empties the local database.
 
 ### Environment variables
 
@@ -86,11 +103,17 @@ Besides the workspace, TypeScript, Vite+ and editor files, the root holds only t
 | `WEG_ADDRESS` | Street address of the WEG, required, not empty. The API serves it at `GET /api/identity`; the app shows it in the side navigation and the footer. |
 | `WEG_CONTACT_EMAIL` | Contact e-mail address of the Verwaltungsbeirat, required, must be a valid address. Shown in the footer. |
 | `WEG_LOGO_ALT` | Alt text of the WEG logo, required, not empty. |
+| `APP_ORIGIN` | The origin the browser sees, required: `https://…` without a path or a trailing slash, or `http://localhost:<port>` locally. Better Auth, the passkeys and the invitation links use it. Locally `http://localhost:4200` (the dev server), `http://localhost:8080` in the Compose stack, `https://beirat.weg-ths.de` on Vercel. |
+| `AUTH_SECRET` | Signs and encrypts the sign-in cookies and the stored provider tokens, required, at least 32 characters (`openssl rand -base64 32`). A value of its own for each environment, never reused. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | The OAuth client for the sign-in with Google, optional: both or none. Its redirect URI is `<APP_ORIGIN>/api/auth/callback/google`. |
+| `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | The Microsoft Entra app for the sign-in with Microsoft, optional: both or none. It takes work and personal accounts (tenant `common`); its redirect URI is `<APP_ORIGIN>/api/auth/callback/microsoft`. |
 | `PORT` | Port the API listens on. Default 3000, 8080 in the Docker image. |
 | `WEB_DIST_DIR` | Folder with the web build that the API serves itself, as in the Docker image (`/app/web`). Unset, the API serves no files. |
 | `APP_VERSION` | Build time only: `pnpm run gen` writes it into `apps/api/src/version.ts`. Default `dev`; the deploy workflow sets the first 7 characters of the commit. |
 
-The three `WEG_*` variables are the identity of the WEG. A missing or invalid one stops the start; the error names the variable, never its value. Until the sign-in of stage 1b exists, `/api/identity` and the footer are public, so the Vercel production project gets the invented example values from `.env.example`, not the real ones. The real values go in together with the sign-in. Never commit real values: put them only in the Vercel project (once the sign-in exists) and in the environment of your own Docker container. Set the three variables in the Vercel app project before the first deploy: a missing or invalid one fails the app start (the Vercel function, the Docker container), not `db:migrate`, which needs only `DATABASE_URL`. The repository is public, and `.env.example` and `compose.yaml` hold invented examples only.
+A missing or invalid variable stops the start; the error names the variable, never its value. It fails the app start (the Vercel function, the Docker container), not `db:migrate`, which needs only `DATABASE_URL`.
+
+The three `WEG_*` variables are the identity of the WEG. `GET /api/identity` answers only a signed-in person whose setup is complete, and the app loads it only after the sign-in, so the real values belong in the Vercel project and in the environment of your own Docker container. Never commit real values or secrets: the repository is public, and `.env.example` and `compose.yaml` hold invented examples and throwaway values only.
 
 ## Tests
 
@@ -99,7 +122,7 @@ All four test layers exist from the start. Which test a change needs:
 - An API route gets a Vitest test in `apps/api/test/` that boots the app with the Nest testing module (`createTestApp` from `#test/test-app`) against PGlite, Postgres in process, so no database server is needed.
 - Web logic gets an Angular unit test (`*.spec.ts` next to the code, `ng test` with Vitest and jsdom).
 - A component gets a story (`*.stories.ts`) with a `play` function. `test:stories` runs every story in Chromium with its axe check, in light and in dark.
-- A user flow gets a Playwright test in `e2e/tests/`, run against the Docker image with its own Postgres and checked by axe in light and dark. Tests tagged `@smoke` are read-only; the deploy workflow runs them against production.
+- A user flow gets a Playwright test in `e2e/tests/`, run against the Docker image with its own Postgres and checked by axe in light and dark. Tests tagged `@smoke` are read-only and signed out; the deploy workflow runs them against production.
 
 The commands and pitfalls are in [docs/agents/testing.md](docs/agents/testing.md).
 
@@ -107,7 +130,7 @@ The commands and pitfalls are in [docs/agents/testing.md](docs/agents/testing.md
 
 Colors and sizes in the web app come only from the design tokens (`var(--…)`). The one exception is `apps/web/public/manifest.webmanifest`: a web app manifest cannot read CSS variables, so its `theme_color` and `background_color` repeat the light theme's `--brand` and `--bg` as hex values. Change them together with the tokens.
 
-An inline script in `apps/web/src/index.html` sets `data-theme` and `data-textsize` on `<html>` before the first paint. The production build therefore loads the global stylesheet render-blocking (`inlineCritical: false` in `angular.json`): Angular's critical CSS inlining would keep only the rules that match the static page, so the dark theme and the large text size would arrive after the first paint.
+`apps/web/public/boot-theme.js`, which `apps/web/src/index.html` loads before the app, sets `data-theme` and `data-textsize` on `<html>` before the first paint. It is a file, not an inline script, because the Content Security Policy allows only `script-src 'self'`. The production build therefore loads the global stylesheet render-blocking (`inlineCritical: false` in `angular.json`): Angular's critical CSS inlining would keep only the rules that match the static page, so the dark theme and the large text size would arrive after the first paint.
 
 ## Spell check
 
@@ -124,11 +147,11 @@ Fix a real typo instead of adding it to the list.
 `.github/workflows/ci.yml` runs on every pull request and on every push to `main`. A branch with a pull request is checked once, by the pull request run; a push run beside it would check the same commit twice. A branch without a pull request is not checked (the hooks are its check).
 
 - `check`: `pnpm run gen`, `vp check --deny-warnings`, `pnpm check:catalog`, `pnpm check:vite-plus`, `pnpm cspell`, `pnpm lint:css`, the web `lint:templates`, `pnpm cve` (dependency advisories) and, on pull requests, Commitlint over all commits and over the pull request title (the squash commit on `main` takes the title).
-- `test`: `vp test run --coverage` and the web unit tests with coverage (both write lcov), the component tests in Chromium, then the SonarQube Cloud scan with both coverage reports. The scan runs on `main` and on pull requests from this repository (not from forks, they get no secrets) and needs the repository secret `SONAR_TOKEN`.
-- `build`: `pnpm run build` (shared, the web app and the API).
+- `test`: `vp test run --coverage` and the web unit tests with coverage (both write lcov), the component tests in Chromium (with coverage, lcov too), then the SonarQube Cloud scan with the three coverage reports. The scan runs on `main` and on pull requests from this repository (not from forks, they get no secrets) and needs the repository secret `SONAR_TOKEN`.
+- `build`: `pnpm run build` (shared, the web app and the API), then `pnpm --filter @wegweiser/api run build:vercel`, which writes the Vercel output and fails when the function holds a test or build tool or exceeds Vercel's limits.
 - `e2e`: builds shared, installs Chromium and runs `test:e2e`, which builds the Docker image and runs every Playwright test against it. On failure it uploads the Playwright report and the traces as the artifact `playwright-report`. The image is built and tested here, not published.
 
-`pnpm run ci` runs the same commands locally, without `pnpm cve` and the pull-request-only steps. `scripts/workflows.test.ts` checks one direction: every command of the `ci` script is a `run:` step in `ci.yml`. A step added only to the workflow does not fail it. The `main` ruleset requires `check`. With the owner's OK, `test`, `build` and `e2e` become required status checks when the pull request that adds them is merged (plan 1a, Task 10 Step 10).
+`pnpm run ci` runs the same commands locally, without `pnpm cve` and the pull-request-only steps. `scripts/workflows.test.ts` checks one direction: every command of the `ci` script is a `run:` step in `ci.yml`. A step added only to the workflow does not fail it. The `main` ruleset requires `check`. With the owner's OK, add `test`, `build` and `e2e` to its required status checks too.
 
 `voidzero-dev/setup-vp` sets up Vite+, Node (from `engines.node` in `package.json`) and pnpm (from `packageManager`), and installs the dependencies with `--frozen-lockfile`. A newer push cancels the running checks of the same pull request; on `main`, every commit keeps its run.
 
@@ -143,7 +166,8 @@ The app has two delivery paths with the same code: Vercel for production, and th
   - `static/`: the web build, which Vercel's CDN serves from the same origin.
   - `functions/api.func/`: the API as one Vercel Function in `fra1`, on the Node version of `engines.node`. It holds the production install of `@wegweiser/api` (`pnpm deploy --prod`, as in the Dockerfile). Its entry `dist/vercel.js` starts the Nest app on the first request and keeps it for the later ones; `main.ts`, which listens on a port, stays the entry of the Docker image.
   - `config.json`: the routes. Every response gets the headers of `SECURITY_HEADERS` (`apps/api/src/security-headers.ts`), which the app itself sets too, so both delivery paths send the same ones. Files and the function answer first. `/api` and every path below it go to the function with the path of the request. Every other path gets `index.html`, so a reload on a deep link shows the app while an unknown `/api` path keeps its JSON 404.
-  - `apps/api/test/build-vercel-output.test.ts` checks the routes and the function's configuration.
+  - The script fails when the function holds a test or build tool, or the output exceeds what Vercel accepts: 15,000 files and symbolic links, 250 MB for the function (see [docs/agents/tooling.md](docs/agents/tooling.md#production-install)).
+  - `apps/api/test/build-vercel-output.test.ts` checks the routes, the function's configuration and these limits.
 - The workflows run the Vercel CLI from `deploy-tools/`, a pnpm project of its own outside the workspace, with its own lockfile and the trust-policy exceptions for the CLI (see [docs/agents/tooling.md](docs/agents/tooling.md#deploy-tools)).
 - `apps/api/vercel.json` holds only what a prebuilt deploy still reads: `regions` (`fra1`), which the CLI sends with the deployment, and `git.deploymentEnabled: false`, which keeps Vercel from deploying on its own should the project ever be connected to the repository. `apps/api/test/vercel-config.test.ts` checks it.
 - `.github/workflows/deploy.yml` runs after a green CI run of a push to `main`, one deploy at a time:
@@ -155,11 +179,41 @@ The app has two delivery paths with the same code: Vercel for production, and th
 - Migrations run before the new version goes live, so each one keeps the running version working: add first, remove in a later release.
 - When the smoke tests fail, the deploy is red. `vercel rollback` (or Instant Rollback in the Vercel dashboard) restores the previous production deployment.
 - Setup by the owner (Settings, Secrets and variables, Actions): the secrets `VERCEL_TOKEN` and `DATABASE_URL_UNPOOLED` (the direct connection string from the Neon console), and the variables `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `VERCEL_STORYBOOK_PROJECT_ID`, `APP_URL` (the production URL of `wegweiser`) and `STORYBOOK_URL`. The Neon integration of the Vercel project sets `DATABASE_URL` for the function.
+- Variables of the app project `wegweiser` (Settings, Environment Variables), set by the owner (see [Environment variables](#environment-variables)):
+  - Production: `APP_ORIGIN=https://beirat.weg-ths.de`, an `AUTH_SECRET` of its own (`openssl rand -base64 32`, kept in the password manager), the three `WEG_*` variables with the real values, and the Google and Microsoft pairs. The Google OAuth client and the Microsoft Entra app list the redirect URIs `https://beirat.weg-ths.de/api/auth/callback/google` and `https://beirat.weg-ths.de/api/auth/callback/microsoft`.
+  - Preview: an `AUTH_SECRET` of its own, the same `APP_ORIGIN` and the three `WEG_*` variables.
+
+### Preview deployments
+
+The deploy workflow deploys production only. A preview is a deploy without `--prod`, made by hand, for example to check the headers before a merge.
+
+- Nobody can sign in on a preview. `APP_ORIGIN` is the production origin, so Better Auth refuses requests from the preview's origin, and a passkey belongs to the production host. A preview shows the sign-in page, and `/api/me` answers 401.
+- Vercel's preview toolbar loads a script from Vercel, which the Content Security Policy blocks (`script-src 'self'`). Switch the toolbar off for the project instead of loosening the policy.
+
+### The first admin
+
+Once per production database, after the first deploy on `beirat.weg-ths.de`, the owner invites the first admin, who then invites everyone else. Run the command locally, never in a GitHub workflow: it prints a link that signs in as an admin, and the logs of a public repository are public.
+
+```sh
+pnpm --filter @wegweiser/shared build
+pnpm --filter @wegweiser/api build
+DATABASE_URL='<direct URL>' APP_ORIGIN=https://beirat.weg-ths.de AUTH_SECRET="$(openssl rand -base64 32)" WEG_ADDRESS='Musterstraße 1, 12345 Musterstadt' WEG_CONTACT_EMAIL=beirat@example.org WEG_LOGO_ALT='Logo der WEG' pnpm --filter @wegweiser/api run admin:invite-first -- --name '<name>' --email '<address>'
+```
+
+- Build shared first: the command runs from `apps/api/dist/`, where `@wegweiser/shared` resolves to its own `dist/`.
+- `DATABASE_URL` is the direct connection string from the Neon console. `APP_ORIGIN` is the production origin, because the link is built from it.
+- `readConfig` also requires `AUTH_SECRET` and the three `WEG_*` variables, but the invitation uses none of them. Throwaway values are enough, so the production secret and the real identity stay out of the shell history.
+- The command prints the link and the date it expires (7 days), and refuses when an admin exists already. The person opens the link, sets up a passkey and then a second way to sign in. The people page then shows them as `Aktiv` with the roles Admin and Beirat.
+
+### Invitations until stage 1c
+
+No mail goes out yet: the mail provider comes with stage 1c. After an invitation or a reset, the people page shows the link, the date it expires and a button to copy it. The admin forwards the link by hand. It is valid for 7 days and works once; a reset voids the person's older links.
 
 ### Docker image
 
 - `Dockerfile` builds one image with the API and the web build. The API serves the web app itself (`WEB_DIST_DIR=/app/web`), migrates the database at start and listens on port 8080.
-- `docker compose up --build` runs the image against its own Postgres on <http://localhost:8080>. The image reads `DATABASE_URL` and the three `WEG_*` variables (all required), `PORT` (8080) and `WEB_DIST_DIR` (`/app/web`); the build argument `APP_VERSION` sets the version it reports.
+- `docker compose up --build` runs the image against its own Postgres on <http://localhost:8080>. The image reads `DATABASE_URL`, `APP_ORIGIN`, `AUTH_SECRET` and the three `WEG_*` variables (all required), the optional Google and Microsoft pairs, `PORT` (8080) and `WEB_DIST_DIR` (`/app/web`); the build argument `APP_VERSION` sets the version it reports. `compose.yaml` sets `APP_ORIGIN=http://localhost:8080` and a throwaway `AUTH_SECRET` for this local stack only.
+- Run the image behind a reverse proxy that sets `X-Forwarded-For` to the single client address (overwrite, never append), as Vercel does. The rate limits key on that address, and Better Auth trusts only a header with one value: without it, or with a chain of addresses, all clients share one limit. A directly exposed container would let a client choose its own address.
 - CI's `e2e` job builds and tests the image. It is not published; that waits until the app moves to an EU host.
 
 ### Storybook
@@ -169,7 +223,7 @@ The app has two delivery paths with the same code: Vercel for production, and th
 
 ## Public repository
 
-The code is public, the Storybook is not (Vercel Authentication). The app gets its sign-in with plan 1b; until then its production URL shows only the empty shell with the invented example identity, because the real `WEG_*` values arrive together with the sign-in.
+The code is public, the Storybook is not (Vercel Authentication), and the app is not: only people an admin invited can sign in, and everything after the sign-in page, the identity of the WEG included, needs a signed-in person.
 
 - Secrets never enter the repository. Local values live in `.env` (git-ignored), and `.env.example` lists the names. Deploy credentials are GitHub secrets. `compose.yaml` holds only throwaway credentials for the local Postgres.
 - Fixtures, stories and tests use invented example data only: no real names of owners, residents or property management staff, and no real amounts.
@@ -185,7 +239,7 @@ Four services look at the code and the dependencies. None needs a secret except 
   - It knows only OSV and npm advisories. Snyk uses its own database and can report more, so a clean `pnpm cve` does not mean a clean Snyk check.
   - Fix a finding by updating the dependency or, when the parent has no fix yet, with a scoped entry in `overrides` in `pnpm-workspace.yaml`.
 - **SonarQube Cloud** analyzes in CI (job `test`), not through Automatic Analysis (that cannot import coverage).
-  - `sonar-project.properties` holds the organization `mheob`, the project key `mheob_wegweiser`, the paths and the coverage reports. It scans `apps/api/src`, `apps/web/src`, `packages/shared/src`, `tools/src` and `scripts`; tests and stories count as test code, and the copied design system files (`tokens.css`, `bundle.css`) are left out.
+  - `sonar-project.properties` holds the organization `mheob`, the project key `mheob_wegweiser`, the paths and the coverage reports. It scans `apps/api/src`, `apps/web/src`, `packages/shared/src`, `tools/src` and `scripts`; tests, stories and the web test doubles (`testing/` folders) count as test code, and the copied design system files (`tokens.css`, `bundle.css`) are left out.
   - Setup by the owner: in SonarQube Cloud import `mheob/wegweiser` into the organization `mheob`, switch Automatic Analysis off in the project's administration (Analysis Method), create a token (My Account, Security) and add it as the repository secret `SONAR_TOKEN`. Optionally add the SonarQube Cloud check to the `main` ruleset as a required status check.
 - **Snyk** checks the pull requests through its GitHub integration; there is no Snyk CLI or token in CI.
   - Setup by the owner: import the repository in Snyk. Its PR check then reports new vulnerabilities in the lockfile.
@@ -239,7 +293,8 @@ The [Renovate GitHub App](https://github.com/apps/renovate) must be installed fo
 - That preset extends `config:best-practices`, which sets and updates the SHA pins of the actions. Its `security` preset puts updates of third-party actions (not `actions/*`, `github/*`, `pnpm/*` and a few other owners) behind approval in the Dependency Dashboard, holds npm releases for three days and raises fixes for OSV vulnerabilities.
 - Renovate also updates the versions in the pnpm catalog and `packageManager`, and the Node range in `engines.node`. It proposes a new Node major once that release has reached LTS; the preset sets no cap.
 - Schedule from the preset: one weekly window early on Monday (Europe/Berlin) for every update. Non-major updates are grouped into one pull request. Lock file maintenance runs on the first day of the month, after approval in the Dependency Dashboard.
-- From plan 1a: `vite-plus`, its core (`@voidzero-dev/vite-plus-core`), `vitest` and `@vitest/coverage-v8` come together in one pull request, because the overrides in `pnpm-workspace.yaml` tie them to the versions that Vite+ bundles.
+- `vite-plus`, its core (`@voidzero-dev/vite-plus-core`), `vitest`, `@vitest/coverage-v8` and `@vitest/browser-playwright` come together in one pull request, because the overrides in `pnpm-workspace.yaml` tie them to the versions that Vite+ bundles.
+- `better-auth` and every `@better-auth/*` package come together in one pull request (group `better-auth`): the catalog pins them to one exact version (see [docs/agents/tooling.md](docs/agents/tooling.md#better-auth)).
 - `oxlint` and `oxfmt` get no updates of their own: they follow Vite+.
 
 ## Contributing and merging

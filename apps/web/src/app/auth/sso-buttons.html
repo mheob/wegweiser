@@ -1,0 +1,12 @@
+<div class="wg-btnrow">
+	@for (provider of providers(); track provider) {
+		<button
+			type="button"
+			class="wg-btn wg-btn--secondary"
+			[attr.aria-disabled]="busy()"
+			(click)="start(provider)"
+		>
+			{{ label(provider) }}
+		</button>
+	}
+</div>

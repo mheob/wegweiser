@@ -20,6 +20,7 @@ describe('web app serving (WEB_DIST_DIR)', () => {
 			'<!doctype html><html><body><p>web-marker</p></body></html>',
 		);
 		await writeFile(path.join(webDistDir, 'app.js'), 'console.log("app");');
+		await writeFile(path.join(webDistDir, 'robots.txt'), 'User-agent: *\nDisallow: /\n');
 	});
 
 	afterEach(async () => {
@@ -46,6 +47,25 @@ describe('web app serving (WEB_DIST_DIR)', () => {
 
 		expect(res.status).toBe(200);
 	});
+
+	it('serves robots.txt that disallows everything', async () => {
+		app = await createTestApp({ config: { webDistDir } });
+		const res = await request(app.getHttpServer()).get('/robots.txt');
+
+		expect(res.status).toBe(200);
+		expect(res.text).toContain('Disallow: /');
+	});
+
+	it.each(Object.entries(SECURITY_HEADERS))(
+		'sends %s: %s with a static file too',
+		async (name, value) => {
+			app = await createTestApp({ config: { webDistDir } });
+			const res = await request(app.getHttpServer()).get('/app.js');
+
+			expect(res.status).toBe(200);
+			expect(res.headers[name.toLowerCase()]).toBe(value);
+		},
+	);
 
 	it('keeps the JSON 404 for unknown api paths', async () => {
 		app = await createTestApp({ config: { webDistDir } });

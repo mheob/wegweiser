@@ -23,6 +23,21 @@ These versions stay behind "newest stable" on purpose (decision record `docs/sup
 - `strictDepBuilds` stays on. A package whose install script fails the install goes into `allowBuilds` as `false` only when it ships prebuilt binaries, with the reason as a comment. No build script is allowed (`true`) without Alex's OK.
 - Docker base images are pinned by digest, with the tag in a comment.
 
+## Better Auth
+
+- `better-auth`, `@better-auth/passkey` and `@better-auth/drizzle-adapter` are pinned exactly in the catalog, all to the same version. `better-auth` depends on its core and its adapters at its own exact version, and the passkey plugin must match them; a range, or one package ahead of the others, would install a second Better Auth.
+- Renovate moves them in one pull request: the group `better-auth` in `.github/renovate.json` (`better-auth` and `@better-auth/*`). Update them by hand the same way: all three in one commit.
+- The docs at better-auth.com are ahead of npm and describe options that the installed version does not have. Write code against the types of the installed version.
+- Only `apps/api/src/db/` imports `@better-auth/drizzle-adapter`, as with Drizzle itself.
+
+## Production install
+
+- `pnpm deploy --prod` (the Vercel function, the Docker image) installs each production dependency with every optional peer that pnpm linked to it. pnpm links an optional peer whenever the workspace has it, so test and build tools can reach production: Better Auth's optional peers brought Vitest, Playwright, jsdom, Sass and drizzle-kit into the function, and Vercel refused it (336 MB, more than 15,000 files).
+- An optional peer that production never loads gets an override `<package>><peer>: "-"` in `pnpm-workspace.yaml`, which removes the peer from that one package, with the reason in the comment there. Check the package's code first: the API must not import the peer on any path it uses. After `pnpm install`, the lockfile diff touches only that peer.
+- The workspace tests cannot prove that production needs no removed peer: pnpm's hoisting still lets them find it. The proof is the e2e run against the Docker image (`pnpm deploy --prod`, like the function) and the smoke tests after each deploy.
+- Accepted exception: `drizzle-orm` keeps its optional peer `@types/pg`, which brings `@types/node` and `undici-types` into the function (about 3 MB and 147 files that nothing loads). Removed, the types of `drizzle-orm/node-postgres` would rest on the hidden hoisting, and with `skipLibCheck` a broken hoist would silently turn the database layer's types into `any`.
+- `build:vercel` checks the output (`checkLimits` in `apps/api/scripts/build-vercel-output.ts`) and prints its counts. It fails when it finds no package in the function's `node_modules/.pnpm` or misses one of `OUTPUT_LIMITS.runtimePackages` (`better-auth`), so a changed layout cannot blind it. It fails on a package of `OUTPUT_LIMITS.devOnlyPackages` in the function, on more than 15,000 files and symbolic links in the whole output (Vercel counts both), and on a function above 250 MB. Add a new test or build tool to that list. Every peer an override removes must be on it (a test checks this); dropping an override means removing its peer from the list too.
+
 ## Framework rules
 
 - Angular code uses `inject()`, never constructor injection (`angular/prefer-inject`).

@@ -1,0 +1,24 @@
+/* The page stands alone, without the shell: a narrow column in the middle. */
+.auth-page {
+	display: grid;
+	justify-items: start;
+	gap: var(--space-5);
+	max-width: 32rem;
+	margin: 0 auto;
+	padding: var(--space-6) var(--space-4);
+}
+
+.auth-form {
+	display: grid;
+	gap: var(--space-4);
+	width: 100%;
+}
+
+.auth-banner {
+	width: 100%;
+}
+
+/* A card of a choice on the page; the design's `.wg-card` sets no width. */
+.auth-card {
+	width: 100%;
+}

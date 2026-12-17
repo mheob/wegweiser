@@ -1,26 +1,11 @@
-import { Body, Controller, Get, Logger, Post } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
-import { z } from 'zod';
 
+import { captureLogs } from '#test/logs';
+import { PROBE_SECRET, ProbeController } from '#test/probe.controller';
 import { createTestApp, type TestApp } from '#test/test-app';
-
-const echoSchema = z.object({ name: z.string().min(1) });
-type Echo = z.infer<typeof echoSchema>;
-
-// Test-only routes that fail on purpose or validate a body.
-@Controller('probe')
-class ProbeController {
-	@Get('fail')
-	public fail(): never {
-		throw new Error('boom');
-	}
-
-	@Post('echo')
-	public echo(@Body({ schema: echoSchema }) body: Echo): Echo {
-		return body;
-	}
-}
+import { answerOf, writeRequest } from '#test/users';
 
 describe('error responses', () => {
 	let app: TestApp | undefined;
@@ -42,7 +27,7 @@ describe('error responses', () => {
 
 	it('rejects an invalid body with a JSON 400', async () => {
 		app = await createTestApp({ controllers: [ProbeController] });
-		const res = await request(app.getHttpServer()).post('/api/probe/echo').send({ name: '' });
+		const res = await writeRequest(app, 'post', '/api/probe/echo').send({ name: '' });
 
 		expect(res.status).toBe(400);
 		expect(res.body).toStrictEqual({ error: 'invalid_request' });
@@ -50,8 +35,7 @@ describe('error responses', () => {
 
 	it('rejects malformed JSON with a JSON 400', async () => {
 		app = await createTestApp({ controllers: [ProbeController] });
-		const res = await request(app.getHttpServer())
-			.post('/api/probe/echo')
+		const res = await writeRequest(app, 'post', '/api/probe/echo')
 			.set('content-type', 'application/json')
 			.send('{"name":');
 
@@ -61,12 +45,21 @@ describe('error responses', () => {
 
 	it('accepts a valid body', async () => {
 		app = await createTestApp({ controllers: [ProbeController] });
-		const res = await request(app.getHttpServer())
-			.post('/api/probe/echo')
-			.send({ name: 'Beispiel' });
+		const res = await writeRequest(app, 'post', '/api/probe/echo').send({ name: 'Beispiel' });
 
 		expect(res.status).toBe(201);
 		expect(res.body).toStrictEqual({ name: 'Beispiel' });
+	});
+
+	it.each([
+		['/api/probe/unauthorized', 401, 'unauthenticated'],
+		['/api/probe/forbidden', 403, 'forbidden'],
+	])('answers a plain error at %s with its code', async (path, status, error) => {
+		app = await createTestApp({ controllers: [ProbeController] });
+		const res = await request(app.getHttpServer()).get(path);
+
+		expect(res.status).toBe(status);
+		expect(res.body).toStrictEqual({ error });
 	});
 
 	it('hides internal errors', async () => {
@@ -80,5 +73,18 @@ describe('error responses', () => {
 		expect(res.body).toStrictEqual({ error: 'internal_error' });
 		expect(res.text).not.toContain('boom');
 		expect(logError).toHaveBeenCalledOnce();
+	});
+
+	it('never logs the message of an internal error', async () => {
+		app = await createTestApp({ controllers: [ProbeController] });
+		const logs = captureLogs();
+		const res = await request(app.getHttpServer()).get('/api/probe/fail-with-secret');
+		const text = logs();
+
+		expect(answerOf(res)).toStrictEqual({ body: { error: 'internal_error' }, status: 500 });
+		// What failed and where: the class and code of the error and its cause, and the stack's frames.
+		expect(text).toContain('Unexpected error: Error, caused by Error 23505');
+		expect(text).toMatch(/ {4}at .*probe\.controller\.ts:\d+:\d+/u);
+		expect(text).not.toContain(PROBE_SECRET);
 	});
 });

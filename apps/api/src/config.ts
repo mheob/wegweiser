@@ -4,22 +4,85 @@ import { BUILD_VERSION } from '#/version';
 
 const DEFAULT_PORT = 3000;
 const MAX_PORT = 65_535;
+// Better Auth needs at least 32 characters; `openssl rand -base64 32` gives 44.
+const MIN_AUTH_SECRET_LENGTH = 32;
 
 const databaseEnvSchema = z.object({
 	DATABASE_URL: z.url({ protocol: /^postgres(?:ql)?$/u }),
 });
 
-const envSchema = databaseEnvSchema.extend({
-	PORT: z.coerce.number().int().min(1).max(MAX_PORT).default(DEFAULT_PORT),
-	WEB_DIST_DIR: z.string().min(1).optional(),
-	WEG_ADDRESS: z.string().min(1),
-	WEG_CONTACT_EMAIL: z.email(),
-	WEG_LOGO_ALT: z.string().min(1),
-});
+/**
+ * Whether the value is an origin the app may run on: `https://` with any host, or `http://localhost`
+ * with a port for local development. Never a path, a query or a trailing slash, because Better Auth
+ * and WebAuthn compare it with the browser's origin as it is.
+ *
+ * @param value - The value of `APP_ORIGIN`.
+ * @returns Whether it is such an origin.
+ */
+function isAppOrigin(value: string): boolean {
+	if (!URL.canParse(value)) return false;
+	const url = new URL(value);
+	if (url.origin !== value) return false;
+	return url.protocol === 'https:' || (url.hostname === 'localhost' && url.port !== '');
+}
+
+const optionalValue = z.string().min(1).optional();
+
+// Each SSO provider needs both of its variables or none.
+const SSO_ENV_PAIRS = [
+	['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'],
+	['MICROSOFT_CLIENT_ID', 'MICROSOFT_CLIENT_SECRET'],
+] as const;
+
+const envSchema = databaseEnvSchema
+	.extend({
+		APP_ORIGIN: z.string().refine(isAppOrigin),
+		AUTH_SECRET: z.string().min(MIN_AUTH_SECRET_LENGTH),
+		GOOGLE_CLIENT_ID: optionalValue,
+		GOOGLE_CLIENT_SECRET: optionalValue,
+		MICROSOFT_CLIENT_ID: optionalValue,
+		MICROSOFT_CLIENT_SECRET: optionalValue,
+		PORT: z.coerce.number().int().min(1).max(MAX_PORT).default(DEFAULT_PORT),
+		WEB_DIST_DIR: z.string().min(1).optional(),
+		WEG_ADDRESS: z.string().min(1),
+		WEG_CONTACT_EMAIL: z.email(),
+		WEG_LOGO_ALT: z.string().min(1),
+	})
+	.superRefine(
+		// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Zod's context collects the issues
+		(env, context) => {
+			for (const pair of SSO_ENV_PAIRS) {
+				const [first, second] = pair;
+				if ((env[first] === undefined) !== (env[second] === undefined)) {
+					for (const name of pair)
+						context.addIssue({ code: 'custom', message: 'both or none', path: [name] });
+				}
+			}
+		},
+		// Also when another variable failed, so that one error names every problem.
+		{ when: () => true },
+	);
 
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- only reads the Zod error
 function invalidNames(error: z.ZodError): string {
 	return Object.keys(z.flattenError(error).fieldErrors).join(', ');
+}
+
+/**
+ * The entry of one provider for `AppConfig.sso`.
+ *
+ * @param provider - The provider's key.
+ * @param clientId - Its client id, if set.
+ * @param clientSecret - Its client secret, if set. The schema has checked that both or none are set.
+ * @returns `{ [provider]: client }`, or an empty object when the provider is not configured.
+ */
+function ssoClient(
+	provider: keyof SsoConfig,
+	clientId: string | undefined,
+	clientSecret: string | undefined,
+): SsoConfig {
+	if (clientId === undefined || clientSecret === undefined) return {};
+	return { [provider]: { clientId, clientSecret } };
 }
 
 /** The identity of the WEG. Not secret: it appears in the app's footer. */
@@ -29,11 +92,28 @@ export interface WegIdentityConfig {
 	readonly logoAlt: string;
 }
 
+/** The OAuth client of one SSO provider. Secret: never logged. */
+export interface SsoClientConfig {
+	readonly clientId: string;
+	readonly clientSecret: string;
+}
+
+/** The SSO providers that are configured; a missing one is off. */
+export interface SsoConfig {
+	readonly google?: SsoClientConfig;
+	readonly microsoft?: SsoClientConfig;
+}
+
 export interface AppConfig {
 	readonly databaseUrl: string;
 	readonly identity: WegIdentityConfig;
 	readonly appVersion: string;
+	/** The origin the browser sees, for example `https://beirat.weg-ths.de`. */
+	readonly appOrigin: string;
+	/** Signs and encrypts Better Auth's cookies and secrets. Secret: never logged. */
+	readonly authSecret: string;
 	readonly port: number;
+	readonly sso: SsoConfig;
 	readonly webDistDir: string | undefined;
 }
 
@@ -75,15 +155,22 @@ export function readConfig(
 	if (!result.success) {
 		throw new Error(`Invalid configuration: ${invalidNames(result.error)}`);
 	}
+	const { data } = result;
 	return {
+		appOrigin: data.APP_ORIGIN,
 		appVersion,
-		databaseUrl: result.data.DATABASE_URL,
+		authSecret: data.AUTH_SECRET,
+		databaseUrl: data.DATABASE_URL,
 		identity: {
-			address: result.data.WEG_ADDRESS,
-			contactEmail: result.data.WEG_CONTACT_EMAIL,
-			logoAlt: result.data.WEG_LOGO_ALT,
+			address: data.WEG_ADDRESS,
+			contactEmail: data.WEG_CONTACT_EMAIL,
+			logoAlt: data.WEG_LOGO_ALT,
 		},
-		port: result.data.PORT,
-		webDistDir: result.data.WEB_DIST_DIR,
+		port: data.PORT,
+		sso: {
+			...ssoClient('google', data.GOOGLE_CLIENT_ID, data.GOOGLE_CLIENT_SECRET),
+			...ssoClient('microsoft', data.MICROSOFT_CLIENT_ID, data.MICROSOFT_CLIENT_SECRET),
+		},
+		webDistDir: data.WEB_DIST_DIR,
 	};
 }
