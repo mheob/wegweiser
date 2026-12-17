@@ -12,10 +12,9 @@ import {
 	viewChild,
 } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
-import type { SsoProvider } from '@wegweiser/shared';
+import type { Locale, MessageKey, SsoProvider, Translator } from '@wegweiser/shared';
 import { createPasswordRequestSchema, formatBerlinDate } from '@wegweiser/shared';
 
-import { byAddress } from '#/auth/address';
 import type { AuthErrorCode } from '#/auth/auth-actions';
 import { AuthActions } from '#/auth/auth-actions';
 import { PasswordSetupComponent } from '#/auth/password-setup';
@@ -26,6 +25,7 @@ import { SSO_PROVIDER_NAMES, SsoButtonsComponent } from '#/auth/sso-buttons';
 import { SsoOptions } from '#/auth/sso-options';
 import { returnedFailed, returnedLinked } from '#/auth/sso-return';
 import { I18n } from '#/i18n/i18n';
+import { TPipe } from '#/i18n/t-pipe';
 import { IconComponent } from '#/ui/icon';
 import { passkeyName } from '#/ui/passkey-name';
 
@@ -36,6 +36,7 @@ interface PasskeyEntry {
 
 /** A passkey as the list shows it. */
 interface PasskeyRow extends PasskeyEntry {
+	/** The day it was made, in Berlin time and the language shown. */
 	readonly created: string;
 	readonly name: string;
 }
@@ -44,26 +45,29 @@ interface PasskeyRow extends PasskeyEntry {
  * A passkey of the list with its name and its day in Berlin time, both from the day it was made.
  *
  * @param passkey - The passkey.
- * @param i18n - The language state, for the name.
+ * @param t - The translator of the language shown, for the name.
+ * @param locale - The language shown; it decides how the day is written.
  * @returns The row.
  */
-function toRow(passkey: PasskeyEntry, i18n: I18n): PasskeyRow {
+function toRow(passkey: PasskeyEntry, t: Translator, locale: Locale): PasskeyRow {
 	return {
-		created: formatBerlinDate(passkey.createdAt),
+		created: formatBerlinDate(passkey.createdAt, locale),
 		createdAt: passkey.createdAt,
 		id: passkey.id,
-		name: passkeyName(
-			passkey.createdAt,
-			(key, params) => i18n.translate(key, params),
-			i18n.locale(),
-		),
+		name: passkeyName(passkey.createdAt, t, locale),
 	};
 }
 
 /** The sign-in methods of the person: passkeys, password with app, linked accounts. */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [IconComponent, PasswordSetupComponent, ProblemAlertComponent, SsoButtonsComponent],
+	imports: [
+		IconComponent,
+		PasswordSetupComponent,
+		ProblemAlertComponent,
+		SsoButtonsComponent,
+		TPipe,
+	],
 	selector: 'app-security-page',
 	styleUrl: './security-page.css',
 	templateUrl: './security-page.html',
@@ -74,6 +78,14 @@ export class SecurityPage {
 	private readonly injector = inject(Injector);
 	private readonly query = inject(ActivatedRoute).snapshot.queryParamMap;
 	private readonly session = inject(SessionStore);
+	/**
+	 * `I18n.translate` as one function that stays the same, for the helpers that take a translator.
+	 *
+	 * @param key - The message key.
+	 * @param params - The values of the message.
+	 * @returns The text.
+	 */
+	private readonly translator: Translator = (key, params) => this.i18n.translate(key, params);
 	private readonly ssoProviders = inject(SsoOptions).providers;
 
 	private readonly passkeyList = resource({ loader: async () => this.actions.listPasskeys() });
@@ -97,8 +109,9 @@ export class SecurityPage {
 	);
 	protected readonly providerNames = SSO_PROVIDER_NAMES;
 	protected readonly setupOpen = signal(false);
-	protected readonly status = signal<string | null>(
-		returnedLinked(this.query) ? 'Das Konto wurde verknüpft.' : null,
+	/** The message of the success banner; a key, so the text follows a language switch. */
+	protected readonly status = signal<MessageKey | null>(
+		returnedLinked(this.query) ? 'security.status.linked' : null,
 	);
 
 	/** The person's linked Google and Microsoft accounts. */
@@ -127,29 +140,12 @@ export class SecurityPage {
 			methods.passkeys + (methods.password && methods.totp ? 1 : 0) + methods.sso.length;
 		return count === 1;
 	});
-	protected readonly oneMethodHint = computed(() =>
-		byAddress(
-			{
-				Sie: 'Es ist nur ein Zugang eingerichtet. Mit einem zweiten kommen Sie auch hinein, wenn ein Gerät verloren geht.',
-				du: 'Es ist nur ein Zugang eingerichtet. Mit einem zweiten kommst du auch hinein, wenn ein Gerät verloren geht.',
-			},
-			this.session.address(),
-		),
-	);
-	protected readonly passkeyConsequence = computed(() =>
-		byAddress(
-			{
-				Sie: 'Sie können sich damit danach nicht mehr anmelden.',
-				du: 'Du kannst dich damit danach nicht mehr anmelden.',
-			},
-			this.session.address(),
-		),
-	);
-
 	/** The passkeys of the person; `null` while loading and when the list failed. */
 	protected readonly passkeys = computed<readonly PasskeyRow[] | null>(() => {
 		const answer = this.passkeyList.value();
-		return answer?.ok === true ? answer.value.map((passkey) => toRow(passkey, this.i18n)) : null;
+		return answer?.ok === true
+			? answer.value.map((passkey) => toRow(passkey, this.translator, this.i18n.locale()))
+			: null;
 	});
 	protected readonly listProblem = computed(() => {
 		const answer = this.passkeyList.value();
@@ -170,7 +166,7 @@ export class SecurityPage {
 				return;
 			}
 			await this.reload();
-			this.status.set('Der Passkey wurde hinzugefügt.');
+			this.status.set('security.status.passkeyAdded');
 		});
 	}
 
@@ -190,14 +186,14 @@ export class SecurityPage {
 				return;
 			}
 			await this.reload();
-			this.status.set('Der Passkey wurde entfernt.');
+			this.status.set('security.status.passkeyRemoved');
 		});
 	}
 
 	protected async finishSetup(): Promise<void> {
 		this.setupOpen.set(false);
 		await this.reload();
-		this.status.set('Passwort und Authenticator-App sind eingerichtet.');
+		this.status.set('security.status.passwordSetUp');
 	}
 
 	protected async changePassword(event: Event, current: string, next: string): Promise<void> {
@@ -214,7 +210,7 @@ export class SecurityPage {
 				return;
 			}
 			this.changeOpen.set(false);
-			this.status.set('Das Passwort wurde geändert.');
+			this.status.set('security.status.passwordChanged');
 		});
 	}
 
@@ -243,7 +239,7 @@ export class SecurityPage {
 				return;
 			}
 			await this.reload();
-			this.status.set('Passwort und Authenticator-App wurden entfernt.');
+			this.status.set('security.status.passwordRemoved');
 		});
 	}
 
@@ -255,7 +251,7 @@ export class SecurityPage {
 				return;
 			}
 			await this.reload();
-			this.status.set('Die Verknüpfung wurde gelöst.');
+			this.status.set('security.status.unlinked');
 		});
 	}
 
@@ -272,7 +268,7 @@ export class SecurityPage {
 	protected async revokeOthers(): Promise<void> {
 		await this.run(async () => {
 			const result = await this.actions.revokeOtherSessions();
-			if (result.ok) this.status.set('Alle anderen Geräte wurden abgemeldet.');
+			if (result.ok) this.status.set('security.status.revokedOthers');
 			else this.showProblem(result.code);
 		});
 	}

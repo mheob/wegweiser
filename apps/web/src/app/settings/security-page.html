@@ -1,7 +1,7 @@
-<h1 class="wg-title">Sicherheit</h1>
+<h1 class="wg-title">{{ 'security.heading' | t }}</h1>
 
 @if (onlyOneMethod()) {
-	<p class="wg-hint">{{ oneMethodHint() }}</p>
+	<p class="wg-hint">{{ 'security.oneMethodHint' | t }}</p>
 }
 
 @if (problem(); as text) {
@@ -11,17 +11,17 @@
 	<div class="wg-banner wg-banner--success" role="status">
 		<wg-icon name="check-circle" />
 		<div>
-			<span class="wg-banner__title">Erledigt</span>
-			<p>{{ text }}</p>
+			<span class="wg-banner__title">{{ 'security.status.title' | t }}</span>
+			<p>{{ text | t }}</p>
 		</div>
 	</div>
 }
 
 <section aria-labelledby="passkeys-heading">
-	<h2 id="passkeys-heading" class="wg-h2">Passkeys</h2>
+	<h2 id="passkeys-heading" class="wg-h2">{{ 'security.passkeys.heading' | t }}</h2>
 	@if (passkeys(); as list) {
 		@if (list.length === 0) {
-			<p>Es ist noch kein Passkey eingerichtet.</p>
+			<p>{{ 'security.passkeys.none' | t }}</p>
 		} @else {
 			<ul class="wg-list">
 				@for (passkey of list; track passkey.id) {
@@ -30,7 +30,9 @@
 							<div class="wg-row__title" [id]="'passkey-name-' + passkey.id">
 								{{ passkey.name }}
 							</div>
-							<div class="wg-row__meta">angelegt am {{ passkey.created }}</div>
+							<div class="wg-row__meta">
+								{{ 'security.passkeys.createdOn' | t: { date: passkey.created } }}
+							</div>
 						</div>
 						<button
 							type="button"
@@ -38,7 +40,7 @@
 							[attr.aria-describedby]="'passkey-name-' + passkey.id"
 							(click)="askRemovePasskey(passkey)"
 						>
-							Entfernen
+							{{ 'security.passkeys.remove' | t }}
 						</button>
 					</li>
 				}
@@ -54,19 +56,21 @@
 			[attr.aria-disabled]="busy()"
 			(click)="addPasskey()"
 		>
-			Passkey hinzufügen
+			{{ 'security.passkeys.add' | t }}
 		</button>
 	</div>
 </section>
 
 <section aria-labelledby="password-heading">
-	<h2 id="password-heading" class="wg-h2">Passwort und Authenticator-App</h2>
+	<h2 id="password-heading" class="wg-h2">{{ 'security.password.heading' | t }}</h2>
 	<p>
 		@if (passwordSetUp()) {
-			<span class="wg-chip wg-chip--success"><wg-icon name="check-circle" />Eingerichtet</span>
+			<span class="wg-chip wg-chip--success"
+				><wg-icon name="check-circle" />{{ 'security.password.stateOn' | t }}</span
+			>
 		} @else {
 			<span class="wg-chip wg-chip--neutral"
-				><wg-icon name="circle-dashed" />Nicht eingerichtet</span
+				><wg-icon name="circle-dashed" />{{ 'security.password.stateOff' | t }}</span
 			>
 		}
 	</p>
@@ -79,10 +83,10 @@
 				[attr.aria-expanded]="changeOpen()"
 				(click)="changeOpen.set(!changeOpen())"
 			>
-				Passwort ändern
+				{{ 'security.password.change' | t }}
 			</button>
 			<button type="button" class="wg-btn wg-btn--secondary" (click)="askRemovePassword()">
-				Entfernen
+				{{ 'security.password.remove' | t }}
 			</button>
 		</div>
 		@if (changeOpen()) {
@@ -92,7 +96,9 @@
 				(submit)="changePassword($event, current.value, next.value)"
 			>
 				<div class="wg-field" [class.wg-field--error]="currentProblem() !== null">
-					<label class="wg-label" for="current-password">Aktuelles Passwort</label>
+					<label class="wg-label" for="current-password">{{
+						'security.password.currentLabel' | t
+					}}</label>
 					<input
 						#current
 						id="current-password"
@@ -111,7 +117,7 @@
 					}
 				</div>
 				<div class="wg-field" [class.wg-field--error]="newTooShort()">
-					<label class="wg-label" for="next-password">Neues Passwort</label>
+					<label class="wg-label" for="next-password">{{ 'security.password.newLabel' | t }}</label>
 					<input
 						#next
 						id="next-password"
@@ -126,13 +132,13 @@
 					@if (newTooShort()) {
 						<p id="next-password-error" class="wg-error">
 							<wg-icon name="x-circle" />
-							Mindestens 12 Zeichen.
+							{{ 'security.password.tooShort' | t }}
 						</p>
 					}
 				</div>
 				<div class="wg-btnrow">
 					<button type="submit" class="wg-btn wg-btn--primary" [attr.aria-disabled]="busy()">
-						Passwort speichern
+						{{ 'security.password.save' | t }}
 					</button>
 				</div>
 			</form>
@@ -142,7 +148,7 @@
 	} @else {
 		<div class="wg-btnrow">
 			<button type="button" class="wg-btn wg-btn--secondary" (click)="setupOpen.set(true)">
-				Einrichten
+				{{ 'security.password.setUp' | t }}
 			</button>
 		</div>
 	}
@@ -150,9 +156,9 @@
 
 @if (ssoSection()) {
 	<section aria-labelledby="sso-heading">
-		<h2 id="sso-heading" class="wg-h2">Google und Microsoft</h2>
+		<h2 id="sso-heading" class="wg-h2">{{ 'security.sso.heading' | t }}</h2>
 		@if (linkedSso().length === 0) {
-			<p>Es ist noch kein Konto verknüpft.</p>
+			<p>{{ 'security.sso.none' | t }}</p>
 		} @else {
 			<ul class="wg-list">
 				@for (provider of linkedSso(); track provider) {
@@ -169,7 +175,7 @@
 							[attr.aria-disabled]="busy()"
 							(click)="unlinkSso(provider)"
 						>
-							Verknüpfung lösen
+							{{ 'security.sso.unlink' | t }}
 						</button>
 					</li>
 				}
@@ -189,7 +195,7 @@
 }
 
 <section aria-labelledby="devices-heading">
-	<h2 id="devices-heading" class="wg-h2">Angemeldete Geräte</h2>
+	<h2 id="devices-heading" class="wg-h2">{{ 'security.devices.heading' | t }}</h2>
 	<div class="wg-btnrow">
 		<button
 			type="button"
@@ -197,7 +203,7 @@
 			[attr.aria-disabled]="busy()"
 			(click)="revokeOthers()"
 		>
-			Auf allen anderen Geräten abmelden
+			{{ 'security.devices.revokeOthers' | t }}
 		</button>
 	</div>
 </section>
@@ -208,13 +214,13 @@
 	aria-labelledby="passkey-dialog-title"
 	(close)="passkeyToRemove.set(null)"
 >
-	<h2 id="passkey-dialog-title">Passkey entfernen?</h2>
+	<h2 id="passkey-dialog-title">{{ 'security.passkeyDialog.title' | t }}</h2>
 	@if (passkeyToRemove(); as passkey) {
-		<p>Der Passkey „{{ passkey.name }}“ wird entfernt. {{ passkeyConsequence() }}</p>
+		<p>{{ 'security.passkeyDialog.text' | t: { name: passkey.name } }}</p>
 	}
 	<div class="wg-dialog__actions">
 		<button type="button" class="wg-btn wg-btn--secondary" (click)="passkeyDialog.close()">
-			Abbrechen
+			{{ 'security.passkeyDialog.cancel' | t }}
 		</button>
 		<button
 			type="button"
@@ -222,17 +228,14 @@
 			[attr.aria-disabled]="busy()"
 			(click)="removePasskey()"
 		>
-			Ja, entfernen
+			{{ 'security.passkeyDialog.confirm' | t }}
 		</button>
 	</div>
 </dialog>
 
 <dialog #passwordDialog class="wg-dialog" aria-labelledby="password-dialog-title">
-	<h2 id="password-dialog-title">Passwort und Authenticator-App entfernen?</h2>
-	<p>
-		Passwort und Authenticator-App werden entfernt. Die Anmeldung geht danach nur noch mit den
-		anderen Zugängen.
-	</p>
+	<h2 id="password-dialog-title">{{ 'security.passwordDialog.title' | t }}</h2>
+	<p>{{ 'security.passwordDialog.text' | t }}</p>
 	@if (dialogProblem(); as text) {
 		<app-problem-alert [text]="text" />
 	}
@@ -242,7 +245,9 @@
 		(submit)="removePassword($event, removePasswordField.value)"
 	>
 		<div class="wg-field">
-			<label class="wg-label" for="remove-password">Passwort</label>
+			<label class="wg-label" for="remove-password">{{
+				'security.passwordDialog.passwordLabel' | t
+			}}</label>
 			<input
 				#removePasswordField
 				id="remove-password"
@@ -254,10 +259,10 @@
 		</div>
 		<div class="wg-dialog__actions">
 			<button type="button" class="wg-btn wg-btn--secondary" (click)="passwordDialog.close()">
-				Abbrechen
+				{{ 'security.passwordDialog.cancel' | t }}
 			</button>
 			<button type="submit" class="wg-btn wg-btn--danger" [attr.aria-disabled]="busy()">
-				Ja, entfernen
+				{{ 'security.passwordDialog.confirm' | t }}
 			</button>
 		</div>
 	</form>

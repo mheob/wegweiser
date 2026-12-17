@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { Locale } from '@wegweiser/shared';
+import type { Locale, MessageKey } from '@wegweiser/shared';
 
 import { I18n } from '#/i18n/i18n';
 import { LanguageChoice } from '#/i18n/language-choice';
@@ -24,15 +24,15 @@ export class SettingsPage {
 	/** Whether the last choice of the language failed. */
 	protected readonly languageFailed = signal(false);
 
-	protected readonly themes: readonly { label: string; value: ThemePreference }[] = [
-		{ label: 'Wie das System', value: 'system' },
-		{ label: 'Hell', value: 'light' },
-		{ label: 'Dunkel', value: 'dark' },
+	protected readonly themes: readonly { labelKey: MessageKey; value: ThemePreference }[] = [
+		{ labelKey: 'settings.theme.system', value: 'system' },
+		{ labelKey: 'settings.theme.light', value: 'light' },
+		{ labelKey: 'settings.theme.dark', value: 'dark' },
 	];
 
-	protected readonly textSizes: readonly { label: string; value: TextSize }[] = [
-		{ label: 'Normal', value: 'normal' },
-		{ label: 'Groß', value: 'large' },
+	protected readonly textSizes: readonly { labelKey: MessageKey; value: TextSize }[] = [
+		{ labelKey: 'settings.textSize.normal', value: 'normal' },
+		{ labelKey: 'settings.textSize.large', value: 'large' },
 	];
 
 	/**

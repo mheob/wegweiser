@@ -24,10 +24,6 @@ export const UNMIGRATED: readonly string[] = [
 	'apps/web/src/app/people/people-problem-text.ts',
 	'apps/web/src/app/people/person-dialog.html',
 	'apps/web/src/app/people/person-status.ts',
-	'apps/web/src/app/settings/security-page.html',
-	'apps/web/src/app/settings/security-page.ts',
-	'apps/web/src/app/settings/settings-page.html',
-	'apps/web/src/app/settings/settings-page.ts',
 	'packages/shared/src/access.ts',
 	'packages/shared/src/roles.ts',
 ];

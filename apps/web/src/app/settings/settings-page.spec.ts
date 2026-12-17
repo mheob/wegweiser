@@ -30,6 +30,47 @@ describe(SettingsPage, () => {
 		expect(radios[2]?.checked).toBe(true);
 	});
 
+	it('shows the texts of the shown language', async () => {
+		TestBed.configureTestingModule({
+			providers: [{ provide: SETTINGS_STORAGE, useValue: null }, provideRouter([])],
+		});
+		const fixture = TestBed.createComponent(SettingsPage);
+		await fixture.whenStable();
+
+		const host: unknown = fixture.nativeElement;
+		assert(host instanceof HTMLElement);
+		const texts = (): string[] => {
+			const shown: string[] = [];
+			for (const element of host.querySelectorAll('h1, a, legend, label.wg-check, p.wg-hint')) {
+				shown.push(element.textContent.trim());
+			}
+			return shown;
+		};
+
+		expect(texts()).toContain('Einstellungen');
+		expect(texts()).toContain('Wie das System');
+
+		await TestBed.inject(I18n).use('en');
+		await fixture.whenStable();
+
+		expect(texts()).toStrictEqual([
+			'Settings',
+			'Sign-in and security',
+			// The fieldset shows once the language in use is not an offered one.
+			'Language',
+			'Deutsch',
+			'English',
+			'Appearance',
+			'Like the system',
+			'Light',
+			'Dark',
+			'Text size',
+			'Normal',
+			'Large',
+			'This setting applies to this device.',
+		]);
+	});
+
 	it('offers no language choice while only one language is offered', async () => {
 		TestBed.configureTestingModule({
 			providers: [{ provide: SETTINGS_STORAGE, useValue: null }, provideRouter([])],

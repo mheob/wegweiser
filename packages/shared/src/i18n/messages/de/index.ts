@@ -2,6 +2,7 @@ import { common } from '#/i18n/messages/de/common';
 import { mail } from '#/i18n/messages/de/mail';
 import { pages } from '#/i18n/messages/de/pages';
 import { roles } from '#/i18n/messages/de/roles';
+import { security } from '#/i18n/messages/de/security';
 import { settings } from '#/i18n/messages/de/settings';
 import { shell } from '#/i18n/messages/de/shell';
 import { status } from '#/i18n/messages/de/status';
@@ -15,6 +16,7 @@ export const de = {
 	...mail,
 	...pages,
 	...roles,
+	...security,
 	...settings,
 	...shell,
 	...status,

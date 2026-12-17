@@ -7,6 +7,7 @@ import { SettingsPage } from '#/settings/settings-page';
 import { SETTINGS_STORAGE } from '#/settings/settings-store';
 import { ThemeApplier } from '#/settings/theme-applier';
 import preview from '#storybook/preview';
+import { t } from '#storybook/translate';
 
 /** A storage that lives in memory, so the story leaves nothing in `localStorage`. */
 class MemoryStorage implements Storage {
@@ -61,7 +62,7 @@ const meta = preview.meta({
 export const SecurityLink = meta.story({
 	async play({ canvas }) {
 		// The only way to the security page: a full-size target.
-		const security = canvas.getByRole('link', { name: 'Anmeldung und Sicherheit' });
+		const security = canvas.getByRole('link', { name: t('settings.securityLink') });
 		await expect(security.getBoundingClientRect().height).toBeGreaterThanOrEqual(MIN_TARGET_PX);
 	},
 });
@@ -71,18 +72,18 @@ export const Settings = meta.story({
 		const root = document.documentElement;
 
 		// The applier runs on the next change-detection tick, so every assertion waits for it.
-		await userEvent.click(canvas.getByText('Dunkel'));
+		await userEvent.click(canvas.getByText(t('settings.theme.dark')));
 		await waitFor(async () => expect(root.dataset['theme']).toBe('dark'));
 
-		await userEvent.click(canvas.getByText('Groß'));
+		await userEvent.click(canvas.getByText(t('settings.textSize.large')));
 		await waitFor(async () => expect(root.dataset['textsize']).toBe('large'));
 
 		// Restore the defaults: the system theme and the normal text size.
 		const systemTheme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-		await userEvent.click(canvas.getByText('Wie das System'));
+		await userEvent.click(canvas.getByText(t('settings.theme.system')));
 		await waitFor(async () => expect(root.dataset['theme']).toBe(systemTheme));
 
-		await userEvent.click(canvas.getByText('Normal'));
+		await userEvent.click(canvas.getByText(t('settings.textSize.normal')));
 		await waitFor(async () => expect(root.dataset['textsize']).toBeUndefined());
 	},
 });
