@@ -1,4 +1,10 @@
-import { type APIRequestContext, type Locator, type Page, expect } from '@playwright/test';
+import {
+	type APIRequestContext,
+	type APIResponse,
+	type Locator,
+	type Page,
+	expect,
+} from '@playwright/test';
 import {
 	API_PATHS,
 	type Person,
@@ -23,8 +29,29 @@ interface Write {
 	readonly url: string;
 }
 
-// Links of invitations and resets sign a person in. The helpers here return them and never put them
-// into a step title, an error message or a log line.
+// Links of invitations and resets sign a person in, and an authenticator app's secret makes its codes.
+// The helpers here return them and never put them into a step title, an error message or a log line:
+// no assertion gets a value that holds them (a failed matcher prints what it received), no `goto`
+// gets a link, and answers are parsed with a fixed error message.
+
+/**
+ * Reads the JSON body of an answer. `JSON.parse` would quote the body in its error message.
+ *
+ * @param response - The answer.
+ * @param step - What the request did, for the error message.
+ * @returns The body, or `undefined` for an answer without one (204).
+ * @throws {Error} When the body is not JSON; the message names the step only.
+ */
+async function readJson(response: APIResponse, step: string): Promise<unknown> {
+	const body = await response.text();
+	if (body === '') return undefined;
+	try {
+		const parsed: unknown = JSON.parse(body);
+		return parsed;
+	} catch {
+		throw new Error(`${step}: the answer is no JSON`);
+	}
+}
 
 /**
  * The `Origin` header of a write: the API refuses writes without it (`OriginGuard`, Better Auth's
@@ -56,7 +83,8 @@ async function invitePerson(
 		headers: writeHeaders(baseURL),
 	});
 	if (!response.ok()) throw new Error(`Inviting failed: ${response.status()}`);
-	return invitationLinkResponseSchema.parse(await response.json()).link;
+	// The schema's errors name fields and types, never the values.
+	return invitationLinkResponseSchema.parse(await readJson(response, 'Inviting')).link;
 }
 
 /**
@@ -134,8 +162,12 @@ async function openInvitation(page: Page, link: string): Promise<void> {
 	await expect(
 		page.getByRole('heading', { level: 1, name: /^(?:Willkommen bei WEGweiser|Einladung)$/u }),
 	).toBeVisible();
-	// The page removes the token from the address at once.
-	await expect(page).toHaveURL(/\/einladung$/u);
+	// The page removes the token from the address at once. Not with `toHaveURL`: when it fails, it
+	// prints the address it received, with the token.
+	await expect
+		.poll(() => new URL(page.url()).hash === '', { message: 'the page removes the token' })
+		.toBe(true);
+	await expect.poll(() => new URL(page.url()).pathname).toBe('/einladung');
 }
 
 /**
@@ -171,8 +203,10 @@ async function setUpPasskey(page: Page): Promise<void> {
  * @returns The secret in Base32, without the spaces that group it.
  */
 async function readSecret(section: Locator): Promise<string> {
+	// The code field comes with the secret. Waiting on the secret itself would put it into the message
+	// of a failed assertion (`locator resolved to <strong>…</strong>`).
+	await expect(section.getByLabel('Code aus der Authenticator-App')).toBeVisible();
 	const shown = section.getByText('Oder diesen Schlüssel von Hand eingeben:').locator('strong');
-	await expect(shown).toBeVisible();
 	const grouped = await shown.textContent();
 	return (grouped ?? '').replaceAll(/\s/gu, '');
 }
@@ -217,10 +251,7 @@ async function signOut(page: Page): Promise<void> {
 async function writeOk(request: APIRequestContext, step: string, write: Write): Promise<unknown> {
 	const response = await request.post(write.url, { data: write.data, headers: write.headers });
 	if (!response.ok()) throw new Error(`${step} failed: ${response.status()}`);
-	// Some writes answer 204 without a body.
-	const body = await response.text();
-	const parsed: unknown = body === '' ? undefined : JSON.parse(body);
-	return parsed;
+	return readJson(response, step);
 }
 
 /**
