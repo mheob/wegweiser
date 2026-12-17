@@ -41,8 +41,8 @@ describe(outputConfig, () => {
 		expect(outputConfig(HEADERS).version).toBe(3);
 	});
 
-	it('has four routes', () => {
-		expect(routes).toHaveLength(4);
+	it('has five routes', () => {
+		expect(routes).toHaveLength(5);
 	});
 
 	it('first sets the headers on every path and lets routing continue', () => {
@@ -50,30 +50,48 @@ describe(outputConfig, () => {
 		expect(ALL_PATHS.filter((path) => !patternAt(0).test(path))).toStrictEqual([]);
 	});
 
+	it('carries the headers of SECURITY_HEADERS in the build', () => {
+		expect(outputConfig(SECURITY_HEADERS).routes[0]).toMatchObject({
+			continue: true,
+			headers: SECURITY_HEADERS,
+			src: '^/.*$',
+		});
+	});
+
+	// Vercel's CDN must never store an API answer.
+	it('then marks /api and every path below it as not cacheable and continues', () => {
+		expect(routes[1]).toMatchObject({
+			continue: true,
+			headers: { 'Cache-Control': 'no-store' },
+		});
+		expect(API_PATHS.filter((path) => !patternAt(1).test(path))).toStrictEqual([]);
+		expect(WEB_PATHS.filter((path) => patternAt(1).test(path))).toStrictEqual([]);
+	});
+
 	it('then serves the static files and the function by their own paths', () => {
-		expect(routes[1]).toStrictEqual({ handle: 'filesystem' });
+		expect(routes[2]).toStrictEqual({ handle: 'filesystem' });
 	});
 
 	// Without `check`, a preview on 2026-12-16 answered `/api/health` with the web app's index.html.
 	it('then sends /api and every path below it to the function, and stops there', () => {
-		expect(routes[2]).toMatchObject({ check: true, dest: `/${FUNCTION_NAME}` });
-		expect(API_PATHS.filter((path) => !patternAt(2).test(path))).toStrictEqual([]);
-		expect(WEB_PATHS.filter((path) => patternAt(2).test(path))).toStrictEqual([]);
+		expect(routes[3]).toMatchObject({ check: true, dest: `/${FUNCTION_NAME}` });
+		expect(API_PATHS.filter((path) => !patternAt(3).test(path))).toStrictEqual([]);
+		expect(WEB_PATHS.filter((path) => patternAt(3).test(path))).toStrictEqual([]);
 	});
 
 	// Nest serves every route below the prefix `api`, so it must see `/api/health`, not `/api`.
 	it('hands the function the path of the request, not the path of the function', () => {
 		const transform = { args: '/$1', op: 'set', type: 'request.path' };
 
-		expect(routes[2]?.transforms).toStrictEqual([transform]);
-		expect(API_PATHS.map((path) => path.replace(patternAt(2), transform.args))).toStrictEqual(
+		expect(routes[3]?.transforms).toStrictEqual([transform]);
+		expect(API_PATHS.map((path) => path.replace(patternAt(3), transform.args))).toStrictEqual(
 			API_PATHS,
 		);
 	});
 
 	it('finally sends every other path to the web app, whose router handles deep links', () => {
-		expect(routes[3]).toMatchObject({ dest: '/index.html' });
-		expect(WEB_PATHS.filter((path) => !patternAt(3).test(path))).toStrictEqual([]);
+		expect(routes[4]).toMatchObject({ dest: '/index.html' });
+		expect(WEB_PATHS.filter((path) => !patternAt(4).test(path))).toStrictEqual([]);
 	});
 });
 

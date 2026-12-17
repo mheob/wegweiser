@@ -5,8 +5,8 @@
 // - `static/`: the web build, which Vercel's CDN serves.
 // - `functions/api.func/`: the API as one Vercel Function: the production install of this package
 //   (`pnpm deploy`, as in the Dockerfile) with `dist/vercel.js` as its entry.
-// - `config.json`: the routes. Every response gets `SECURITY_HEADERS`; files and the function answer
-//   by their own paths; `/api` and below go to the function; every other path gets the web app.
+// - `config.json`: the routes. Every response gets `SECURITY_HEADERS`, and `/api` and below also get
+//   `API_RESPONSE_HEADERS` (never cached); files and the function answer by their own paths; `/api` and below go to the function; every other path gets the web app.
 
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 
 import { z } from 'zod';
 
-import { SECURITY_HEADERS } from '#/security-headers';
+import { API_RESPONSE_HEADERS, SECURITY_HEADERS } from '#/security-headers';
 
 /** The name of the API's function, and with it the path that reaches it: `/api`. */
 const FUNCTION_NAME = 'api';
@@ -59,6 +59,8 @@ function outputConfig(headers: Readonly<Record<string, string>>): {
 	return {
 		routes: [
 			{ continue: true, headers, src: '^/.*$' },
+			// The CDN never stores an API answer (the app sends the same header itself).
+			{ continue: true, headers: API_RESPONSE_HEADERS, src: '^/api(?:/.*)?$' },
 			{ handle: 'filesystem' },
 			// The function answers at `/api`. Without the transform it would get that path, but Nest serves
 			// its routes below the prefix `api` and needs the path of the request. `check` makes Vercel

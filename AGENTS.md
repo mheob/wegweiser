@@ -34,6 +34,7 @@ Internal, non-public web app of the Verwaltungsbeirat (advisory board) of a WEG 
 
 - Read [docs/agents/ui.md](docs/agents/ui.md) when you touch anything the user sees (components, styles, templates, logos, colors). Its design system, logo and accessibility rules are binding.
 - Read [docs/agents/testing.md](docs/agents/testing.md) when you add or change a route, a component, a user flow or a test setup, or touch Storybook.
+- Read [docs/agents/security.md](docs/agents/security.md) when you touch headers, cookies, sign-in, sessions, roles, rights, uploads or a new route.
 - Read [docs/agents/tooling.md](docs/agents/tooling.md) when you add or update a dependency, change a config file, a script, a Git hook or a workflow, or write a commit or a changeset.
 
 ## Working rules
