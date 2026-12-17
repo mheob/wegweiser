@@ -1,4 +1,5 @@
 import { passkey } from '@better-auth/passkey';
+import { SECOND_FACTOR_LOCKOUT } from '@wegweiser/shared';
 import { type BetterAuthOptions, type ValidateUserInfoResult, betterAuth } from 'better-auth';
 import { testUtils as testUtilsPlugin, twoFactor } from 'better-auth/plugins';
 import type { GoogleOptions, MicrosoftOptions } from 'better-auth/social-providers';
@@ -13,6 +14,7 @@ import type { Db } from '#/db/client';
 import { createInvitationsRepository } from '#/db/invitations-repository';
 
 const DAY_SECONDS = 86_400;
+const MINUTE_SECONDS = 60;
 const SESSION_DAYS = 30;
 const MIN_PASSWORD_LENGTH = 12;
 const MAX_PASSWORD_LENGTH = 128;
@@ -200,6 +202,12 @@ export function buildAuthOptions({ config, db, testUtils = false }: AuthDeps) {
 			// `/two-factor/enable` still writes backup codes, but no route shows or accepts them (see
 			// `disabledPaths`): an admin resets a lost access.
 			twoFactor({
+				// Better Auth's defaults, pinned: the sign-in page names the minutes.
+				accountLockout: {
+					durationSeconds: SECOND_FACTOR_LOCKOUT.minutes * MINUTE_SECONDS,
+					enabled: true,
+					maxFailedAttempts: SECOND_FACTOR_LOCKOUT.maxFailedAttempts,
+				},
 				issuer: 'WEGweiser',
 				totpOptions: { digits: TOTP_DIGITS, period: TOTP_PERIOD_SECONDS },
 			}),

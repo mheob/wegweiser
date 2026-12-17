@@ -35,3 +35,16 @@ export function currentCode({ totpSecret }: { readonly totpSecret?: string }): s
 	if (totpSecret === undefined) throw new TypeError('The person has no authenticator app');
 	return totpCode(totpSecret);
 }
+
+/**
+ * A code that the person's authenticator app does not show now.
+ *
+ * @param user - The person, as `createUser` returns them.
+ * @param user.totpSecret - The app's secret, set with the method `totp`.
+ * @returns A six-digit code half a million away from the current one.
+ */
+export function wrongCode(user: { readonly totpSecret?: string }): string {
+	const HALF = 500_000;
+	const ALL = 1_000_000;
+	return String((Number(currentCode(user)) + HALF) % ALL).padStart(6, '0');
+}

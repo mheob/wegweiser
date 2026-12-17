@@ -1,4 +1,4 @@
-import { API_PATHS, meResponseSchema } from '@wegweiser/shared';
+import { API_PATHS, SECOND_FACTOR_LOCKOUT, meResponseSchema } from '@wegweiser/shared';
 import { and, eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
@@ -11,7 +11,7 @@ import { createInvitationsRepository } from '#/db/invitations-repository';
 import { accounts, passkeys, sessions, twoFactors, users } from '#/db/schema';
 import { loadPrincipalData } from '#/db/sign-in-methods';
 import { createTestApp, type TestApp } from '#test/test-app';
-import { currentCode, totpCode, totpSecretOf } from '#test/totp';
+import { currentCode, totpCode, totpSecretOf, wrongCode } from '#test/totp';
 import {
 	answerOf,
 	authPost,
@@ -25,6 +25,9 @@ import {
 } from '#test/users';
 
 const DAY_MS = 86_400_000;
+const MINUTE_MS = 60_000;
+// Better Auth's limit of wrong codes for one pending sign-in (`beginAttempt(5)` in `verify-totp`).
+const CODES_PER_SIGN_IN = 5;
 const SIGN_IN = '/api/auth/sign-in/email';
 const VERIFY_TOTP = '/api/auth/two-factor/verify-totp';
 const ENABLE_TOTP = '/api/auth/two-factor/enable';
@@ -225,6 +228,62 @@ describe('setup and the second factor', () => {
 			status: verified.status,
 		}).toStrictEqual({ session: true, status: 200 });
 		await expect(listSessionIds(current, user.id)).resolves.toHaveLength(1);
+	});
+
+	it('locks the code step after too many wrong codes, as long as the sign-in page says', async () => {
+		const current = await start();
+		const user = await createUser(current, { methods: ['password', 'totp'] });
+		const credentials = { email: user.email, password: user.password };
+		const signIns = SECOND_FACTOR_LOCKOUT.maxFailedAttempts / CODES_PER_SIGN_IN;
+		const before = Date.now();
+		const statuses: number[] = [];
+		let pending = '';
+		// Better Auth ends a pending sign-in after five wrong codes: the person signs in again.
+		for (let signIn = 0; signIn < signIns; signIn += 1) {
+			// oxlint-disable-next-line no-await-in-loop -- one after the other, like a person
+			pending = cookieHeader(await post(current, SIGN_IN).send(credentials));
+			for (let attempt = 0; attempt < CODES_PER_SIGN_IN; attempt += 1) {
+				// oxlint-disable-next-line no-await-in-loop -- one after the other, like a person
+				const res = await post(current, VERIFY_TOTP, pending).send({ code: wrongCode(user) });
+				statuses.push(res.status);
+			}
+		}
+		const after = Date.now();
+		const locked = await post(current, VERIFY_TOTP, pending).send({ code: currentCode(user) });
+		const [row] = await current
+			.get<Db>(DB)
+			.select({ lockedUntil: twoFactors.lockedUntil })
+			.from(twoFactors)
+			.where(eq(twoFactors.userId, user.id));
+		const lockMs = SECOND_FACTOR_LOCKOUT.minutes * MINUTE_MS;
+
+		expect(statuses).toStrictEqual(
+			Array.from({ length: SECOND_FACTOR_LOCKOUT.maxFailedAttempts }, () => 401),
+		);
+		expect(answerOf(locked)).toMatchObject({
+			body: { code: 'ACCOUNT_TEMPORARILY_LOCKED' },
+			status: 429,
+		});
+		expect(row.lockedUntil?.getTime()).toBeGreaterThanOrEqual(before + lockMs);
+		expect(row.lockedUntil?.getTime()).toBeLessThanOrEqual(after + lockMs);
+	});
+
+	it('ends a pending sign-in after five wrong codes', async () => {
+		const current = await start();
+		const user = await createUser(current, { methods: ['password', 'totp'] });
+		const pending = cookieHeader(
+			await post(current, SIGN_IN).send({ email: user.email, password: user.password }),
+		);
+		for (let attempt = 0; attempt < CODES_PER_SIGN_IN; attempt += 1) {
+			// oxlint-disable-next-line no-await-in-loop -- one after the other, like a person
+			await post(current, VERIFY_TOTP, pending).send({ code: wrongCode(user) });
+		}
+		const ended = await post(current, VERIFY_TOTP, pending).send({ code: currentCode(user) });
+
+		expect(answerOf(ended)).toMatchObject({
+			body: { code: 'TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE' },
+			status: 400,
+		});
 	});
 
 	it('a password without a verified authenticator app does not sign in', async () => {

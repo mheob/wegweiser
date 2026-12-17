@@ -105,3 +105,10 @@ export type CreatePasswordRequest = Infer<typeof createPasswordRequestSchema>;
 
 export const userIdParamSchema = object({ id: uuid() });
 export type UserIdParam = Infer<typeof userIdParamSchema>;
+
+/**
+ * How Better Auth locks the code step of the password sign-in after wrong codes of the authenticator
+ * app. The API sets it (`apps/api/src/auth/auth.ts`), and the sign-in page names the minutes, so the
+ * two cannot drift apart.
+ */
+export const SECOND_FACTOR_LOCKOUT = { maxFailedAttempts: 10, minutes: 15 } as const;
