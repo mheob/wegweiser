@@ -270,6 +270,28 @@ describe('setup and the second factor', () => {
 		).resolves.toStrictEqual([[], []]);
 	});
 
+	it('a password without an app does not sign in in another spelling or as a form', async () => {
+		const current = await start();
+		const withoutApp = await createUser(current, { methods: ['password'] });
+		const withApp = await createUser(current, { methods: ['password', 'totp'] });
+		const wrong = await post(current, SIGN_IN).send({
+			email: withApp.email,
+			password: WRONG_PASSWORD,
+		});
+		// Better Auth finds the address in any case, and reads form bodies too.
+		const upperCase = await post(current, SIGN_IN).send({
+			email: withoutApp.email.toUpperCase(),
+			password: withoutApp.password,
+		});
+		const form = await post(current, SIGN_IN)
+			.type('form')
+			.send({ email: withoutApp.email, password: withoutApp.password });
+		const asWrong = { ...rawAnswerOf(wrong), cookies: '' };
+
+		expect([rawAnswerOf(upperCase), rawAnswerOf(form)]).toStrictEqual([asWrong, asWrong]);
+		await expect(listSessionIds(current, withoutApp.id)).resolves.toStrictEqual([]);
+	});
+
 	it('a sign-in from another site does not tell who has no authenticator app', async () => {
 		const current = await start();
 		const withoutApp = await createUser(current, { methods: ['password'] });
