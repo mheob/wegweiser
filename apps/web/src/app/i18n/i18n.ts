@@ -25,8 +25,8 @@ const MESSAGE_LOADER = new InjectionToken<(locale: Locale) => Promise<Translator
 const DEFAULT_INIT_TIMEOUT_MS = 3000;
 
 /**
- * How long the start of the app waits for the stored language, in milliseconds. A slower file does
- * not hold the first paint back: the app starts in German and switches when the file arrives.
+ * How long the start of the app waits for the language it starts in (the stored one, else the
+ * browser's), in milliseconds. A slower file does not hold the first paint back: the app starts in German and switches when the file arrives.
  */
 const INIT_TIMEOUT_MS = new InjectionToken<number>('INIT_TIMEOUT_MS', {
 	factory: () => DEFAULT_INIT_TIMEOUT_MS,

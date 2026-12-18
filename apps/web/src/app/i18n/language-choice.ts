@@ -10,9 +10,10 @@ import { SettingsStore } from '#/settings/settings-store';
  * What a choice came to:
  * - `applied`: the language is shown (and saved, when signed in).
  * - `failed`: nothing changed, because the save was refused or the language file could not be
- *   loaded signed out.
- * - `saved-not-shown`: signed in, the server holds the language but its file could not be loaded,
- *   so the page still shows the old one.
+ *   loaded signed out. A load that a newer `use` superseded (the language applier does this after a
+ *   session reload) comes back as `failed` too.
+ * - `saved-not-shown`: signed in, the server holds the language but the page does not show it: its
+ *   file could not be loaded, or a newer `use` superseded the load.
  */
 type LanguageChoiceResult = 'applied' | 'failed' | 'saved-not-shown';
 
