@@ -42,7 +42,7 @@ const ENGLISH_INVITATION = [
 	'',
 	LINK,
 	'',
-	'The link is valid until 8 January 2027 and works only once.',
+	'The link is valid until 8 January 2027 and can be used only once.',
 	'',
 	'Kind regards',
 	'',
@@ -52,11 +52,11 @@ const ENGLISH_INVITATION = [
 const ENGLISH_RESET = [
 	'Hello Max Muster,',
 	'',
-	'There is a new link for your access to WEGweiser. Use it to set up your sign-in again:',
+	'A new link is ready for your access to WEGweiser. Use it to set up your sign-in again:',
 	'',
 	LINK,
 	'',
-	'The link is valid until 8 January 2027 and works only once.',
+	'The link is valid until 8 January 2027 and can be used only once.',
 	'',
 	'Kind regards',
 	'',
@@ -184,7 +184,9 @@ describe('access mails', () => {
 			text: ENGLISH_INVITATION,
 		});
 		expect(mail.text.split('\n')).toContain(LINK);
-		expect(mail.text).toContain('The link is valid until 8 January 2027 and works only once.');
+		expect(mail.text).toContain(
+			'The link is valid until 8 January 2027 and can be used only once.',
+		);
 	});
 
 	it('writes the English invitation the same for every role', async () => {

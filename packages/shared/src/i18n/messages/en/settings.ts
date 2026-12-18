@@ -15,5 +15,5 @@ export const settings = {
 	'settings.theme.dark': 'Dark',
 	'settings.theme.legend': 'Appearance',
 	'settings.theme.light': 'Light',
-	'settings.theme.system': 'Like the system',
+	'settings.theme.system': 'Same as system',
 } satisfies Partial<Messages>;

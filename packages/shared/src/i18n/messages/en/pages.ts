@@ -7,7 +7,7 @@ export const pages = {
 	'pages.overview.heading': 'Overview',
 	'pages.overview.overline': 'WEGweiser',
 	'pages.overview.text':
-		'Tasks, appointments and meetings will live here. The first areas follow with the next stages.',
+		'Tasks, appointments and meetings will appear here. The first areas follow in the next stages.',
 	'pages.title.invitation': 'Invitation – WEGweiser',
 	'pages.title.notFound': 'Page not found – WEGweiser',
 	'pages.title.overview': 'Overview – WEGweiser',

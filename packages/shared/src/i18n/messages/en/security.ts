@@ -5,7 +5,7 @@ export const security = {
 	'security.devices.revokeOthers': 'Sign out on all other devices',
 	'security.heading': 'Security',
 	'security.oneMethodHint':
-		'Only one way in is set up. With a second one you can still get in if a device is lost.',
+		'Only one sign-in method is set up. With a second one you can still sign in if a device is lost.',
 	'security.passkeyDialog.cancel': 'Cancel',
 	'security.passkeyDialog.confirm': 'Yes, remove',
 	'security.passkeyDialog.text':
@@ -30,7 +30,7 @@ export const security = {
 	'security.passwordDialog.confirm': 'Yes, remove',
 	'security.passwordDialog.passwordLabel': 'Password',
 	'security.passwordDialog.text':
-		'The password and the authenticator app will be removed. Afterwards you can only sign in with your other ways in.',
+		'The password and the authenticator app will be removed. Afterwards you can only sign in with your other sign-in methods.',
 	'security.passwordDialog.title': 'Remove password and authenticator app?',
 	'security.sso.heading': 'Google and Microsoft',
 	'security.sso.none': 'No account is linked yet.',
@@ -43,5 +43,5 @@ export const security = {
 	'security.status.passwordSetUp': 'The password and the authenticator app are set up.',
 	'security.status.revokedOthers': 'All other devices have been signed out.',
 	'security.status.title': 'Done',
-	'security.status.unlinked': 'The link has been removed.',
+	'security.status.unlinked': 'The account has been unlinked.',
 } satisfies Partial<Messages>;

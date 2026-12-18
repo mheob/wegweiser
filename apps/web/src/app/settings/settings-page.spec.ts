@@ -60,7 +60,7 @@ describe(SettingsPage, () => {
 			'Deutsch',
 			'English',
 			'Appearance',
-			'Like the system',
+			'Same as system',
 			'Light',
 			'Dark',
 			'Text size',
