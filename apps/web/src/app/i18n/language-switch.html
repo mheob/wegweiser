@@ -1,0 +1,4 @@
+<app-language-fieldset [value]="i18n.locale()" (picked)="choose($event)" />
+@if (problem(); as key) {
+	<p class="wg-hint" role="alert">{{ key | t }}</p>
+}

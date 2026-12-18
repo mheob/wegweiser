@@ -23,6 +23,7 @@ import { SsoOptions } from '#/auth/sso-options';
 import { returnedFailed } from '#/auth/sso-return';
 import { WEBAUTHN_SUPPORTED } from '#/auth/webauthn-support';
 import { I18n } from '#/i18n/i18n';
+import { LanguageSwitch } from '#/i18n/language-switch';
 import { TPipe } from '#/i18n/t-pipe';
 import { IconComponent } from '#/ui/icon';
 import { WegLogoComponent } from '#/ui/weg-logo';
@@ -84,7 +85,14 @@ function isRestart(code: AuthErrorCode): code is Restart {
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [IconComponent, SsoButtonsComponent, TPipe, WegLogoComponent, WordmarkComponent],
+	imports: [
+		IconComponent,
+		LanguageSwitch,
+		SsoButtonsComponent,
+		TPipe,
+		WegLogoComponent,
+		WordmarkComponent,
+	],
 	selector: 'app-sign-in-page',
 	styleUrl: './auth-page.css',
 	templateUrl: './sign-in-page.html',

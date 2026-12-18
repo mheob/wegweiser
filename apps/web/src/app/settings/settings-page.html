@@ -6,10 +6,7 @@
 	}}</a>
 </p>
 
-<app-language-fieldset [value]="i18n.locale()" (picked)="chooseLanguage($event)" />
-@if (languageProblem(); as problem) {
-	<p class="wg-hint" role="alert">{{ problem | t }}</p>
-}
+<app-language-switch />
 
 <fieldset class="wg-fieldset">
 	<legend>{{ 'settings.theme.legend' | t }}</legend>

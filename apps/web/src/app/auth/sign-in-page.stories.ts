@@ -16,6 +16,7 @@ import { provideQuery } from '#/auth/testing/stub-route';
 import { StubRouter } from '#/auth/testing/stub-router';
 import { StubSessionStore } from '#/auth/testing/stub-session-store';
 import { WEBAUTHN_SUPPORTED } from '#/auth/webauthn-support';
+import { expectSwitchToTheOtherLanguage } from '#/i18n/testing/switch-language';
 import preview from '#storybook/preview';
 import { t } from '#storybook/translate';
 
@@ -134,6 +135,15 @@ export const Default = meta.story({
 		await expect(canvas.getByText(t('auth.signIn.hint'))).toBeVisible();
 		// Without configured providers, no SSO buttons.
 		await expect(canvas.queryByRole('button', { name: /Google|Microsoft/u })).toBeNull();
+	},
+});
+
+export const LanguageSwitch = meta.story({
+	decorators: [applicationConfig(setup({ ok: true, value: 'totp' }))],
+	async play({ canvas, canvasElement }) {
+		// Signed out, the choice lives on this device: nothing is sent to the API.
+		await expect(canvas.getByRole('group', { name: t('settings.language.legend') })).toBeVisible();
+		await expectSwitchToTheOtherLanguage(canvasElement, 'auth.signIn.heading');
 	},
 });
 

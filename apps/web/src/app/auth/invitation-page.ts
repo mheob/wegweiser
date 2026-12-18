@@ -9,6 +9,7 @@ import type { AuthErrorCode } from '#/auth/auth-actions';
 import { AuthActions } from '#/auth/auth-actions';
 import { SessionStore } from '#/auth/session-store';
 import { I18n } from '#/i18n/i18n';
+import { LanguageSwitch } from '#/i18n/language-switch';
 import { TPipe } from '#/i18n/t-pipe';
 import { IconComponent } from '#/ui/icon';
 import { WegLogoComponent } from '#/ui/weg-logo';
@@ -59,7 +60,7 @@ function toProblem(code: AuthErrorCode): Problem {
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [IconComponent, TPipe, WegLogoComponent, WordmarkComponent],
+	imports: [IconComponent, LanguageSwitch, TPipe, WegLogoComponent, WordmarkComponent],
 	selector: 'app-invitation-page',
 	styleUrl: './auth-page.css',
 	templateUrl: './invitation-page.html',
