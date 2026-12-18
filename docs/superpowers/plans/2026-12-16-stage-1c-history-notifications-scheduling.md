@@ -37,6 +37,7 @@
 
 **Depends on:**
 - Plan 1b (`2026-12-16-stage-1b-sign-in-and-roles.md`) is merged first. This plan builds on its section "User, role and rights model", the mail port (1b Task 4), the people administration (1b Task 6) and its web pages (1b Tasks 7, 9 and 10).
+- The multilingual ground (`2026-12-17-multilingual-ground.md`, design `2026-12-17-multilingual-design.md`) is merged first. It adds `users.locale`, the message catalog in `packages/shared/src/i18n/`, the `t` pipe and `I18n` in the web app, the story helper `t`, and a guard that forbids German text in code and templates outside the catalog. This plan was written before it; where a text below is given in German, it is the German value of a message key, and the English value comes from the same catalog (Global Constraints, "Texts").
 - Where the merged code of 1a or 1b differs from the names in this plan, follow the merged code, adapt this plan's paths and say so in the pull request.
 - This plan changes these files from earlier plans:
   - `apps/api/src/config.ts` and `apps/api/src/db/migrate.ts`: the connection-string split.
@@ -96,10 +97,16 @@ Tasks 1–11 run locally. These owner steps are sub-issues of the stage 1c epic 
   - Every subject has at least 10 characters (Scaleway's minimum).
   - Logs and error messages never contain addresses, subjects or mail content, only the HTTP status.
 - **Address:** a mail uses `formOfAddress` of the recipient's roles at sending time.
+- **Language:** a mail uses `users.locale` of the recipient at sending time, like the address.
+- **Texts:**
+  - Every text of this plan that is written in German (mails, settings, history page, dialogs) is the German value of a message key in `packages/shared/src/i18n/messages/de/` (namespaces `notification`, `audit`, `settings` and `people`), and each key has an English value. Code and templates use the key; the German text of a table or a test below stays the expected German output.
+  - A message that depends on the address is one key with `{form, select, du {…} Sie {…} other {…}}`; counts use ICU `plural`.
+  - Web stories and specs query by `t(key)` from `#storybook/translate`, never by a German literal, so they run in the English project too.
+  - The history stores codes and values, never translated text (`reason` as the admin typed it is written content and stays as typed). Where this plan names a German text stored in the database (the anonymized name, the automatic reason), Tasks 7 and 10 replace it by a code, below.
 - **Time:**
   - Times are stored in UTC.
   - The digest goes out at 07:00 Europe/Berlin.
-  - Dates are shown as `dd.MM.yyyy`, and times as `dd.MM.yyyy, HH:mm`, both in Berlin time.
+  - Dates are shown through `formatBerlinDate(date, locale)` of `@wegweiser/shared` (`08.01.2027` in German, `8 January 2027` in English), and times as that date, a comma and `HH:mm`, both in Berlin time.
   - Code that decides by time (digest hour, retention periods, leases) reads the time from the `CLOCK` token (Task 2), never from `new Date()`.
 - **Jobs:**
   - Every job is idempotent: it works from the state in the database, so a doubled run does nothing and a missed run is caught up by the next one.
@@ -169,7 +176,7 @@ The Neon integration keeps setting `DATABASE_URL` in Vercel; the app no longer r
   - `auditEntrySchema`, a discriminated union on `action`, with these fields:
     - `id`: a string of digits
     - `occurredAt`: ISO
-    - `actor`: `{ id: uuid; name: string } | null`
+    - `actor`: `{ id: uuid; name: string | null } | null` (`name` is null for an anonymized person, Task 7)
     - `action`
     - `subject`: `{ type: string; id: string; name: string | null }`
     - `data`: the action's schema
@@ -396,16 +403,16 @@ The Neon integration keeps setting `DATABASE_URL` in Vercel; the app no longer r
     - It sets `created_at` to `now` and `due_at` to `dueAt ?? now`. Callers pass `CLOCK.now()`, so tests never mix database time with the test clock.
     - It removes duplicates, the acting person, and people who are deactivated (or anonymized, Task 7).
     - It creates one notification and one `pending` delivery on `email` per remaining recipient, and returns the notification ids.
-  - `NOTIFICATION_KINDS` in `notifications/notification-kinds.ts`, keyed by kind. Each entry has `dataSchema` and `render(data, address: FormOfAddress): { subject: string; text: string; path: string }`. `type NotificationKind`, `type NotificationData<K>`. The 1c kind:
+  - `NOTIFICATION_KINDS` in `notifications/notification-kinds.ts`, keyed by kind. Each entry has `dataSchema` and `render(data, context: { t: Translator; form: FormOfAddress; locale: Locale }): { subject: string; text: string; path: string }`, which reads its texts from the catalog (keys `notification.<kind>.subject` and `.text`, with the `form` select instead of one row per address). `type NotificationKind`, `type NotificationData<K>`. The 1c kind:
 
 | Kind | Data | Address | Subject | Text | Path |
 |---|---|---|---|---|---|
 | `roles.changed` | `{ roles: Role[] }` | du | `Deine Rollen in WEGweiser wurden geändert` | `Deine Rollen sind jetzt: {labels}.` | `/` |
 | | | Sie | `Ihre Rollen in WEGweiser wurden geändert` | `Ihre Rollen sind jetzt: {labels}.` | `/` |
 
-  `{labels}` is the `ROLE_LABELS` of the roles in `ROLES` order, joined with `, `.
+  `{labels}` are the role names of the recipient's language (`roles.*` keys, multilingual ground Task 2), in `ROLES` order, joined with `, `. The English values of this kind are the subject `Your roles in WEGweiser have changed` and the text `Your roles are now: {labels}.` (no address variant).
 
-  - `notificationMail(input: { name: string; roles: readonly Role[]; items: readonly { kind: NotificationKind; data: unknown }[]; appOrigin: string; mode: 'immediate' | 'daily'; now: Date }): Omit<OutgoingMail, 'to'>` in `notification-mails.ts`.
+  - `notificationMail(input: { name: string; roles: readonly Role[]; locale: Locale; items: readonly { kind: NotificationKind; data: unknown }[]; appOrigin: string; mode: 'immediate' | 'daily'; now: Date }): Promise<Omit<OutgoingMail, 'to'>>` in `notification-mails.ts`. It is async because it gets its translator with `getTranslator(locale)`. The wording below is the German catalog text; the English subjects are `WEGweiser: {n} updates` (several items) and `WEGweiser: Summary of {date}` (daily, `8 January 2027` style).
     - `kind` is `notification` for `immediate` and `digest` for `daily`.
     - The subject:
       - immediate with one item: that item's subject
@@ -425,7 +432,8 @@ The Neon integration keeps setting `DATABASE_URL` in Vercel; the app no longer r
 | Sie | immediate | `Sie bekommen diese E-Mail, weil Sie Benachrichtigungen sofort erhalten. Einstellen können Sie das hier: {appOrigin}/einstellungen` |
 | Sie | daily | `Sie bekommen diese E-Mail, weil Sie einmal täglich eine Zusammenfassung erhalten. Einstellen können Sie das hier: {appOrigin}/einstellungen` |
 
-  - `berlinDate(d: Date): string` (`yyyy-MM-dd`), `berlinHour(d: Date): number` and `formatBerlinDate(d: Date): string` (`dd.MM.yyyy`) in `berlin-time.ts`, with `Intl.DateTimeFormat` and `timeZone: 'Europe/Berlin'`. Reuse 1b's date helper for `formatBerlinDate` if it has one.
+  - `berlinDate(d: Date): string` (`yyyy-MM-dd`) and `berlinHour(d: Date): number` in `berlin-time.ts`, with `Intl.DateTimeFormat` and `timeZone: 'Europe/Berlin'`. `formatBerlinDate` is not redefined here: use the one in `@wegweiser/shared` (`formatBerlinDate(date, locale)`).
+  - Add to `notification-mails.test.ts`: "an English recipient gets English text": a recipient with `locale: 'en'` and the roles `['admin', 'board']` gets the subject `Your roles in WEGweiser have changed` and the text containing `Your roles are now: Advisory board, Admin.`; "a digest names the date in the recipient's language": `now: 2027-03-27T23:30:00Z` gives `WEGweiser: Summary of 28 March 2027`.
   - The routes, with the default guard (signed in, setup complete):
     - `GET /api/me/notification-settings` answers `{ email: <mode>, mailEnabled: MAIL_SENDER.enabled }`.
     - `PUT /api/me/notification-settings` (body `notificationSettingsRequestSchema`) answers 204.
@@ -473,7 +481,7 @@ The Neon integration keeps setting `DATABASE_URL` in Vercel; the app no longer r
 **Interfaces:**
 - Consumes: `MailSender`, `OutgoingMail`, `MAIL_SENDER`, `DisabledMailSender`, `MemoryMailSender` (1b); `readConfig` (Task 2).
 - Produces:
-  - `OutgoingMail.kind` gains `'notification' | 'digest' | 'test'`.
+  - `OutgoingMail.kind` gains `'notification' | 'digest' | 'test'`, and `OutgoingMail` gains `locale: Locale` (set by `accessMail`, `notificationMail` and the test mail; the multilingual ground leaves it out, this plan adds it where `textToHtml` needs it).
   - `MailSender.send(mail: OutgoingMail, options?: { signal?: AbortSignal }): Promise<void>`.
   - `MailSendError extends Error`, with `status: number | null` (`null` for a network error or a timeout) and the message `Mail delivery failed (status {status or 'none'})`.
   - `AppConfig.mail: { from: string; scaleway: { secretKey: string; projectId: string } } | null`:
@@ -488,14 +496,14 @@ The Neon integration keeps setting `DATABASE_URL` in Vercel; the app no longer r
     - The JSON body is `{ from: { email: from, name: 'WEGweiser' }, to: [{ email: mail.to }], subject, text, html: textToHtml(text), project_id: projectId }`.
     - The signal is `AbortSignal.any` of `options.signal` (when given) and `AbortSignal.timeout(10_000)`.
     - Any non-2xx answer throws `MailSendError(status)`, and the answer's body is never read into the error. An abort or a network error throws `MailSendError(null)`.
-  - `textToHtml(text: string): string`:
+  - `textToHtml(text: string, locale: Locale): string`:
     - It escapes `&`, `<`, `>`, `"` and `'`.
     - Each block between blank lines becomes a `<p>`, and a single line break inside a block becomes `<br>`.
-    - The result is wrapped in `<!DOCTYPE html><html lang="de"><body>…</body></html>`, with no styles, no images and no links added.
+    - The result is wrapped in `<!DOCTYPE html><html lang="{locale}"><body>…</body></html>`, with no styles, no images and no links added. Add the test "marks the language of the mail" (`'en'` gives `<html lang="en">`).
   - `MailModule` binds `ScalewayMailSender` when `config.mail` is set, otherwise `DisabledMailSender`. `MemoryMailSender.send` accepts the new options.
   - `runSendTestMail(app: INestApplicationContext, argv: string[], print: (line: string) => void): Promise<number>`, an operator tool with English output:
     - It reads `--to`.
-    - When mail is on, it sends kind `test` with the subject `WEGweiser: Testnachricht` and the text `Diese E-Mail prüft den Versand von WEGweiser. Es ist nichts weiter zu tun.`
+    - When mail is on, it sends kind `test` in `DEFAULT_LOCALE` with the German catalog values (keys `notification.test.subject` and `notification.test.text`) of the subject `WEGweiser: Testnachricht` and the text `Diese E-Mail prüft den Versand von WEGweiser. Es ist nichts weiter zu tun.`
     - It prints `Sent.` and returns 0.
     - It returns 1 with `Mail is not configured.`, with the `MailSendError` message, or with a usage line naming `--to`.
     - Run directly, it works like 1b's first-admin command.
@@ -622,7 +630,7 @@ The Neon integration keeps setting `DATABASE_URL` in Vercel; the app no longer r
 - Consumes: `appendAudit`, `listPeopleAudit` (Task 3); `notify` (Task 4); `CLOCK` (Task 2); `anonymizeRequestSchema` (Task 1); `UsersService`, `UsersRepository` (1b).
 - Produces:
   - `users.anonymized_at` (timestamptz, nullable).
-  - `ANONYMIZED_NAME = 'Gelöschte Person'` and `anonymizedEmail(userId: string): string` = `geloescht-${userId}@anonymized.invalid`. The `.invalid` domain never receives mail, and the id keeps the address unique.
+  - `ANONYMIZED_NAME = '[anonymized]'` (a technical marker in the database, never shown: the history API answers `name: null` for an anonymized person, as subject or as actor, and the web app shows the key `audit.deletedPerson`, German `Gelöschte Person`), `AUTO_ANONYMIZE_REASON = 'retention.deactivated_3_years'` (a code, not a text: the web app maps it to the key `audit.reason.deactivated3Years`; a reason an admin typed is shown as typed) and `anonymizedEmail(userId: string): string` = `geloescht-${userId}@anonymized.invalid`. The `.invalid` domain never receives mail, and the id keeps the address unique.
   - `UsersService.anonymize(actorId: string | null, userId: string, reason: string): Promise<void>`, in one transaction:
     - An unknown or already anonymized person gives 404 `not_found`; a person who is not deactivated gives 409 `not_deactivated`.
     - It sets these values on `users`:
@@ -643,7 +651,7 @@ The Neon integration keeps setting `DATABASE_URL` in Vercel; the app no longer r
 | `notificationDigests` | digest claims older than the period | 90 days |
 | `invitations` | invitations whose earliest of `used_at`, `revoked_at` and `expires_at` lies more than the period back | 30 days |
 | `expiredSignInData` | `sessions` and `verifications` whose `expires_at` lies more than the period back | 1 day |
-| `deactivatedPeople` | anonymizes up to 50 people per run whose `deactivated_at` lies more than the period back and who are not anonymized, through `UsersService.anonymize(null, id, 'Automatisch nach 3 Jahren Deaktivierung')` | 3 years (#50) |
+| `deactivatedPeople` | anonymizes up to 50 people per run whose `deactivated_at` lies more than the period back and who are not anonymized, through `UsersService.anonymize(null, id, AUTO_ANONYMIZE_REASON)` | 3 years (#50) |
 
   Task 8 adds the rule `jobRuns`.
 
@@ -652,9 +660,9 @@ The Neon integration keeps setting `DATABASE_URL` in Vercel; the app no longer r
 - [ ] **Step 1: Write the failing tests.**
   - `anonymize.test.ts`, with Paula Probe deactivated, who has a passkey, a session, a setting and a notification:
     - "anonymizes a deactivated person": `POST …/anonymize` with `{ reason: 'Löschantrag vom 03.02.2027' }` gives 204.
-      - The `users` row keeps its id and has the name `Gelöschte Person`, the e-mail `geloescht-<id>@anonymized.invalid` and no image.
+      - The `users` row keeps its id and has the name `ANONYMIZED_NAME`, the e-mail `geloescht-<id>@anonymized.invalid` and no image.
       - The eight tables listed above have no row for her.
-    - "keeps the history": the earlier `user.invited` entry is unchanged in its `data`. `GET /api/audit/people` shows `subject.name: 'Gelöschte Person'` for it, and the newest entry is `user.anonymized` with the reason.
+    - "keeps the history": the earlier `user.invited` entry is unchanged in its `data`. `GET /api/audit/people` shows `subject.name: null` for it (and `actor.name: null` for her own entries), and the newest entry is `user.anonymized` with the reason.
     - "refuses an active person": 409 `{ error: 'not_deactivated' }`.
     - "an anonymized person is gone": the list leaves her out, and `POST …/reactivate` gives 404 `{ error: 'not_found' }`.
     - "needs a reason": `{ reason: '' }` gives 400 `{ error: 'invalid_request' }`.
@@ -825,8 +833,10 @@ The Neon integration keeps setting `DATABASE_URL` in Vercel; the app no longer r
 | `user.reactivated` | `Wieder aktiviert` |
 | `user.anonymized` | `Persönliche Daten gelöscht` |
 
-    - Role lists use `ROLE_LABELS` in `ROLES` order, joined with `, `; an empty list is `keine Rolle`.
-    - The actor is its name, or `WEGweiser (automatisch)` when `actor` is null.
+    - The texts of this table are the German values of the keys `audit.action.<action>` (ICU arguments `{roles}`, `{before}`, `{after}`); both functions take the translator as a second parameter (`auditActionText(entry: AuditEntry, t: Translator): string`).
+    - Role lists use the `roles.*` names of the person's language in `ROLES` order, joined with `, `; an empty list is the key `audit.noRole` (`keine Rolle`).
+    - The actor is its name, the key `audit.automatic` (`WEGweiser (automatisch)`) when `actor` is null, and `audit.deletedPerson` (`Gelöschte Person`) when its `name` is null. The subject of the entry follows the same rule.
+    - `auditReasonText(reason: string | null, t: Translator): string`: the code `retention.deactivated_3_years` gives the key `audit.reason.deactivated3Years` (`Automatisch nach 3 Jahren Deaktivierung`); any other reason is shown as stored; `null` is `–`.
   - `PeopleHistoryPage`:
     - It has the route `personen/verlauf`, inside the shell, with `permissionGuard('users.manage')`, and the title `Verlauf der Rechte – WEGweiser`.
     - It shows the `h1` `Verlauf der Rechte` and the lead `Einladungen, Rollen, zurückgesetzte Zugänge und Deaktivierungen. Einträge lassen sich nicht ändern oder löschen.`
@@ -848,10 +858,12 @@ The Neon integration keeps setting `DATABASE_URL` in Vercel; the app no longer r
     - one case per action, with the exact texts above
     - `{ before: ['property_management'], after: ['board', 'admin'] }` gives `Rollen geändert von Hausverwaltung auf Beirat, Admin`
     - an empty `before` gives `keine Rolle`
-    - a null actor gives `WEGweiser (automatisch)`
+    - a null actor gives `WEGweiser (automatisch)`, an actor with `name: null` gives `Gelöschte Person`
+    - the same cases with the English translator give `Roles changed from Property management to Advisory board, Admin`, `no role`, `WEGweiser (automatic)` and `Deleted person`
+    - `auditReasonText('retention.deactivated_3_years', t)` gives `Automatisch nach 3 Jahren Deaktivierung`, `auditReasonText('Löschantrag vom 03.02.2027', t)` gives the text as stored
   - `audit-api.spec.ts`: "parses a page"; "loads more with before": the second request carries `?before=<nextBefore>` and appends the entries.
   - `people-history-page.stories.ts`:
-    - "Entries": three entries (an invitation by Erika Beispiel, an automatic anonymization, a role change of `Gelöschte Person`), shown with their texts and Berlin times.
+    - "Entries": three entries (an invitation by Erika Beispiel, an automatic anonymization, a role change of a person whose `name` is null, shown as `Gelöschte Person`), shown with their texts and Berlin times.
     - "Empty": `Noch keine Einträge.`
     - "LoadMore": the button loads a second page.
   - `anonymize-dialog.stories.ts`:
