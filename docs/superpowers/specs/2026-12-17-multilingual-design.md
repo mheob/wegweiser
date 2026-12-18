@@ -61,7 +61,7 @@ The library inside approach 2 (for example Transloco or ngx-translate, or Angula
 
 ## 6. Open
 
-- **Which languages, and who needs them.** Not answered yet. The ground is built for any number of languages with German as the source. Until Alex names the languages, the test language is English and only German is delivered to users. Alex names the first extra language and who reads it before it ships; the translation itself needs a human or a reviewed translation, because the app deals with rights and money.
+- **Which languages, and who needs them.** Answered in part on 2026-12-18 **(Alex)**: the app starts with German and English, and more languages come later (#106). The ground is built for any number of languages with German as the source. Alex names each further language and who reads it before it ships; the translation itself needs a human or a reviewed translation, because the app deals with rights and money.
 - Whether other roles than the Beirat need to read other languages (HV, owners later) is part of that answer and decides how much of the mail and, in version 2, PDF output must be translated.
 
 ## 7. Left to the builder
@@ -75,5 +75,5 @@ The library inside approach 2 (for example Transloco or ngx-translate, or Angula
 
 - **Library:** `intl-messageformat` with a thin Angular wrapper, shared by the web app and the API, instead of Transloco, ngx-translate or `$localize` (the examples in §3). The API renders the e-mails from the same catalog, and a second formatter there could differ from the web one on plurals and `select`.
 - **`Content-Language`:** not built. §4 (decision 2) listed it on API responses, but they carry only codes, never translated text, so there is nothing to label.
-- **No language switch on the sign-in page:** not built. §4 (decision 1) said the signed-out pages follow the browser language "with a switch on the page". Only the settings page and the invitation dialog carry `LanguageFieldset`. While `OFFERED_LOCALES` is `['de']` this changes nothing, since there is no choice to make. A person invited in English also sees the invitation page in the browser language until the first sign-in. Whether the signed-out pages get a switch is a product decision for Alex, to be taken when a second language is offered.
+- **No language switch on the sign-in page (resolved by #106):** not built in the ground. §4 (decision 1) said the signed-out pages follow the browser language "with a switch on the page", and a person invited in English saw the invitation page in the browser language. #106 offers English and adds the switch (`LanguageSwitch`) to the sign-in, invitation and setup pages; signed out it stays on the device, during the setup it is saved.
 - **No CI check for an unused message key:** not built. §4 (decision 8) asked for a check that fails on a key that is missing, unused or has different placeholders. The catalog guard (`packages/shared/test/messages.test.ts`) checks missing and extra keys and the arguments only. Some keys are used dynamically (`roles.${role}`, `mail.access.${purpose}.*`, `access.level.*`), so a plain text search for unused keys would raise false alarms.

@@ -23,6 +23,7 @@ import { SsoOptions } from '#/auth/sso-options';
 import { returnedFailed } from '#/auth/sso-return';
 import { WEBAUTHN_SUPPORTED } from '#/auth/webauthn-support';
 import { I18n } from '#/i18n/i18n';
+import { LanguageSwitch } from '#/i18n/language-switch';
 import { TPipe } from '#/i18n/t-pipe';
 import { WegLogoComponent } from '#/ui/weg-logo';
 import { WordmarkComponent } from '#/ui/wordmark';
@@ -41,6 +42,7 @@ interface Failure {
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	imports: [
+		LanguageSwitch,
 		PasswordSetupComponent,
 		ProblemAlertComponent,
 		SsoButtonsComponent,

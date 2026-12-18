@@ -60,10 +60,24 @@ describe(LanguageChoice, () => {
 	it('signed out: uses and remembers the language', async () => {
 		const { choice, i18n, saved, settings } = setup(null, vi.fn<Save>().mockResolvedValue(true));
 
-		await expect(choice.choose('en')).resolves.toBe(true);
+		await expect(choice.choose('en')).resolves.toBe('applied');
 
 		expect(i18n.locale()).toBe('en');
 		expect(settings.language()).toBe('en');
+		expect(saved).not.toHaveBeenCalled();
+	});
+
+	it('signed out: a language file that cannot be loaded changes nothing', async () => {
+		const { choice, i18n, saved, settings } = setup(
+			null,
+			vi.fn<Save>().mockResolvedValue(true),
+			vi.fn().mockRejectedValue(new Error('offline')),
+		);
+
+		await expect(choice.choose('en')).resolves.toBe('failed');
+
+		expect(i18n.locale()).toBe('de');
+		expect(settings.language()).toBeNull();
 		expect(saved).not.toHaveBeenCalled();
 	});
 
@@ -79,7 +93,7 @@ describe(LanguageChoice, () => {
 			events.push(`refresh (shown ${i18n.locale()})`);
 		};
 
-		await expect(choice.choose('en')).resolves.toBe(true);
+		await expect(choice.choose('en')).resolves.toBe('applied');
 
 		expect(events).toStrictEqual(['save (shown de, device null)', 'refresh (shown en)']);
 		expect(i18n.locale()).toBe('en');
@@ -94,7 +108,7 @@ describe(LanguageChoice, () => {
 		);
 		settings.setLanguage('de');
 
-		await expect(choice.choose('en')).resolves.toBe(false);
+		await expect(choice.choose('en')).resolves.toBe('failed');
 
 		expect(i18n.locale()).toBe('de');
 		expect(document.documentElement.lang).toBe('de');
@@ -102,14 +116,14 @@ describe(LanguageChoice, () => {
 		expect(session.refreshes).toBe(0);
 	});
 
-	it('signed in: answers false when the language file cannot be loaded, but keeps what the server holds', async () => {
+	it('signed in: says saved but not shown when the language file cannot be loaded', async () => {
 		const { choice, i18n, settings } = setup(
 			BOARD_ME,
 			vi.fn<Save>().mockResolvedValue(true),
 			vi.fn().mockRejectedValue(new Error('offline')),
 		);
 
-		await expect(choice.choose('en')).resolves.toBe(false);
+		await expect(choice.choose('en')).resolves.toBe('saved-not-shown');
 
 		// The server holds English now; the device copy follows it, the page stays as it is.
 		expect(settings.language()).toBe('en');

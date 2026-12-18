@@ -11,6 +11,7 @@ import { SessionStore } from '#/auth/session-store';
 import { FakeAuthActions } from '#/auth/testing/fake-auth-actions';
 import { StubRouter } from '#/auth/testing/stub-router';
 import { StubSessionStore } from '#/auth/testing/stub-session-store';
+import { expectSwitchToTheOtherLanguage } from '#/i18n/testing/switch-language';
 import preview from '#storybook/preview';
 import { t } from '#storybook/translate';
 
@@ -92,6 +93,19 @@ export const WithToken = meta.story({
 		await userEvent.click(canvas.getByRole('button', { name: t('auth.invitation.accept') }));
 		await waitFor(async () => expect(current().calls).toEqual(['acceptInvitation']));
 		await expect(current().tokens).toEqual([TOKEN]);
+	},
+});
+
+export const LanguageSwitch = meta.story({
+	beforeEach() {
+		setFragment(`#${TOKEN}`);
+	},
+	decorators: [applicationConfig(setup({ ok: true, value: undefined }))],
+	async play({ canvas, canvasElement }) {
+		await expect(canvas.getByRole('group', { name: t('settings.language.legend') })).toBeVisible();
+		await expectSwitchToTheOtherLanguage(canvasElement, 'auth.invitation.welcome.heading');
+		// Switching the language does not accept the invitation.
+		await expect(current().calls).toEqual([]);
 	},
 });
 

@@ -18,9 +18,9 @@ describe(SettingsPage, () => {
 
 		const host: unknown = fixture.nativeElement;
 		assert(host instanceof HTMLElement);
-		const radios = host.querySelectorAll<HTMLInputElement>('input[type="radio"]');
+		const radios = host.querySelectorAll<HTMLInputElement>('input[name="theme"]');
 
-		expect(radios).toHaveLength(5);
+		expect(radios).toHaveLength(3);
 		expect(radios[0]?.checked).toBe(true);
 
 		radios[2]?.click();
@@ -56,24 +56,45 @@ describe(SettingsPage, () => {
 		expect(texts()).toStrictEqual([
 			'Settings',
 			'Sign-in and security',
-			// The fieldset shows once the language in use is not an offered one.
 			'Language',
 			'Deutsch',
 			'English',
 			'Appearance',
-			'Like the system',
+			'Same as system',
 			'Light',
 			'Dark',
 			'Text size',
 			'Normal',
 			'Large',
-			'This setting applies to this device.',
+			'Appearance and text size apply to this device only.',
 		]);
+	});
+
+	it('offers German and English', async () => {
+		TestBed.configureTestingModule({
+			providers: [{ provide: SETTINGS_STORAGE, useValue: null }, provideRouter([])],
+		});
+		const fixture = TestBed.createComponent(SettingsPage);
+		await fixture.whenStable();
+
+		const host: unknown = fixture.nativeElement;
+		assert(host instanceof HTMLElement);
+		const radios = host.querySelectorAll<HTMLInputElement>('input[name="language"]');
+
+		expect(radios).toHaveLength(2);
+		expect(radios[0]?.value).toBe('de');
+		expect(radios[1]?.value).toBe('en');
+		expect(radios[0]?.checked).toBe(true);
+		expect(radios[1]?.checked).toBe(false);
 	});
 
 	it('offers no language choice while only one language is offered', async () => {
 		TestBed.configureTestingModule({
-			providers: [{ provide: SETTINGS_STORAGE, useValue: null }, provideRouter([])],
+			providers: [
+				{ provide: SETTINGS_STORAGE, useValue: null },
+				{ provide: OFFERED_LOCALES_TOKEN, useValue: ['de'] },
+				provideRouter([]),
+			],
 		});
 		const fixture = TestBed.createComponent(SettingsPage);
 		await fixture.whenStable();
@@ -86,7 +107,7 @@ describe(SettingsPage, () => {
 	});
 
 	it('shows a problem text and keeps the language when the choice fails', async () => {
-		const choose = vi.fn<LanguageChoice['choose']>().mockResolvedValue(false);
+		const choose = vi.fn<LanguageChoice['choose']>().mockResolvedValue('failed');
 		TestBed.configureTestingModule({
 			providers: [
 				{ provide: SETTINGS_STORAGE, useValue: null },
@@ -116,11 +137,41 @@ describe(SettingsPage, () => {
 		expect(english?.checked).toBe(false);
 	});
 
+	it('says the language is saved when only its file could not be loaded', async () => {
+		const choose = vi.fn<LanguageChoice['choose']>().mockResolvedValue('saved-not-shown');
+		TestBed.configureTestingModule({
+			providers: [
+				{ provide: SETTINGS_STORAGE, useValue: null },
+				{ provide: LanguageChoice, useValue: { choose } },
+				provideRouter([]),
+			],
+		});
+		const fixture = TestBed.createComponent(SettingsPage);
+		await fixture.whenStable();
+
+		const host: unknown = fixture.nativeElement;
+		assert(host instanceof HTMLElement);
+
+		host.querySelector<HTMLInputElement>('input[name="language"][value="en"]')?.click();
+		await fixture.whenStable();
+
+		const alert = host.querySelector('[role="alert"]');
+
+		expect(alert?.textContent).toContain('gespeichert');
+		expect(alert?.textContent).not.toContain('nicht gewechselt');
+
+		// The language arrives later (the session reload applies it): the text goes away.
+		await TestBed.inject(I18n).use('en');
+		await fixture.whenStable();
+
+		expect(host.querySelector('[role="alert"]')).toBeNull();
+	});
+
 	it('clears the problem text after a choice that works', async () => {
 		const choose = vi
 			.fn<LanguageChoice['choose']>()
-			.mockResolvedValueOnce(false)
-			.mockResolvedValueOnce(true);
+			.mockResolvedValueOnce('failed')
+			.mockResolvedValueOnce('applied');
 		TestBed.configureTestingModule({
 			providers: [
 				{ provide: SETTINGS_STORAGE, useValue: null },

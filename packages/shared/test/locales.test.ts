@@ -22,7 +22,14 @@ describe(pickLocale, () => {
 	it('falls back to German for nothing, garbage or a language that is not offered', () => {
 		expect(pickLocale([])).toBe('de');
 		expect(pickLocale(['', '*', 'x'])).toBe('de');
-		expect(pickLocale(['en-GB'])).toBe('de'); // English is not offered by default
+		expect(pickLocale(['en-GB'], ['de'])).toBe('de');
+	});
+
+	it('picks English for an English browser and German for a German or unknown one', () => {
+		expect(pickLocale(['en-US', 'en'])).toBe('en');
+		expect(pickLocale(['de-DE', 'en'])).toBe('de');
+		expect(pickLocale(['fr-FR', 'en-GB'])).toBe('en');
+		expect(pickLocale(['fr-FR', 'it'])).toBe('de');
 	});
 });
 
@@ -36,10 +43,10 @@ describe(isLocale, () => {
 });
 
 describe('languages', () => {
-	it('keeps German as the default and offers only German', () => {
+	it('keeps German as the default and offers German and English', () => {
 		expect(LOCALES).toStrictEqual(['de', 'en']);
 		expect(DEFAULT_LOCALE).toBe('de');
-		expect(OFFERED_LOCALES).toStrictEqual(['de']);
+		expect(OFFERED_LOCALES).toStrictEqual(['de', 'en']);
 	});
 
 	it('names each language in its own language', () => {

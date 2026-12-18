@@ -12,6 +12,7 @@ import {
 	pickLocale,
 	type Translator,
 } from '@wegweiser/shared';
+import { firstValueFrom, from, race, timer } from 'rxjs';
 
 import { SettingsStore } from '#/settings/settings-store';
 
@@ -21,10 +22,22 @@ const MESSAGE_LOADER = new InjectionToken<(locale: Locale) => Promise<Translator
 	{ factory: () => getTranslator, providedIn: 'root' },
 );
 
+const DEFAULT_INIT_TIMEOUT_MS = 3000;
+
+/**
+ * How long the start of the app waits for the language it starts in (the stored one, else the
+ * browser's), in milliseconds. A slower file does not hold the first paint back: the app starts in German and switches when the file arrives.
+ */
+const INIT_TIMEOUT_MS = new InjectionToken<number>('INIT_TIMEOUT_MS', {
+	factory: () => DEFAULT_INIT_TIMEOUT_MS,
+	providedIn: 'root',
+});
+
 /** The language of the app and the texts in it. */
 @Injectable({ providedIn: 'root' })
 class I18n {
 	private readonly document = inject(DOCUMENT);
+	private readonly initTimeout = inject(INIT_TIMEOUT_MS);
 	private readonly loader = inject(MESSAGE_LOADER);
 	private readonly settings = inject(SettingsStore);
 	private readonly formSignal = signal<FormOfAddress>('Sie');
@@ -83,9 +96,15 @@ class I18n {
 		return true;
 	}
 
-	/** Picks the stored language, else the browser's among the offered ones, and loads it. */
+	/**
+	 * Picks the stored language, else the browser's among the offered ones, and loads it. Waits for
+	 * the file at most `INIT_TIMEOUT_MS`; a file that is later still applies when it arrives, unless
+	 * a newer `use` came first. A file that fails to load leaves German, as `use` does.
+	 */
 	public async init(): Promise<void> {
-		await this.use(this.settings.language() ?? pickLocale(navigator.languages));
+		// `timer` stops with the race, so no timer outlives the start of the app.
+		const loading = this.use(this.settings.language() ?? pickLocale(navigator.languages));
+		await firstValueFrom(race(from(loading), timer(this.initTimeout)));
 	}
 
 	/**
@@ -99,4 +118,4 @@ class I18n {
 	}
 }
 
-export { I18n, MESSAGE_LOADER };
+export { I18n, INIT_TIMEOUT_MS, MESSAGE_LOADER };

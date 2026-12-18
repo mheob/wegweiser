@@ -16,6 +16,9 @@ import { provideQuery } from '#/auth/testing/stub-route';
 import { StubRouter } from '#/auth/testing/stub-router';
 import { WEBAUTHN_SUPPORTED } from '#/auth/webauthn-support';
 import { I18n } from '#/i18n/i18n';
+import { LocaleApi } from '#/i18n/locale-api';
+import { StubLocaleApi } from '#/i18n/testing/stub-locale-api';
+import { expectSwitchToTheOtherLanguage } from '#/i18n/testing/switch-language';
 import preview from '#storybook/preview';
 import { t } from '#storybook/translate';
 
@@ -129,6 +132,18 @@ export const ChooseMethodBoard = meta.story({
 		).toBeVisible();
 		// Without configured providers, no third card.
 		await expect(canvas.queryByRole('heading', { name: t('auth.setup.sso.heading') })).toBeNull();
+	},
+});
+
+export const LanguageSwitch = meta.story({
+	decorators: [
+		applicationConfig(setup(BOARD_SETUP)),
+		// The person is signed in during the setup, so the choice is saved on the server.
+		applicationConfig({ providers: [{ provide: LocaleApi, useClass: StubLocaleApi }] }),
+	],
+	async play({ canvas, canvasElement }) {
+		await expect(canvas.getByRole('group', { name: t('settings.language.legend') })).toBeVisible();
+		await expectSwitchToTheOtherLanguage(canvasElement, 'auth.setup.heading');
 	},
 });
 

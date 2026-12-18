@@ -7,6 +7,6 @@ export const status = {
 	'status.draft': 'Draft',
 	'status.inReview': 'In review',
 	'status.overdue': 'Overdue',
-	'status.query': 'Query',
+	'status.query': 'Question',
 	'status.rejected': 'Rejected',
 } satisfies Partial<Messages>;
