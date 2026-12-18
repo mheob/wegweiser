@@ -1,11 +1,12 @@
 import { applicationConfig } from '@storybook/angular-vite';
-import { LOCALE_NAMES, type Locale } from '@wegweiser/shared';
-import { expect, userEvent } from 'storybook/test';
+import { LOCALE_NAMES } from '@wegweiser/shared';
+import { expect, fn, userEvent, waitFor } from 'storybook/test';
 
 import { LanguageChoice, type LanguageChoiceResult } from '#/i18n/language-choice';
 import { LanguageSwitch } from '#/i18n/language-switch';
 import { OFFERED_LOCALES_TOKEN } from '#/i18n/offered-locales';
 import { StubLanguageChoice } from '#/i18n/testing/stub-language-choice';
+import { otherLanguage } from '#/i18n/testing/switch-language';
 import preview from '#storybook/preview';
 import { storyLanguage, t } from '#storybook/translate';
 
@@ -25,22 +26,20 @@ function choosing(result: LanguageChoiceResult): ReturnType<typeof applicationCo
 	});
 }
 
-/** @returns The language the story does not run in. */
-function otherLanguage(): Locale {
-	return storyLanguage() === 'de' ? 'en' : 'de';
-}
-
 const meta = preview.meta({
+	// oxlint-disable-next-line typescript/strict-void-return -- Storybook binds the spy as the output handler
+	args: { chosen: fn() },
 	component: LanguageSwitch,
 	title: 'I18n/Language switch',
 });
 
 export const Default = meta.story({
 	decorators: [choosing('applied')],
-	async play({ canvas }) {
+	async play({ args, canvas }) {
 		await expect(canvas.getByRole('group', { name: t('settings.language.legend') })).toBeVisible();
 		await userEvent.click(canvas.getByRole('radio', { name: LOCALE_NAMES[otherLanguage()] }));
-		// A choice that works shows no problem.
+		// The page hears about a pick that worked, and a choice that works shows no problem.
+		await waitFor(async () => expect(args.chosen).toHaveBeenCalledExactlyOnceWith(otherLanguage()));
 		await expect(canvas.queryByRole('alert')).toBeNull();
 	},
 });
@@ -57,10 +56,11 @@ export const ChoiceFailed = meta.story({
 
 export const SavedButNotShown = meta.story({
 	decorators: [choosing('saved-not-shown')],
-	async play({ canvas }) {
+	async play({ args, canvas }) {
 		await userEvent.click(canvas.getByRole('radio', { name: LOCALE_NAMES[otherLanguage()] }));
 		await expect(await canvas.findByRole('alert')).toHaveTextContent(
 			t('settings.language.notShown'),
 		);
+		await expect(args.chosen).not.toHaveBeenCalled();
 	},
 });

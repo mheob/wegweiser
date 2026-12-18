@@ -4,6 +4,11 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { storyLanguage } from '#storybook/translate';
 
+/** @returns The language the running story does not run in. */
+export function otherLanguage(): Locale {
+	return storyLanguage() === 'de' ? 'en' : 'de';
+}
+
 /**
  * Picks the other language than the story runs in, on the page's language switch, and checks that
  * the page follows without a reload: `<html lang>`, the heading in the new language, the radio.
@@ -16,7 +21,7 @@ export async function expectSwitchToTheOtherLanguage(
 	headingKey: MessageKey,
 ): Promise<void> {
 	const canvas = within(canvasElement);
-	const other: Locale = storyLanguage() === 'de' ? 'en' : 'de';
+	const other = otherLanguage();
 	const translate = await getTranslator(other);
 	const radio = canvas.getByRole('radio', { name: LOCALE_NAMES[other] });
 

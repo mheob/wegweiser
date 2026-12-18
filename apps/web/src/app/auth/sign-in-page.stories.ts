@@ -16,6 +16,8 @@ import { provideQuery } from '#/auth/testing/stub-route';
 import { StubRouter } from '#/auth/testing/stub-router';
 import { StubSessionStore } from '#/auth/testing/stub-session-store';
 import { WEBAUTHN_SUPPORTED } from '#/auth/webauthn-support';
+import { LocaleApi } from '#/i18n/locale-api';
+import { StubLocaleApi } from '#/i18n/testing/stub-locale-api';
 import { expectSwitchToTheOtherLanguage } from '#/i18n/testing/switch-language';
 import preview from '#storybook/preview';
 import { t } from '#storybook/translate';
@@ -118,6 +120,9 @@ async function expectCredentialsAgain(canvasElement: HTMLElement): Promise<void>
 	await expect(canvas.queryByLabelText(t('auth.codeLabel'))).toBeNull();
 }
 
+/** The API double of the running story, to see what the page asked it to save. */
+const localeApi: { current: StubLocaleApi } = { current: new StubLocaleApi() };
+
 const meta = preview.meta({
 	component: SignInPage,
 	title: 'Auth/Sign-in page',
@@ -139,11 +144,25 @@ export const Default = meta.story({
 });
 
 export const LanguageSwitch = meta.story({
-	decorators: [applicationConfig(setup({ ok: true, value: 'totp' }))],
+	decorators: [
+		applicationConfig(setup({ ok: true, value: 'totp' })),
+		applicationConfig({
+			providers: [
+				{
+					provide: LocaleApi,
+					useFactory: () => {
+						localeApi.current = new StubLocaleApi();
+						return localeApi.current;
+					},
+				},
+			],
+		}),
+	],
 	async play({ canvas, canvasElement }) {
-		// Signed out, the choice lives on this device: nothing is sent to the API.
 		await expect(canvas.getByRole('group', { name: t('settings.language.legend') })).toBeVisible();
 		await expectSwitchToTheOtherLanguage(canvasElement, 'auth.signIn.heading');
+		// Signed out, the choice lives on this device: nothing is sent to the API.
+		await expect(localeApi.current.saved).toEqual([]);
 	},
 });
 
