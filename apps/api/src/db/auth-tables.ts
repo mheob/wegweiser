@@ -1,3 +1,4 @@
+import { DEFAULT_LOCALE, LOCALES } from '@wegweiser/shared';
 import { sql } from 'drizzle-orm';
 import {
 	bigint,
@@ -11,6 +12,8 @@ import {
 	unique,
 	uuid,
 } from 'drizzle-orm/pg-core';
+
+import { sqlList } from '#/db/sql-list';
 
 // Better Auth's models, as its Drizzle adapter reads them (`usePlural`): each table under the plural
 // of the model name, each column under Better Auth's field name. The SQL names are snake_case. Ids
@@ -29,6 +32,8 @@ export const users = pgTable(
 		twoFactorEnabled: boolean('two_factor_enabled').notNull().default(false),
 		// Our own field (`additionalFields`): null while the person is active.
 		deactivatedAt: timestamp('deactivated_at', { withTimezone: true }),
+		// Our own field, not Better Auth's: the language of the interface and of the mails.
+		locale: text('locale', { enum: LOCALES }).notNull().default(DEFAULT_LOCALE),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp('updated_at', { withTimezone: true })
 			.notNull()
@@ -36,7 +41,10 @@ export const users = pgTable(
 			.$onUpdate(() => new Date()),
 	},
 	// Better Auth looks addresses up in lowercase; our own inserts must store them so, too.
-	(table) => [check('users_email_lowercase', sql`${table.email} = lower(${table.email})`)],
+	(table) => [
+		check('users_email_lowercase', sql`${table.email} = lower(${table.email})`),
+		check('users_locale_check', sql`${table.locale} in (${sqlList(LOCALES)})`),
+	],
 );
 
 export const sessions = pgTable(

@@ -1,5 +1,6 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- stories build mutable doubles */
 import type { ApplicationConfig } from '@angular/core';
+import { inject, provideAppInitializer } from '@angular/core';
 import { Router } from '@angular/router';
 import { applicationConfig } from '@storybook/angular-vite';
 import type { MeResponse, SsoProvider } from '@wegweiser/shared';
@@ -14,13 +15,14 @@ import { ScriptedAuthActions, provideScripted } from '#/auth/testing/scripted-au
 import { provideQuery } from '#/auth/testing/stub-route';
 import { StubRouter } from '#/auth/testing/stub-router';
 import { WEBAUTHN_SUPPORTED } from '#/auth/webauthn-support';
+import { I18n } from '#/i18n/i18n';
 import preview from '#storybook/preview';
+import { t } from '#storybook/translate';
 
 const NO_METHODS: MeResponse['methods'] = { passkeys: 0, password: false, sso: [], totp: false };
 
-/** The text for a setup session older than a day of a person without a password. */
-const SETUP_EXPIRED =
-	'Die Einrichtung über diesen Link ist abgelaufen. Bitte beim Admin einen neuen Einladungslink anfordern.';
+/** The Beirat is addressed with `du`: the example person of most stories is `BOARD_SETUP`. */
+const DU = { form: 'du' } as const;
 
 /** A Beirat person who has not set up a sign-in method yet: addressed with "du". */
 const BOARD_SETUP: MeResponse = { ...BOARD_ME, methods: NO_METHODS, setupComplete: false };
@@ -68,6 +70,10 @@ function setup(
 			provideSsoOptions(page.providers),
 			{ provide: Router, useClass: StubRouter },
 			{ provide: WEBAUTHN_SUPPORTED, useValue: page.webauthn ?? true },
+			// The story does not run the locale applier, which would also set the form of address.
+			provideAppInitializer(() => {
+				inject(I18n).setForm(me.formOfAddress);
+			}),
 		],
 	};
 }
@@ -84,7 +90,7 @@ async function fill(field: HTMLElement, value: string): Promise<void> {
 }
 
 /**
- * Fills both password fields and presses `Weiter`.
+ * Fills both password fields and presses the continue button.
  *
  * @param form - The password field, the repetition and the button.
  * @param first - The password.
@@ -109,31 +115,31 @@ export const ChooseMethodBoard = meta.story({
 	decorators: [applicationConfig(setup(BOARD_SETUP))],
 	async play({ canvas }) {
 		await expect(
-			canvas.getByRole('heading', { level: 1, name: 'Zugang einrichten' }),
+			canvas.getByRole('heading', { level: 1, name: t('auth.setup.heading') }),
 		).toBeVisible();
-		await expect(canvas.getByText('Wie möchtest du dich künftig anmelden?')).toBeVisible();
-		await expect(canvas.getByRole('heading', { name: 'Passkey (empfohlen)' })).toBeVisible();
+		await expect(canvas.getByText(t('auth.setup.lead', DU))).toBeVisible();
 		await expect(
-			canvas.getByRole('heading', { name: 'Passwort und Authenticator-App' }),
+			canvas.getByRole('heading', { name: t('auth.setup.passkey.heading') }),
 		).toBeVisible();
-		await expect(canvas.getByRole('button', { name: 'Passkey einrichten' })).toBeVisible();
+		await expect(
+			canvas.getByRole('heading', { name: t('auth.setup.password.heading') }),
+		).toBeVisible();
+		await expect(
+			canvas.getByRole('button', { name: t('auth.setup.passkey.button') }),
+		).toBeVisible();
 		// Without configured providers, no third card.
-		await expect(canvas.queryByRole('heading', { name: 'Google oder Microsoft' })).toBeNull();
+		await expect(canvas.queryByRole('heading', { name: t('auth.setup.sso.heading') })).toBeNull();
 	},
 });
 
 export const SsoCardBoard = meta.story({
 	decorators: [applicationConfig(setup(BOARD_SETUP, {}, { providers: ['google', 'microsoft'] }))],
 	async play({ canvas }) {
-		await expect(canvas.getByRole('heading', { name: 'Google oder Microsoft' })).toBeVisible();
-		await expect(
-			canvas.getByText(
-				'Du meldest dich mit deinem Google- oder Microsoft-Konto an. Die Sicherheit hängt dann an diesem Konto: Schalte dort die Bestätigung in zwei Schritten ein.',
-			),
-		).toBeVisible();
-		await expect(canvas.getByRole('button', { name: 'Microsoft-Konto verknüpfen' })).toBeVisible();
+		await expect(canvas.getByRole('heading', { name: t('auth.setup.sso.heading') })).toBeVisible();
+		await expect(canvas.getByText(t('auth.setup.sso.text', DU))).toBeVisible();
+		await expect(canvas.getByRole('button', { name: t('auth.sso.link.microsoft') })).toBeVisible();
 
-		await userEvent.click(canvas.getByRole('button', { name: 'Google-Konto verknüpfen' }));
+		await userEvent.click(canvas.getByRole('button', { name: t('auth.sso.link.google') }));
 		await expect(holder.fake.received['linkSocial']).toEqual([['google', '/einrichten']]);
 	},
 });
@@ -141,12 +147,8 @@ export const SsoCardBoard = meta.story({
 export const SsoCardManagement = meta.story({
 	decorators: [applicationConfig(setup(MANAGEMENT_SETUP, {}, { providers: ['microsoft'] }))],
 	async play({ canvas }) {
-		await expect(
-			canvas.getByText(
-				'Sie melden sich mit Ihrem Google- oder Microsoft-Konto an. Die Sicherheit hängt dann an diesem Konto: Schalten Sie dort die Bestätigung in zwei Schritten ein.',
-			),
-		).toBeVisible();
-		await expect(canvas.queryByRole('button', { name: 'Google-Konto verknüpfen' })).toBeNull();
+		await expect(canvas.getByText(t('auth.setup.sso.text'))).toBeVisible();
+		await expect(canvas.queryByRole('button', { name: t('auth.sso.link.google') })).toBeNull();
 	},
 });
 
@@ -161,8 +163,8 @@ export const SsoLinked = meta.story({
 		),
 	],
 	async play({ canvas }) {
-		await expect(canvas.getByRole('heading', { name: 'Geschafft' })).toBeVisible();
-		await expect(canvas.getByText('Dein Zugang ist eingerichtet.')).toBeVisible();
+		await expect(canvas.getByRole('heading', { name: t('auth.setup.done.heading') })).toBeVisible();
+		await expect(canvas.getByText(t('auth.setup.done.text', DU))).toBeVisible();
 	},
 });
 
@@ -171,10 +173,8 @@ export const SsoLinkFailed = meta.story({
 		applicationConfig(setup(BOARD_SETUP, {}, { providers: ['google'], query: { fehler: 'sso' } })),
 	],
 	async play({ canvas }) {
-		await expect(await canvas.findByRole('alert')).toHaveTextContent(
-			'Das Konto ließ sich nicht verknüpfen. Vielleicht ist es schon mit einem anderen Zugang verknüpft.',
-		);
-		await expect(canvas.getByRole('heading', { name: 'Google oder Microsoft' })).toBeVisible();
+		await expect(await canvas.findByRole('alert')).toHaveTextContent(t('auth.problem.linkFailed'));
+		await expect(canvas.getByRole('heading', { name: t('auth.setup.sso.heading') })).toBeVisible();
 	},
 });
 
@@ -191,10 +191,10 @@ export const SsoLinkRefused = meta.story({
 		),
 	],
 	async play({ canvas }) {
-		await userEvent.click(canvas.getByRole('button', { name: 'Google-Konto verknüpfen' }));
+		await userEvent.click(canvas.getByRole('button', { name: t('auth.sso.link.google') }));
 		const alert = await canvas.findByRole('alert');
 		// The setup page has no way to sign in again, and without a method nobody can: a new link.
-		await expect(alert).toHaveTextContent(SETUP_EXPIRED);
+		await expect(alert).toHaveTextContent(t('auth.setup.sessionExpired'));
 		await waitFor(async () => expect(alert).toHaveFocus());
 	},
 });
@@ -206,11 +206,14 @@ export const PasswordRefusedAfterADay = meta.story({
 		),
 	],
 	async play({ canvas }) {
-		await fill(canvas.getByLabelText('Passwort'), 'ein-langes-Beispielpasswort');
-		await fill(canvas.getByLabelText('Passwort wiederholen'), 'ein-langes-Beispielpasswort');
-		await userEvent.click(canvas.getByRole('button', { name: 'Weiter' }));
+		await fill(canvas.getByLabelText(t('auth.password.label')), 'ein-langes-Beispielpasswort');
+		await fill(
+			canvas.getByLabelText(t('auth.password.repeatLabel')),
+			'ein-langes-Beispielpasswort',
+		);
+		await userEvent.click(canvas.getByRole('button', { name: t('auth.continue') }));
 		const alert = await canvas.findByRole('alert');
-		await expect(alert).toHaveTextContent(SETUP_EXPIRED);
+		await expect(alert).toHaveTextContent(t('auth.setup.sessionExpired'));
 		await waitFor(async () => expect(alert).toHaveFocus());
 	},
 });
@@ -225,12 +228,10 @@ export const PasskeyRefusedWithPassword = meta.story({
 		),
 	],
 	async play({ canvas }) {
-		await userEvent.click(canvas.getByRole('button', { name: 'Passkey einrichten' }));
+		await userEvent.click(canvas.getByRole('button', { name: t('auth.setup.passkey.button') }));
 		const alert = await canvas.findByRole('alert');
 		// Password and app need no fresh session, and a reset would delete the password.
-		await expect(alert).toHaveTextContent(
-			'Bitte die Einrichtung mit Passwort und Authenticator-App abschließen.',
-		);
+		await expect(alert).toHaveTextContent(t('auth.setup.finishWithPassword'));
 		await waitFor(async () => expect(alert).toHaveFocus());
 	},
 });
@@ -238,21 +239,17 @@ export const PasskeyRefusedWithPassword = meta.story({
 export const ChooseMethodManagement = meta.story({
 	decorators: [applicationConfig(setup(MANAGEMENT_SETUP))],
 	async play({ canvas }) {
-		await expect(canvas.getByText('Wie möchten Sie sich künftig anmelden?')).toBeVisible();
-		await expect(
-			canvas.getByText(
-				'Sie melden sich mit Fingerabdruck, Gesicht oder der PIN Ihres Geräts an. Ein Passwort brauchen Sie dann nicht.',
-			),
-		).toBeVisible();
+		await expect(canvas.getByText(t('auth.setup.lead'))).toBeVisible();
+		await expect(canvas.getByText(t('auth.setup.passkey.text'))).toBeVisible();
 	},
 });
 
 export const NoPasskeySupport = meta.story({
 	decorators: [applicationConfig(setup(BOARD_SETUP, {}, { webauthn: false }))],
 	async play({ canvas }) {
-		await expect(canvas.getByText('Dieses Gerät unterstützt keine Passkeys.')).toBeVisible();
-		await expect(canvas.queryByRole('button', { name: 'Passkey einrichten' })).toBeNull();
-		await expect(canvas.getByLabelText('Passwort')).toBeVisible();
+		await expect(canvas.getByText(t('auth.setup.passkey.unsupported'))).toBeVisible();
+		await expect(canvas.queryByRole('button', { name: t('auth.setup.passkey.button') })).toBeNull();
+		await expect(canvas.getByLabelText(t('auth.password.label'))).toBeVisible();
 	},
 });
 
@@ -260,16 +257,16 @@ export const PasswordRules = meta.story({
 	decorators: [applicationConfig(setup(BOARD_SETUP))],
 	async play({ canvas }) {
 		const form = [
-			canvas.getByLabelText('Passwort'),
-			canvas.getByLabelText('Passwort wiederholen'),
-			canvas.getByRole('button', { name: 'Weiter' }),
+			canvas.getByLabelText(t('auth.password.label')),
+			canvas.getByLabelText(t('auth.password.repeatLabel')),
+			canvas.getByRole('button', { name: t('auth.continue') }),
 		] as const;
 
 		await submit(form, 'elf-zeichen', 'elf-zeichen');
-		await expect(await canvas.findByText('Mindestens 12 Zeichen.')).toBeVisible();
+		await expect(await canvas.findByText(t('auth.password.tooShort'))).toBeVisible();
 
 		await submit(form, 'ein-langes-Beispielpasswort', 'ein-anderes-Beispielpasswort');
-		await expect(await canvas.findByText('Die Passwörter stimmen nicht überein.')).toBeVisible();
+		await expect(await canvas.findByText(t('auth.password.mismatch'))).toBeVisible();
 		await expect(holder.fake.calls).not.toContain('createPassword');
 	},
 });
@@ -277,16 +274,21 @@ export const PasswordRules = meta.story({
 export const PasswordThenCode = meta.story({
 	decorators: [applicationConfig(setup(BOARD_SETUP))],
 	async play({ canvas }) {
-		await fill(canvas.getByLabelText('Passwort'), 'ein-langes-Beispielpasswort');
-		await fill(canvas.getByLabelText('Passwort wiederholen'), 'ein-langes-Beispielpasswort');
-		await userEvent.click(canvas.getByRole('button', { name: 'Weiter' }));
+		await fill(canvas.getByLabelText(t('auth.password.label')), 'ein-langes-Beispielpasswort');
+		await fill(
+			canvas.getByLabelText(t('auth.password.repeatLabel')),
+			'ein-langes-Beispielpasswort',
+		);
+		await userEvent.click(canvas.getByRole('button', { name: t('auth.continue') }));
 
 		await expect(await canvas.findByText('ABC2 DEF3 GHI4 JKL5')).toBeVisible();
 		await expect(holder.fake.received['enableTotp']).toEqual(['ein-langes-Beispielpasswort']);
 
-		await userEvent.type(canvas.getByLabelText('Code aus der Authenticator-App'), '123456');
-		await userEvent.click(canvas.getByRole('button', { name: 'Bestätigen' }));
-		await expect(await canvas.findByRole('heading', { name: 'Geschafft' })).toBeVisible();
+		await userEvent.type(canvas.getByLabelText(t('auth.codeLabel')), '123456');
+		await userEvent.click(canvas.getByRole('button', { name: t('auth.confirm') }));
+		await expect(
+			await canvas.findByRole('heading', { name: t('auth.setup.done.heading') }),
+		).toBeVisible();
 	},
 });
 
@@ -297,16 +299,15 @@ export const ResumeAfterPassword = meta.story({
 		),
 	],
 	async play({ canvas }) {
-		await expect(
-			canvas.getByText(
-				'Das Passwort ist schon gespeichert. Es fehlt nur noch die Authenticator-App.',
-			),
-		).toBeVisible();
-		await expect(canvas.getByLabelText('Passwort')).toBeVisible();
-		await expect(canvas.queryByLabelText('Passwort wiederholen')).toBeNull();
+		await expect(canvas.getByText(t('auth.password.resumeText'))).toBeVisible();
+		await expect(canvas.getByLabelText(t('auth.password.label'))).toBeVisible();
+		await expect(canvas.queryByLabelText(t('auth.password.repeatLabel'))).toBeNull();
 
-		await userEvent.type(canvas.getByLabelText('Passwort'), 'ein-langes-Beispielpasswort');
-		await userEvent.click(canvas.getByRole('button', { name: 'Weiter' }));
+		await userEvent.type(
+			canvas.getByLabelText(t('auth.password.label')),
+			'ein-langes-Beispielpasswort',
+		);
+		await userEvent.click(canvas.getByRole('button', { name: t('auth.continue') }));
 		await expect(await canvas.findByText('ABC2 DEF3 GHI4 JKL5')).toBeVisible();
 		await expect(holder.fake.calls).not.toContain('createPassword');
 	},
@@ -322,12 +323,15 @@ export const ResumeWithWrongPassword = meta.story({
 		),
 	],
 	async play({ canvas }) {
-		await userEvent.type(canvas.getByLabelText('Passwort'), 'falsches-Beispielpasswort');
-		await userEvent.click(canvas.getByRole('button', { name: 'Weiter' }));
+		await userEvent.type(
+			canvas.getByLabelText(t('auth.password.label')),
+			'falsches-Beispielpasswort',
+		);
+		await userEvent.click(canvas.getByRole('button', { name: t('auth.continue') }));
 		const alert = await canvas.findByRole('alert');
-		await expect(alert).toHaveTextContent('Das Passwort stimmt nicht.');
+		await expect(alert).toHaveTextContent(t('auth.problem.invalidCredentials'));
 		await waitFor(async () => expect(alert).toHaveFocus());
-		await expect(canvas.getByLabelText('Passwort')).toBeVisible();
+		await expect(canvas.getByLabelText(t('auth.password.label'))).toBeVisible();
 	},
 });
 
@@ -336,22 +340,22 @@ export const PasskeyFailed = meta.story({
 		applicationConfig(setup(BOARD_SETUP, { addPasskey: { code: 'cancelled', ok: false } })),
 	],
 	async play({ canvas }) {
-		await userEvent.click(canvas.getByRole('button', { name: 'Passkey einrichten' }));
-		await expect(await canvas.findByRole('alert')).toHaveTextContent(
-			'Bitte noch einmal versuchen.',
-		);
+		await userEvent.click(canvas.getByRole('button', { name: t('auth.setup.passkey.button') }));
+		await expect(await canvas.findByRole('alert')).toHaveTextContent(t('auth.problem.cancelled'));
 	},
 });
 
 export const Done = meta.story({
 	decorators: [applicationConfig(setup(BOARD_SETUP))],
 	async play({ canvas }) {
-		await userEvent.click(canvas.getByRole('button', { name: 'Passkey einrichten' }));
-		await expect(await canvas.findByRole('heading', { name: 'Geschafft' })).toBeVisible();
+		await userEvent.click(canvas.getByRole('button', { name: t('auth.setup.passkey.button') }));
+		await expect(
+			await canvas.findByRole('heading', { name: t('auth.setup.done.heading') }),
+		).toBeVisible();
 		// No name: the passkey plugin would put it into the credential (`AuthActions.addPasskey`).
 		await expect(holder.fake.received['addPasskey']).toEqual([undefined]);
-		await expect(canvas.getByText('Dein Zugang ist eingerichtet.')).toBeVisible();
-		await expect(canvas.getByRole('button', { name: 'Jetzt einrichten' })).toBeVisible();
-		await expect(canvas.getByRole('button', { name: 'Später' })).toBeVisible();
+		await expect(canvas.getByText(t('auth.setup.done.text', DU))).toBeVisible();
+		await expect(canvas.getByRole('button', { name: t('auth.setup.second.now') })).toBeVisible();
+		await expect(canvas.getByRole('button', { name: t('auth.setup.second.later') })).toBeVisible();
 	},
 });

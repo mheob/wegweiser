@@ -3,12 +3,14 @@
 	"private": true,
 	"type": "module",
 	"imports": {
-		"#/*": "./src/*.ts"
+		"#/*": "./src/*.ts",
+		"#test/*": "./test/support/*.ts"
 	},
 	"scripts": {
 		"test": "vp test run"
 	},
 	"devDependencies": {
+		"@angular/compiler": "catalog:",
 		"@resvg/resvg-js": "catalog:",
 		"@types/node": "catalog:",
 		"stylelint": "catalog:",

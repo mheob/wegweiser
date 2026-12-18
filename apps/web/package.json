@@ -32,6 +32,7 @@
 		"@better-auth/passkey": "catalog:",
 		"@wegweiser/shared": "workspace:*",
 		"better-auth": "catalog:",
+		"intl-messageformat": "catalog:",
 		"rxjs": "catalog:",
 		"tslib": "catalog:",
 		"uqr": "catalog:",

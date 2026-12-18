@@ -33,12 +33,11 @@ describe('identity (GET /api/identity)', () => {
 		expect(identityResponseSchema.parse(res.body)).toStrictEqual({
 			address: 'Musterstraße 1, 12345 Musterstadt',
 			contactEmail: 'beirat@example.org',
-			logoAlt: 'Logo der WEG Musterstraße 1',
 		});
 	});
 
 	it('serves overridden values', async () => {
-		const identity = { address: 'Beispielweg 2', contactEmail: 'a@example.org', logoAlt: 'Alt' };
+		const identity = { address: 'Beispielweg 2', contactEmail: 'a@example.org' };
 		app = await createTestApp({ config: { identity } });
 		const res = await getIdentity(app);
 

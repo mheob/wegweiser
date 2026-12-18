@@ -438,7 +438,7 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
   - `WegLogoComponent`:
     - selector `wg-weg-logo`
     - renders both logo files with `wg-logo wg-logo--light` and `wg-logo wg-logo--dark`; `bundle.css` switches them by theme
-    - `alt` set from `WEG_IDENTITY.logoAlt` on the visible one; the hidden one is hidden via CSS, so it needs no ARIA change
+    - `alt` set by the caller on the visible one; the hidden one is hidden via CSS, so it needs no ARIA change
     - `min-width: var(--logo-min-w)`
   - Script `test:stories`: `vp test run --config vitest.storybook.config.ts`. It runs two projects, `stories-light` and `stories-dark`.
   - Script `storybook`: `storybook dev -p 6006`.
@@ -530,7 +530,7 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
   - `AppVersion`, root injectable:
     - `version: Signal<string | null>`, loaded once with `httpResource(() => API_PATHS.health, { parse: healthResponseSchema.parse })`
     - on network errors, error statuses (including the 503 of a degraded health check) and parse errors the value is `null`, and nothing throws
-  - `WEG_IDENTITY: { address: string; contactEmail: string; logoAlt: string }` in `weg-identity.ts`. In 1a it holds invented example values (`Musterstraße 1, 12345 Musterstadt`, `beirat@example.org`, `Logo der WEG Musterstraße 1`), because the repository is public. Where the real values live is decided before the first deploy (#44). `WegLogoComponent` (Task 5) imports it too.
+  - `WEG_IDENTITY: { address: string; contactEmail: string }` in `weg-identity.ts`. In 1a it holds invented example values (`Musterstraße 1, 12345 Musterstadt`, `beirat@example.org`), because the repository is public. Where the real values live is decided before the first deploy (#44). `WegLogoComponent` (Task 5) imports it too.
   - `NAV_ITEMS: readonly { path: string; label: string; icon: IconName }[]` = `[{ path: '', label: 'Übersicht', icon: 'home' }, { path: 'einstellungen', label: 'Einstellungen', icon: 'user' }]`
   - Routes:
     - `''` gives `OverviewPage`, `einstellungen` gives `SettingsPage`, `**` gives `NotFoundPage`
@@ -734,7 +734,7 @@ Files are copied byte-identical. Missing `sourceDir` throws `Error('Design sourc
 
 ## Out of scope for 1a
 
-- Sign-in, roles and rights, CSP, custom domain: 1b. Until then the production URL shows only the empty shell, and the Vercel production project holds the invented example values for the three `WEG_*` variables (`/api/identity` and the footer are public without sign-in). The real values go in together with the sign-in (decision R14).
+- Sign-in, roles and rights, CSP, custom domain: 1b. Until then the production URL shows only the empty shell, and the Vercel production project holds the invented example values for the two `WEG_*` variables (`WEG_ADDRESS`, `WEG_CONTACT_EMAIL`) (`/api/identity` and the footer are public without sign-in). The real values go in together with the sign-in (decision R14).
 - Audit log, notifications, Vercel Cron Jobs and the Docker scheduler, mail provider: 1c.
 - Sentry (error tracking): decided later (#45); not part of the foundation or 1a.
 - Comments and attachments with Vercel Blob (behind the app's own storage interface) and retention periods: stage 2.

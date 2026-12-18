@@ -43,7 +43,7 @@ WEGweiser ist eine gemeinsame, geschützte Web-App für Beirat und HV, die Aufga
 ## 4. Rahmenbedingungen
 
 - **Design-System** (verbindlich): `design/` im Projektordner, Quelle https://claude.ai/artifact/KcwzrdPQhbBCYGKfdABPyu. Farben, Größen, Abstände aus Tokens als CSS-Variablen, Komponenten `wg-*`, Themes hell/dunkel, Textgröße normal/groß, selbst gehostete Schriften (EB Garamond, Lato). Barrierefreiheit (Kontrast 4,5:1, 44-px-Ziele, Tastaturbedienung, Status mit Icon und Wort) ist Pflicht. Der Ordner `design/` hilft nur bei der Einrichtung und wird **nicht** Teil des Repositories (in `.gitignore`).
-- **Sprache:** Code, Kommentare, Commits, `AGENTS.md` auf Englisch; alle sichtbaren Texte auf Deutsch. Anrede nach Rolle (Beirat Du, HV und andere Sie), siehe `design/30-Tonalitaet.md`.
+- **Sprache:** Code, Kommentare, Commits, `AGENTS.md` auf Englisch. Die App ist mehrsprachig (Alex, 17.12.2026, Details in `2026-12-17-multilingual-design.md`): Jede Person hat eine Sprache, jeder sichtbare Text ist ein Schlüssel im Katalog, Deutsch ist Quell- und Rückfallsprache. Weitere Sprachen nennt Alex; bis dahin ist Englisch nur Testsprache. Anrede nach Rolle (Beirat Du, HV und andere Sie), siehe `design/30-Tonalitaet.md`.
 - **Datenschutz:** DSGVO. Daten und Speicher in der EU: Funktionen in der Vercel-Region Frankfurt (`fra1`), Datenbank und Dateien ebenfalls in Frankfurt (*Annahme: wird vor dem Bau geprüft*, siehe Abschnitt 12, Punkt 10). Auftragsverarbeitungsverträge mit Vercel und Neon. Löschfristen je Dokumenttyp, automatische Löschung nach Ablauf.
 - **Budget:** Betrieb unter 25 € im Monat. Vercel Pro kostet etwa 20 $ im Monat (Alex, 12.12.2026); Datenbank und Dateispeicher sollen im kostenlosen oder sehr günstigen Rahmen bleiben. Geringer Wartungsaufwand für Alex.
 - **Geräte:** responsive Web-App, installierbar (PWA). Später Push-Benachrichtigungen (auch iOS, dort nur als installierte App).
@@ -142,7 +142,7 @@ Danach Ausbaustufen (siehe Abschnitt 8).
 
 - **Fristen** sind überall konkrete Daten, keine Zeiträume.
 - **Status** wird immer mit Icon und Wort gezeigt (siehe Design-System).
-- **Texte** folgen der Rolle (Du/Sie) und der Tonalität des Design-Systems.
+- **Texte** folgen der Rolle (Du/Sie, in einer Nachricht über die Variante `form`) und der Tonalität des Design-Systems. Sie kommen aus dem Katalog der Sprache der Person. Was Menschen selbst schreiben (Aufgaben, Kommentare, Protokolle, Beschlüsse), bleibt unübersetzt.
 - **Verlauf und Löschfristen** wie in Stufe 1.
 
 ## 8. Ausbaustufen (nach Version 1)

@@ -4,6 +4,10 @@ import { expect, userEvent } from 'storybook/test';
 import { LinkPanelComponent } from '#/people/link-panel';
 import { EXAMPLE_LINK } from '#/people/testing/fake-people-api';
 import preview from '#storybook/preview';
+import { t } from '#storybook/translate';
+
+/** The last day of the example link, as the panel writes it in the language of the story. */
+const EXPIRY_TEXT = __WG_LOCALE__ === 'en' ? '8 January 2027' : '08.01.2027';
 
 const meta = preview.meta({
 	args: { name: 'Max Muster', result: EXAMPLE_LINK },
@@ -13,23 +17,23 @@ const meta = preview.meta({
 
 export const WithoutMail = meta.story({
 	async play({ canvas }) {
-		await expect(canvas.getByRole('heading', { name: 'Link für Max Muster' })).toBeVisible();
+		await expect(
+			canvas.getByRole('heading', { name: t('people.link.title', { name: 'Max Muster' }) }),
+		).toBeVisible();
 		await expect(canvas.getByRole('textbox')).toHaveValue(EXAMPLE_LINK.link);
 		await expect(canvas.getByRole('textbox')).toHaveAttribute('readonly');
 		await expect(
-			canvas.getByText('Gültig bis 08.01.2027. Der Link funktioniert nur einmal.'),
+			canvas.getByText(t('people.link.validUntil', { date: EXPIRY_TEXT })),
 		).toBeVisible();
-		await expect(
-			canvas.getByText('Es wurde keine E-Mail verschickt. Bitte den Link selbst weitergeben.'),
-		).toBeVisible();
+		await expect(canvas.getByText(t('people.link.noMail'))).toBeVisible();
 	},
 });
 
 export const WithMail = meta.story({
 	args: { result: { ...EXAMPLE_LINK, mailSent: true } },
 	async play({ canvas }) {
-		await expect(canvas.getByText('Die E-Mail mit dem Link ist verschickt.')).toBeVisible();
-		await expect(canvas.queryByText(/Es wurde keine E-Mail verschickt/u)).toBeNull();
+		await expect(canvas.getByText(t('people.link.mailSent'))).toBeVisible();
+		await expect(canvas.queryByText(t('people.link.noMail'))).toBeNull();
 	},
 });
 
@@ -45,8 +49,8 @@ export const Copy = meta.story({
 				},
 			},
 		});
-		await userEvent.click(canvas.getByRole('button', { name: 'Link kopieren' }));
-		await expect(await canvas.findByText('Kopiert')).toBeVisible();
+		await userEvent.click(canvas.getByRole('button', { name: t('people.link.copy') }));
+		await expect(await canvas.findByText(t('people.link.copied'))).toBeVisible();
 		await expect(written).toEqual([EXAMPLE_LINK.link]);
 	},
 });

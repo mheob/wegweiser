@@ -102,7 +102,6 @@ Start the API and the web app, open the printed link and set up a passkey, or a 
 | `DATABASE_URL` | Postgres connection URL, required. Locally the database of `compose.yaml`; on Vercel the pooled Neon URL, which the Neon integration sets. |
 | `WEG_ADDRESS` | Street address of the WEG, required, not empty. The API serves it at `GET /api/identity`; the app shows it in the side navigation and the footer. |
 | `WEG_CONTACT_EMAIL` | Contact e-mail address of the Verwaltungsbeirat, required, must be a valid address. Shown in the footer. |
-| `WEG_LOGO_ALT` | Alt text of the WEG logo, required, not empty. |
 | `APP_ORIGIN` | The origin the browser sees, required: `https://…` without a path or a trailing slash, or `http://localhost:<port>` locally. Better Auth, the passkeys and the invitation links use it. Locally `http://localhost:4200` (the dev server), `http://localhost:8080` in the Compose stack, `https://beirat.weg-ths.de` on Vercel. |
 | `AUTH_SECRET` | Signs and encrypts the sign-in cookies and the stored provider tokens, required, at least 32 characters (`openssl rand -base64 32`). A value of its own for each environment, never reused. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | The OAuth client for the sign-in with Google, optional: both or none. Its redirect URI is `<APP_ORIGIN>/api/auth/callback/google`. |
@@ -113,7 +112,7 @@ Start the API and the web app, open the printed link and set up a passkey, or a 
 
 A missing or invalid variable stops the start; the error names the variable, never its value. It fails the app start (the Vercel function, the Docker container), not `db:migrate`, which needs only `DATABASE_URL`.
 
-The three `WEG_*` variables are the identity of the WEG. `GET /api/identity` answers only a signed-in person whose setup is complete, and the app loads it only after the sign-in, so the real values belong in the Vercel project and in the environment of your own Docker container. Never commit real values or secrets: the repository is public, and `.env.example` and `compose.yaml` hold invented examples and throwaway values only.
+The two `WEG_*` variables are the identity of the WEG. `GET /api/identity` answers only a signed-in person whose setup is complete, and the app loads it only after the sign-in, so the real values belong in the Vercel project and in the environment of your own Docker container. Never commit real values or secrets: the repository is public, and `.env.example` and `compose.yaml` hold invented examples and throwaway values only.
 
 ## Tests
 
@@ -180,8 +179,8 @@ The app has two delivery paths with the same code: Vercel for production, and th
 - When the smoke tests fail, the deploy is red. `vercel rollback` (or Instant Rollback in the Vercel dashboard) restores the previous production deployment.
 - Setup by the owner (Settings, Secrets and variables, Actions): the secrets `VERCEL_TOKEN` and `DATABASE_URL_UNPOOLED` (the direct connection string from the Neon console), and the variables `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `VERCEL_STORYBOOK_PROJECT_ID`, `APP_URL` (the production URL of `wegweiser`) and `STORYBOOK_URL`. The Neon integration of the Vercel project sets `DATABASE_URL` for the function.
 - Variables of the app project `wegweiser` (Settings, Environment Variables), set by the owner (see [Environment variables](#environment-variables)):
-  - Production: `APP_ORIGIN=https://beirat.weg-ths.de`, an `AUTH_SECRET` of its own (`openssl rand -base64 32`, kept in the password manager), the three `WEG_*` variables with the real values, and the Google and Microsoft pairs. The Google OAuth client and the Microsoft Entra app list the redirect URIs `https://beirat.weg-ths.de/api/auth/callback/google` and `https://beirat.weg-ths.de/api/auth/callback/microsoft`.
-  - Preview: an `AUTH_SECRET` of its own, the same `APP_ORIGIN` and the three `WEG_*` variables.
+  - Production: `APP_ORIGIN=https://beirat.weg-ths.de`, an `AUTH_SECRET` of its own (`openssl rand -base64 32`, kept in the password manager), the two `WEG_*` variables with the real values, and the Google and Microsoft pairs. The Google OAuth client and the Microsoft Entra app list the redirect URIs `https://beirat.weg-ths.de/api/auth/callback/google` and `https://beirat.weg-ths.de/api/auth/callback/microsoft`.
+  - Preview: an `AUTH_SECRET` of its own, the same `APP_ORIGIN` and the two `WEG_*` variables.
 
 ### Preview deployments
 
@@ -197,12 +196,12 @@ Once per production database, after the first deploy on `beirat.weg-ths.de`, the
 ```sh
 pnpm --filter @wegweiser/shared build
 pnpm --filter @wegweiser/api build
-DATABASE_URL='<direct URL>' APP_ORIGIN=https://beirat.weg-ths.de AUTH_SECRET="$(openssl rand -base64 32)" WEG_ADDRESS='Musterstraße 1, 12345 Musterstadt' WEG_CONTACT_EMAIL=beirat@example.org WEG_LOGO_ALT='Logo der WEG' pnpm --filter @wegweiser/api run admin:invite-first -- --name '<name>' --email '<address>'
+DATABASE_URL='<direct URL>' APP_ORIGIN=https://beirat.weg-ths.de AUTH_SECRET="$(openssl rand -base64 32)" WEG_ADDRESS='Musterstraße 1, 12345 Musterstadt' WEG_CONTACT_EMAIL=beirat@example.org pnpm --filter @wegweiser/api run admin:invite-first -- --name '<name>' --email '<address>'
 ```
 
 - Build shared first: the command runs from `apps/api/dist/`, where `@wegweiser/shared` resolves to its own `dist/`.
 - `DATABASE_URL` is the direct connection string from the Neon console. `APP_ORIGIN` is the production origin, because the link is built from it.
-- `readConfig` also requires `AUTH_SECRET` and the three `WEG_*` variables, but the invitation uses none of them. Throwaway values are enough, so the production secret and the real identity stay out of the shell history.
+- `readConfig` also requires `AUTH_SECRET` and the two `WEG_*` variables, but the invitation uses none of them. Throwaway values are enough, so the production secret and the real identity stay out of the shell history.
 - The command prints the link and the date it expires (7 days), and refuses when an admin exists already. The person opens the link, sets up a passkey and then a second way to sign in. The people page then shows them as `Aktiv` with the roles Admin and Beirat.
 
 ### Invitations until stage 1c
@@ -212,7 +211,7 @@ No mail goes out yet: the mail provider comes with stage 1c. After an invitation
 ### Docker image
 
 - `Dockerfile` builds one image with the API and the web build. The API serves the web app itself (`WEB_DIST_DIR=/app/web`), migrates the database at start and listens on port 8080.
-- `docker compose up --build` runs the image against its own Postgres on <http://localhost:8080>. The image reads `DATABASE_URL`, `APP_ORIGIN`, `AUTH_SECRET` and the three `WEG_*` variables (all required), the optional Google and Microsoft pairs, `PORT` (8080) and `WEB_DIST_DIR` (`/app/web`); the build argument `APP_VERSION` sets the version it reports. `compose.yaml` sets `APP_ORIGIN=http://localhost:8080` and a throwaway `AUTH_SECRET` for this local stack only.
+- `docker compose up --build` runs the image against its own Postgres on <http://localhost:8080>. The image reads `DATABASE_URL`, `APP_ORIGIN`, `AUTH_SECRET` and the two `WEG_*` variables (all required), the optional Google and Microsoft pairs, `PORT` (8080) and `WEB_DIST_DIR` (`/app/web`); the build argument `APP_VERSION` sets the version it reports. `compose.yaml` sets `APP_ORIGIN=http://localhost:8080` and a throwaway `AUTH_SECRET` for this local stack only.
 - Run the image behind a reverse proxy that sets `X-Forwarded-For` to the single client address (overwrite, never append), as Vercel does. The rate limits key on that address, and Better Auth trusts only a header with one value: without it, or with a chain of addresses, all clients share one limit. A directly exposed container would let a client choose its own address.
 - CI's `e2e` job builds and tests the image. It is not published; that waits until the app moves to an EU host.
 

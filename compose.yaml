@@ -36,6 +36,5 @@ services:
       # Invented example values; production sets the real ones in its own environment.
       WEG_ADDRESS: Musterstraße 1, 12345 Musterstadt
       WEG_CONTACT_EMAIL: beirat@example.org
-      WEG_LOGO_ALT: Logo der WEG Musterstraße 1
     ports:
       - "8080:8080"

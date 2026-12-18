@@ -10,7 +10,7 @@ export class IdentityController {
 	// The global prefix `api` (configure-app.ts) adds the first segment of the shared path.
 	@Get(API_PATHS.identity.replace(/^\/api\//u, ''))
 	public identity(): IdentityResponse {
-		const { address, contactEmail, logoAlt } = this.config.identity;
-		return { address, contactEmail, logoAlt };
+		const { address, contactEmail } = this.config.identity;
+		return { address, contactEmail };
 	}
 }

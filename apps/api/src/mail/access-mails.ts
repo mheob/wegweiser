@@ -1,69 +1,42 @@
-import { formatBerlinDate, formOfAddress, type Role } from '@wegweiser/shared';
+import {
+	formatBerlinDate,
+	formOfAddress,
+	getTranslator,
+	type Locale,
+	type Role,
+} from '@wegweiser/shared';
 
 import type { OutgoingMail } from '#/mail/mail-sender';
 
 interface AccessMailInput {
 	readonly name: string;
+	readonly locale: Locale;
 	readonly roles: readonly Role[];
 	readonly link: string;
-	readonly expiresAt: Date;
+	readonly expiresAt: Readonly<Date>;
 	readonly purpose: 'invite' | 'reset';
 }
 
-interface Wording {
-	readonly greeting: string;
-	readonly intro: string;
-	readonly subject: string;
-}
-
-const WORDINGS = {
-	invite: {
-		Sie: {
-			greeting: 'Guten Tag',
-			intro:
-				'Sie sind zu WEGweiser eingeladen, der gemeinsamen Arbeitsplattform von Beirat und Hausverwaltung. Über diesen Link richten Sie Ihren Zugang ein:',
-			subject: 'Einladung zu WEGweiser',
-		},
-		du: {
-			greeting: 'Hallo',
-			intro:
-				'du bist zu WEGweiser eingeladen, der gemeinsamen Arbeitsplattform von Beirat und Hausverwaltung. Über diesen Link richtest du deinen Zugang ein:',
-			subject: 'Einladung zu WEGweiser',
-		},
-	},
-	reset: {
-		Sie: {
-			greeting: 'Guten Tag',
-			intro:
-				'für Ihren Zugang zu WEGweiser gibt es einen neuen Link. Über ihn richten Sie Ihre Anmeldung neu ein:',
-			subject: 'Neuer Zugang zu WEGweiser',
-		},
-		du: {
-			greeting: 'Hallo',
-			intro:
-				'für deinen Zugang zu WEGweiser gibt es einen neuen Link. Über ihn richtest du deine Anmeldung neu ein:',
-			subject: 'Neuer Zugang zu WEGweiser',
-		},
-	},
-} as const satisfies Record<AccessMailInput['purpose'], Record<'du' | 'Sie', Wording>>;
-
-// `Date` is mutable by type, but this function only reads it.
-// Plain German text: paragraphs separated by a blank line, the link alone on its own line.
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types
-export function accessMail(input: Readonly<AccessMailInput>): Omit<OutgoingMail, 'to'> {
-	const wording = WORDINGS[input.purpose][formOfAddress(input.roles)];
+// Plain text in the recipient's language: paragraphs separated by a blank line, the link alone on
+// its own line. The date is formatted here (Berlin time), not by the message: ICU formats a `Date`
+// in the runtime's time zone.
+export async function accessMail(
+	input: Readonly<AccessMailInput>,
+): Promise<Omit<OutgoingMail, 'to'>> {
+	const t = await getTranslator(input.locale);
+	const form = formOfAddress(input.roles);
 	const text = [
-		`${wording.greeting} ${input.name},`,
-		wording.intro,
+		t(`mail.access.${input.purpose}.greeting`, { form, name: input.name }),
+		t(`mail.access.${input.purpose}.intro`, { form }),
 		input.link,
-		`Der Link gilt bis zum ${formatBerlinDate(input.expiresAt)} und funktioniert nur einmal.`,
-		'Viele Grüße',
-		'WEGweiser',
+		t('mail.access.expiry', { date: formatBerlinDate(input.expiresAt, input.locale) }),
+		t('mail.access.farewell'),
+		t('mail.access.signature'),
 	].join('\n\n');
 
 	return {
 		kind: input.purpose === 'invite' ? 'invitation' : 'reset',
-		subject: wording.subject,
+		subject: t(`mail.access.${input.purpose}.subject`),
 		text,
 	};
 }

@@ -1,8 +1,8 @@
 <div class="people-head">
-	<h1 id="people-title" class="wg-title">Personen</h1>
+	<h1 id="people-title" class="wg-title">{{ 'people.heading' | t }}</h1>
 	<button type="button" class="wg-btn wg-btn--primary" (click)="openInvite()">
 		<wg-icon name="plus" />
-		Person einladen
+		{{ 'people.invite' | t }}
 	</button>
 </div>
 
@@ -17,35 +17,35 @@
 @if (listProblem(); as text) {
 	<app-problem-alert [text]="text" />
 } @else if (loading()) {
-	<p role="status">Die Liste wird geladen.</p>
+	<p role="status">{{ 'people.loading' | t }}</p>
 } @else {
 	<div class="wg-table-wrap">
 		<table class="wg-table wg-table--stack" aria-labelledby="people-title">
 			<thead>
 				<tr>
-					<th scope="col">Name</th>
-					<th scope="col">E-Mail</th>
-					<th scope="col">Rollen</th>
-					<th scope="col">Stand</th>
-					<th scope="col"><span class="people-hidden">Aktionen</span></th>
+					<th scope="col">{{ 'people.column.name' | t }}</th>
+					<th scope="col">{{ 'people.column.email' | t }}</th>
+					<th scope="col">{{ 'people.column.roles' | t }}</th>
+					<th scope="col">{{ 'people.column.status' | t }}</th>
+					<th scope="col"><span class="people-hidden">{{ 'people.column.actions' | t }}</span></th>
 				</tr>
 			</thead>
 			<tbody>
 				@for (row of rows(); track row.person.id) {
 					<tr>
 						<th scope="row" [id]="'person-' + row.person.id">{{ row.person.name }}</th>
-						<td data-label="E-Mail">{{ row.person.email }}</td>
-						<td data-label="Rollen">
+						<td [attr.data-label]="'people.column.email' | t">{{ row.person.email }}</td>
+						<td [attr.data-label]="'people.column.roles' | t">
 							<ul class="people-roles">
 								@for (role of row.roles; track role) {
-									<li><span class="wg-chip wg-chip--neutral">{{ role }}</span></li>
+									<li><span class="wg-chip wg-chip--neutral">{{ role | t }}</span></li>
 								}
 							</ul>
 						</td>
-						<td data-label="Stand">
+						<td [attr.data-label]="'people.column.status' | t">
 							<span [class]="'wg-chip wg-chip--' + row.status.variant">
 								<wg-icon [name]="row.status.icon" />
-								{{ row.status.label }}
+								{{ row.status.labelKey | t: row.status.params }}
 							</span>
 						</td>
 						<td>
@@ -57,7 +57,7 @@
 									[attr.aria-describedby]="'person-' + row.person.id"
 									(click)="openRoles(row.person)"
 								>
-									Rollen ändern
+									{{ 'people.action.changeRoles' | t }}
 								</button>
 								@if (row.canReset) {
 									<button
@@ -66,7 +66,7 @@
 										[attr.aria-describedby]="'person-' + row.person.id"
 										(click)="askReset(row.person)"
 									>
-										Zugang zurücksetzen
+										{{ 'people.action.reset' | t }}
 									</button>
 								}
 								@if (row.canDeactivate) {
@@ -76,7 +76,7 @@
 										[attr.aria-describedby]="'person-' + row.person.id"
 										(click)="askDeactivate(row.person)"
 									>
-										Deaktivieren
+										{{ 'people.action.deactivate' | t }}
 									</button>
 								}
 								@if (row.canReactivate) {
@@ -87,7 +87,7 @@
 										[attr.aria-disabled]="busy()"
 										(click)="reactivate(row.person)"
 									>
-										Wieder aktivieren
+										{{ 'people.action.reactivate' | t }}
 									</button>
 								}
 							</div>
@@ -119,17 +119,11 @@
 >
 	@if (confirmation(); as pending) {
 		@if (pending.kind === 'reset') {
-			<h2 id="confirm-dialog-title">Zugang zurücksetzen</h2>
-			<p>
-				Alle Anmeldewege von {{ pending.person.name }} werden entfernt, und alle Geräte werden
-				abgemeldet. {{ pending.person.name }} bekommt einen neuen Link, der 7 Tage gilt.
-			</p>
+			<h2 id="confirm-dialog-title">{{ 'people.confirm.resetTitle' | t }}</h2>
+			<p>{{ 'people.confirm.resetText' | t: { name: pending.person.name } }}</p>
 		} @else {
-			<h2 id="confirm-dialog-title">Person deaktivieren</h2>
-			<p>
-				{{ pending.person.name }} kann sich danach nicht mehr anmelden. Offene Links werden
-				ungültig.
-			</p>
+			<h2 id="confirm-dialog-title">{{ 'people.confirm.deactivateTitle' | t }}</h2>
+			<p>{{ 'people.confirm.deactivateText' | t: { name: pending.person.name } }}</p>
 		}
 		<div class="wg-dialog__actions">
 			<button
@@ -138,7 +132,7 @@
 				[attr.aria-disabled]="busy()"
 				(click)="confirmDialog.close()"
 			>
-				Abbrechen
+				{{ 'people.cancel' | t }}
 			</button>
 			<button
 				type="button"
@@ -146,7 +140,11 @@
 				[attr.aria-disabled]="busy()"
 				(click)="confirm()"
 			>
-				{{ pending.kind === 'reset' ? 'Zurücksetzen' : 'Deaktivieren' }}
+				{{
+					pending.kind === 'reset'
+						? ('people.confirm.resetAction' | t)
+						: ('people.confirm.deactivateAction' | t)
+				}}
 			</button>
 		</div>
 	}

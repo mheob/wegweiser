@@ -2,6 +2,8 @@
 
 Read this before you touch anything the user sees: components, styles, templates, logos, favicons, colors. All rules here are binding.
 
+Visible text is a message key, never a literal in a template or in code: see `docs/agents/i18n.md`. Layout holds for longer texts: no fixed widths for labels and buttons.
+
 ## Design system
 
 - Source: https://claude.ai/artifact/KcwzrdPQhbBCYGKfdABPyu. A local copy may exist in `design/`; it is ignored by git and only helps with setup. The app must carry the files it needs itself: tokens, `bundle.css`, fonts and logos are copied into the app's own source tree.

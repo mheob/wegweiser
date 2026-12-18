@@ -2,23 +2,25 @@
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import type { MessageKey } from '@wegweiser/shared';
 import { acceptInvitationRequestSchema } from '@wegweiser/shared';
 
 import type { AuthErrorCode } from '#/auth/auth-actions';
 import { AuthActions } from '#/auth/auth-actions';
 import { SessionStore } from '#/auth/session-store';
+import { I18n } from '#/i18n/i18n';
+import { TPipe } from '#/i18n/t-pipe';
 import { IconComponent } from '#/ui/icon';
 import { WegLogoComponent } from '#/ui/weg-logo';
 import { WordmarkComponent } from '#/ui/wordmark';
 
 type Problem = 'incomplete' | 'invalid' | 'rate_limited' | 'unknown';
 
-const PROBLEM_TEXTS: Readonly<Record<Problem, string>> = {
-	incomplete: 'Dieser Link ist unvollständig. Bitte den ganzen Link aus der Einladung öffnen.',
-	invalid:
-		'Dieser Link ist abgelaufen oder wurde schon benutzt. Bitte beim Admin einen neuen Link anfordern.',
-	rate_limited: 'Zu viele Versuche. Bitte in einer Minute noch einmal versuchen.',
-	unknown: 'Die Einladung konnte nicht angenommen werden. Bitte später noch einmal versuchen.',
+const PROBLEM_KEYS: Readonly<Record<Problem, MessageKey>> = {
+	incomplete: 'auth.invitation.problem.incomplete',
+	invalid: 'auth.invitation.problem.invalid',
+	rate_limited: 'auth.invitation.problem.rateLimited',
+	unknown: 'auth.invitation.problem.unknown',
 };
 
 /**
@@ -57,13 +59,14 @@ function toProblem(code: AuthErrorCode): Problem {
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [IconComponent, WegLogoComponent, WordmarkComponent],
+	imports: [IconComponent, TPipe, WegLogoComponent, WordmarkComponent],
 	selector: 'app-invitation-page',
 	styleUrl: './auth-page.css',
 	templateUrl: './invitation-page.html',
 })
 export class InvitationPage {
 	private readonly actions = inject(AuthActions);
+	private readonly i18n = inject(I18n);
 	private readonly router = inject(Router);
 	private readonly session = inject(SessionStore);
 	private readonly token = takeToken(inject(DOCUMENT));
@@ -72,7 +75,7 @@ export class InvitationPage {
 	protected readonly problem = signal<Problem | null>(this.token === null ? 'incomplete' : null);
 	protected readonly problemText = computed(() => {
 		const problem = this.problem();
-		return problem === null ? '' : PROBLEM_TEXTS[problem];
+		return problem === null ? '' : this.i18n.translate(PROBLEM_KEYS[problem]);
 	});
 	protected readonly welcome = computed(() => this.problem() === null);
 	protected readonly canAccept = computed(

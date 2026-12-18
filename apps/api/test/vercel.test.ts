@@ -102,7 +102,6 @@ describe('the default export', () => {
 		GOOGLE_CLIENT_SECRET: 'beispiel-client-secret',
 		WEG_ADDRESS: 'Musterstraße 1, 12345 Musterstadt',
 		WEG_CONTACT_EMAIL: 'beirat@example.org',
-		WEG_LOGO_ALT: 'Logo der WEG Musterstraße 1',
 	};
 
 	// Per test, so that a test that removes a variable cannot leave it missing for the next.

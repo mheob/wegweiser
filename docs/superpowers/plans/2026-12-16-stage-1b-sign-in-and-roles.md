@@ -1093,12 +1093,12 @@ Built last, as spec §12.1 says.
   - Then the GitHub variable `APP_URL` becomes `https://beirat.weg-ths.de`.
   - Expected after the merge: `deploy` runs green, including the `@smoke` tests against the custom domain, and `curl -s https://beirat.weg-ths.de/api/health` reports the commit.
 - [ ] **Step 6: First admin (#79).**
-  - Alex runs locally, with the direct database URL from the Neon console. `readConfig` requires `AUTH_SECRET` and the three `WEG_*` variables, but the invitation path uses none of them, so throwaway values are enough and the production secret and the real identity stay out of the shell history. Shared is built before the API, because the command runs from `dist/`, where `@wegweiser/shared` resolves to its own `dist/`:
+  - Alex runs locally, with the direct database URL from the Neon console. `readConfig` requires `AUTH_SECRET` and the two `WEG_*` variables (`WEG_ADDRESS`, `WEG_CONTACT_EMAIL`), but the invitation path uses none of them, so throwaway values are enough and the production secret and the real identity stay out of the shell history. Shared is built before the API, because the command runs from `dist/`, where `@wegweiser/shared` resolves to its own `dist/`:
 
     ```bash
     pnpm --filter @wegweiser/shared build
     pnpm --filter @wegweiser/api build
-    DATABASE_URL='<direct URL>' APP_ORIGIN=https://beirat.weg-ths.de AUTH_SECRET="$(openssl rand -base64 32)" WEG_ADDRESS='Musterstraße 1, 12345 Musterstadt' WEG_CONTACT_EMAIL=beirat@example.org WEG_LOGO_ALT='Logo der WEG' pnpm --filter @wegweiser/api run admin:invite-first -- --name '<name>' --email '<address>'
+    DATABASE_URL='<direct URL>' APP_ORIGIN=https://beirat.weg-ths.de AUTH_SECRET="$(openssl rand -base64 32)" WEG_ADDRESS='Musterstraße 1, 12345 Musterstadt' WEG_CONTACT_EMAIL=beirat@example.org pnpm --filter @wegweiser/api run admin:invite-first -- --name '<name>' --email '<address>'
     ```
 
   - He opens the printed link, sets up a passkey and then a second method. The people page shows him as `Aktiv` with the roles Admin and Beirat.

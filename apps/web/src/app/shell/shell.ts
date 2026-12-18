@@ -11,6 +11,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AppVersion } from '#/api/app-version';
 import { WegIdentity } from '#/api/weg-identity';
 import { SessionStore } from '#/auth/session-store';
+import { TPipe } from '#/i18n/t-pipe';
 import { NAV_ITEMS } from '#/shell/nav-items';
 import { IconComponent } from '#/ui/icon';
 import { WegLogoComponent } from '#/ui/weg-logo';
@@ -24,6 +25,7 @@ import { WordmarkComponent } from '#/ui/wordmark';
 		RouterLink,
 		RouterLinkActive,
 		RouterOutlet,
+		TPipe,
 		WegLogoComponent,
 		WordmarkComponent,
 	],

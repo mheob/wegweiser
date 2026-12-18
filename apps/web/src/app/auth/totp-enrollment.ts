@@ -14,14 +14,15 @@ import {
 	untracked,
 	viewChild,
 } from '@angular/core';
+import type { Translator } from '@wegweiser/shared';
 
-import { byAddress } from '#/auth/address';
 import type { AuthErrorCode } from '#/auth/auth-actions';
 import { AuthActions } from '#/auth/auth-actions';
 import { ProblemAlertComponent } from '#/auth/problem-alert';
 import { problemText } from '#/auth/problem-text';
 import { QrCodeComponent } from '#/auth/qr-code';
-import { SessionStore } from '#/auth/session-store';
+import { I18n } from '#/i18n/i18n';
+import { TPipe } from '#/i18n/t-pipe';
 
 const CODE_PATTERN = /^\d{6}$/u;
 const GROUP_SIZE = 4;
@@ -46,15 +47,23 @@ function groupedSecret(uri: string): string {
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [ProblemAlertComponent, QrCodeComponent],
+	imports: [ProblemAlertComponent, QrCodeComponent, TPipe],
 	selector: 'app-totp-enrollment',
 	styleUrl: './totp-enrollment.css',
 	templateUrl: './totp-enrollment.html',
 })
 export class TotpEnrollmentComponent {
 	private readonly actions = inject(AuthActions);
+	private readonly i18n = inject(I18n);
 	private readonly injector = inject(Injector);
-	private readonly session = inject(SessionStore);
+	/**
+	 * `I18n.translate` as one function that stays the same, for the helpers that take a translator.
+	 *
+	 * @param key - The message key.
+	 * @param params - The values of the message.
+	 * @returns The text.
+	 */
+	private readonly translator: Translator = (key, params) => this.i18n.translate(key, params);
 
 	private readonly alert = viewChild(ProblemAlertComponent);
 	/** Starts the setup once, when the password is known; the server returns the URI. */
@@ -71,21 +80,17 @@ export class TotpEnrollmentComponent {
 	public readonly failed = output<AuthErrorCode>();
 
 	protected readonly busy = signal(false);
-	protected readonly problem = signal<string | null>(null);
+	/** Why the last confirmation failed; the text follows the language shown. */
+	protected readonly failure = signal<AuthErrorCode | null>(null);
 	protected readonly uri = computed(() => {
 		const answer = this.enrollment.value();
 		return answer?.ok === true ? answer.value.totpUri : null;
 	});
 	protected readonly secret = computed(() => groupedSecret(this.uri() ?? ''));
-	protected readonly intro = computed(() =>
-		byAddress(
-			{
-				Sie: 'Scannen Sie den QR-Code mit Ihrer Authenticator-App.',
-				du: 'Scanne den QR-Code mit deiner Authenticator-App.',
-			},
-			this.session.address(),
-		),
-	);
+	protected readonly problem = computed(() => {
+		const code = this.failure();
+		return code === null ? null : problemText(code, this.translator);
+	});
 
 	public constructor() {
 		effect(() => {
@@ -108,7 +113,7 @@ export class TotpEnrollmentComponent {
 	private async submit(digits: string): Promise<void> {
 		if (this.busy()) return;
 		this.busy.set(true);
-		this.problem.set(null);
+		this.failure.set(null);
 		try {
 			const result = await this.actions.confirmTotp(digits);
 			if (result.ok) this.done.emit();
@@ -119,7 +124,7 @@ export class TotpEnrollmentComponent {
 	}
 
 	private fail(code: AuthErrorCode): void {
-		this.problem.set(problemText(code));
+		this.failure.set(code);
 		afterNextRender(() => this.alert()?.focus(), { injector: this.injector });
 	}
 }

@@ -18,20 +18,19 @@ describe('identity response schema', () => {
 	const body = {
 		address: 'Musterstraße 1, 12345 Musterstadt',
 		contactEmail: 'beirat@example.org',
-		logoAlt: 'Logo der WEG Musterstraße 1',
 	};
 
 	it('accepts a complete identity', () => {
 		expect(identityResponseSchema.parse(body)).toStrictEqual(body);
 	});
 
-	it.each(['address', 'contactEmail', 'logoAlt'] as const)('rejects a missing %s', (field) => {
+	it.each(['address', 'contactEmail'] as const)('rejects a missing %s', (field) => {
 		const { [field]: _omitted, ...rest } = body;
 
 		expect(() => identityResponseSchema.parse(rest)).toThrow();
 	});
 
-	it.each(['address', 'contactEmail', 'logoAlt'] as const)('rejects an empty %s', (field) => {
+	it.each(['address', 'contactEmail'] as const)('rejects an empty %s', (field) => {
 		expect(() => identityResponseSchema.parse({ ...body, [field]: '' })).toThrow();
 	});
 

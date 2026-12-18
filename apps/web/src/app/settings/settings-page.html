@@ -1,13 +1,18 @@
-<h1 class="wg-title">Einstellungen</h1>
+<h1 class="wg-title">{{ 'settings.heading' | t }}</h1>
 
 <p>
-	<a class="wg-btn wg-btn--secondary" routerLink="/einstellungen/sicherheit"
-		>Anmeldung und Sicherheit</a
-	>
+	<a class="wg-btn wg-btn--secondary" routerLink="/einstellungen/sicherheit">{{
+		'settings.securityLink' | t
+	}}</a>
 </p>
 
+<app-language-fieldset [value]="i18n.locale()" (picked)="chooseLanguage($event)" />
+@if (languageFailed()) {
+	<p class="wg-hint" role="alert">{{ 'settings.language.failed' | t }}</p>
+}
+
 <fieldset class="wg-fieldset">
-	<legend>Darstellung</legend>
+	<legend>{{ 'settings.theme.legend' | t }}</legend>
 	@for (theme of themes; track theme.value) {
 		<label class="wg-check">
 			<input
@@ -17,13 +22,13 @@
 				[checked]="settings.theme() === theme.value"
 				(change)="settings.setTheme(theme.value)"
 			/>
-			{{ theme.label }}
+			{{ theme.labelKey | t }}
 		</label>
 	}
 </fieldset>
 
 <fieldset class="wg-fieldset">
-	<legend>Schriftgröße</legend>
+	<legend>{{ 'settings.textSize.legend' | t }}</legend>
 	@for (size of textSizes; track size.value) {
 		<label class="wg-check">
 			<input
@@ -33,9 +38,9 @@
 				[checked]="settings.textSize() === size.value"
 				(change)="settings.setTextSize(size.value)"
 			/>
-			{{ size.label }}
+			{{ size.labelKey | t }}
 		</label>
 	}
 </fieldset>
 
-<p class="wg-hint">Die Einstellung gilt für dieses Gerät.</p>
+<p class="wg-hint">{{ 'settings.deviceHint' | t }}</p>

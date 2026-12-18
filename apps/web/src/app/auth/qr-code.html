@@ -1,7 +1,7 @@
 <svg
 	class="qr-code"
 	role="img"
-	aria-label="QR-Code für die Authenticator-App"
+	[attr.aria-label]="'auth.qrAlt' | t"
 	shape-rendering="crispEdges"
 	[attr.viewBox]="'0 0 ' + size() + ' ' + size()"
 >

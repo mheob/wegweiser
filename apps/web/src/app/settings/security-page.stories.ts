@@ -1,7 +1,9 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- stories build mutable doubles */
 import type { ApplicationConfig } from '@angular/core';
+import { inject, provideAppInitializer } from '@angular/core';
 import { applicationConfig } from '@storybook/angular-vite';
 import type { MeResponse, SsoProvider } from '@wegweiser/shared';
+import { formatBerlinDate } from '@wegweiser/shared';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { BOARD_ME } from '#/auth/testing/example-people';
@@ -10,12 +12,35 @@ import { provideSsoOptions } from '#/auth/testing/fake-sso-options';
 import type { ScriptedAnswers } from '#/auth/testing/scripted-auth-actions';
 import { ScriptedAuthActions, provideScripted } from '#/auth/testing/scripted-auth-actions';
 import { provideQuery } from '#/auth/testing/stub-route';
+import { I18n } from '#/i18n/i18n';
 import { SecurityPage } from '#/settings/security-page';
 import preview from '#storybook/preview';
+import { storyLanguage, t } from '#storybook/translate';
 
 // Registered without a name, as the app does: the list names a passkey by its day.
 const PASSKEY = { createdAt: new Date('2026-12-16T12:00:00Z'), id: 'passkey-1' };
 const SECOND_PASSKEY = { createdAt: new Date('2026-12-20T12:00:00Z'), id: 'passkey-2' };
+
+/**
+ * @param passkey - An example passkey.
+ * @returns The name the list shows for it, in the language of the story.
+ */
+function nameOf(passkey: { readonly createdAt: Date }): string {
+	return t('common.passkeyName', { date: formatBerlinDate(passkey.createdAt, storyLanguage()) });
+}
+
+/** The board is addressed with `du`: the example person of most stories is `BOARD_ME`. */
+const DU = { form: 'du' } as const;
+
+/**
+ * @param passkey - An example passkey.
+ * @returns The line under its name, in the language of the story.
+ */
+function createdOn(passkey: { readonly createdAt: Date }): string {
+	return t('security.passkeys.createdOn', {
+		date: formatBerlinDate(passkey.createdAt, storyLanguage()),
+	});
+}
 
 const holder: { fake: ScriptedAuthActions } = { fake: new ScriptedAuthActions() };
 
@@ -48,6 +73,10 @@ function setup(
 			provideFakeSession(me),
 			provideQuery(page.query),
 			provideSsoOptions(page.providers),
+			// The story does not run the locale applier, which would also switch the language.
+			provideAppInitializer(() => {
+				inject(I18n).setForm(me.formOfAddress);
+			}),
 		],
 	};
 }
@@ -72,17 +101,15 @@ const meta = preview.meta({
 export const OnePasskey = meta.story({
 	decorators: [applicationConfig(setup(BOARD_ME, [PASSKEY]))],
 	async play({ canvas }) {
-		await expect(canvas.getByRole('heading', { level: 1, name: 'Sicherheit' })).toBeVisible();
-		await expect(await canvas.findByText('Passkey vom 16.12.2026')).toBeVisible();
-		await expect(canvas.getByText('angelegt am 16.12.2026')).toBeVisible();
 		await expect(
-			canvas.getByText(
-				'Es ist nur ein Zugang eingerichtet. Mit einem zweiten kommst du auch hinein, wenn ein Gerät verloren geht.',
-			),
+			canvas.getByRole('heading', { level: 1, name: t('security.heading') }),
 		).toBeVisible();
-		await expect(canvas.getByText('Nicht eingerichtet')).toBeVisible();
+		await expect(await canvas.findByText(nameOf(PASSKEY))).toBeVisible();
+		await expect(canvas.getByText(createdOn(PASSKEY))).toBeVisible();
+		await expect(canvas.getByText(t('security.oneMethodHint', DU))).toBeVisible();
+		await expect(canvas.getByText(t('security.password.stateOff'))).toBeVisible();
 		// Without configured providers and linked accounts, no section for them.
-		await expect(canvas.queryByRole('heading', { name: 'Google und Microsoft' })).toBeNull();
+		await expect(canvas.queryByRole('heading', { name: t('security.sso.heading') })).toBeNull();
 	},
 });
 
@@ -91,20 +118,20 @@ export const SsoLinked = meta.story({
 		applicationConfig(setup(WITH_GOOGLE, [PASSKEY], { providers: ['google', 'microsoft'] })),
 	],
 	async play({ canvas }) {
-		const section = within(await canvas.findByRole('region', { name: 'Google und Microsoft' }));
-		await expect(section.getByText('Google')).toBeVisible();
-		await expect(section.getByRole('button', { name: 'Verknüpfung lösen' })).toBeVisible();
-		await expect(section.getByRole('button', { name: 'Microsoft-Konto verknüpfen' })).toBeVisible();
-		await expect(section.queryByRole('button', { name: 'Google-Konto verknüpfen' })).toBeNull();
+		const section = within(await canvas.findByRole('region', { name: t('security.sso.heading') }));
+		await expect(section.getByText(t('auth.sso.provider.google'))).toBeVisible();
+		await expect(section.getByRole('button', { name: t('security.sso.unlink') })).toBeVisible();
+		await expect(section.getByRole('button', { name: t('auth.sso.link.microsoft') })).toBeVisible();
+		await expect(section.queryByRole('button', { name: t('auth.sso.link.google') })).toBeNull();
 	},
 });
 
 export const SsoUnlink = meta.story({
 	decorators: [applicationConfig(setup(WITH_GOOGLE, [PASSKEY], { providers: ['google'] }))],
 	async play({ canvas }) {
-		const section = within(await canvas.findByRole('region', { name: 'Google und Microsoft' }));
-		await userEvent.click(section.getByRole('button', { name: 'Verknüpfung lösen' }));
-		await expect(await canvas.findByText('Die Verknüpfung wurde gelöst.')).toBeVisible();
+		const section = within(await canvas.findByRole('region', { name: t('security.sso.heading') }));
+		await userEvent.click(section.getByRole('button', { name: t('security.sso.unlink') }));
+		await expect(await canvas.findByText(t('security.status.unlinked'))).toBeVisible();
 		await expect(holder.fake.received['unlinkSocial']).toEqual(['google']);
 	},
 });
@@ -119,12 +146,10 @@ export const SsoLastMethod = meta.story({
 		),
 	],
 	async play({ canvas }) {
-		const section = within(await canvas.findByRole('region', { name: 'Google und Microsoft' }));
-		await userEvent.click(section.getByRole('button', { name: 'Verknüpfung lösen' }));
+		const section = within(await canvas.findByRole('region', { name: t('security.sso.heading') }));
+		await userEvent.click(section.getByRole('button', { name: t('security.sso.unlink') }));
 		const alert = await canvas.findByRole('alert');
-		await expect(alert).toHaveTextContent(
-			'Das ist der letzte Zugang. Bitte zuerst einen anderen einrichten.',
-		);
+		await expect(alert).toHaveTextContent(t('auth.problem.lastSignInMethod'));
 		await waitFor(async () => expect(alert).toHaveFocus());
 	},
 });
@@ -132,9 +157,9 @@ export const SsoLastMethod = meta.story({
 export const SsoNotLinkedYet = meta.story({
 	decorators: [applicationConfig(setup(BOARD_ME, [PASSKEY], { providers: ['google'] }))],
 	async play({ canvas }) {
-		const section = within(await canvas.findByRole('region', { name: 'Google und Microsoft' }));
-		await expect(section.getByText('Es ist noch kein Konto verknüpft.')).toBeVisible();
-		await userEvent.click(section.getByRole('button', { name: 'Google-Konto verknüpfen' }));
+		const section = within(await canvas.findByRole('region', { name: t('security.sso.heading') }));
+		await expect(section.getByText(t('security.sso.none'))).toBeVisible();
+		await userEvent.click(section.getByRole('button', { name: t('auth.sso.link.google') }));
 		await expect(holder.fake.received['linkSocial']).toEqual([
 			['google', '/einstellungen/sicherheit'],
 		]);
@@ -151,9 +176,9 @@ export const SsoLinkRefused = meta.story({
 		),
 	],
 	async play({ canvas }) {
-		await userEvent.click(await canvas.findByRole('button', { name: 'Google-Konto verknüpfen' }));
+		await userEvent.click(await canvas.findByRole('button', { name: t('auth.sso.link.google') }));
 		const alert = await canvas.findByRole('alert');
-		await expect(alert).toHaveTextContent('Bitte zur Sicherheit erst ab- und wieder anmelden.');
+		await expect(alert).toHaveTextContent(t('auth.problem.sessionNotFresh'));
 		await waitFor(async () => expect(alert).toHaveFocus());
 	},
 });
@@ -165,9 +190,7 @@ export const SsoLinkFailed = meta.story({
 		),
 	],
 	async play({ canvas }) {
-		await expect(await canvas.findByRole('alert')).toHaveTextContent(
-			'Das Konto ließ sich nicht verknüpfen. Vielleicht ist es schon mit einem anderen Zugang verknüpft.',
-		);
+		await expect(await canvas.findByRole('alert')).toHaveTextContent(t('auth.problem.linkFailed'));
 	},
 });
 
@@ -178,7 +201,7 @@ export const SsoJustLinked = meta.story({
 		),
 	],
 	async play({ canvas }) {
-		await expect(await canvas.findByRole('status')).toHaveTextContent('Das Konto wurde verknüpft.');
+		await expect(await canvas.findByRole('status')).toHaveTextContent(t('security.status.linked'));
 	},
 });
 
@@ -192,9 +215,11 @@ export const TwoMethods = meta.story({
 		),
 	],
 	async play({ canvas }) {
-		await expect(await canvas.findByText('Passkey vom 20.12.2026')).toBeVisible();
-		await expect(canvas.queryByText(/Es ist nur ein Zugang eingerichtet/u)).toBeNull();
-		await expect(canvas.getAllByRole('button', { name: 'Entfernen' })).toHaveLength(2);
+		await expect(await canvas.findByText(nameOf(SECOND_PASSKEY))).toBeVisible();
+		await expect(canvas.queryByText(t('security.oneMethodHint', DU))).toBeNull();
+		await expect(
+			canvas.getAllByRole('button', { name: t('security.passkeys.remove') }),
+		).toHaveLength(2);
 	},
 });
 
@@ -207,11 +232,15 @@ export const LastMethod = meta.story({
 		),
 	],
 	async play({ canvas }) {
-		await userEvent.click(await canvas.findByRole('button', { name: 'Entfernen' }));
+		await userEvent.click(
+			await canvas.findByRole('button', { name: t('security.passkeys.remove') }),
+		);
 		const dialog = await canvas.findByRole('dialog');
-		await userEvent.click(within(dialog).getByRole('button', { name: 'Ja, entfernen' }));
+		await userEvent.click(
+			within(dialog).getByRole('button', { name: t('security.passkeyDialog.confirm') }),
+		);
 		await expect(await canvas.findByRole('alert')).toHaveTextContent(
-			'Das ist der letzte Zugang. Bitte zuerst einen anderen einrichten.',
+			t('auth.problem.lastSignInMethod'),
 		);
 		await expect(holder.fake.received['deletePasskey']).toEqual(['passkey-1']);
 	},
@@ -227,25 +256,26 @@ export const RemovePasskey = meta.story({
 		),
 	],
 	async play({ canvas }) {
-		const name = await canvas.findByText('Passkey vom 20.12.2026');
+		const name = await canvas.findByText(nameOf(SECOND_PASSKEY));
 		const row = name.closest('li');
 		if (row === null) throw new Error('row missing');
-		await userEvent.click(within(row).getByRole('button', { name: 'Entfernen' }));
+		await userEvent.click(within(row).getByRole('button', { name: t('security.passkeys.remove') }));
 		const dialog = within(await canvas.findByRole('dialog'));
-		await expect(
-			dialog.getByText(/^Der Passkey „Passkey vom 20\.12\.2026“ wird entfernt\./u),
-		).toBeVisible();
-		await userEvent.click(dialog.getByRole('button', { name: 'Ja, entfernen' }));
-		await expect(await canvas.findByText('Der Passkey wurde entfernt.')).toBeVisible();
-		await waitFor(async () => expect(canvas.queryByText('Passkey vom 20.12.2026')).toBeNull());
+		const consequence = t('security.passkeyDialog.text', { ...DU, name: nameOf(SECOND_PASSKEY) });
+		await expect(dialog.getByText(consequence)).toBeVisible();
+		await userEvent.click(
+			dialog.getByRole('button', { name: t('security.passkeyDialog.confirm') }),
+		);
+		await expect(await canvas.findByText(t('security.status.passkeyRemoved'))).toBeVisible();
+		await waitFor(async () => expect(canvas.queryByText(nameOf(SECOND_PASSKEY))).toBeNull());
 	},
 });
 
 export const AddPasskey = meta.story({
 	decorators: [applicationConfig(setup(BOARD_ME, [PASSKEY]))],
 	async play({ canvas }) {
-		await userEvent.click(await canvas.findByRole('button', { name: 'Passkey hinzufügen' }));
-		await expect(await canvas.findByText('Der Passkey wurde hinzugefügt.')).toBeVisible();
+		await userEvent.click(await canvas.findByRole('button', { name: t('security.passkeys.add') }));
+		await expect(await canvas.findByText(t('security.status.passkeyAdded'))).toBeVisible();
 		// No name: the passkey plugin would put it into the credential (`AuthActions.addPasskey`).
 		await expect(holder.fake.received['addPasskey']).toEqual([undefined]);
 	},
@@ -260,17 +290,20 @@ export const PasswordSetUp = meta.story({
 		),
 	],
 	async play({ canvas }) {
-		await expect(await canvas.findByText('Eingerichtet')).toBeVisible();
-		await expect(canvas.getByRole('button', { name: 'Passwort ändern' })).toBeVisible();
+		await expect(await canvas.findByText(t('security.password.stateOn'))).toBeVisible();
+		await expect(canvas.getByRole('button', { name: t('security.password.change') })).toBeVisible();
 
-		await userEvent.click(canvas.getByRole('button', { name: 'Passwort ändern' }));
+		await userEvent.click(canvas.getByRole('button', { name: t('security.password.change') }));
 		await userEvent.type(
-			canvas.getByLabelText('Aktuelles Passwort'),
+			canvas.getByLabelText(t('security.password.currentLabel')),
 			'ein-langes-Beispielpasswort',
 		);
-		await userEvent.type(canvas.getByLabelText('Neues Passwort'), 'ein-neues-Beispielpasswort');
-		await userEvent.click(canvas.getByRole('button', { name: 'Passwort speichern' }));
-		await expect(await canvas.findByText('Das Passwort wurde geändert.')).toBeVisible();
+		await userEvent.type(
+			canvas.getByLabelText(t('security.password.newLabel')),
+			'ein-neues-Beispielpasswort',
+		);
+		await userEvent.click(canvas.getByRole('button', { name: t('security.password.save') }));
+		await expect(await canvas.findByText(t('security.status.passwordChanged'))).toBeVisible();
 		await expect(holder.fake.received['changePassword']).toEqual(['ein-langes-Beispielpasswort']);
 	},
 });
@@ -287,18 +320,21 @@ export const RemovePassword = meta.story({
 	],
 	async play({ canvas }) {
 		const section = within(
-			await canvas.findByRole('region', { name: 'Passwort und Authenticator-App' }),
+			await canvas.findByRole('region', { name: t('security.password.heading') }),
 		);
-		await userEvent.click(section.getByRole('button', { name: 'Entfernen' }));
+		await userEvent.click(section.getByRole('button', { name: t('security.password.remove') }));
 		const dialog = within(await canvas.findByRole('dialog'));
-		await expect(
-			dialog.getByText(
-				'Passwort und Authenticator-App werden entfernt. Die Anmeldung geht danach nur noch mit den anderen Zugängen.',
-			),
-		).toBeVisible();
-		await userEvent.type(dialog.getByLabelText('Passwort'), 'falsches-Beispielpasswort');
-		await userEvent.click(dialog.getByRole('button', { name: 'Ja, entfernen' }));
-		await expect(await dialog.findByRole('alert')).toHaveTextContent('Das Passwort stimmt nicht.');
+		await expect(dialog.getByText(t('security.passwordDialog.text'))).toBeVisible();
+		await userEvent.type(
+			dialog.getByLabelText(t('security.passwordDialog.passwordLabel')),
+			'falsches-Beispielpasswort',
+		);
+		await userEvent.click(
+			dialog.getByRole('button', { name: t('security.passwordDialog.confirm') }),
+		);
+		await expect(await dialog.findByRole('alert')).toHaveTextContent(
+			t('auth.problem.invalidCredentials'),
+		);
 		await expect(holder.fake.received['disableTotp']).toEqual(['falsches-Beispielpasswort']);
 	},
 });
@@ -306,8 +342,10 @@ export const RemovePassword = meta.story({
 export const SetUpPasswordHere = meta.story({
 	decorators: [applicationConfig(setup(BOARD_ME, [PASSKEY]))],
 	async play({ canvas }) {
-		await userEvent.click(await canvas.findByRole('button', { name: 'Einrichten' }));
-		await expect(canvas.getByLabelText('Passwort wiederholen')).toBeVisible();
+		await userEvent.click(
+			await canvas.findByRole('button', { name: t('security.password.setUp') }),
+		);
+		await expect(canvas.getByLabelText(t('auth.password.repeatLabel'))).toBeVisible();
 	},
 });
 
@@ -321,18 +359,21 @@ export const SetUpPasswordRefused = meta.story({
 	],
 	async play({ canvas }) {
 		const section = within(
-			await canvas.findByRole('region', { name: 'Passwort und Authenticator-App' }),
+			await canvas.findByRole('region', { name: t('security.password.heading') }),
 		);
-		await userEvent.click(section.getByRole('button', { name: 'Einrichten' }));
-		await userEvent.type(section.getByLabelText('Passwort'), 'ein-langes-Beispielpasswort');
+		await userEvent.click(section.getByRole('button', { name: t('security.password.setUp') }));
 		await userEvent.type(
-			section.getByLabelText('Passwort wiederholen'),
+			section.getByLabelText(t('auth.password.label')),
 			'ein-langes-Beispielpasswort',
 		);
-		await userEvent.click(section.getByRole('button', { name: 'Weiter' }));
+		await userEvent.type(
+			section.getByLabelText(t('auth.password.repeatLabel')),
+			'ein-langes-Beispielpasswort',
+		);
+		await userEvent.click(section.getByRole('button', { name: t('auth.continue') }));
 		// Here the person can sign out and in again: not the setup page's text.
 		await expect(await section.findByRole('alert')).toHaveTextContent(
-			'Bitte zur Sicherheit erst ab- und wieder anmelden.',
+			t('auth.problem.sessionNotFresh'),
 		);
 	},
 });
@@ -341,9 +382,9 @@ export const SignOutElsewhere = meta.story({
 	decorators: [applicationConfig(setup(BOARD_ME, [PASSKEY]))],
 	async play({ canvas }) {
 		await userEvent.click(
-			await canvas.findByRole('button', { name: 'Auf allen anderen Geräten abmelden' }),
+			await canvas.findByRole('button', { name: t('security.devices.revokeOthers') }),
 		);
-		await expect(await canvas.findByText('Alle anderen Geräte wurden abgemeldet.')).toBeVisible();
+		await expect(await canvas.findByText(t('security.status.revokedOthers'))).toBeVisible();
 		await expect(holder.fake.calls).toContain('revokeOtherSessions');
 	},
 });

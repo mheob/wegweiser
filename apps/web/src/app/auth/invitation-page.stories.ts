@@ -12,6 +12,7 @@ import { FakeAuthActions } from '#/auth/testing/fake-auth-actions';
 import { StubRouter } from '#/auth/testing/stub-router';
 import { StubSessionStore } from '#/auth/testing/stub-session-store';
 import preview from '#storybook/preview';
+import { t } from '#storybook/translate';
 
 /** A well-formed token of 43 characters, invented. */
 const TOKEN = 'abcdefghijklmnopqrstuvwxyz0123456789_-ABCDE';
@@ -83,10 +84,12 @@ export const WithToken = meta.story({
 	},
 	decorators: [applicationConfig(setup({ ok: true, value: undefined }))],
 	async play({ canvas }) {
-		await expect(canvas.getByRole('heading', { name: 'Willkommen bei WEGweiser' })).toBeVisible();
+		await expect(
+			canvas.getByRole('heading', { name: t('auth.invitation.welcome.heading') }),
+		).toBeVisible();
 		await expect(current().calls).toEqual([]);
 		await expect(location.hash).toBe('');
-		await userEvent.click(canvas.getByRole('button', { name: 'Einladung annehmen' }));
+		await userEvent.click(canvas.getByRole('button', { name: t('auth.invitation.accept') }));
 		await waitFor(async () => expect(current().calls).toEqual(['acceptInvitation']));
 		await expect(current().tokens).toEqual([TOKEN]);
 	},
@@ -98,9 +101,9 @@ export const UsedLink = meta.story({
 	},
 	decorators: [applicationConfig(setup({ code: 'invitation_invalid', ok: false }))],
 	async play({ canvas }) {
-		await userEvent.click(canvas.getByRole('button', { name: 'Einladung annehmen' }));
+		await userEvent.click(canvas.getByRole('button', { name: t('auth.invitation.accept') }));
 		await expect(await canvas.findByRole('alert')).toHaveTextContent(
-			'Dieser Link ist abgelaufen oder wurde schon benutzt. Bitte beim Admin einen neuen Link anfordern.',
+			t('auth.invitation.problem.invalid'),
 		);
 	},
 });
@@ -112,9 +115,9 @@ export const IncompleteLink = meta.story({
 	decorators: [applicationConfig(setup({ ok: true, value: undefined }))],
 	async play({ canvas }) {
 		await expect(canvas.getByRole('alert')).toHaveTextContent(
-			'Dieser Link ist unvollständig. Bitte den ganzen Link aus der Einladung öffnen.',
+			t('auth.invitation.problem.incomplete'),
 		);
-		await expect(canvas.queryByRole('button', { name: 'Einladung annehmen' })).toBeNull();
+		await expect(canvas.queryByRole('button', { name: t('auth.invitation.accept') })).toBeNull();
 		await expect(current().calls).toEqual([]);
 	},
 });

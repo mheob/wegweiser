@@ -1,9 +1,9 @@
 @if (uri(); as value) {
 	<div class="totp">
-		<p>{{ intro() }}</p>
+		<p>{{ 'auth.totp.intro' | t }}</p>
 		<app-qr-code [value]="value" />
 		<p>
-			Oder diesen Schlüssel von Hand eingeben:
+			{{ 'auth.totp.manualSecret' | t }}
 			<strong class="totp__secret">{{ secret() }}</strong>
 		</p>
 
@@ -13,7 +13,7 @@
 
 		<form class="totp__form" novalidate (submit)="confirm($event, code.value)">
 			<div class="wg-field">
-				<label class="wg-label" for="totp-code">Code aus der Authenticator-App</label>
+				<label class="wg-label" for="totp-code">{{ 'auth.codeLabel' | t }}</label>
 				<input
 					#code
 					id="totp-code"
@@ -27,11 +27,11 @@
 			</div>
 			<div class="wg-btnrow">
 				<button type="submit" class="wg-btn wg-btn--primary" [attr.aria-disabled]="busy()">
-					Bestätigen
+					{{ 'auth.confirm' | t }}
 				</button>
 			</div>
 		</form>
 	</div>
 } @else {
-	<p role="status">Einen Moment bitte.</p>
+	<p role="status">{{ 'auth.totp.wait' | t }}</p>
 }

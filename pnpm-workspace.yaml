@@ -30,6 +30,9 @@ catalog:
   "@commitlint/load": ^21.3.0
   "@cspell/dict-de-de": ^4.1.5
   "@electric-sql/pglite": ^0.6.3
+  # Parses the messages in the catalog guard test. `intl-messageformat` depends on it at an exact
+  # version, so keep this range on that version.
+  "@formatjs/icu-messageformat-parser": ^3.5.23
   "@mheob/changeset-changelog": ^3.0.3
   "@mheob/commitlint-config": ^3.0.0
   "@mheob/oxfmt-config": ^1.3.3
@@ -67,6 +70,7 @@ catalog:
   # Peer dependency of `@mheob/oxlint-config`: its base rules use it.
   eslint-plugin-regexp: ^3.3.3
   helmet: ^9.0.0
+  intl-messageformat: ^12.2.1
   jsdom: ^31.3.0
   # TOTP codes in the API tests only.
   otpauth: ^9.6.0

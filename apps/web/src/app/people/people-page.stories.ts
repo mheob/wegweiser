@@ -10,6 +10,10 @@ import { PeoplePage } from '#/people/people-page';
 import type { FakePeopleApi, PeopleAnswers } from '#/people/testing/fake-people-api';
 import { providePeople } from '#/people/testing/fake-people-api';
 import preview from '#storybook/preview';
+import { t } from '#storybook/translate';
+
+/** The last day of Max's invitation, as the people page writes it in the language of the story. */
+const MAX_EXPIRY_TEXT = __WG_LOCALE__ === 'en' ? '8 January 2027' : '08.01.2027';
 
 const MAX_ID = '5d2f6a0c-8a3e-4b6e-8f0a-2b1c9d7e4f22';
 const PAULA_ID = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
@@ -26,6 +30,7 @@ const MAX: Person = {
 	email: 'max@example.org',
 	id: MAX_ID,
 	invitationExpiresAt: '2027-01-08T10:00:00.000Z',
+	locale: 'de',
 	name: 'Max Muster',
 	roles: ['property_management'],
 	state: 'setup_open',
@@ -37,6 +42,7 @@ const LIST: PersonListResponse = {
 			email: 'erika@example.org',
 			id: BOARD_ME.id,
 			invitationExpiresAt: null,
+			locale: 'de',
 			name: 'Erika Beispiel',
 			roles: ['admin', 'board'],
 			state: 'active',
@@ -46,6 +52,7 @@ const LIST: PersonListResponse = {
 			email: 'paula@example.org',
 			id: PAULA_ID,
 			invitationExpiresAt: null,
+			locale: 'de',
 			name: 'Paula Probe',
 			roles: ['board'],
 			state: 'deactivated',
@@ -88,20 +95,29 @@ const meta = preview.meta({
 export const List = meta.story({
 	decorators: [applicationConfig(setup())],
 	async play({ canvas, canvasElement }) {
-		await expect(canvas.getByRole('heading', { level: 1, name: 'Personen' })).toBeVisible();
-		await expect(canvas.getByRole('button', { name: 'Person einladen' })).toBeVisible();
+		await expect(
+			canvas.getByRole('heading', { level: 1, name: t('people.heading') }),
+		).toBeVisible();
+		await expect(canvas.getByRole('button', { name: t('people.invite') })).toBeVisible();
 		await Promise.all(
-			['Name', 'E-Mail', 'Rollen', 'Stand'].map(async (name) =>
-				expect(canvas.getByRole('columnheader', { name })).toBeVisible(),
+			(
+				[
+					'people.column.name',
+					'people.column.email',
+					'people.column.roles',
+					'people.column.status',
+				] as const
+			).map(async (key) =>
+				expect(canvas.getByRole('columnheader', { name: t(key) })).toBeVisible(),
 			),
 		);
 
 		const erika = within(rowOf(canvasElement, 'Erika Beispiel'));
-		await expect(erika.getByText('Beirat')).toBeVisible();
-		await expect(erika.getByText('Admin')).toBeVisible();
+		await expect(erika.getByText(t('roles.board'))).toBeVisible();
+		await expect(erika.getByText(t('roles.admin'))).toBeVisible();
 		await expect(erika.getByText('erika@example.org')).toBeVisible();
 		await expect(
-			within(rowOf(canvasElement, 'Max Muster')).getByText('Hausverwaltung'),
+			within(rowOf(canvasElement, 'Max Muster')).getByText(t('roles.property_management')),
 		).toBeVisible();
 	},
 });
@@ -110,9 +126,9 @@ export const StatusWithIconAndWord = meta.story({
 	decorators: [applicationConfig(setup())],
 	async play({ canvasElement }) {
 		const states = [
-			['Erika Beispiel', 'Aktiv', 'check-circle'],
-			['Max Muster', 'Einladung offen bis 08.01.2027', 'hourglass'],
-			['Paula Probe', 'Deaktiviert', 'x-circle'],
+			['Erika Beispiel', t('people.status.active'), 'check-circle'],
+			['Max Muster', t('people.status.invitationOpen', { date: MAX_EXPIRY_TEXT }), 'hourglass'],
+			['Paula Probe', t('people.status.deactivated'), 'x-circle'],
 		] as const;
 		await Promise.all(
 			states.map(async ([name, text, icon]) => {
@@ -136,7 +152,7 @@ export const SetupOpenWithoutLink = meta.story({
 		),
 	],
 	async play({ canvasElement }) {
-		const chip = within(rowOf(canvasElement, 'Max Muster')).getByText('Einrichtung offen');
+		const chip = within(rowOf(canvasElement, 'Max Muster')).getByText(t('people.status.setupOpen'));
 		await expect(chip).toBeVisible();
 		await expect(chip.querySelector('use')).toHaveAttribute('href', 'icons.svg#circle-dashed');
 	},
@@ -147,10 +163,10 @@ export const OwnRowActions = meta.story({
 	async play({ canvasElement }) {
 		// The signed-in person's own row only offers the roles.
 		const own = within(rowOf(canvasElement, 'Erika Beispiel'));
-		await expect(own.getByRole('button', { name: 'Rollen ändern' })).toBeVisible();
-		await expect(own.queryByRole('button', { name: 'Zugang zurücksetzen' })).toBeNull();
-		await expect(own.queryByRole('button', { name: 'Deaktivieren' })).toBeNull();
-		await expect(own.queryByRole('button', { name: 'Wieder aktivieren' })).toBeNull();
+		await expect(own.getByRole('button', { name: t('people.action.changeRoles') })).toBeVisible();
+		await expect(own.queryByRole('button', { name: t('people.action.reset') })).toBeNull();
+		await expect(own.queryByRole('button', { name: t('people.action.deactivate') })).toBeNull();
+		await expect(own.queryByRole('button', { name: t('people.action.reactivate') })).toBeNull();
 	},
 });
 
@@ -158,17 +174,23 @@ export const RowActionsByState = meta.story({
 	decorators: [applicationConfig(setup())],
 	async play({ canvasElement }) {
 		const other = within(rowOf(canvasElement, 'Max Muster'));
-		await expect(other.getByRole('button', { name: 'Rollen ändern' })).toBeVisible();
-		await expect(other.getByRole('button', { name: 'Zugang zurücksetzen' })).toBeVisible();
-		await expect(other.getByRole('button', { name: 'Deaktivieren' })).toBeVisible();
-		await expect(other.queryByRole('button', { name: 'Wieder aktivieren' })).toBeNull();
+		await expect(other.getByRole('button', { name: t('people.action.changeRoles') })).toBeVisible();
+		await expect(other.getByRole('button', { name: t('people.action.reset') })).toBeVisible();
+		await expect(other.getByRole('button', { name: t('people.action.deactivate') })).toBeVisible();
+		await expect(other.queryByRole('button', { name: t('people.action.reactivate') })).toBeNull();
 
 		// A deactivated person can be reactivated, but not reset or deactivated again.
 		const deactivated = within(rowOf(canvasElement, 'Paula Probe'));
-		await expect(deactivated.getByRole('button', { name: 'Rollen ändern' })).toBeVisible();
-		await expect(deactivated.getByRole('button', { name: 'Wieder aktivieren' })).toBeVisible();
-		await expect(deactivated.queryByRole('button', { name: 'Zugang zurücksetzen' })).toBeNull();
-		await expect(deactivated.queryByRole('button', { name: 'Deaktivieren' })).toBeNull();
+		await expect(
+			deactivated.getByRole('button', { name: t('people.action.changeRoles') }),
+		).toBeVisible();
+		await expect(
+			deactivated.getByRole('button', { name: t('people.action.reactivate') }),
+		).toBeVisible();
+		await expect(deactivated.queryByRole('button', { name: t('people.action.reset') })).toBeNull();
+		await expect(
+			deactivated.queryByRole('button', { name: t('people.action.deactivate') }),
+		).toBeNull();
 	},
 });
 
@@ -176,14 +198,14 @@ export const LastAdminError = meta.story({
 	decorators: [applicationConfig(setup({ setRoles: { error: 'last_admin', ok: false } }))],
 	async play({ canvas, canvasElement }) {
 		await userEvent.click(
-			within(rowOf(canvasElement, 'Erika Beispiel')).getByRole('button', { name: 'Rollen ändern' }),
+			within(rowOf(canvasElement, 'Erika Beispiel')).getByRole('button', {
+				name: t('people.action.changeRoles'),
+			}),
 		);
 		const dialog = within(await canvas.findByRole('dialog'));
-		await userEvent.click(dialog.getByRole('checkbox', { name: 'Admin' }));
-		await userEvent.click(dialog.getByRole('button', { name: 'Speichern' }));
-		await expect(await canvas.findByRole('alert')).toHaveTextContent(
-			'Es muss mindestens einen Admin geben.',
-		);
+		await userEvent.click(dialog.getByRole('checkbox', { name: t('roles.admin') }));
+		await userEvent.click(dialog.getByRole('button', { name: t('people.dialog.saveAction') }));
+		await expect(await canvas.findByRole('alert')).toHaveTextContent(t('people.problem.lastAdmin'));
 		await expect(holder.fake?.received['setRoles']).toEqual([
 			{ id: BOARD_ME.id, roles: ['board'] },
 		]);
@@ -194,18 +216,22 @@ export const ChangeRoles = meta.story({
 	decorators: [applicationConfig(setup())],
 	async play({ canvas, canvasElement }) {
 		await userEvent.click(
-			within(rowOf(canvasElement, 'Max Muster')).getByRole('button', { name: 'Rollen ändern' }),
+			within(rowOf(canvasElement, 'Max Muster')).getByRole('button', {
+				name: t('people.action.changeRoles'),
+			}),
 		);
 		const dialog = within(await canvas.findByRole('dialog'));
-		await userEvent.click(dialog.getByRole('checkbox', { name: 'Beirat' }));
-		await userEvent.click(dialog.getByRole('button', { name: 'Speichern' }));
+		await userEvent.click(dialog.getByRole('checkbox', { name: t('roles.board') }));
+		await userEvent.click(dialog.getByRole('button', { name: t('people.dialog.saveAction') }));
 		await waitFor(async () => expect(canvas.queryByRole('dialog')).toBeNull());
 		await expect(holder.fake?.received['setRoles']).toEqual([
 			{ id: MAX_ID, roles: ['board', 'property_management'] },
 		]);
 		await waitFor(async () =>
 			expect(document.activeElement).toBe(
-				within(rowOf(canvasElement, 'Max Muster')).getByRole('button', { name: 'Rollen ändern' }),
+				within(rowOf(canvasElement, 'Max Muster')).getByRole('button', {
+					name: t('people.action.changeRoles'),
+				}),
 			),
 		);
 	},
@@ -214,14 +240,17 @@ export const ChangeRoles = meta.story({
 export const InviteShowsLink = meta.story({
 	decorators: [applicationConfig(setup())],
 	async play({ canvas }) {
-		await userEvent.click(canvas.getByRole('button', { name: 'Person einladen' }));
+		await userEvent.click(canvas.getByRole('button', { name: t('people.invite') }));
 		const dialog = within(await canvas.findByRole('dialog'));
-		await userEvent.type(dialog.getByLabelText('Name'), 'Paula Probe');
-		await userEvent.type(dialog.getByLabelText('E-Mail-Adresse'), 'Paula.Probe@Example.org');
-		await userEvent.click(dialog.getByRole('checkbox', { name: 'Hausverwaltung' }));
-		await userEvent.click(dialog.getByRole('button', { name: 'Einladen' }));
+		await userEvent.type(dialog.getByLabelText(t('people.dialog.nameLabel')), 'Paula Probe');
+		await userEvent.type(
+			dialog.getByLabelText(t('people.dialog.emailLabel')),
+			'Paula.Probe@Example.org',
+		);
+		await userEvent.click(dialog.getByRole('checkbox', { name: t('roles.property_management') }));
+		await userEvent.click(dialog.getByRole('button', { name: t('people.dialog.inviteAction') }));
 		await expect(
-			await canvas.findByRole('heading', { name: 'Link für Paula Probe' }),
+			await canvas.findByRole('heading', { name: t('people.link.title', { name: 'Paula Probe' }) }),
 		).toBeVisible();
 		await expect(holder.fake?.received['invite']).toEqual([
 			{ email: 'paula.probe@example.org', name: 'Paula Probe', roles: ['property_management'] },
@@ -232,17 +261,17 @@ export const InviteShowsLink = meta.story({
 export const EmailTaken = meta.story({
 	decorators: [applicationConfig(setup({ invite: { error: 'email_taken', ok: false } }))],
 	async play({ canvas }) {
-		await userEvent.click(canvas.getByRole('button', { name: 'Person einladen' }));
+		await userEvent.click(canvas.getByRole('button', { name: t('people.invite') }));
 		const dialog = within(await canvas.findByRole('dialog'));
-		await userEvent.type(dialog.getByLabelText('Name'), 'Max Muster');
-		await userEvent.type(dialog.getByLabelText('E-Mail-Adresse'), 'max@example.org');
-		await userEvent.click(dialog.getByRole('checkbox', { name: 'Hausverwaltung' }));
-		await userEvent.click(dialog.getByRole('button', { name: 'Einladen' }));
+		await userEvent.type(dialog.getByLabelText(t('people.dialog.nameLabel')), 'Max Muster');
+		await userEvent.type(dialog.getByLabelText(t('people.dialog.emailLabel')), 'max@example.org');
+		await userEvent.click(dialog.getByRole('checkbox', { name: t('roles.property_management') }));
+		await userEvent.click(dialog.getByRole('button', { name: t('people.dialog.inviteAction') }));
 		await expect(await dialog.findByRole('alert')).toHaveTextContent(
-			'Für diese E-Mail-Adresse gibt es schon einen Zugang.',
+			t('people.problem.emailTaken'),
 		);
 		// The dialog stays open, so the person can correct the address.
-		await expect(dialog.getByLabelText('E-Mail-Adresse')).toBeVisible();
+		await expect(dialog.getByLabelText(t('people.dialog.emailLabel'))).toBeVisible();
 	},
 });
 
@@ -251,17 +280,17 @@ export const ResetShowsLink = meta.story({
 	async play({ canvas, canvasElement }) {
 		await userEvent.click(
 			within(rowOf(canvasElement, 'Max Muster')).getByRole('button', {
-				name: 'Zugang zurücksetzen',
+				name: t('people.action.reset'),
 			}),
 		);
 		const dialog = within(await canvas.findByRole('dialog'));
 		await expect(
-			dialog.getByText(
-				'Alle Anmeldewege von Max Muster werden entfernt, und alle Geräte werden abgemeldet. Max Muster bekommt einen neuen Link, der 7 Tage gilt.',
-			),
+			dialog.getByText(t('people.confirm.resetText', { name: 'Max Muster' })),
 		).toBeVisible();
-		await userEvent.click(dialog.getByRole('button', { name: 'Zurücksetzen' }));
-		await expect(await canvas.findByRole('heading', { name: 'Link für Max Muster' })).toBeVisible();
+		await userEvent.click(dialog.getByRole('button', { name: t('people.confirm.resetAction') }));
+		await expect(
+			await canvas.findByRole('heading', { name: t('people.link.title', { name: 'Max Muster' }) }),
+		).toBeVisible();
 		await expect(holder.fake?.received['reset']).toEqual([MAX_ID]);
 	},
 });
@@ -271,11 +300,11 @@ export const CancelReset = meta.story({
 	async play({ canvas, canvasElement }) {
 		await userEvent.click(
 			within(rowOf(canvasElement, 'Max Muster')).getByRole('button', {
-				name: 'Zugang zurücksetzen',
+				name: t('people.action.reset'),
 			}),
 		);
 		await userEvent.click(
-			within(await canvas.findByRole('dialog')).getByRole('button', { name: 'Abbrechen' }),
+			within(await canvas.findByRole('dialog')).getByRole('button', { name: t('people.cancel') }),
 		);
 		await waitFor(async () => expect(canvas.queryByRole('dialog')).toBeNull());
 		await expect(holder.fake?.received['reset']).toBeUndefined();
@@ -286,20 +315,24 @@ export const Deactivate = meta.story({
 	decorators: [applicationConfig(setup())],
 	async play({ canvas, canvasElement }) {
 		await userEvent.click(
-			within(rowOf(canvasElement, 'Max Muster')).getByRole('button', { name: 'Deaktivieren' }),
+			within(rowOf(canvasElement, 'Max Muster')).getByRole('button', {
+				name: t('people.action.deactivate'),
+			}),
 		);
 		const dialog = within(await canvas.findByRole('dialog'));
 		await expect(
-			dialog.getByText(
-				'Max Muster kann sich danach nicht mehr anmelden. Offene Links werden ungültig.',
-			),
+			dialog.getByText(t('people.confirm.deactivateText', { name: 'Max Muster' })),
 		).toBeVisible();
-		await userEvent.click(dialog.getByRole('button', { name: 'Deaktivieren' }));
+		await userEvent.click(
+			dialog.getByRole('button', { name: t('people.confirm.deactivateAction') }),
+		);
 		await waitFor(async () => expect(holder.fake?.received['deactivate']).toEqual([MAX_ID]));
 		await waitFor(async () => expect(canvas.queryByRole('dialog')).toBeNull());
 		await waitFor(async () =>
 			expect(document.activeElement).toBe(
-				within(rowOf(canvasElement, 'Max Muster')).getByRole('button', { name: 'Rollen ändern' }),
+				within(rowOf(canvasElement, 'Max Muster')).getByRole('button', {
+					name: t('people.action.changeRoles'),
+				}),
 			),
 		);
 	},
@@ -310,11 +343,11 @@ export const Reactivate = meta.story({
 	async play({ canvas, canvasElement }) {
 		await userEvent.click(
 			within(rowOf(canvasElement, 'Paula Probe')).getByRole('button', {
-				name: 'Wieder aktivieren',
+				name: t('people.action.reactivate'),
 			}),
 		);
 		await expect(
-			await canvas.findByRole('heading', { name: 'Link für Paula Probe' }),
+			await canvas.findByRole('heading', { name: t('people.link.title', { name: 'Paula Probe' }) }),
 		).toBeVisible();
 		await expect(holder.fake?.received['reactivate']).toEqual([PAULA_ID]);
 	},
@@ -325,15 +358,15 @@ export const StaleAction = meta.story({
 	async play({ canvas, canvasElement }) {
 		await userEvent.click(
 			within(rowOf(canvasElement, 'Max Muster')).getByRole('button', {
-				name: 'Zugang zurücksetzen',
+				name: t('people.action.reset'),
 			}),
 		);
 		await userEvent.click(
-			within(await canvas.findByRole('dialog')).getByRole('button', { name: 'Zurücksetzen' }),
+			within(await canvas.findByRole('dialog')).getByRole('button', {
+				name: t('people.confirm.resetAction'),
+			}),
 		);
-		await expect(await canvas.findByRole('alert')).toHaveTextContent(
-			'Das hat nicht geklappt. Bitte noch einmal versuchen.',
-		);
+		await expect(await canvas.findByRole('alert')).toHaveTextContent(t('people.problem.other'));
 		// The list shows the real state again.
 		await expect(holder.fake?.reloads).toBeGreaterThan(0);
 	},

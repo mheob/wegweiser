@@ -1,15 +1,16 @@
-import type { AppPermission } from '@wegweiser/shared';
+import type { AppPermission, MessageKey } from '@wegweiser/shared';
 
 import type { IconName } from '#/ui/icon-names';
 
 export const NAV_ITEMS: readonly {
 	readonly icon: IconName;
-	readonly label: string;
+	/** The message of the item's text. */
+	readonly labelKey: MessageKey;
 	/** The app permission the item needs; without one, every signed-in person sees it. */
 	readonly permission?: AppPermission;
 	readonly path: string;
 }[] = [
-	{ icon: 'home', label: 'Übersicht', path: '' },
-	{ icon: 'user', label: 'Einstellungen', path: 'einstellungen' },
-	{ icon: 'users', label: 'Personen', path: 'personen', permission: 'users.manage' },
+	{ icon: 'home', labelKey: 'shell.nav.overview', path: '' },
+	{ icon: 'user', labelKey: 'shell.nav.settings', path: 'einstellungen' },
+	{ icon: 'users', labelKey: 'shell.nav.people', path: 'personen', permission: 'users.manage' },
 ];

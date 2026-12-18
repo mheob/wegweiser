@@ -13,7 +13,6 @@ export type HealthResponse = Infer<typeof healthResponseSchema>;
 export const identityResponseSchema = object({
 	address: string().check(minLength(1)),
 	contactEmail: email(),
-	logoAlt: string().check(minLength(1)),
 });
 export type IdentityResponse = Infer<typeof identityResponseSchema>;
 
@@ -49,5 +48,6 @@ export const API_PATHS = {
 	health: '/api/health',
 	identity: '/api/identity',
 	me: '/api/me',
+	meLocale: '/api/me/locale',
 	users: '/api/users',
 } as const;

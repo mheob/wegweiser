@@ -76,7 +76,8 @@ async function invite(
 	try {
 		const { expiresAt, link } = await app.get(UsersService).inviteFirstAdmin(input);
 		print(`Invitation link: ${link}`);
-		print(`Valid until: ${formatBerlinDate(new Date(expiresAt))}`);
+		// An operator tool: it prints the German date format whatever language the person will use.
+		print(`Valid until: ${formatBerlinDate(new Date(expiresAt), 'de')}`);
 		return 0;
 	} catch (error) {
 		print(failureText(error));

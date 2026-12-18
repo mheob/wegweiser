@@ -14,7 +14,7 @@ Read this before you touch headers, cookies, sign-in, sessions, roles, rights, u
 
 ## Sign-in and sessions
 
-- **Deny by default:** the global `SessionGuard` lets a request reach a Nest route only with the session of an active person whose setup is complete. The only exceptions are `@Public()` (health, auth options) and `@AllowDuringSetup()` (`/api/me`, creating the first password); each use carries a one-line comment that says why.
+- **Deny by default:** the global `SessionGuard` lets a request reach a Nest route only with the session of an active person whose setup is complete. The only exceptions are `@Public()` (health, auth options) and `@AllowDuringSetup()` (`GET /api/me`, `PUT /api/me/locale`, creating the first password); each use carries a one-line comment that says why. `PUT /api/me/locale` changes only the signed-in person's own language, validated by `setLocaleRequestSchema` (400 `invalid_request` for an unknown language) and backed by the check constraint `users_locale_check`.
 - A route that changes data has tests for "no session", "wrong role" and "wrong origin".
 - **No self sign-up:** people are created only by `UsersService` (invitation) and by the first-admin command. `user.validateUserInfo` refuses every user that Better Auth would create, and the self-service routes (`/sign-up/email`, password reset by mail, changing name or address, deleting the account) are disabled.
 - Better Auth's own routes (`/api/auth/*`) serve only a person's own sign-in methods. Its `admin` plugin is not used (it keeps roles in a column of its own), and there is no impersonation. The plugins `magicLink`, `emailOTP`, `oneTimeToken`, `haveIBeenPwned` (it calls an external service) and `openAPI` (it loads a script from a CDN) are not used either.

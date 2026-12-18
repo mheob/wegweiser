@@ -3,6 +3,7 @@ import type { ApplicationConfig } from '@angular/core';
 import { Router } from '@angular/router';
 import { applicationConfig } from '@storybook/angular-vite';
 import type { SsoProvider } from '@wegweiser/shared';
+import { SECOND_FACTOR_LOCKOUT } from '@wegweiser/shared';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import type { AuthResult } from '#/auth/auth-actions';
@@ -16,6 +17,7 @@ import { StubRouter } from '#/auth/testing/stub-router';
 import { StubSessionStore } from '#/auth/testing/stub-session-store';
 import { WEBAUTHN_SUPPORTED } from '#/auth/webauthn-support';
 import preview from '#storybook/preview';
+import { t } from '#storybook/translate';
 
 const CODE_ACCEPTED: AuthResult = { ok: true, value: undefined };
 
@@ -81,9 +83,12 @@ function setup(answer: AuthResult<'done' | 'totp'>, options: PageOptions = {}): 
  */
 async function toCodeStep(canvasElement: HTMLElement): Promise<void> {
 	const canvas = within(canvasElement);
-	await userEvent.type(canvas.getByLabelText('E-Mail-Adresse'), 'erika@example.org');
-	await userEvent.type(canvas.getByLabelText('Passwort'), 'ein-langes-Beispielpasswort');
-	await userEvent.click(canvas.getByRole('button', { name: 'Anmelden' }));
+	await userEvent.type(canvas.getByLabelText(t('auth.signIn.emailLabel')), 'erika@example.org');
+	await userEvent.type(
+		canvas.getByLabelText(t('auth.password.label')),
+		'ein-langes-Beispielpasswort',
+	);
+	await userEvent.click(canvas.getByRole('button', { name: t('auth.signIn.submit') }));
 }
 
 /**
@@ -93,8 +98,8 @@ async function toCodeStep(canvasElement: HTMLElement): Promise<void> {
  */
 async function submitCode(canvasElement: HTMLElement): Promise<void> {
 	const canvas = within(canvasElement);
-	await userEvent.type(await canvas.findByLabelText('Code aus der Authenticator-App'), '123456');
-	await userEvent.click(canvas.getByRole('button', { name: 'Bestätigen' }));
+	await userEvent.type(await canvas.findByLabelText(t('auth.codeLabel')), '123456');
+	await userEvent.click(canvas.getByRole('button', { name: t('auth.confirm') }));
 }
 
 /**
@@ -105,9 +110,11 @@ async function submitCode(canvasElement: HTMLElement): Promise<void> {
  */
 async function expectCredentialsAgain(canvasElement: HTMLElement): Promise<void> {
 	const canvas = within(canvasElement);
-	await expect(await canvas.findByLabelText('E-Mail-Adresse')).toHaveValue('erika@example.org');
-	await expect(canvas.getByLabelText('Passwort')).toHaveValue('');
-	await expect(canvas.queryByLabelText('Code aus der Authenticator-App')).toBeNull();
+	await expect(await canvas.findByLabelText(t('auth.signIn.emailLabel'))).toHaveValue(
+		'erika@example.org',
+	);
+	await expect(canvas.getByLabelText(t('auth.password.label'))).toHaveValue('');
+	await expect(canvas.queryByLabelText(t('auth.codeLabel'))).toBeNull();
 }
 
 const meta = preview.meta({
@@ -118,13 +125,13 @@ const meta = preview.meta({
 export const Default = meta.story({
 	decorators: [applicationConfig(setup({ ok: true, value: 'totp' }))],
 	async play({ canvas }) {
-		await expect(canvas.getByRole('heading', { level: 1, name: 'Anmelden' })).toBeVisible();
-		await expect(canvas.getByRole('button', { name: 'Mit Passkey anmelden' })).toBeVisible();
-		await expect(canvas.getByLabelText('E-Mail-Adresse')).toBeVisible();
-		await expect(canvas.getByLabelText('Passwort')).toBeVisible();
 		await expect(
-			canvas.getByText('Kein Zugang mehr? Der Admin schickt einen neuen Einladungslink.'),
+			canvas.getByRole('heading', { level: 1, name: t('auth.signIn.heading') }),
 		).toBeVisible();
+		await expect(canvas.getByRole('button', { name: t('auth.signIn.passkey') })).toBeVisible();
+		await expect(canvas.getByLabelText(t('auth.signIn.emailLabel'))).toBeVisible();
+		await expect(canvas.getByLabelText(t('auth.password.label'))).toBeVisible();
+		await expect(canvas.getByText(t('auth.signIn.hint'))).toBeVisible();
 		// Without configured providers, no SSO buttons.
 		await expect(canvas.queryByRole('button', { name: /Google|Microsoft/u })).toBeNull();
 	},
@@ -135,8 +142,10 @@ export const WithSso = meta.story({
 		applicationConfig(setup({ ok: true, value: 'totp' }, { providers: ['google', 'microsoft'] })),
 	],
 	async play({ canvas }) {
-		await expect(canvas.getByRole('button', { name: 'Mit Google anmelden' })).toBeVisible();
-		await expect(canvas.getByRole('button', { name: 'Mit Microsoft anmelden' })).toBeVisible();
+		await expect(canvas.getByRole('button', { name: t('auth.sso.signIn.google') })).toBeVisible();
+		await expect(
+			canvas.getByRole('button', { name: t('auth.sso.signIn.microsoft') }),
+		).toBeVisible();
 	},
 });
 
@@ -147,23 +156,24 @@ export const SsoNotLinked = meta.story({
 		),
 	],
 	async play({ canvas }) {
-		await expect(await canvas.findByRole('alert')).toHaveTextContent(
-			'Dieses Konto ist mit keinem Zugang verknüpft. Ein Google- oder Microsoft-Konto lässt sich erst nach der Einrichtung über den Einladungslink verwenden.',
-		);
+		await expect(await canvas.findByRole('alert')).toHaveTextContent(t('auth.signIn.error.sso'));
 	},
 });
 
 export const CodeStep = meta.story({
 	decorators: [applicationConfig(setup({ ok: true, value: 'totp' }))],
 	async play({ canvas }) {
-		await userEvent.type(canvas.getByLabelText('E-Mail-Adresse'), 'erika@example.org');
-		await userEvent.type(canvas.getByLabelText('Passwort'), 'ein-langes-Beispielpasswort');
-		await userEvent.click(canvas.getByRole('button', { name: 'Anmelden' }));
-		const field = await canvas.findByLabelText('Code aus der Authenticator-App');
+		await userEvent.type(canvas.getByLabelText(t('auth.signIn.emailLabel')), 'erika@example.org');
+		await userEvent.type(
+			canvas.getByLabelText(t('auth.password.label')),
+			'ein-langes-Beispielpasswort',
+		);
+		await userEvent.click(canvas.getByRole('button', { name: t('auth.signIn.submit') }));
+		const field = await canvas.findByLabelText(t('auth.codeLabel'));
 		await expect(field).toBeVisible();
 		await waitFor(async () => expect(field).toHaveFocus());
-		await expect(canvas.getByRole('button', { name: 'Bestätigen' })).toBeVisible();
-		await expect(canvas.queryByLabelText('Passwort')).toBeNull();
+		await expect(canvas.getByRole('button', { name: t('auth.confirm') })).toBeVisible();
+		await expect(canvas.queryByLabelText(t('auth.password.label'))).toBeNull();
 	},
 });
 
@@ -171,10 +181,12 @@ export const CodeStepBack = meta.story({
 	decorators: [applicationConfig(setup({ ok: true, value: 'totp' }))],
 	async play({ canvas, canvasElement }) {
 		await toCodeStep(canvasElement);
-		await userEvent.type(await canvas.findByLabelText('Code aus der Authenticator-App'), '123');
-		await userEvent.click(canvas.getByRole('button', { name: 'Zurück' }));
+		await userEvent.type(await canvas.findByLabelText(t('auth.codeLabel')), '123');
+		await userEvent.click(canvas.getByRole('button', { name: t('auth.signIn.back') }));
 		await expectCredentialsAgain(canvasElement);
-		await waitFor(async () => expect(canvas.getByLabelText('Passwort')).toHaveFocus());
+		await waitFor(async () =>
+			expect(canvas.getByLabelText(t('auth.password.label'))).toHaveFocus(),
+		);
 		await expect(canvas.queryByRole('alert')).toBeNull();
 	},
 });
@@ -189,9 +201,7 @@ export const CodeStepExpired = meta.story({
 		await toCodeStep(canvasElement);
 		await submitCode(canvasElement);
 		const alert = await canvas.findByRole('alert');
-		await expect(alert).toHaveTextContent(
-			'Die Anmeldung ist abgelaufen. Bitte noch einmal mit E-Mail-Adresse und Passwort anmelden.',
-		);
+		await expect(alert).toHaveTextContent(t('auth.signIn.error.signInExpired'));
 		await waitFor(async () => expect(alert).toHaveFocus());
 		await expectCredentialsAgain(canvasElement);
 	},
@@ -207,7 +217,7 @@ export const CodeStepTooManyCodes = meta.story({
 		await toCodeStep(canvasElement);
 		await submitCode(canvasElement);
 		await expect(await canvas.findByRole('alert')).toHaveTextContent(
-			'Zu viele falsche Codes. Bitte noch einmal mit E-Mail-Adresse und Passwort anmelden.',
+			t('auth.signIn.error.tooManyCodes'),
 		);
 		await expectCredentialsAgain(canvasElement);
 	},
@@ -225,21 +235,21 @@ export const CodeStepLocked = meta.story({
 		const alert = await canvas.findByRole('alert');
 		// The minutes come from `SECOND_FACTOR_LOCKOUT`, which also sets the API's lock.
 		await expect(alert).toHaveTextContent(
-			'Zu viele falsche Codes. Bitte in 15 Minuten noch einmal versuchen.',
+			t('auth.signIn.error.accountLocked', { minutes: SECOND_FACTOR_LOCKOUT.minutes }),
 		);
 		await waitFor(async () => expect(alert).toHaveFocus());
-		await expect(canvas.getByLabelText('Code aus der Authenticator-App')).toBeVisible();
+		await expect(canvas.getByLabelText(t('auth.codeLabel'))).toBeVisible();
 	},
 });
 
 export const WrongPassword = meta.story({
 	decorators: [applicationConfig(setup({ code: 'invalid_credentials', ok: false }))],
 	async play({ canvas }) {
-		await userEvent.type(canvas.getByLabelText('E-Mail-Adresse'), 'erika@example.org');
-		await userEvent.type(canvas.getByLabelText('Passwort'), 'falsch');
-		await userEvent.click(canvas.getByRole('button', { name: 'Anmelden' }));
+		await userEvent.type(canvas.getByLabelText(t('auth.signIn.emailLabel')), 'erika@example.org');
+		await userEvent.type(canvas.getByLabelText(t('auth.password.label')), 'falsch');
+		await userEvent.click(canvas.getByRole('button', { name: t('auth.signIn.submit') }));
 		const alert = await canvas.findByRole('alert');
-		await expect(alert).toHaveTextContent('E-Mail-Adresse oder Passwort stimmen nicht.');
+		await expect(alert).toHaveTextContent(t('auth.signIn.error.invalidCredentials'));
 		await waitFor(async () => expect(alert).toHaveFocus());
 	},
 });
@@ -247,8 +257,8 @@ export const WrongPassword = meta.story({
 export const NoPasskeySupport = meta.story({
 	decorators: [applicationConfig(setup({ ok: true, value: 'totp' }, { webauthn: false }))],
 	async play({ canvas }) {
-		await expect(canvas.queryByRole('button', { name: 'Mit Passkey anmelden' })).toBeNull();
-		await expect(canvas.getByLabelText('E-Mail-Adresse')).toBeVisible();
-		await expect(canvas.getByLabelText('Passwort')).toBeVisible();
+		await expect(canvas.queryByRole('button', { name: t('auth.signIn.passkey') })).toBeNull();
+		await expect(canvas.getByLabelText(t('auth.signIn.emailLabel'))).toBeVisible();
+		await expect(canvas.getByLabelText(t('auth.password.label'))).toBeVisible();
 	},
 });

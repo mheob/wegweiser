@@ -8,12 +8,12 @@ import { AppVersion } from '#/api/app-version';
 import { WegIdentity } from '#/api/weg-identity';
 import { BOARD_ME } from '#/auth/testing/example-people';
 import { provideFakeSession } from '#/auth/testing/fake-session-store';
+import { I18n } from '#/i18n/i18n';
 import { Shell } from '#/shell/shell';
 
 const EXAMPLE: IdentityResponse = {
 	address: 'Musterstraße 1, 12345 Musterstadt',
 	contactEmail: 'beirat@example.org',
-	logoAlt: 'Logo der WEG Musterstraße 1',
 };
 
 describe(Shell, () => {
@@ -82,6 +82,35 @@ describe(Shell, () => {
 			`Verwaltungsbeirat der WEG ${EXAMPLE.address} · ${EXAMPLE.contactEmail}`,
 		);
 		expect(host.querySelector('.wg-nav__brand')?.textContent).toContain(EXAMPLE.address);
-		expect(host.querySelectorAll('img[alt="Logo der WEG Musterstraße 1"]')).toHaveLength(2);
+		expect(host.querySelectorAll(`img[alt="Logo der WEG ${EXAMPLE.address}"]`)).toHaveLength(2);
+	});
+
+	it('shows the texts in English after a language switch', async () => {
+		const fixture = TestBed.createComponent(Shell);
+		await fixture.whenStable();
+
+		const host: unknown = fixture.nativeElement;
+		assert(host instanceof HTMLElement);
+
+		identity.set(EXAMPLE);
+		await TestBed.inject(I18n).use('en');
+		await fixture.whenStable();
+
+		const shown = {
+			footer: host.querySelector('footer span')?.textContent,
+			label: host.querySelector('nav')?.getAttribute('aria-label'),
+			logos: host.querySelectorAll(`img[alt="Logo of the WEG ${EXAMPLE.address}"]`).length,
+			signOut: host.querySelector('nav .shell-account button')?.textContent.trim(),
+			skipLink: host.querySelector('.skip-link')?.textContent,
+		};
+
+		expect(shown).toStrictEqual({
+			footer: `Advisory board of the WEG ${EXAMPLE.address} · ${EXAMPLE.contactEmail}`,
+			label: 'Main navigation',
+			logos: 2,
+			signOut: 'Sign out',
+			skipLink: 'Skip to content',
+		});
+		expect(host.querySelector('nav')?.textContent).toContain('Overview');
 	});
 });

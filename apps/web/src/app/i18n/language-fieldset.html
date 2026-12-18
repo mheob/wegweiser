@@ -1,0 +1,18 @@
+@if (choices().length > 1) {
+	<fieldset class="wg-fieldset">
+		<legend>{{ 'settings.language.legend' | t }}</legend>
+		@for (locale of choices(); track locale) {
+			<label class="wg-check" [lang]="locale">
+				<input
+					#radio
+					type="radio"
+					name="language"
+					[value]="locale"
+					[checked]="locale === value()"
+					(change)="pick(locale)"
+				/>
+				{{ names[locale] }}
+			</label>
+		}
+	</fieldset>
+}

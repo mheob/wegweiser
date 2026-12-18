@@ -10,7 +10,7 @@ Internal, non-public web app of the Verwaltungsbeirat (advisory board) of a WEG 
 ## Language
 
 - Code, comments, commit messages and repository docs are English.
-- All user-facing text is German: clear, factual, no jargon, no emojis. Address by role: Beirat = informal "du", HV, owners and guests = formal "Sie".
+- Visible text is a message key; German is the source language (clear, factual, no jargon, no emojis). Address by role: Beirat = informal "du", HV, owners and guests = formal "Sie".
 
 ## Stack and constraints
 
@@ -33,6 +33,7 @@ Internal, non-public web app of the Verwaltungsbeirat (advisory board) of a WEG 
 ## Where to read more
 
 - Read [docs/agents/ui.md](docs/agents/ui.md) when you touch anything the user sees (components, styles, templates, logos, colors). Its design system, logo and accessibility rules are binding.
+- Read [docs/agents/i18n.md](docs/agents/i18n.md) when you add or change visible text.
 - Read [docs/agents/testing.md](docs/agents/testing.md) when you add or change a route, a component, a user flow or a test setup, or touch Storybook.
 - Read [docs/agents/security.md](docs/agents/security.md) when you touch headers, cookies, sign-in, sessions, roles, rights, uploads or a new route.
 - Read [docs/agents/tooling.md](docs/agents/tooling.md) when you add or update a dependency, change a config file, a script, a Git hook or a workflow, or write a commit or a changeset.

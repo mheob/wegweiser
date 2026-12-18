@@ -24,9 +24,11 @@
 		"test": "vp test run"
 	},
 	"dependencies": {
+		"intl-messageformat": "catalog:",
 		"zod": "catalog:"
 	},
 	"devDependencies": {
+		"@formatjs/icu-messageformat-parser": "catalog:",
 		"typescript": "catalog:",
 		"vite-plus": "catalog:"
 	}

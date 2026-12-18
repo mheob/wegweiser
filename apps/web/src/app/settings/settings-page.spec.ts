@@ -1,7 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { assert, describe, expect, it } from 'vite-plus/test';
+import { assert, describe, expect, it, vi } from 'vite-plus/test';
 
+import { I18n } from '#/i18n/i18n';
+import { LanguageChoice } from '#/i18n/language-choice';
+import { OFFERED_LOCALES_TOKEN } from '#/i18n/offered-locales';
 import { SettingsPage } from '#/settings/settings-page';
 import { SETTINGS_STORAGE, SettingsStore } from '#/settings/settings-store';
 
@@ -25,5 +28,122 @@ describe(SettingsPage, () => {
 
 		expect(TestBed.inject(SettingsStore).theme()).toBe('dark');
 		expect(radios[2]?.checked).toBe(true);
+	});
+
+	it('shows the texts of the shown language', async () => {
+		TestBed.configureTestingModule({
+			providers: [{ provide: SETTINGS_STORAGE, useValue: null }, provideRouter([])],
+		});
+		const fixture = TestBed.createComponent(SettingsPage);
+		await fixture.whenStable();
+
+		const host: unknown = fixture.nativeElement;
+		assert(host instanceof HTMLElement);
+		const texts = (): string[] => {
+			const shown: string[] = [];
+			for (const element of host.querySelectorAll('h1, a, legend, label.wg-check, p.wg-hint')) {
+				shown.push(element.textContent.trim());
+			}
+			return shown;
+		};
+
+		expect(texts()).toContain('Einstellungen');
+		expect(texts()).toContain('Wie das System');
+
+		await TestBed.inject(I18n).use('en');
+		await fixture.whenStable();
+
+		expect(texts()).toStrictEqual([
+			'Settings',
+			'Sign-in and security',
+			// The fieldset shows once the language in use is not an offered one.
+			'Language',
+			'Deutsch',
+			'English',
+			'Appearance',
+			'Like the system',
+			'Light',
+			'Dark',
+			'Text size',
+			'Normal',
+			'Large',
+			'This setting applies to this device.',
+		]);
+	});
+
+	it('offers no language choice while only one language is offered', async () => {
+		TestBed.configureTestingModule({
+			providers: [{ provide: SETTINGS_STORAGE, useValue: null }, provideRouter([])],
+		});
+		const fixture = TestBed.createComponent(SettingsPage);
+		await fixture.whenStable();
+
+		const host: unknown = fixture.nativeElement;
+		assert(host instanceof HTMLElement);
+
+		expect(host.querySelector('app-language-fieldset fieldset')).toBeNull();
+		expect(host.querySelector('[role="alert"]')).toBeNull();
+	});
+
+	it('shows a problem text and keeps the language when the choice fails', async () => {
+		const choose = vi.fn<LanguageChoice['choose']>().mockResolvedValue(false);
+		TestBed.configureTestingModule({
+			providers: [
+				{ provide: SETTINGS_STORAGE, useValue: null },
+				{ provide: OFFERED_LOCALES_TOKEN, useValue: ['de', 'en'] },
+				{ provide: LanguageChoice, useValue: { choose } },
+				provideRouter([]),
+			],
+		});
+		const fixture = TestBed.createComponent(SettingsPage);
+		await fixture.whenStable();
+
+		const host: unknown = fixture.nativeElement;
+		assert(host instanceof HTMLElement);
+		const english = host.querySelector<HTMLInputElement>('input[name="language"][value="en"]');
+		const german = host.querySelector<HTMLInputElement>('input[name="language"][value="de"]');
+
+		english?.click();
+		await fixture.whenStable();
+
+		expect(choose).toHaveBeenCalledExactlyOnceWith('en');
+		expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+			'Die Sprache konnte nicht gewechselt werden',
+		);
+		expect(TestBed.inject(I18n).locale()).toBe('de');
+		// The radios show the language in use, not the refused pick.
+		expect(german?.checked).toBe(true);
+		expect(english?.checked).toBe(false);
+	});
+
+	it('clears the problem text after a choice that works', async () => {
+		const choose = vi
+			.fn<LanguageChoice['choose']>()
+			.mockResolvedValueOnce(false)
+			.mockResolvedValueOnce(true);
+		TestBed.configureTestingModule({
+			providers: [
+				{ provide: SETTINGS_STORAGE, useValue: null },
+				{ provide: OFFERED_LOCALES_TOKEN, useValue: ['de', 'en'] },
+				{ provide: LanguageChoice, useValue: { choose } },
+				provideRouter([]),
+			],
+		});
+		const fixture = TestBed.createComponent(SettingsPage);
+		await fixture.whenStable();
+
+		const host: unknown = fixture.nativeElement;
+		assert(host instanceof HTMLElement);
+		const english = host.querySelector<HTMLInputElement>('input[name="language"][value="en"]');
+
+		english?.click();
+		await fixture.whenStable();
+
+		expect(host.querySelector('[role="alert"]')).not.toBeNull();
+
+		english?.click();
+		await fixture.whenStable();
+
+		expect(host.querySelector('[role="alert"]')).toBeNull();
 	});
 });

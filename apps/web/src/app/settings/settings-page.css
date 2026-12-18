@@ -1,4 +1,8 @@
-/* The fieldsets sit one below the other; the design's `.wg-fieldset` sets no outer spacing. */
-.wg-fieldset + .wg-fieldset {
+/* The fieldsets sit one below the other; the design's `.wg-fieldset` sets no outer spacing. The
+   language fieldset is inside its own element, and the problem text of a failed choice may sit
+   between it and the next one. */
+.wg-fieldset + .wg-fieldset,
+app-language-fieldset:has(.wg-fieldset) + .wg-fieldset,
+app-language-fieldset + .wg-hint + .wg-fieldset {
 	margin-block-start: var(--space-5);
 }

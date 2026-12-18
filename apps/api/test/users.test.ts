@@ -319,6 +319,43 @@ describe('people administration (/api/users)', () => {
 		});
 	});
 
+	it('invites with a language and lists it', async () => {
+		const current = await start();
+		const admin = await signedIn(current);
+		const res = await write(current, admin.cookie, ['post', USERS]).send({
+			...ERIKA,
+			locale: 'en',
+		});
+		const all = await people(current, admin.cookie);
+
+		expect(res.status).toBe(201);
+		expect(all.find((person) => person.email === 'erika@example.org')?.locale).toBe('en');
+		expect(all.find((person) => person.id === admin.id)?.locale).toBe('de');
+	});
+
+	it('an invitation without a language gets German', async () => {
+		const current = await start();
+		const admin = await signedIn(current);
+		const res = await write(current, admin.cookie, ['post', USERS]).send(ERIKA);
+		const all = await people(current, admin.cookie);
+
+		expect(res.status).toBe(201);
+		expect(all.find((person) => person.email === 'erika@example.org')?.locale).toBe('de');
+	});
+
+	it('refuses an invitation with an unknown language', async () => {
+		const current = await start();
+		const admin = await signedIn(current);
+		const res = await write(current, admin.cookie, ['post', USERS]).send({
+			...ERIKA,
+			locale: 'xx',
+		});
+		const all = await people(current, admin.cookie);
+
+		expect(answerOf(res)).toStrictEqual({ body: INVALID, status: 400 });
+		expect(all.some((person) => person.email === 'erika@example.org')).toBe(false);
+	});
+
 	it('records who invited, and the link starts the setup', async () => {
 		const current = await start();
 		const admin = await signedIn(current);
@@ -349,6 +386,30 @@ describe('people administration (/api/users)', () => {
 		expect(sender.sent[0].text).toContain(answer.link);
 		// Beirat is addressed with "du".
 		expect(sender.sent[0].text).toContain('Hallo Erika Beispiel,');
+	});
+
+	it('mails an English invitation to a person invited in English', async () => {
+		const sender = new MemoryMailSender();
+		const current = await start(sender);
+		const admin = await signedIn(current);
+		const res = await write(current, admin.cookie, ['post', USERS]).send({
+			...ERIKA,
+			locale: 'en',
+		});
+		const answer = invitationLinkResponseSchema.parse(res.body);
+
+		expect({ mailSent: answer.mailSent, status: res.status }).toStrictEqual({
+			mailSent: true,
+			status: 201,
+		});
+		expect(sender.sent).toHaveLength(1);
+		expect(sender.sent[0]).toMatchObject({
+			kind: 'invitation',
+			subject: 'Invitation to WEGweiser',
+			to: 'erika@example.org',
+		});
+		expect(sender.sent[0].text).toContain('Hello Erika Beispiel,');
+		expect(sender.sent[0].text.split('\n')).toContain(answer.link);
 	});
 
 	it('answers with the link when the mail fails', async () => {
@@ -386,7 +447,12 @@ describe('people administration (/api/users)', () => {
 	it('knows a taken address also when the insert finds it', async () => {
 		const current = await start();
 		const repository = createUsersRepository(current.get<Db>(DB));
-		const erika = { email: 'erika@example.org', name: 'Erika Beispiel', roles: ['board'] } as const;
+		const erika = {
+			email: 'erika@example.org',
+			locale: 'de',
+			name: 'Erika Beispiel',
+			roles: ['board'],
+		} as const;
 		await repository.insertUser(erika);
 		const failure: unknown = await repository.insertUser(erika).catch((error: unknown) => error);
 
