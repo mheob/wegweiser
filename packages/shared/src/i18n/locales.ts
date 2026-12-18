@@ -6,11 +6,8 @@ export type Locale = (typeof LOCALES)[number];
 
 export const DEFAULT_LOCALE: Locale = 'de';
 
-/**
- * The languages people can choose. English is complete but only a test language until the first
- * real extra language is named.
- */
-export const OFFERED_LOCALES: readonly Locale[] = ['de'];
+/** The languages people can choose. Alex decided on 2026-12-18 that the app starts with these. */
+export const OFFERED_LOCALES: readonly Locale[] = ['de', 'en'];
 
 /** Each language in its own language, never translated. */
 export const LOCALE_NAMES: Readonly<Record<Locale, string>> = {

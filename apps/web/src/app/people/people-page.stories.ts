@@ -253,7 +253,12 @@ export const InviteShowsLink = meta.story({
 			await canvas.findByRole('heading', { name: t('people.link.title', { name: 'Paula Probe' }) }),
 		).toBeVisible();
 		await expect(holder.fake?.received['invite']).toEqual([
-			{ email: 'paula.probe@example.org', name: 'Paula Probe', roles: ['property_management'] },
+			{
+				email: 'paula.probe@example.org',
+				locale: 'de',
+				name: 'Paula Probe',
+				roles: ['property_management'],
+			},
 		]);
 	},
 });

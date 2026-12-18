@@ -18,9 +18,9 @@ describe(SettingsPage, () => {
 
 		const host: unknown = fixture.nativeElement;
 		assert(host instanceof HTMLElement);
-		const radios = host.querySelectorAll<HTMLInputElement>('input[type="radio"]');
+		const radios = host.querySelectorAll<HTMLInputElement>('input[name="theme"]');
 
-		expect(radios).toHaveLength(5);
+		expect(radios).toHaveLength(3);
 		expect(radios[0]?.checked).toBe(true);
 
 		radios[2]?.click();
@@ -56,7 +56,6 @@ describe(SettingsPage, () => {
 		expect(texts()).toStrictEqual([
 			'Settings',
 			'Sign-in and security',
-			// The fieldset shows once the language in use is not an offered one.
 			'Language',
 			'Deutsch',
 			'English',
@@ -71,9 +70,29 @@ describe(SettingsPage, () => {
 		]);
 	});
 
-	it('offers no language choice while only one language is offered', async () => {
+	it('offers German and English', async () => {
 		TestBed.configureTestingModule({
 			providers: [{ provide: SETTINGS_STORAGE, useValue: null }, provideRouter([])],
+		});
+		const fixture = TestBed.createComponent(SettingsPage);
+		await fixture.whenStable();
+
+		const host: unknown = fixture.nativeElement;
+		assert(host instanceof HTMLElement);
+		const radios = host.querySelectorAll<HTMLInputElement>('input[name="language"]');
+
+		expect([...radios].map((radio) => radio.value)).toStrictEqual(['de', 'en']);
+		expect(radios[0]?.checked).toBe(true);
+		expect(radios[1]?.checked).toBe(false);
+	});
+
+	it('offers no language choice while only one language is offered', async () => {
+		TestBed.configureTestingModule({
+			providers: [
+				{ provide: SETTINGS_STORAGE, useValue: null },
+				{ provide: OFFERED_LOCALES_TOKEN, useValue: ['de'] },
+				provideRouter([]),
+			],
 		});
 		const fixture = TestBed.createComponent(SettingsPage);
 		await fixture.whenStable();

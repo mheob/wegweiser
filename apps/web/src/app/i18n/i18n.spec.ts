@@ -109,13 +109,27 @@ describe(I18n, () => {
 		expect(i18n.translate(BOARD)).toBe('Advisory board');
 	});
 
-	it('init takes the browser language among the offered ones', async () => {
+	it.each([
+		['an English browser', ['en-GB', 'de'], 'en'],
+		['a German browser', ['de-DE', 'en'], 'de'],
+		['an unknown browser language', ['fr-FR', 'it'], 'de'],
+	] as const)('init follows %s when nothing is stored', async (_name, languages, expected) => {
+		vi.stubGlobal('navigator', { languages });
+		const i18n = createI18n();
+
+		await i18n.init();
+
+		expect(i18n.locale()).toBe(expected);
+		expect(document.documentElement.lang).toBe(expected);
+	});
+
+	it('init prefers the stored language to the browser language', async () => {
+		localStorage.setItem(KEY, '{"language":"de"}');
 		vi.stubGlobal('navigator', { languages: ['en-GB'] });
 		const i18n = createI18n();
 
 		await i18n.init();
 
-		// English is not offered, so the browser language does not pick it.
 		expect(i18n.locale()).toBe('de');
 	});
 

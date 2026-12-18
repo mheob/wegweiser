@@ -38,8 +38,10 @@ export const InviteFlow = meta.story({
 		);
 		await userEvent.click(dialog.getByRole('checkbox', { name: t('roles.board') }));
 		await userEvent.click(dialog.getByRole('button', { name: t('people.dialog.inviteAction') }));
+		// German is picked until the admin picks another language.
 		await expect(args.submitted).toHaveBeenCalledWith({
 			email: 'erika@example.org',
+			locale: 'de',
 			name: 'Erika Beispiel',
 			roles: ['board'],
 		});
