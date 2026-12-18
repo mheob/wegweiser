@@ -314,3 +314,68 @@ test('a person invited in English can switch the invitation and the setup page',
 
 	await context.close();
 });
+
+test('a language picked on the invitation page is kept after accepting', async ({
+	baseURL,
+	browser,
+	request,
+}, testInfo) => {
+	// Invited in English, the person picks German on the page: the choice, not the admin's guess,
+	// is what the server holds afterwards.
+	const link = await invitePerson(request, baseURL, {
+		email: exampleEmail(testInfo, 'jane.sample', 'pick-german'),
+		locale: 'en',
+		name: 'Jane Sample',
+		roles: ['property_management'],
+	});
+	const context = await newPersonContext(browser);
+	const person = await context.newPage();
+	await openInvitation(person, link);
+
+	// The page already shows German, so the person looks at English first and then picks German.
+	await person.getByRole('radio', { name: 'English' }).click();
+
+	await expect(
+		person.getByRole('heading', { level: 1, name: 'Welcome to WEGweiser' }),
+	).toBeVisible();
+
+	await person.getByRole('radio', { name: 'Deutsch' }).click();
+
+	await expect(
+		person.getByRole('heading', { level: 1, name: 'Willkommen bei WEGweiser' }),
+	).toBeVisible();
+
+	await person.getByRole('button', { name: 'Einladung annehmen' }).click();
+
+	await expect(person.getByRole('heading', { level: 1, name: 'Zugang einrichten' })).toBeVisible();
+	await expect.poll(async () => readMe(context)).toMatchObject({ locale: 'de' });
+
+	await context.close();
+});
+
+test('English picked on the invitation page of a person invited in German is kept', async ({
+	baseURL,
+	browser,
+	request,
+}, testInfo) => {
+	const link = await invitePerson(request, baseURL, {
+		email: exampleEmail(testInfo, 'max.sample', 'pick-english'),
+		name: 'Max Sample',
+		roles: ['property_management'],
+	});
+	const context = await newPersonContext(browser);
+	const person = await context.newPage();
+	await openInvitation(person, link);
+	await person.getByRole('radio', { name: 'English' }).click();
+
+	await expect(
+		person.getByRole('heading', { level: 1, name: 'Welcome to WEGweiser' }),
+	).toBeVisible();
+
+	await person.getByRole('button', { name: 'Accept invitation' }).click();
+
+	await expect(person.getByRole('heading', { level: 1, name: 'Set up access' })).toBeVisible();
+	await expect.poll(async () => readMe(context)).toMatchObject({ locale: 'en' });
+
+	await context.close();
+});

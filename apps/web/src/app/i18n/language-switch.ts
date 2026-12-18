@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+	ChangeDetectionStrategy,
+	Component,
+	computed,
+	inject,
+	output,
+	signal,
+} from '@angular/core';
 import type { Locale, MessageKey } from '@wegweiser/shared';
 
 import { I18n } from '#/i18n/i18n';
@@ -19,6 +26,9 @@ import { TPipe } from '#/i18n/t-pipe';
 	templateUrl: './language-switch.html',
 })
 export class LanguageSwitch {
+	/** The language the person picked, once it is shown: only a pick that worked, never a default. */
+	public readonly chosen = output<Locale>();
+
 	protected readonly i18n = inject(I18n);
 	private readonly languageChoice = inject(LanguageChoice);
 
@@ -47,5 +57,6 @@ export class LanguageSwitch {
 		const result = await this.languageChoice.choose(locale);
 		this.failed.set(result === 'failed');
 		this.notShown.set(result === 'saved-not-shown' ? locale : null);
+		if (result === 'applied') this.chosen.emit(locale);
 	}
 }

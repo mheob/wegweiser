@@ -2,7 +2,7 @@
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import type { MessageKey } from '@wegweiser/shared';
+import type { Locale, MessageKey } from '@wegweiser/shared';
 import { acceptInvitationRequestSchema } from '@wegweiser/shared';
 
 import type { AuthErrorCode } from '#/auth/auth-actions';
@@ -10,6 +10,7 @@ import { AuthActions } from '#/auth/auth-actions';
 import { SessionStore } from '#/auth/session-store';
 import { I18n } from '#/i18n/i18n';
 import { LanguageSwitch } from '#/i18n/language-switch';
+import { LocaleApi } from '#/i18n/locale-api';
 import { TPipe } from '#/i18n/t-pipe';
 import { IconComponent } from '#/ui/icon';
 import { WegLogoComponent } from '#/ui/weg-logo';
@@ -68,11 +69,17 @@ function toProblem(code: AuthErrorCode): Problem {
 export class InvitationPage {
 	private readonly actions = inject(AuthActions);
 	private readonly i18n = inject(I18n);
+	private readonly localeApi = inject(LocaleApi);
 	private readonly router = inject(Router);
 	private readonly session = inject(SessionStore);
 	private readonly token = takeToken(inject(DOCUMENT));
 
 	protected readonly busy = signal(false);
+	/**
+	 * The language the person picked on this page, or `null`. Only an explicit pick counts: not the
+	 * browser language, not a language the device had stored before.
+	 */
+	protected readonly picked = signal<Locale | null>(null);
 	protected readonly problem = signal<Problem | null>(this.token === null ? 'incomplete' : null);
 	protected readonly problemText = computed(() => {
 		const problem = this.problem();
@@ -96,8 +103,15 @@ export class InvitationPage {
 		}
 	}
 
-	/** The session cookie is set: the store loads the person first, or the guard of `/einrichten` would see nobody. */
+	/**
+	 * The session cookie is set: the store loads the person first, or the guard of `/einrichten` would
+	 * see nobody. A language picked on this page is saved before that, so the person that comes back
+	 * holds it and the language applier shows the same one; without a pick the invited language
+	 * applies. A refused save leaves the invited language (the setup page has the switch too).
+	 */
 	private async continueToSetup(): Promise<void> {
+		const picked = this.picked();
+		if (picked !== null) await this.localeApi.save(picked);
 		await this.session.refresh();
 		await this.router.navigateByUrl('/einrichten');
 	}
