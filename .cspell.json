@@ -79,6 +79,7 @@
 		"messageformat",
 		"mheob",
 		"msgpackr",
+		"multicriteria",
 		"ndjson",
 		"nestjs",
 		"networkidle",
