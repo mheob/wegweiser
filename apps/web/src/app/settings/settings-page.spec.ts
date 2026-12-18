@@ -66,7 +66,7 @@ describe(SettingsPage, () => {
 			'Text size',
 			'Normal',
 			'Large',
-			'This setting applies to this device.',
+			'Appearance and text size apply to this device only.',
 		]);
 	});
 
@@ -81,7 +81,9 @@ describe(SettingsPage, () => {
 		assert(host instanceof HTMLElement);
 		const radios = host.querySelectorAll<HTMLInputElement>('input[name="language"]');
 
-		expect([...radios].map((radio) => radio.value)).toStrictEqual(['de', 'en']);
+		expect(radios).toHaveLength(2);
+		expect(radios[0]?.value).toBe('de');
+		expect(radios[1]?.value).toBe('en');
 		expect(radios[0]?.checked).toBe(true);
 		expect(radios[1]?.checked).toBe(false);
 	});
@@ -105,7 +107,7 @@ describe(SettingsPage, () => {
 	});
 
 	it('shows a problem text and keeps the language when the choice fails', async () => {
-		const choose = vi.fn<LanguageChoice['choose']>().mockResolvedValue(false);
+		const choose = vi.fn<LanguageChoice['choose']>().mockResolvedValue('failed');
 		TestBed.configureTestingModule({
 			providers: [
 				{ provide: SETTINGS_STORAGE, useValue: null },
@@ -135,11 +137,41 @@ describe(SettingsPage, () => {
 		expect(english?.checked).toBe(false);
 	});
 
+	it('says the language is saved when only its file could not be loaded', async () => {
+		const choose = vi.fn<LanguageChoice['choose']>().mockResolvedValue('saved-not-shown');
+		TestBed.configureTestingModule({
+			providers: [
+				{ provide: SETTINGS_STORAGE, useValue: null },
+				{ provide: LanguageChoice, useValue: { choose } },
+				provideRouter([]),
+			],
+		});
+		const fixture = TestBed.createComponent(SettingsPage);
+		await fixture.whenStable();
+
+		const host: unknown = fixture.nativeElement;
+		assert(host instanceof HTMLElement);
+
+		host.querySelector<HTMLInputElement>('input[name="language"][value="en"]')?.click();
+		await fixture.whenStable();
+
+		const alert = host.querySelector('[role="alert"]');
+
+		expect(alert?.textContent).toContain('gespeichert');
+		expect(alert?.textContent).not.toContain('nicht gewechselt');
+
+		// The language arrives later (the session reload applies it): the text goes away.
+		await TestBed.inject(I18n).use('en');
+		await fixture.whenStable();
+
+		expect(host.querySelector('[role="alert"]')).toBeNull();
+	});
+
 	it('clears the problem text after a choice that works', async () => {
 		const choose = vi
 			.fn<LanguageChoice['choose']>()
-			.mockResolvedValueOnce(false)
-			.mockResolvedValueOnce(true);
+			.mockResolvedValueOnce('failed')
+			.mockResolvedValueOnce('applied');
 		TestBed.configureTestingModule({
 			providers: [
 				{ provide: SETTINGS_STORAGE, useValue: null },

@@ -7,8 +7,8 @@
 </p>
 
 <app-language-fieldset [value]="i18n.locale()" (picked)="chooseLanguage($event)" />
-@if (languageFailed()) {
-	<p class="wg-hint" role="alert">{{ 'settings.language.failed' | t }}</p>
+@if (languageProblem(); as problem) {
+	<p class="wg-hint" role="alert">{{ problem | t }}</p>
 }
 
 <fieldset class="wg-fieldset">
