@@ -179,6 +179,7 @@ test('the people table fits a phone with large text', async ({ page }, testInfo)
 	await page.getByLabel('Groß').check();
 	await page.goto('/personen');
 
+	await expect(page.locator('html[data-textsize="large"]')).toHaveCount(1);
 	await expect(page.getByRole('table')).toBeVisible();
 
 	const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
