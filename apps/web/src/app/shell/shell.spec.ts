@@ -159,7 +159,8 @@ describe(Shell, () => {
 		const link = host.querySelector('.wg-topbar a.wg-iconbtn');
 
 		expect(link?.getAttribute('href')).toBe('/einstellungen');
-		expect(link?.getAttribute('aria-label')).toBe('Deine Einstellungen');
+		expect(link?.hasAttribute('aria-label')).toBe(false);
+		expect(link?.querySelector('.wg-sr')?.textContent).toBe('Deine Einstellungen');
 		expect(link?.querySelector('.wg-avatar.wg-avatar--s[aria-hidden="true"]')?.textContent).toBe(
 			'EB',
 		);
@@ -285,6 +286,9 @@ describe(Shell, () => {
 		expect(host.querySelector('footer')?.textContent).not.toContain(EXAMPLE.contactEmail);
 		expect(host.querySelector('.wg-sidebar__brand')?.textContent).not.toContain(EXAMPLE.address);
 		expect(host.querySelectorAll('footer img')).toHaveLength(0);
+		expect(host.querySelector('.wg-sidebar__brand')?.getAttribute('aria-label')).toBe(
+			'WEGweiser, zur Übersicht',
+		);
 		expect(host.querySelector('.wg-wordmark')).not.toBeNull();
 	});
 
@@ -298,6 +302,12 @@ describe(Shell, () => {
 			`Verwaltungsbeirat der WEG ${EXAMPLE.address} · ${EXAMPLE.contactEmail}`,
 		);
 		expect(host.querySelector('.wg-sidebar__brand small')?.textContent).toBe(EXAMPLE.address);
+		expect(host.querySelector('.wg-sidebar__brand')?.getAttribute('aria-label')).toBe(
+			`WEGweiser, ${EXAMPLE.address}, zur Übersicht`,
+		);
+		expect(host.querySelector('.wg-topbar__brand')?.getAttribute('aria-label')).toBe(
+			'WEGweiser, zur Übersicht',
+		);
 		expect(host.querySelectorAll(`footer img[alt="Logo der WEG ${EXAMPLE.address}"]`)).toHaveLength(
 			2,
 		);

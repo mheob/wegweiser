@@ -211,7 +211,9 @@ export const LongName = meta.story({
 /** The identity has arrived: the address, the footer line and the logo show. */
 export const IdentityLoaded = meta.story({
 	async play({ canvas }) {
-		const brand = await canvas.findByRole('link', { name: t('shell.brandLink') });
+		const brand = await canvas.findByRole('link', {
+			name: t('shell.brandLinkAddress', { address: EXAMPLE_IDENTITY.address }),
+		});
 		await expect(within(brand).getByText(EXAMPLE_IDENTITY.address)).toBeVisible();
 
 		const footer = canvas.getByRole('contentinfo');

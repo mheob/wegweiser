@@ -1,6 +1,7 @@
 /** The frame of every page: skip link, navigation, footer. */
 export const shell = {
 	'shell.brandLink': 'WEGweiser, zur Übersicht',
+	'shell.brandLinkAddress': 'WEGweiser, {address}, zur Übersicht',
 	'shell.darkTheme': 'Dunkles Design',
 	'shell.footer': 'Verwaltungsbeirat der WEG {address} · {contactEmail}',
 	'shell.group.admin': 'Verwaltung',

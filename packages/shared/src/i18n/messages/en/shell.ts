@@ -2,6 +2,7 @@ import type { Messages } from '#/i18n/translator';
 
 export const shell = {
 	'shell.brandLink': 'WEGweiser, to the overview',
+	'shell.brandLinkAddress': 'WEGweiser, {address}, to the overview',
 	'shell.darkTheme': 'Dark theme',
 	'shell.footer': 'Advisory board of the WEG {address} · {contactEmail}',
 	'shell.group.admin': 'Administration',

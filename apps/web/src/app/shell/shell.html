@@ -1,11 +1,20 @@
 <a class="skip-link" href="#main" (click)="skipToMain($event)">{{ 'shell.skipLink' | t }}</a>
 <div class="wg-app" [attr.data-sidebar]="collapsed() ? 'collapsed' : 'expanded'">
 	<aside class="wg-sidebar">
-		<a class="wg-sidebar__brand" routerLink="/" [attr.aria-label]="'shell.brandLink' | t">
+		@let weg = identity();
+		<a
+			class="wg-sidebar__brand"
+			routerLink="/"
+			[attr.aria-label]="
+				weg ? ('shell.brandLinkAddress' | t: { address: weg.address }) : ('shell.brandLink' | t)
+			"
+		>
 			<img class="wg-logo wg-logo--light" src="logos/WEGweiser-App-Icon-hell.svg" alt="" />
 			<img class="wg-logo wg-logo--dark" src="logos/WEGweiser-App-Icon-dunkel.svg" alt="" />
 			<span>
 				<wg-wordmark />
+				<!-- A real space: axe joins the text nodes of a link without one and would read "WEGweiserMusterstraße". -->
+				&ngsp;
 				@if (identity(); as weg) {
 					<small>{{ weg.address }}</small>
 				}
@@ -90,8 +99,9 @@
 			>
 				<wg-icon [name]="dark() ? 'sun' : 'moon'" />
 			</button>
-			<a class="wg-iconbtn" routerLink="/einstellungen" [attr.aria-label]="'shell.profileLink' | t">
+			<a class="wg-iconbtn" routerLink="/einstellungen">
 				<span class="wg-avatar wg-avatar--s" aria-hidden="true">{{ initials() }}</span>
+				<span class="wg-sr">{{ 'shell.profileLink' | t }}</span>
 			</a>
 		</header>
 		<main #main id="main" class="wg-content" tabindex="-1">
