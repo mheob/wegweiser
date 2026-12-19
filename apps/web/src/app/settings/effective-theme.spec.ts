@@ -59,4 +59,34 @@ describe(EffectiveTheme, () => {
 
 		expect(theme.dark()).toBe(true);
 	});
+
+	it('follows the device back to dark after it went light', () => {
+		const { media, theme } = start(true);
+		media.fire(false);
+		media.fire(true);
+		TestBed.tick();
+
+		expect(theme.dark()).toBe(true);
+	});
+
+	it('follows the device again when an explicit theme goes back to system', () => {
+		const { store, theme } = start(true);
+		store.setTheme('light');
+		TestBed.tick();
+
+		expect(theme.dark()).toBe(false);
+
+		store.setTheme('system');
+		TestBed.tick();
+
+		expect(theme.dark()).toBe(true);
+	});
+
+	it('stops listening to the device when it is destroyed', () => {
+		const { media, theme } = start(true);
+		TestBed.resetTestingModule();
+		media.fire(false);
+
+		expect(theme.dark()).toBe(true);
+	});
 });
