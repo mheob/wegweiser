@@ -8,7 +8,9 @@ export const settings = {
 	'settings.language.legend': 'Language',
 	'settings.language.notShown':
 		'The language has been saved, but it could not be loaded. Check your connection and reload the page.',
+	'settings.overline': 'Your account',
 	'settings.securityLink': 'Sign-in and security',
+	'settings.signedInAs': 'Signed in as {name}',
 	'settings.textSize.large': 'Large',
 	'settings.textSize.legend': 'Text size',
 	'settings.textSize.normal': 'Normal',

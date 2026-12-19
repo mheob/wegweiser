@@ -10,4 +10,7 @@
 	--qr-plate: #ffffff;
 	--qr-ink: #222222;
 	--qr-size: 16rem;
+	/* Room the sticky tab bar takes below 960 px, large text included. It is a rem value, so it grows with
+	   the text size: the bar measures 3.84 rem (65 px) at 17 px and 3.46 rem (69 px) at 20 px; 4.5 rem covers both. */
+	--tabbar-h: 4.5rem;
 }

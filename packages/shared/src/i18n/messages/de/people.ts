@@ -40,6 +40,7 @@ export const people = {
 	'people.link.title': 'Link für {name}',
 	'people.link.validUntil': 'Gültig bis {date}. Der Link funktioniert nur einmal.',
 	'people.loading': 'Die Liste wird geladen.',
+	'people.overline': 'Verwaltung',
 	'people.problem.emailTaken': 'Für diese E-Mail-Adresse gibt es schon einen Zugang.',
 	'people.problem.lastAdmin': 'Es muss mindestens einen Admin geben.',
 	'people.problem.other': 'Das hat nicht geklappt. Bitte noch einmal versuchen.',

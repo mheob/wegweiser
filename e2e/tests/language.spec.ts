@@ -100,7 +100,7 @@ test('a person invited in English sees the app in English', async ({
 
 	await expect(person.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
 	await expect(
-		person.getByRole('link', { name: 'Overview' }).filter({ visible: true }).first(),
+		person.getByRole('link', { exact: true, name: 'Overview' }).filter({ visible: true }).first(),
 	).toBeVisible();
 	await expect(person.locator('html[lang="en"]')).toHaveCount(1);
 

@@ -234,11 +234,14 @@ async function setUpPasswordAndApp(page: Page, password: string): Promise<string
 }
 
 /**
- * Signs out with the button of the shell (side navigation or, on a phone, the header).
+ * Signs out with the button of the shell: the user card from 960 px, the account block of the
+ * settings page below it (a phone has no other one).
  *
  * @param page - A page in the shell.
  */
 async function signOut(page: Page): Promise<void> {
+	await page.goto('/einstellungen');
+	await expect(page.getByRole('heading', { level: 1, name: 'Einstellungen' })).toBeVisible();
 	await page.getByRole('button', { name: 'Abmelden' }).filter({ visible: true }).first().click();
 	await expect(page).toHaveURL(/\/anmelden$/u);
 }

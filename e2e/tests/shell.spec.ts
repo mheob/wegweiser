@@ -1,15 +1,183 @@
+import type { Page } from '@playwright/test';
+
 import { expect, test } from '#support/fixtures';
-import { SIGNED_OUT } from '#support/stack';
+import { FIRST_ADMIN, SIGNED_OUT } from '#support/stack';
 
 // Signed in as the admin of the setup project, except where a test says otherwise.
+
+const MAX_TABS = 20;
+
+/**
+ * Presses Tab until the focused element has the given text.
+ *
+ * @param page - The page.
+ * @param text - The text of the element to reach.
+ * @throws {Error} When {@link MAX_TABS} presses do not reach it.
+ */
+async function tabTo(page: Page, text: string): Promise<void> {
+	for (let presses = 0; presses < MAX_TABS; presses += 1) {
+		await page.keyboard.press('Tab');
+		const focused = await page.evaluate(() => document.activeElement?.textContent.trim());
+		if (focused === text) return;
+	}
+	throw new Error(`Tab did not reach "${text}" in ${MAX_TABS} presses`);
+}
+
+const FOCUS_PRESSES = 40;
+
+/**
+ * Tabs forward and then back through the page and collects every focused element that sits fully
+ * under a sticky bar it is not part of (WCAG 2.4.11).
+ *
+ * @param page - The page.
+ * @returns The elements that were hidden, each with the key press that focused it.
+ */
+async function focusHiddenUnderBars(page: Page): Promise<string[]> {
+	const hidden: string[] = [];
+	for (const key of ['Tab', 'Shift+Tab']) {
+		for (let presses = 0; presses < FOCUS_PRESSES; presses += 1) {
+			await page.keyboard.press(key);
+			const verdict = await page.evaluate((pressed) => {
+				const active = document.activeElement;
+				// The skip link shows itself above the top bar on purpose.
+				if (!active || active === document.body || active.matches('.skip-link')) return '';
+				const box = active.getBoundingClientRect();
+				for (const bar of document.querySelectorAll('.wg-topbar, .wg-tabbar')) {
+					const barBox = bar.getBoundingClientRect();
+					const underneath =
+						barBox.height > 0 &&
+						!bar.contains(active) &&
+						box.top >= barBox.top &&
+						box.bottom <= barBox.bottom &&
+						box.left >= barBox.left &&
+						box.right <= barBox.right;
+					if (underneath) {
+						return `${pressed}: ${active.tagName} "${active.textContent.trim()}" under ${bar.className}`;
+					}
+				}
+				return '';
+			}, key);
+			if (verdict !== '') hidden.push(verdict);
+		}
+	}
+	return hidden;
+}
 
 test('shows the shell with wordmark and title', async ({ page }) => {
 	await page.goto('/');
 
 	await expect(page).toHaveTitle('Übersicht – WEGweiser');
-	// The side navigation (with its wordmark) is hidden on a phone; the page content has one too.
+	// The side navigation (with its wordmark) is hidden on a phone; the phone wordmark lives in the top bar.
 	await expect(page.locator('.wg-wordmark:visible').first()).toBeVisible();
 	await expect(page.locator('html[lang="de"]')).toHaveCount(1);
+	await expect(page.getByText('Hallo Erika.')).toBeVisible();
+});
+
+test('navigation by keyboard opens the people page', async ({ page }) => {
+	await page.goto('/');
+
+	await expect(page.getByRole('heading', { level: 1, name: 'Übersicht' })).toBeVisible();
+
+	await tabTo(page, 'Personen');
+
+	const outlineStyle = await page
+		.locator(':focus')
+		.evaluate((element) => getComputedStyle(element).outlineStyle);
+
+	expect(outlineStyle).not.toBe('none');
+
+	await page.keyboard.press('Enter');
+
+	await expect(page).toHaveURL(/\/personen$/u);
+	await expect(page.getByRole('heading', { level: 1, name: 'Personen' })).toBeVisible();
+	await expect(
+		page.getByRole('link', { exact: true, name: 'Personen' }).filter({ visible: true }),
+	).toHaveAttribute('aria-current', 'page');
+});
+
+test('the collapsed sidebar survives a reload and shows labels on keyboard focus', async ({
+	page,
+}, testInfo) => {
+	test.skip(testInfo.project.name !== 'desktop', 'The sidebar is a desktop layout.');
+
+	await page.goto('/');
+	const toggle = page.getByRole('button', { name: 'Seitenleiste' });
+	await toggle.click();
+
+	await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+	await expect(page.locator('.wg-app[data-sidebar="collapsed"]')).toHaveCount(1);
+
+	await page.reload();
+
+	await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+	await expect(page.locator('.wg-app[data-sidebar="collapsed"]')).toHaveCount(1);
+
+	await tabTo(page, 'Übersicht');
+
+	const width = await page
+		.locator('.wg-sidebar__nav a[aria-current="page"] .wg-sidebar__text')
+		.evaluate((element) => element.getBoundingClientRect().width);
+
+	expect(width).toBeGreaterThan(1);
+});
+
+test('the tab bar sits at the bottom edge of the screen', async ({ page }, testInfo) => {
+	test.skip(testInfo.project.name !== 'phone', 'The tab bar is a phone layout.');
+
+	const tabBar = page.getByRole('navigation', { name: 'Hauptnavigation (schmal)' });
+	const distanceToEdge = async (): Promise<number> =>
+		tabBar.evaluate((element) => window.innerHeight - element.getBoundingClientRect().bottom);
+
+	await page.goto('/');
+
+	await expect(page.getByRole('heading', { level: 1, name: 'Übersicht' })).toBeVisible();
+	await expect(tabBar).toBeVisible();
+
+	expect(Math.abs(await distanceToEdge())).toBeLessThanOrEqual(1);
+
+	// A short page stays short: the bar does not reach the edge by scrolling or `sticky` alone.
+	const overflow = await page.evaluate(
+		() => document.documentElement.scrollHeight - window.innerHeight,
+	);
+
+	expect(overflow).toBeLessThanOrEqual(0);
+
+	await page.goto('/einstellungen');
+
+	await expect(page.getByRole('heading', { level: 1, name: 'Einstellungen' })).toBeVisible();
+	await expect(tabBar).toBeVisible();
+
+	expect(Math.abs(await distanceToEdge())).toBeLessThanOrEqual(1);
+});
+
+test('focus stays clear of the sticky bars on a phone', async ({ page }, testInfo) => {
+	test.skip(testInfo.project.name !== 'phone', 'The tab bar is a phone layout.');
+
+	await page.goto('/einstellungen');
+
+	await expect(page.getByRole('heading', { level: 1, name: 'Einstellungen' })).toBeVisible();
+
+	expect(await focusHiddenUnderBars(page)).toStrictEqual([]);
+});
+
+test('focus stays clear of the top bar on a desktop', async ({ page }, testInfo) => {
+	test.skip(testInfo.project.name !== 'desktop', 'The sidebar is a desktop layout.');
+
+	await page.goto('/personen');
+
+	await expect(page.getByRole('heading', { level: 1, name: 'Personen' })).toBeVisible();
+
+	expect(await focusHiddenUnderBars(page)).toStrictEqual([]);
+});
+
+test('the settings page names the signed-in person on a phone', async ({ page }, testInfo) => {
+	test.skip(testInfo.project.name !== 'phone', 'The account block is a phone layout.');
+
+	await page.goto('/einstellungen');
+
+	await expect(page.getByText(`Angemeldet als ${FIRST_ADMIN.name}`)).toBeVisible();
+	// No click: signing out would end the shared admin's session for the tests beside it.
+	await expect(page.getByRole('button', { name: 'Abmelden' })).toBeVisible();
 });
 
 test.describe('signed out', () => {

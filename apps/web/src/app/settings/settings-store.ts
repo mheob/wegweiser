@@ -7,6 +7,9 @@ type ThemePreference = 'dark' | 'light' | 'system';
 /** The text size the user picked. */
 type TextSize = 'large' | 'normal';
 
+/** Whether the sidebar shows its labels (`expanded`) or only its icons (`collapsed`). */
+type SidebarState = 'collapsed' | 'expanded';
+
 /** The key of the settings in the storage. `public/boot-theme.js` reads the same key. */
 const STORAGE_KEY = 'wg.settings';
 
@@ -50,9 +53,19 @@ function isTextSize(value: unknown): value is TextSize {
 }
 
 /**
- * The theme, the text size and the language of this device, kept in the storage of the browser.
- * The stored shape is `{ theme, textSize, language }`; `language` is a language code, or `null` to
- * follow the browser.
+ * Narrows a stored value to a sidebar state.
+ *
+ * @param value - The stored value.
+ * @returns Whether it is a valid sidebar state.
+ */
+function isSidebarState(value: unknown): value is SidebarState {
+	return value === 'expanded' || value === 'collapsed';
+}
+
+/**
+ * The theme, the text size, the language and the sidebar state of this device, kept in the storage
+ * of the browser. The stored shape is `{ theme, textSize, language, sidebar }`; `language` is a
+ * language code, or `null` to follow the browser.
  */
 @Injectable({ providedIn: 'root' })
 class SettingsStore {
@@ -61,11 +74,14 @@ class SettingsStore {
 	private readonly textSizeSignal = signal<TextSize>('normal');
 
 	private readonly languageSignal = signal<Locale | null>(null);
+	private readonly sidebarSignal = signal<SidebarState>('expanded');
 
 	public readonly theme = this.themeSignal.asReadonly();
 	public readonly textSize = this.textSizeSignal.asReadonly();
 	/** The language this device picked; `null` follows the browser. */
 	public readonly language = this.languageSignal.asReadonly();
+	/** Whether the sidebar is expanded or collapsed on this device. */
+	public readonly sidebar = this.sidebarSignal.asReadonly();
 
 	public constructor() {
 		this.read();
@@ -101,20 +117,40 @@ class SettingsStore {
 		this.write();
 	}
 
+	/**
+	 * Collapses or expands the sidebar and keeps the choice on this device.
+	 *
+	 * @param state - The sidebar state to use.
+	 */
+	public setSidebar(state: SidebarState): void {
+		this.sidebarSignal.set(state);
+		this.write();
+	}
+
 	/** Loads the stored settings; invalid or unreadable values leave the defaults. */
 	private read(): void {
 		try {
 			const stored: unknown = JSON.parse(this.storage?.getItem(STORAGE_KEY) ?? 'null');
-			if (typeof stored !== 'object' || stored === null) return;
-			const theme: unknown = 'theme' in stored ? stored.theme : undefined;
-			const textSize: unknown = 'textSize' in stored ? stored.textSize : undefined;
-			if (isTheme(theme)) this.themeSignal.set(theme);
-			const language: unknown = 'language' in stored ? stored.language : undefined;
-			if (isTextSize(textSize)) this.textSizeSignal.set(textSize);
-			if (isLocale(language)) this.languageSignal.set(language);
+			if (typeof stored === 'object' && stored !== null) this.apply(stored);
 		} catch {
 			// Storage blocked or unreadable: the defaults apply.
 		}
+	}
+
+	/**
+	 * Takes the valid values of a stored object; the others leave the defaults.
+	 *
+	 * @param stored - The parsed storage content.
+	 */
+	private apply(stored: object): void {
+		const theme: unknown = Reflect.get(stored, 'theme');
+		const textSize: unknown = Reflect.get(stored, 'textSize');
+		const language: unknown = Reflect.get(stored, 'language');
+		const sidebar: unknown = Reflect.get(stored, 'sidebar');
+		if (isTheme(theme)) this.themeSignal.set(theme);
+		if (isTextSize(textSize)) this.textSizeSignal.set(textSize);
+		if (isLocale(language)) this.languageSignal.set(language);
+		if (isSidebarState(sidebar)) this.sidebarSignal.set(sidebar);
 	}
 
 	/** Saves the settings; a blocked storage keeps them only for this page. */
@@ -126,10 +162,11 @@ class SettingsStore {
 				JSON.stringify(
 					{
 						language: this.languageSignal(),
+						sidebar: this.sidebarSignal(),
 						textSize: this.textSizeSignal(),
 						theme: this.themeSignal(),
 					},
-					['theme', 'textSize', 'language'],
+					['theme', 'textSize', 'language', 'sidebar'],
 				),
 			);
 		} catch {
@@ -139,4 +176,4 @@ class SettingsStore {
 }
 
 export { SETTINGS_STORAGE, SettingsStore };
-export type { TextSize, ThemePreference };
+export type { SidebarState, TextSize, ThemePreference };

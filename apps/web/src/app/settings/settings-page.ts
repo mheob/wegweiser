@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { MessageKey } from '@wegweiser/shared';
 
+import { SessionStore } from '#/auth/session-store';
 import { LanguageSwitch } from '#/i18n/language-switch';
 import { TPipe } from '#/i18n/t-pipe';
 import { SettingsStore, type TextSize, type ThemePreference } from '#/settings/settings-store';
@@ -15,6 +16,8 @@ import { SettingsStore, type TextSize, type ThemePreference } from '#/settings/s
 	templateUrl: './settings-page.html',
 })
 export class SettingsPage {
+	protected readonly session = inject(SessionStore);
+
 	protected readonly settings = inject(SettingsStore);
 
 	protected readonly themes: readonly { labelKey: MessageKey; value: ThemePreference }[] = [
@@ -27,4 +30,8 @@ export class SettingsPage {
 		{ labelKey: 'settings.textSize.normal', value: 'normal' },
 		{ labelKey: 'settings.textSize.large', value: 'large' },
 	];
+
+	protected async signOut(): Promise<void> {
+		await this.session.signOut();
+	}
 }

@@ -6,6 +6,7 @@ export const security = {
 	'security.heading': 'Security',
 	'security.oneMethodHint':
 		'Only one sign-in method is set up. With a second one you can still sign in if a device is lost.',
+	'security.overline': 'Settings',
 	'security.passkeyDialog.cancel': 'Cancel',
 	'security.passkeyDialog.confirm': 'Yes, remove',
 	'security.passkeyDialog.text':

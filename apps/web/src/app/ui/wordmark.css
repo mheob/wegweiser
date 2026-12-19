@@ -1,5 +1,5 @@
-/* `bundle.css` sizes the wordmark only inside `.wg-nav__brand`, which still wins there. Elsewhere it
-   inherits this minimum size. */
+/* `bundle.css` sizes the wordmark in the brand rows of `.wg-sidebar__brand` and `.wg-topbar__brand`,
+   which still win there. Elsewhere it inherits this minimum size. */
 :host {
 	font-size: var(--wordmark-size);
 }

@@ -1,3 +1,7 @@
-<p class="wg-overline">{{ 'pages.overview.overline' | t }}</p>
-<h1 class="wg-title">{{ 'pages.overview.heading' | t }}</h1>
-<p>{{ 'pages.overview.text' | t }}</p>
+<div class="wg-pagehead">
+	<div>
+		<p class="wg-overline">{{ 'pages.overview.overline' | t }}</p>
+		<h1 class="wg-title">{{ 'pages.overview.heading' | t }}</h1>
+		<p class="wg-pagehead__lead" [textContent]="lead()"></p>
+	</div>
+</div>

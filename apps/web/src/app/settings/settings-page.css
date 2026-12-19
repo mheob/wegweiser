@@ -6,3 +6,18 @@ app-language-fieldset:has(.wg-fieldset) + .wg-fieldset,
 app-language-fieldset + .wg-hint + .wg-fieldset {
 	margin-block-start: var(--space-5);
 }
+
+/* The user card shows who is signed in on wide screens; up to the tab bar's breakpoint the page does. */
+.settings-account {
+	display: none;
+}
+
+@media (max-width: 960px) {
+	.settings-account {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-3);
+		align-items: center;
+		margin-block-end: var(--space-5);
+	}
+}

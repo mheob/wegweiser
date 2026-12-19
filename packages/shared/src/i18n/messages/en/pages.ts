@@ -4,8 +4,9 @@ export const pages = {
 	'pages.notFound.heading': 'Page not found',
 	'pages.notFound.text': 'This address does not exist.',
 	'pages.notFound.toOverview': 'Back to the overview',
+	'pages.overview.greeting': 'Hello {firstName}.',
 	'pages.overview.heading': 'Overview',
-	'pages.overview.overline': 'WEGweiser',
+	'pages.overview.overline': 'Advisory board',
 	'pages.overview.text':
 		'Tasks, appointments and meetings will appear here. The first areas follow in the next stages.',
 	'pages.title.invitation': 'Invitation – WEGweiser',

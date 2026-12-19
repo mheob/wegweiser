@@ -22,6 +22,7 @@ Run them from the repository root. On a fresh checkout run `pnpm run gen` first:
   - The project `setup` invites the first admin with the operator's command and saves the signed-in state to `e2e/.auth/admin.json` (`ADMIN_STATE` in `e2e/support/stack.ts`, git-ignored); `desktop` and `phone` start every test from it. The project `last-admin` runs last, because it takes the admin role from the first admin for a moment.
   - A signed-out test, and every `@smoke` test, uses `test.use({ storageState: SIGNED_OUT })`: against a deployed app there is no setup and no saved state. A test with another person opens a context of its own with `newPersonContext` or `newPersonRequest` (`e2e/support/fixtures.ts`): signed out, with a client address of its own for the rate limits.
   - Passkeys use Chromium's virtual WebAuthn authenticator through the DevTools protocol (`addVirtualAuthenticator` in `e2e/support/virtual-authenticator.ts`), so every project runs Chromium. Add it to the page before the page uses WebAuthn, one per page.
+  - On a phone the only sign-out is the button on the settings page, so `signOut` (`e2e/support/people.ts`) goes there first. A test never signs out the shared admin: the tests beside it use that session.
   - The artifacts of a failed test (traces, `error-context.md`, screenshots) hold test invitation links, authenticator secrets and cookies of the throwaway stack only. So the full suite never runs against a real deployment; only `@smoke` does, signed out.
 - Against a deployed app: `BASE_URL=<url> pnpm --filter @wegweiser/e2e run test:e2e --grep @smoke`; with `BASE_URL` nothing is started locally. With `EXPECTED_VERSION=<version>` the health test also checks the version the app reports.
 - Everything: `pnpm run ci` runs what the CI jobs run (the pull-request-only and network checks stay in the CI `check` job).
@@ -41,6 +42,8 @@ Visible text is a message key (`docs/agents/i18n.md`). Two tests keep it so, and
 ## Storybook
 
 - `.storybook/preview.ts` loads the translator of the project language, stores it in `localStorage['wg.settings']` and starts every story's `I18n` in it, so a page renders in German or English. A `play` function that looks for a text from the catalog imports `t` from `#storybook/translate` and asserts `t('some.key')`, never a literal, so the same story passes in every language project.
+- A story for a narrow screen sets `globals: { viewport: { isRotated: false, value: 'mobile1' } }` (320 × 568). The Vitest addon resizes the page to it; without it a story runs at 1200 × 900.
+- A story that changes `<html>` (the text size, for example) undoes it in the cleanup its `beforeEach` returns.
 - Storybook runs as its own Vercel project behind Vercel Authentication, so only Alex can open it.
 - Its workflow refuses to deploy while that protection is off: `scripts/check-storybook-protection.ts` expects `401`, or a `302` that redirects to `vercel.com` (the sign-in), from an anonymous request, before and after each deploy. Never remove that guard: the repository is public, so the code is visible to everyone.
 - When every story fails at once after a change to `packages/shared` or to the Storybook config, Storybook's dependency cache is stale. Delete `apps/web/node_modules/.cache/storybook` and run the stories again.

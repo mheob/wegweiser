@@ -2,15 +2,67 @@ import type { AppPermission, MessageKey } from '@wegweiser/shared';
 
 import type { IconName } from '#/ui/icon-names';
 
-export const NAV_ITEMS: readonly {
+export interface NavItem {
 	readonly icon: IconName;
 	/** The message of the item's text. */
 	readonly labelKey: MessageKey;
+	readonly path: string;
 	/** The app permission the item needs; without one, every signed-in person sees it. */
 	readonly permission?: AppPermission;
-	readonly path: string;
-}[] = [
-	{ icon: 'home', labelKey: 'shell.nav.overview', path: '' },
-	{ icon: 'user', labelKey: 'shell.nav.settings', path: 'einstellungen' },
-	{ icon: 'users', labelKey: 'shell.nav.people', path: 'personen', permission: 'users.manage' },
+}
+
+export interface NavGroup {
+	readonly id: 'admin' | 'board';
+	/** The message of the group's title. */
+	readonly labelKey: MessageKey;
+	readonly items: readonly NavItem[];
+}
+
+export const NAV_GROUPS: readonly NavGroup[] = [
+	{
+		id: 'board',
+		items: [{ icon: 'home', labelKey: 'shell.nav.overview', path: '' }],
+		labelKey: 'shell.group.board',
+	},
+	{
+		id: 'admin',
+		items: [
+			{ icon: 'users', labelKey: 'shell.nav.people', path: 'personen', permission: 'users.manage' },
+		],
+		labelKey: 'shell.group.admin',
+	},
 ];
+
+/** The settings sit outside the groups: the sidebar shows them in the user card, the tab bar as the last tab. */
+export const SETTINGS_ITEM: NavItem = {
+	icon: 'user',
+	labelKey: 'shell.nav.settings',
+	path: 'einstellungen',
+};
+
+/**
+ * The groups with the entries the person may see; a group left without entries is dropped.
+ * @param groups - The groups in display order.
+ * @param can - Whether the person holds the permission.
+ * @returns The groups to show.
+ */
+export function visibleGroups(
+	groups: readonly NavGroup[],
+	can: (permission: AppPermission) => boolean,
+): readonly NavGroup[] {
+	return groups.flatMap((group) => {
+		const items = group.items.filter(
+			(item) => item.permission === undefined || can(item.permission),
+		);
+		return items.length > 0 ? [{ ...group, items }] : [];
+	});
+}
+
+/**
+ * The entries of the tab bar: all entries of the groups in order, then the settings.
+ * @param groups - The groups to show.
+ * @returns The tabs.
+ */
+export function tabItems(groups: readonly NavGroup[]): readonly NavItem[] {
+	return [...groups.flatMap((group) => group.items), SETTINGS_ITEM];
+}

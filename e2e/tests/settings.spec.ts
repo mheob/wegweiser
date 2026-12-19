@@ -11,7 +11,7 @@ declare global {
 
 test('theme choice survives a reload', async ({ page }) => {
 	await page.goto('/einstellungen');
-	await page.getByLabel('Dunkel').check();
+	await page.getByRole('radio', { name: 'Dunkel' }).check();
 
 	await expect(page.locator('html[data-theme="dark"]')).toHaveCount(1);
 
@@ -55,7 +55,7 @@ test('large text has no horizontal scroll on a phone', async ({ page }, testInfo
 	test.skip(testInfo.project.name !== 'phone', 'phone only');
 
 	await page.goto('/einstellungen');
-	await page.getByLabel('Groß').check();
+	await page.getByRole('radio', { name: 'Groß' }).check();
 
 	await expect(page.locator('html[data-textsize="large"]')).toHaveCount(1);
 

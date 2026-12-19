@@ -1,16 +1,3 @@
-.people-head {
-	display: flex;
-	flex-wrap: wrap;
-	gap: var(--space-3);
-	align-items: center;
-	justify-content: space-between;
-	margin-block-end: var(--space-4);
-}
-
-.people-head .wg-title {
-	margin: 0;
-}
-
 /* The table is the page: the alerts and the link panel get the same gap above and below. */
 app-problem-alert,
 app-link-panel {
@@ -32,14 +19,10 @@ app-link-panel {
 	gap: var(--space-2);
 }
 
-/* The header of the action column is for screen readers only. */
-.people-hidden {
-	position: absolute;
-	width: 0.0625rem;
-	height: 0.0625rem;
-	overflow: hidden;
-	clip-path: inset(50%);
-	white-space: nowrap;
+/* Positioned, so the visually hidden header of the action column (`position: absolute`) stays inside the
+   clip of the wrapper and cannot widen the page. */
+.wg-table-wrap {
+	position: relative;
 }
 
 /* A modal dialog: the design's `.wg-dialog` is a box, the browser's `<dialog>` needs its frame removed. */

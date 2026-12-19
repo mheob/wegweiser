@@ -1,4 +1,18 @@
-<h1 class="wg-title">{{ 'settings.heading' | t }}</h1>
+<div class="wg-pagehead">
+	<div>
+		<p class="wg-overline">{{ 'settings.overline' | t }}</p>
+		<h1 class="wg-title">{{ 'settings.heading' | t }}</h1>
+	</div>
+</div>
+
+@if (session.me(); as me) {
+	<div class="settings-account">
+		<p>{{ 'settings.signedInAs' | t: { name: me.name } }}</p>
+		<button type="button" class="wg-btn wg-btn--secondary wg-btn--sm" (click)="signOut()">
+			{{ 'shell.signOut' | t }}
+		</button>
+	</div>
+}
 
 <p>
 	<a class="wg-btn wg-btn--secondary" routerLink="/einstellungen/sicherheit">{{
