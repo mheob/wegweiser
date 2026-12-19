@@ -8,9 +8,11 @@ Visible text is a message key, never a literal in a template or in code: see `do
 
 - Source: https://claude.ai/artifact/KcwzrdPQhbBCYGKfdABPyu. A local copy may exist in `design/`; it is ignored by git and only helps with setup. The app must carry the files it needs itself: tokens, `bundle.css`, fonts and logos are copied into the app's own source tree.
 - All colors, type sizes, spacing and radii come from tokens as CSS variables (`var(--…)`). No hex values or pixel sizes in components. If something is missing, add a token first.
+- The one exception is `apps/web/public/manifest.webmanifest`: a web app manifest cannot read CSS variables, so its `theme_color` and `background_color` repeat the light theme's `--brand` and `--bg` as hex values. Change them together with the tokens.
 - Use the `wg-*` component classes from `bundle.css` (buttons, fields, cards, lists, tables, status, dialog, navigation, approval, app frame `wg-app`, key figures `wg-stat`, goal progress `wg-meter`, activity feed `wg-feed`, avatar `wg-avatar`, icon tile `wg-tile`, dashboard grid `wg-dash`).
 - Tables in the app are quiet (`wg-table`); the template look with the red head is only for documents and exports (`wg-table--doc`). Cards (`wg-card`, also outlined boxes such as `wg-card--outlined`) use `radius-l`; banners, icon tiles and stacked table rows use `radius-m`.
 - Theme via `data-theme="light|dark"`, following the system until a person picks one (Alex, 2026-12-19), switchable in settings. Text size normal 17 px, large 20 px via `data-textsize="large"`, also switchable. Many users are older.
+- `apps/web/public/boot-theme.js`, which `apps/web/src/index.html` loads before the app, sets `data-theme` and `data-textsize` on `<html>` before the first paint. It is a file, not an inline script, because the Content Security Policy allows only `script-src 'self'`. The production build therefore loads the global stylesheet render-blocking (`inlineCritical: false` in `angular.json`): Angular's critical CSS inlining would keep only the rules that match the static page, so the dark theme and the large text size would arrive after the first paint.
 - Fonts are EB Garamond (titles, headings) and Lato (body, tables), self-hosted. No Google Fonts or other external services (GDPR).
 
 ## Layout

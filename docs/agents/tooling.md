@@ -81,4 +81,4 @@ These versions stay behind "newest stable" on purpose (decision record `docs/sup
 
 ## Keeping the docs current
 
-A change to commands, setup, conventions, architecture or operations updates `README.md`, `AGENTS.md`, `docs/agents/` and `.github/CONTRIBUTING.md` in the same pull request. The spec and the plans are in `docs/superpowers/`.
+A change to commands, setup, conventions, architecture or operations updates `README.md`, `docs/operations.md`, `AGENTS.md`, `docs/agents/` and `.github/CONTRIBUTING.md` in the same pull request. The spec and the plans are in `docs/superpowers/`.

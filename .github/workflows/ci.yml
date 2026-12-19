@@ -23,7 +23,7 @@ env:
   # `vp install` runs `prepare` (`vp config`); CI needs no Git hooks.
   VP_GIT_HOOKS: "0"
 
-# Every action is pinned to the commit of its release (Renovate updates the pins, see README).
+# Every action is pinned to the commit of its release (Renovate updates the pins, see docs/operations.md).
 # setup-vp installs Vite+, Node from `engines.node` in package.json and pnpm from `packageManager`,
 # restores the dependency cache and installs with the lockfile as it is.
 # The root script `ci` runs the commands of all four jobs locally, except the network and

@@ -23,7 +23,7 @@ Internal, non-public web app of the Verwaltungsbeirat (advisory board) of a WEG 
   - A Docker image of the app is built and smoke-tested in CI, so the app can move to an EU host at any time.
   - Layout: pnpm workspace (strict catalog, plan 0) with `apps/api`, `apps/web`, `packages/shared`, `tools`, `e2e`.
 - Keep schema, data access and file storage behind thin layers (`apps/api/src/db/`, a storage interface) and use no Vercel-specific runtime APIs in business logic, so the app runs the same in the Docker image and can move to an EU host if Vercel or Neon cannot meet EU residency or the data processing agreement (decided by Alex).
-- Repository tooling (Vite+, hooks, Commitlint, CI, dependency and security services, license) is defined in plan 0; [README.md](README.md) explains how to use it.
+- Repository tooling (Vite+, hooks, Commitlint, CI, dependency and security services, license) is defined in plan 0; [README.md](README.md) and [docs/operations.md](docs/operations.md) explain how to use it.
 - Budget: under 25 EUR per month; Vercel Pro takes about 20 USD of it, so database and file storage stay on free or very cheap tiers. Prefer low maintenance.
 - Two-factor authentication is mandatory. Sign-in only by admin invitation.
 - Amounts (costs, reserve) are visible only to the roles Beirat and HV.
