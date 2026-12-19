@@ -81,6 +81,15 @@ function required(element: Element | null): HTMLElement {
 	return element;
 }
 
+/**
+ * @param button - A toggle button.
+ * @returns Resolves when the button is visible and not pressed.
+ */
+async function expectVisibleAndOff(button: HTMLElement): Promise<void> {
+	await expect(button).toBeVisible();
+	await expect(button).toHaveAttribute('aria-pressed', 'false');
+}
+
 /** @returns Whether the page scrolls sideways. */
 function scrollsSideways(): boolean {
 	return document.documentElement.scrollWidth > window.innerWidth;
@@ -102,10 +111,7 @@ export const Wide = meta.story({
 		);
 		await expect(within(nav).queryByRole('list', { name: t('shell.group.admin') })).toBeNull();
 		await expect(canvas.getByRole('button', { name: t('shell.signOut') })).toBeVisible();
-		await expect(canvas.getByRole('button', { name: t('shell.largeText') })).toHaveAttribute(
-			'aria-pressed',
-			'false',
-		);
+		await expectVisibleAndOff(canvas.getByRole('button', { name: t('shell.largeText') }));
 		await expect(canvas.queryByRole('navigation', { name: t('shell.tabbarLabel') })).toBeNull();
 		await expect(
 			within(canvas.getByRole('contentinfo')).getByText(t('shell.version', { version: 'abc1234' })),
@@ -215,6 +221,8 @@ export const IdentityLoaded = meta.story({
 			name: t('shell.brandLinkAddress', { address: EXAMPLE_IDENTITY.address }),
 		});
 		await expect(within(brand).getByText(EXAMPLE_IDENTITY.address)).toBeVisible();
+		// A real space between the wordmark and the address, or a screen reader joins them.
+		await expect(brand.textContent).toMatch(/WEGweiser\s+(?<next>\S)/u);
 
 		const footer = canvas.getByRole('contentinfo');
 		await expect(within(footer).getByText(footerLine())).toBeVisible();

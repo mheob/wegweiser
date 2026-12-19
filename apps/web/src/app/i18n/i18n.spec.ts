@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { createTranslator, getTranslator, type Locale, type MessageKey } from '@wegweiser/shared';
+import { getTranslator, type Locale, type MessageKey, type Translator } from '@wegweiser/shared';
 import { firstValueFrom, Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
@@ -139,12 +139,17 @@ describe(I18n, () => {
 		expect(i18n.locale()).toBe('de');
 	});
 
-	it('fills in no form of address', async () => {
-		const messages = { [BOARD]: '{form, select, du {du} Sie {Sie} other {keine}}' };
-		const i18n = createI18n(vi.fn<Loader>().mockResolvedValue(createTranslator('de', messages)));
+	it('passes the key to the translator and adds no values of its own', async () => {
+		const translator = vi.fn<Translator>().mockReturnValue('text');
+		const i18n = createI18n(vi.fn<Loader>().mockResolvedValue(translator));
 		await i18n.use('de');
 
-		// No `form` value: the damaged test message gives way to the German catalog text, not to 'Sie'.
-		expect(i18n.translate(BOARD)).toBe('Beirat');
+		i18n.translate(BOARD);
+		i18n.translate(BOARD, { count: 2 });
+
+		expect(translator.mock.calls).toStrictEqual([
+			[BOARD, undefined],
+			[BOARD, { count: 2 }],
+		]);
 	});
 });
