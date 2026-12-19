@@ -21,10 +21,10 @@ const BOARD_INVITATION = [
 	'WEGweiser',
 ].join('\n');
 
-const MANAGEMENT_RESET = [
-	'Guten Tag Max Muster,',
+const RESET = [
+	'Hallo Max Muster,',
 	'',
-	'für Ihren Zugang zu WEGweiser gibt es einen neuen Link. Über ihn richten Sie Ihre Anmeldung neu ein:',
+	'für deinen Zugang zu WEGweiser gibt es einen neuen Link. Über ihn richtest du deine Anmeldung neu ein:',
 	'',
 	LINK,
 	'',
@@ -82,7 +82,7 @@ describe('access mails', () => {
 		expect(mail.text.split('\n')).toContain(LINK);
 	});
 
-	it('addresses the property management with Sie', async () => {
+	it('addresses the property management with du', async () => {
 		const mail = await accessMail({
 			expiresAt: EXPIRES_AT,
 			link: LINK,
@@ -92,11 +92,8 @@ describe('access mails', () => {
 			roles: ['property_management'],
 		});
 
-		expect(mail.text).toContain('Guten Tag Max Muster,');
-		expect(mail.text).toContain('richten Sie Ihren Zugang ein');
-		expect(mail.text).toContain(
-			'Sie sind zu WEGweiser eingeladen, der gemeinsamen Arbeitsplattform von Beirat und Hausverwaltung.',
-		);
+		expect(mail.text).toContain('Hallo Max Muster,');
+		expect(mail.text).toContain('Über diesen Link richtest du deinen Zugang ein:');
 	});
 
 	it('addresses a person with the board role among others with du', async () => {
@@ -150,7 +147,7 @@ describe('access mails', () => {
 
 		expect(mail.subject).toBe('Neuer Zugang zu WEGweiser');
 		expect(mail.kind).toBe('reset');
-		expect(mail.text).toBe(MANAGEMENT_RESET);
+		expect(mail.text).toBe(RESET);
 	});
 
 	it('uses the reset wording with du for the board', async () => {

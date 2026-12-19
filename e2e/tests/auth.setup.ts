@@ -10,7 +10,6 @@ test('the first admin sets up a passkey', async ({ page }) => {
 	await addVirtualAuthenticator(page);
 
 	await acceptInvitation(page, link);
-	// The first admin is a member of the board as well: "du".
 	await expect(page.getByText('Wie möchtest du dich künftig anmelden?')).toBeVisible();
 	await setUpPasskey(page);
 

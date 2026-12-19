@@ -69,8 +69,7 @@ test('an invited person sets up a passkey and signs in with it', async ({
 
 	await person.getByRole('button', { name: 'Einladung annehmen' }).click();
 
-	// Hausverwaltung without Beirat: "Sie".
-	await expect(person.getByText('Wie möchten Sie sich künftig anmelden?')).toBeVisible();
+	await expect(person.getByText('Wie möchtest du dich künftig anmelden?')).toBeVisible();
 	expect(accepts).toStrictEqual(['POST']);
 
 	await setUpPasskey(person);

@@ -45,7 +45,6 @@ test('an invited person sets up password and authenticator app', async ({
 	const person = await context.newPage();
 	await acceptInvitation(person, link);
 
-	// Beirat: "du".
 	await expect(person.getByText('Wie möchtest du dich künftig anmelden?')).toBeVisible();
 
 	const secret = await setUpPasswordAndApp(person, PASSWORD);

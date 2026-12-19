@@ -44,6 +44,12 @@ describe(I18n, () => {
 		expect(i18n.translate(BOARD)).toBe('Beirat');
 	});
 
+	it('speaks du before anyone signs in', () => {
+		expect(createI18n().translate('auth.setup.lead')).toBe(
+			'Wie möchtest du dich künftig anmelden?',
+		);
+	});
+
 	it('use switches the texts and html lang', async () => {
 		const i18n = createI18n();
 

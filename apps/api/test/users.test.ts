@@ -587,8 +587,8 @@ describe('people administration (/api/users)', () => {
 		expect(sender.sent).toHaveLength(1);
 		expect(sender.sent[0]).toMatchObject({ kind: 'reset', to: 'max.muster@example.org' });
 		expect(sender.sent[0].text).toContain(answer.link);
-		// The property management is addressed with "Sie".
-		expect(sender.sent[0].text).toContain('Guten Tag');
+		// Everyone is addressed with du.
+		expect(sender.sent[0].text).toMatch(/^Hallo /u);
 	});
 
 	it('never resets the access of the last active admin', async () => {
