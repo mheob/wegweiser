@@ -12,6 +12,18 @@ import {
 	setRolesRequestSchema,
 } from '#/index';
 
+/** The signed-in person as the API answers it. */
+const me = {
+	email: 'erika@example.org',
+	id: '3f1c1a0e-6a46-4d9a-9a52-0c2f0b1d7a11',
+	locale: 'en',
+	methods: { passkeys: 1, password: false, sso: [], totp: false },
+	name: 'Erika Beispiel',
+	permissions: [],
+	roles: ['board'],
+	setupComplete: true,
+};
+
 describe('invite request schema', () => {
 	it('normalizes an invitation', () => {
 		expect(
@@ -115,22 +127,12 @@ describe('the language of a person', () => {
 	it('answers a person and the signed-in person with a known language', () => {
 		const person = {
 			email: 'erika@example.org',
-			id: '3f1c1a0e-6a46-4d9a-9a52-0c2f0b1d7a11',
+			id: me.id,
 			invitationExpiresAt: null,
 			locale: 'en',
 			name: 'Erika Beispiel',
 			roles: ['board'],
 			state: 'active',
-		};
-		const me = {
-			email: 'erika@example.org',
-			id: person.id,
-			locale: 'en',
-			methods: { passkeys: 1, password: false, sso: [], totp: false },
-			name: 'Erika Beispiel',
-			permissions: [],
-			roles: ['board'],
-			setupComplete: true,
 		};
 
 		expect(personSchema.parse(person)).toStrictEqual(person);
@@ -141,17 +143,6 @@ describe('the language of a person', () => {
 	});
 
 	it('drops a stray form of address from the signed-in person', () => {
-		const me = {
-			email: 'erika@example.org',
-			id: '3f1c1a0e-6a46-4d9a-9a52-0c2f0b1d7a11',
-			locale: 'en',
-			methods: { passkeys: 1, password: false, sso: [], totp: false },
-			name: 'Erika Beispiel',
-			permissions: [],
-			roles: ['board'],
-			setupComplete: true,
-		};
-
 		expect(meResponseSchema.parse({ ...me, formOfAddress: 'du' })).toStrictEqual(me);
 	});
 });
