@@ -149,7 +149,7 @@ test('a new role changes the navigation', async ({ browser, page }, testInfo) =>
 	const peopleLink = person.page.getByRole('link', { name: 'Personen' }).filter({ visible: true });
 
 	await expect(
-		person.page.getByRole('link', { name: 'Übersicht' }).filter({ visible: true }),
+		person.page.getByRole('link', { exact: true, name: 'Übersicht' }).filter({ visible: true }),
 	).toBeVisible();
 	await expect(peopleLink).toHaveCount(0);
 
@@ -176,7 +176,7 @@ test('the people table fits a phone with large text', async ({ page }, testInfo)
 	test.skip(testInfo.project.name !== 'phone', 'phone only');
 
 	await page.goto('/einstellungen');
-	await page.getByLabel('Groß').check();
+	await page.getByRole('radio', { name: 'Groß' }).check();
 	await page.goto('/personen');
 
 	await expect(page.locator('html[data-textsize="large"]')).toHaveCount(1);
