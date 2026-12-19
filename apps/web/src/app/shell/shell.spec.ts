@@ -11,7 +11,7 @@ import { SessionStore } from '#/auth/session-store';
 import { ADMIN_ME, BOARD_ME } from '#/auth/testing/example-people';
 import { provideFakeSession } from '#/auth/testing/fake-session-store';
 import { I18n } from '#/i18n/i18n';
-import { SETTINGS_STORAGE } from '#/settings/settings-store';
+import { SETTINGS_STORAGE, SettingsStore } from '#/settings/settings-store';
 import { FakeMediaQuery } from '#/settings/testing/fake-media-query';
 import { Shell } from '#/shell/shell';
 
@@ -41,6 +41,30 @@ function sidebarState(host: HTMLElement): string | undefined {
  */
 function texts(host: HTMLElement, selector: string): string[] {
 	return [...host.querySelectorAll(selector)].map((element) => element.textContent.trim());
+}
+
+/**
+ * The button a label names.
+ *
+ * @param host - The element to search in.
+ * @param label - The `aria-label` of the button.
+ * @returns The button.
+ */
+function topbarButton(host: HTMLElement, label: string): HTMLButtonElement {
+	const button = host.querySelector(`.wg-topbar [aria-label="${label}"]`);
+	assert(button instanceof HTMLButtonElement);
+	return button;
+}
+
+/**
+ * What a theme button shows.
+ *
+ * @param button - The theme button.
+ * @returns Its pressed state and icon.
+ */
+function themeState(button: HTMLButtonElement): { icon?: string; pressed?: string } {
+	const icon = button.querySelector('use')?.getAttribute('href')?.split('#')[1];
+	return { icon, pressed: button.getAttribute('aria-pressed') ?? undefined };
 }
 
 describe(Shell, () => {
@@ -79,6 +103,75 @@ describe(Shell, () => {
 		assert(host instanceof HTMLElement);
 		return host;
 	}
+
+	it('switches the text size', async () => {
+		const host = await render();
+		const button = topbarButton(host, 'Große Schrift');
+		const settings = TestBed.inject(SettingsStore);
+
+		expect(button.textContent.trim()).toBe('Aa');
+		expect(button.getAttribute('aria-pressed')).toBe('false');
+
+		button.click();
+		TestBed.tick();
+
+		expect(settings.textSize()).toBe('large');
+		expect(button.getAttribute('aria-pressed')).toBe('true');
+
+		button.click();
+
+		expect(settings.textSize()).toBe('normal');
+	});
+
+	it('switches between light and dark explicitly', async () => {
+		const host = await render();
+		const button = topbarButton(host, 'Dunkles Design');
+		const settings = TestBed.inject(SettingsStore);
+
+		expect(themeState(button)).toStrictEqual({ icon: 'moon', pressed: 'false' });
+
+		button.click();
+		TestBed.tick();
+
+		expect(settings.theme()).toBe('dark');
+		expect(themeState(button)).toStrictEqual({ icon: 'sun', pressed: 'true' });
+
+		button.click();
+
+		expect(settings.theme()).toBe('light');
+	});
+
+	it('switches a device-following dark theme to light', async () => {
+		vi.stubGlobal('matchMedia', () => new FakeMediaQuery(true));
+		const host = await render();
+		const button = topbarButton(host, 'Dunkles Design');
+
+		expect(button.getAttribute('aria-pressed')).toBe('true');
+
+		button.click();
+
+		expect(TestBed.inject(SettingsStore).theme()).toBe('light');
+	});
+
+	it('links the avatar to the settings', async () => {
+		const host = await render();
+
+		const link = host.querySelector('.wg-topbar a.wg-iconbtn');
+
+		expect(link?.getAttribute('href')).toBe('/einstellungen');
+		expect(link?.getAttribute('aria-label')).toBe('Deine Einstellungen');
+		expect(link?.querySelector('.wg-avatar.wg-avatar--s[aria-hidden="true"]')?.textContent).toBe(
+			'EB',
+		);
+	});
+
+	it('has no primary action and no divider', async () => {
+		const host = await render();
+
+		expect(host.querySelectorAll('.wg-topbar .wg-btn--primary, .wg-topbar__divider')).toHaveLength(
+			0,
+		);
+	});
 
 	it('renders the WEGweiser wordmark', async () => {
 		const host = await render();

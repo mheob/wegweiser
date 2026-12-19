@@ -72,6 +72,27 @@
 				<wg-wordmark />
 			</a>
 			<span class="wg-topbar__spacer"></span>
+			<button
+				type="button"
+				class="wg-iconbtn"
+				[attr.aria-pressed]="largeText()"
+				[attr.aria-label]="'shell.largeText' | t"
+				(click)="toggleTextSize()"
+			>
+				{{ 'shell.largeTextGlyph' | t }}
+			</button>
+			<button
+				type="button"
+				class="wg-iconbtn wg-iconbtn--opt"
+				[attr.aria-pressed]="dark()"
+				[attr.aria-label]="'shell.darkTheme' | t"
+				(click)="toggleTheme()"
+			>
+				<wg-icon [name]="dark() ? 'sun' : 'moon'" />
+			</button>
+			<a class="wg-iconbtn" routerLink="/einstellungen" [attr.aria-label]="'shell.profileLink' | t">
+				<span class="wg-avatar wg-avatar--s" aria-hidden="true">{{ initials() }}</span>
+			</a>
 		</header>
 		<main #main id="main" class="wg-content" tabindex="-1">
 			<router-outlet />
