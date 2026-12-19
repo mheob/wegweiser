@@ -1,9 +1,14 @@
-<div class="people-head">
-	<h1 id="people-title" class="wg-title">{{ 'people.heading' | t }}</h1>
-	<button type="button" class="wg-btn wg-btn--primary" (click)="openInvite()">
-		<wg-icon name="plus" />
-		{{ 'people.invite' | t }}
-	</button>
+<div class="wg-pagehead">
+	<div>
+		<p class="wg-overline">{{ 'people.overline' | t }}</p>
+		<h1 id="people-title" class="wg-title">{{ 'people.heading' | t }}</h1>
+	</div>
+	<div class="wg-pagehead__actions">
+		<button type="button" class="wg-btn wg-btn--primary" (click)="openInvite()">
+			<wg-icon name="plus" />
+			{{ 'people.invite' | t }}
+		</button>
+	</div>
 </div>
 
 @if (problem(); as text) {
@@ -27,7 +32,7 @@
 					<th scope="col">{{ 'people.column.email' | t }}</th>
 					<th scope="col">{{ 'people.column.roles' | t }}</th>
 					<th scope="col">{{ 'people.column.status' | t }}</th>
-					<th scope="col"><span class="people-hidden">{{ 'people.column.actions' | t }}</span></th>
+					<th scope="col"><span class="wg-sr">{{ 'people.column.actions' | t }}</span></th>
 				</tr>
 			</thead>
 			<tbody>

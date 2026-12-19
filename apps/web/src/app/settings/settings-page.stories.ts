@@ -3,12 +3,17 @@ import { provideRouter } from '@angular/router';
 import { applicationConfig } from '@storybook/angular-vite';
 import { expect, userEvent, waitFor } from 'storybook/test';
 
+import { BOARD_ME } from '#/auth/testing/example-people';
+import { provideFakeSession } from '#/auth/testing/fake-session-store';
 import { SettingsPage } from '#/settings/settings-page';
 import { SETTINGS_STORAGE } from '#/settings/settings-store';
 import { MemoryStorage } from '#/settings/testing/memory-storage';
 import { ThemeApplier } from '#/settings/theme-applier';
 import preview from '#storybook/preview';
 import { t } from '#storybook/translate';
+
+/** 320 x 568: the viewport of the Vitest addon resizes the page to it. */
+const NARROW = { viewport: { isRotated: false, value: 'mobile1' } };
 
 /** The smallest height of a control (`docs/agents/ui.md`, the token `--touch-min`). */
 const MIN_TARGET_PX = 44;
@@ -19,6 +24,7 @@ const meta = preview.meta({
 		applicationConfig({
 			providers: [
 				provideRouter([]),
+				provideFakeSession(BOARD_ME),
 				{ provide: SETTINGS_STORAGE, useClass: MemoryStorage },
 				// The story does not load `app.config.ts`, so it starts the applier itself.
 				provideAppInitializer(() => {
@@ -35,6 +41,19 @@ export const SecurityLink = meta.story({
 		// The only way to the security page: a full-size target.
 		const security = canvas.getByRole('link', { name: t('settings.securityLink') });
 		await expect(security.getBoundingClientRect().height).toBeGreaterThanOrEqual(MIN_TARGET_PX);
+		// The user card names the person on wide screens, so the page does not.
+		await expect(
+			canvas.getByText(t('settings.signedInAs', { name: BOARD_ME.name })),
+		).not.toBeVisible();
+	},
+});
+
+/** On a phone there is no user card: the page names the person and offers the sign-out. */
+export const AccountOnNarrowScreen = meta.story({
+	globals: NARROW,
+	async play({ canvas }) {
+		await expect(canvas.getByText(t('settings.signedInAs', { name: BOARD_ME.name }))).toBeVisible();
+		await expect(canvas.getByRole('button', { name: t('shell.signOut') })).toBeVisible();
 	},
 });
 

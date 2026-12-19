@@ -99,6 +99,7 @@ export const List = meta.story({
 			canvas.getByRole('heading', { level: 1, name: t('people.heading') }),
 		).toBeVisible();
 		await expect(canvas.getByRole('button', { name: t('people.invite') })).toBeVisible();
+		await expect(canvasElement.querySelectorAll('.wg-btn--primary')).toHaveLength(1);
 		await Promise.all(
 			(
 				[

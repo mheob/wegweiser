@@ -2,6 +2,9 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { assert, describe, expect, it, vi } from 'vite-plus/test';
 
+import { SessionStore } from '#/auth/session-store';
+import { BOARD_ME } from '#/auth/testing/example-people';
+import { provideFakeSession } from '#/auth/testing/fake-session-store';
 import { I18n } from '#/i18n/i18n';
 import { LanguageChoice } from '#/i18n/language-choice';
 import { OFFERED_LOCALES_TOKEN } from '#/i18n/offered-locales';
@@ -11,7 +14,12 @@ import { SETTINGS_STORAGE, SettingsStore } from '#/settings/settings-store';
 describe(SettingsPage, () => {
 	it('shows the stored choice and stores a new one', async () => {
 		TestBed.configureTestingModule({
-			providers: [{ provide: SETTINGS_STORAGE, useValue: null }, provideRouter([])],
+			providers: [
+				{ provide: SETTINGS_STORAGE, useValue: null },
+				provideFakeSession(BOARD_ME),
+				provideFakeSession(BOARD_ME),
+				provideRouter([]),
+			],
 		});
 		const fixture = TestBed.createComponent(SettingsPage);
 		await fixture.whenStable();
@@ -32,7 +40,12 @@ describe(SettingsPage, () => {
 
 	it('shows the texts of the shown language', async () => {
 		TestBed.configureTestingModule({
-			providers: [{ provide: SETTINGS_STORAGE, useValue: null }, provideRouter([])],
+			providers: [
+				{ provide: SETTINGS_STORAGE, useValue: null },
+				provideFakeSession(BOARD_ME),
+				provideFakeSession(BOARD_ME),
+				provideRouter([]),
+			],
 		});
 		const fixture = TestBed.createComponent(SettingsPage);
 		await fixture.whenStable();
@@ -72,7 +85,12 @@ describe(SettingsPage, () => {
 
 	it('offers German and English', async () => {
 		TestBed.configureTestingModule({
-			providers: [{ provide: SETTINGS_STORAGE, useValue: null }, provideRouter([])],
+			providers: [
+				{ provide: SETTINGS_STORAGE, useValue: null },
+				provideFakeSession(BOARD_ME),
+				provideFakeSession(BOARD_ME),
+				provideRouter([]),
+			],
 		});
 		const fixture = TestBed.createComponent(SettingsPage);
 		await fixture.whenStable();
@@ -93,6 +111,7 @@ describe(SettingsPage, () => {
 			providers: [
 				{ provide: SETTINGS_STORAGE, useValue: null },
 				{ provide: OFFERED_LOCALES_TOKEN, useValue: ['de'] },
+				provideFakeSession(BOARD_ME),
 				provideRouter([]),
 			],
 		});
@@ -113,6 +132,7 @@ describe(SettingsPage, () => {
 				{ provide: SETTINGS_STORAGE, useValue: null },
 				{ provide: OFFERED_LOCALES_TOKEN, useValue: ['de', 'en'] },
 				{ provide: LanguageChoice, useValue: { choose } },
+				provideFakeSession(BOARD_ME),
 				provideRouter([]),
 			],
 		});
@@ -143,6 +163,7 @@ describe(SettingsPage, () => {
 			providers: [
 				{ provide: SETTINGS_STORAGE, useValue: null },
 				{ provide: LanguageChoice, useValue: { choose } },
+				provideFakeSession(BOARD_ME),
 				provideRouter([]),
 			],
 		});
@@ -177,6 +198,7 @@ describe(SettingsPage, () => {
 				{ provide: SETTINGS_STORAGE, useValue: null },
 				{ provide: OFFERED_LOCALES_TOKEN, useValue: ['de', 'en'] },
 				{ provide: LanguageChoice, useValue: { choose } },
+				provideFakeSession(BOARD_ME),
 				provideRouter([]),
 			],
 		});
@@ -196,5 +218,30 @@ describe(SettingsPage, () => {
 		await fixture.whenStable();
 
 		expect(host.querySelector('[role="alert"]')).toBeNull();
+	});
+
+	it('names the signed-in person and signs out', async () => {
+		TestBed.configureTestingModule({
+			providers: [
+				{ provide: SETTINGS_STORAGE, useValue: null },
+				provideFakeSession(BOARD_ME),
+				provideRouter([]),
+			],
+		});
+		const signOut = vi.spyOn(TestBed.inject(SessionStore), 'signOut');
+		const fixture = TestBed.createComponent(SettingsPage);
+		await fixture.whenStable();
+
+		const host: unknown = fixture.nativeElement;
+		assert(host instanceof HTMLElement);
+		const button = host.querySelector('.settings-account button');
+		assert(button instanceof HTMLButtonElement);
+		button.click();
+
+		expect(host.querySelector('.settings-account p')?.textContent).toBe(
+			'Angemeldet als Erika Beispiel',
+		);
+		expect(button.textContent.trim()).toBe('Abmelden');
+		expect(signOut).toHaveBeenCalledOnce();
 	});
 });

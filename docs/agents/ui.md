@@ -10,12 +10,13 @@ Visible text is a message key, never a literal in a template or in code: see `do
 - All colors, type sizes, spacing and radii come from tokens as CSS variables (`var(--…)`). No hex values or pixel sizes in components. If something is missing, add a token first.
 - Use the `wg-*` component classes from `bundle.css` (buttons, fields, cards, lists, tables, status, dialog, navigation, approval, app frame `wg-app`, key figures `wg-stat`, goal progress `wg-meter`, activity feed `wg-feed`, avatar `wg-avatar`, icon tile `wg-tile`, dashboard grid `wg-dash`).
 - Tables in the app are quiet (`wg-table`); the template look with the red head is only for documents and exports (`wg-table--doc`). Cards (`wg-card`, also outlined boxes such as `wg-card--outlined`) use `radius-l`; banners, icon tiles and stacked table rows use `radius-m`.
+- The shell (`apps/web/src/app/shell/`) owns the frame: sidebar, top bar, footer and tab bar. Every page in it opens with `wg-pagehead` and has at most one primary button, because the top bar has none yet.
 - Theme via `data-theme="light|dark"`, following the system until a person picks one (Alex, 2026-12-19), switchable in settings. Text size normal 17 px, large 20 px via `data-textsize="large"`, also switchable. Many users are older.
 - Fonts are EB Garamond (titles, headings) and Lato (body, tables), self-hosted. No Google Fonts or other external services (GDPR).
 
 ## Layout
 
-- Every signed-in page sits in `wg-app`: sidebar with groups (collapsible to icons), sticky top bar, page head with overline, title, at most one lead sentence and at most two secondary actions, tab bar below 960 px (the shell moves to it in #114; `wg-shell` and `wg-nav` are replaced and not used for new work).
+- Every signed-in page sits in `wg-app`: sidebar with groups (collapsible to icons), sticky top bar, page head with overline, title, at most one lead sentence and at most two secondary actions, tab bar below 960 px (`wg-shell` and `wg-nav` are not used).
 - One primary button per view: normally the top bar's main action. A page with its own main decision makes the top bar's action secondary there.
 - Dashboards show at most four key figures and cards in the 12-column grid `wg-dash`. Each card names its target ("Alle ansehen"). Numbers read "x von y" or carry a word. No sparklines or trend lines as decoration.
 

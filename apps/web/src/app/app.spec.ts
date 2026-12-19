@@ -3,12 +3,13 @@ import { provideRouter, Router } from '@angular/router';
 import { assert, describe, expect, it } from 'vite-plus/test';
 
 import { App } from '#/app';
+import { provideFakeSession } from '#/auth/testing/fake-session-store';
 import { OverviewPage } from '#/pages/overview-page';
 
 describe(App, () => {
 	it('renders only the routed page', async () => {
 		TestBed.configureTestingModule({
-			providers: [provideRouter([{ component: OverviewPage, path: '' }])],
+			providers: [provideFakeSession(null), provideRouter([{ component: OverviewPage, path: '' }])],
 		});
 		const fixture = TestBed.createComponent(App);
 		await TestBed.inject(Router).navigateByUrl('/');

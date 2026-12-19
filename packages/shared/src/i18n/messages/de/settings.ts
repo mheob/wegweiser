@@ -7,7 +7,9 @@ export const settings = {
 	'settings.language.legend': 'Sprache',
 	'settings.language.notShown':
 		'Die Sprache ist gespeichert, ließ sich aber nicht laden. Prüfe deine Verbindung und lade die Seite neu.',
+	'settings.overline': 'Dein Konto',
 	'settings.securityLink': 'Anmeldung und Sicherheit',
+	'settings.signedInAs': 'Angemeldet als {name}',
 	'settings.textSize.large': 'Groß',
 	'settings.textSize.legend': 'Schriftgröße',
 	'settings.textSize.normal': 'Normal',

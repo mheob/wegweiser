@@ -1,4 +1,9 @@
-<h1 class="wg-title">{{ 'security.heading' | t }}</h1>
+<div class="wg-pagehead">
+	<div>
+		<p class="wg-overline">{{ 'security.overline' | t }}</p>
+		<h1 class="wg-title">{{ 'security.heading' | t }}</h1>
+	</div>
+</div>
 
 @if (onlyOneMethod()) {
 	<p class="wg-hint">{{ 'security.oneMethodHint' | t }}</p>

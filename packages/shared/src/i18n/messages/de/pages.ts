@@ -3,8 +3,9 @@ export const pages = {
 	'pages.notFound.heading': 'Seite nicht gefunden',
 	'pages.notFound.text': 'Diese Adresse gibt es nicht.',
 	'pages.notFound.toOverview': 'Zur Übersicht',
+	'pages.overview.greeting': 'Hallo {firstName}.',
 	'pages.overview.heading': 'Übersicht',
-	'pages.overview.overline': 'WEGweiser',
+	'pages.overview.overline': 'Verwaltungsbeirat',
 	'pages.overview.text':
 		'Hier entstehen Aufgaben, Termine und Sitzungen. Die ersten Bereiche folgen mit den nächsten Ausbaustufen.',
 	'pages.title.invitation': 'Einladung – WEGweiser',

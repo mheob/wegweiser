@@ -5,6 +5,7 @@ export const security = {
 	'security.heading': 'Sicherheit',
 	'security.oneMethodHint':
 		'Es ist nur ein Zugang eingerichtet. Mit einem zweiten kommst du auch hinein, wenn ein Gerät verloren geht.',
+	'security.overline': 'Einstellungen',
 	'security.passkeyDialog.cancel': 'Abbrechen',
 	'security.passkeyDialog.confirm': 'Ja, entfernen',
 	'security.passkeyDialog.text':
