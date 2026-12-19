@@ -123,7 +123,7 @@ Danach Ausbaustufen (siehe Abschnitt 8).
 - **Themenspeicher für die ETV:** Themen, die für die Eigentümerversammlung gedacht sind, sammeln sich für deren Tagesordnung (*Annahme*, Vorschlag aus dem Protokoll-Feld "Für die Eigentümerversammlung").
 - **Sichtbarkeit:** "ohne Hausverwaltung" gilt für ganze Sitzungen oder einzelne TOPs und wirkt auch auf daraus entstehende Aufgaben und Beschlüsse. Beiratsprotokolle bleiben intern (nur Beirat und HV, soweit nicht "ohne HV"). ETV-Beschlüsse dürfen später die Eigentümer lesen.
 - **Beschlussbuch:** durchsuchbare Liste der Beschlüsse mit Nummer, Datum, Abstimmungsergebnis und Umsetzungsstand, getrennt nach ETV und Beiratssitzung. Es ist ein Zusatz neben der offiziellen Beschluss-Sammlung der HV, kein Ersatz.
-- **Einladung und Protokoll** werden in Version 1 in der App erfasst, aber nicht als PDF erzeugt. Dateiausgabe im Layout der Vorlagen (`Vorlage_Einladung_Beiratssitzung.docx`, `Vorlage_Protokoll_Beiratssitzung.dotx`, Beispiele vom 11.11. und 02.12.2026) und Versand per E-Mail folgen in Version 2. Die Vorlagen und Beispiele liegen beim Beirat und gehören nicht ins Repository.
+- **Einladung und Protokoll** werden in Version 1 in der App erfasst, aber nicht als PDF erzeugt. Dateiausgabe im Layout der Vorlagen (`Vorlage_Einladung_Beiratssitzung.docx`, `Vorlage_Protokoll_Beiratssitzung.dotx`, Beispiele vom 11.11. und 02.12.2026) und Versand per E-Mail folgen in Version 2. Die Vorlagen und Beispiele liegen beim Beirat und gehören nicht ins Repository. Die Dateien übernehmen das gedämpfte Grau und das neue Vektor- bzw. PNG-Logo (Alex, 13.12.2026; PDF bestätigt am 19.12.2026).
 
 ### Stufe 5: Abläufe mit Freigabe
 - **Vorlagen** sind konfigurierbare Abläufe aus Schritten mit Zuständigem (Rolle oder Person), automatischer Zuordnung und Benachrichtigung des nächsten Schritts. Beispiel aus Asana "Handwerker": Angebot einholen, Angebote abstimmen und genehmigen, Auftrag erteilen, Auftragsbestätigung an Hausmeister und Beirat, Termin vereinbaren und bekanntgeben, Abarbeitung begleiten.
@@ -152,7 +152,6 @@ Dienstleister- und Kontaktverwaltung in voller Breite, Mängel und Schäden (mit
 ## 9. Offene Entscheidungen
 
 - Richtung der Freigabe (legt die HV vor und der Beirat entscheidet, oder umgekehrt, oder beides) und Zahl der Rückmeldungen, die eine Freigabe auslösen.
-- Ob die Word- und PDF-Vorlagen das gedämpfte Grau und das neue Vektor- bzw. PNG-Logo übernehmen (relevant erst bei der Dateiausgabe, Version 2).
 
 ## 10. Dem Builder überlassen
 

@@ -171,3 +171,18 @@ test('a new role changes the navigation', async ({ browser, page }, testInfo) =>
 
 	await person.context.close();
 });
+
+test('the people table fits a phone with large text', async ({ page }, testInfo) => {
+	test.skip(testInfo.project.name !== 'phone', 'phone only');
+
+	await page.goto('/einstellungen');
+	await page.getByLabel('Groß').check();
+	await page.goto('/personen');
+
+	await expect(page.locator('html[data-textsize="large"]')).toHaveCount(1);
+	await expect(page.getByRole('table')).toBeVisible();
+
+	const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+
+	expect(fits).toBe(true);
+});

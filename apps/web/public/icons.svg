@@ -1,5 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg">
 <symbol id="arrow-right" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"></path></g></symbol>
+<symbol id="bell" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 16v-5a5.5 5.5 0 0 1 11 0v5l1.5 2H5z"></path><path d="M10 20.5c.5.7 1.1 1 2 1s1.5-.3 2-1"></path></g></symbol>
 <symbol id="building" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 20.5V4h9v16.5"></path><path d="M15 9h3v11.5M3.5 20.5h17M9 8h3M9 12h3M9 16h3"></path></g></symbol>
 <symbol id="calendar" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"></rect><path d="M3.5 10h17M8 3v4M16 3v4"></path></g></symbol>
 <symbol id="check" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.500 4.500 4.500L19 7.500"></path></g></symbol>
@@ -17,6 +18,7 @@
 <symbol id="hourglass" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3.500h10M7 20.500h10M8 3.500c0 4 4 4.500 4 8.500s-4 4.500-4 8.500M16 3.500c0 4-4 4.500-4 8.500s4 4.500 4 8.500"></path></g></symbol>
 <symbol id="info" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.800"></circle><path d="M12 11v5.500M12 7.800h.01"></path></g></symbol>
 <symbol id="lock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.500" width="14" height="9.500" rx="2"></rect><path d="M8 10.500V8a4 4 0 0 1 8 0v2.500"></path></g></symbol>
+<symbol id="log-out" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4.5H5.5v15H10"></path><path d="M14.5 8 19 12l-4.5 4M19 12H9.5"></path></g></symbol>
 <symbol id="menu" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h16"></path></g></symbol>
 <symbol id="message" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h16v10.5H9.6L5.5 20v-4H4z"></path></g></symbol>
 <symbol id="moon" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.500A8 8 0 0 1 9.500 4a8 8 0 1 0 10.500 10.500z"></path></g></symbol>

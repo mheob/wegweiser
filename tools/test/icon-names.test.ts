@@ -16,4 +16,16 @@ describe('icon names', () => {
 
 		expect(missing).toStrictEqual([]);
 	});
+
+	it('every symbol in the sprite has an icon name', async () => {
+		const sprite = await readFile(spriteUrl, 'utf8');
+		const known = new Set<string>(ICON_NAMES);
+		const symbols = sprite
+			.split('<symbol id="')
+			.slice(1)
+			.map((rest) => rest.slice(0, rest.indexOf('"')));
+
+		expect(symbols).not.toHaveLength(0);
+		expect(symbols.filter((id) => !known.has(id))).toStrictEqual([]);
+	});
 });

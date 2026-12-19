@@ -2,6 +2,7 @@
 // names of the icons without `.svg` (`node tools/src/sync-design.ts` writes the sprite).
 export const ICON_NAMES = [
 	'arrow-right',
+	'bell',
 	'building',
 	'calendar',
 	'check',
@@ -19,6 +20,7 @@ export const ICON_NAMES = [
 	'hourglass',
 	'info',
 	'lock',
+	'log-out',
 	'menu',
 	'message',
 	'moon',

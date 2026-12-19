@@ -81,6 +81,8 @@
   --icon-m: 24px; /* Standard-Icon. */
   --icon-l: 32px; /* Icon in leeren Zuständen und Navigation auf großen Bildschirmen. */
   --sidebar-w: 272px; /* Breite der Seitennavigation ab 960 px Fensterbreite. */
+  --sidebar-w-collapsed: 88px; /* Eingeklappte Seitenleiste: nur Icons, Beschriftung als aria-label und Tooltip. */
+  --topbar-h: 64px; /* Höhe der Kopfleiste über dem Inhalt (Suche, Hauptaktion, Hinweise, Einstellungen). */
   --content-max: 1120px; /* Maximale Breite des Inhaltsbereichs. */
   --measure: 68ch; /* Maximale Zeilenlänge von Fließtext. */
   --font-display: "EB Garamond", Georgia, "Times New Roman", serif;
