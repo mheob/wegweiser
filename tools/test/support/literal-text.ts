@@ -84,9 +84,6 @@ const TEXT_KEYS: ReadonlySet<string> = new Set([
 	'title',
 ]);
 
-/** Capitalized strings that are machine values: the formal form of address (`du` or `Sie`). */
-const MACHINE_VALUES: ReadonlySet<string> = new Set(['Sie']);
-
 const UMLAUT = /[äöüÄÖÜß]/u;
 const LETTER = /\p{L}/u;
 const CAPITALIZED = /^\p{Lu}/u;
@@ -110,9 +107,12 @@ const POSITION_KEYS: ReadonlySet<string> = new Set([
 	'valueSpan',
 ]);
 
+/** The formal address, in any position: the pronouns as whole words, and the greeting. */
+const FORMAL_ADDRESS = /\b(?:Sie|Ihnen|Ihre[mnrs]?|Ihr)\b|\bGuten Tag\b/u;
+
 /**
  * Whether a literal reads as text and not as a value: it starts with a
- * capital letter and is no constant (`INVALID_CODE`) and no machine value. Keys of the catalog
+ * capital letter and is no constant (`INVALID_CODE`). Keys of the catalog
  * (`settings.language.legend`), enum values (`signed-in`, `property_management`) and CSS classes
  * are lowercase and pass.
  *
@@ -121,7 +121,7 @@ const POSITION_KEYS: ReadonlySet<string> = new Set([
  */
 function readsAsText(text: string): boolean {
 	const trimmed = text.trimStart();
-	return CAPITALIZED.test(trimmed) && !CONSTANT.test(trimmed) && !MACHINE_VALUES.has(trimmed);
+	return CAPITALIZED.test(trimmed) && !CONSTANT.test(trimmed);
 }
 
 /**
@@ -317,7 +317,8 @@ function inHumanTextPosition(literal: ts.Node): boolean {
  * Two rules, because no single one catches German: (1) a literal that looks German by itself, see
  * `looksGerman`; (2) a capitalized literal in a human-text position, see `inHumanTextPosition`,
  * which finds `{ label: 'Aktiv' }` and `` return `Passkey vom ${day}` `` whatever the words are.
- * Imports and exports are skipped: a module specifier is a path.
+ * A third rule needs no position: a literal with the formal address (`Sie`, `Ihr…`, `Guten Tag`) is
+ * flagged anywhere. Imports and exports are skipped: a module specifier is a path.
  *
  * Limits of rule 2. Precision: an English or brand text in such a position is flagged too (a file
  * with only that needs an exemption); a capitalized word returned by a function that is no text is
@@ -338,7 +339,9 @@ function codeFindings(source: string): string[] {
 		const text = literalText(node);
 		if (
 			text !== undefined &&
-			(looksGerman(text) || (readsAsText(text) && inHumanTextPosition(node)))
+			(looksGerman(text) ||
+				FORMAL_ADDRESS.test(text) ||
+				(readsAsText(text) && inHumanTextPosition(node)))
 		) {
 			findings.push(`"${text}"`);
 		}

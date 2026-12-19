@@ -124,7 +124,6 @@ describe('the language of a person', () => {
 		};
 		const me = {
 			email: 'erika@example.org',
-			formOfAddress: 'du',
 			id: person.id,
 			locale: 'en',
 			methods: { passkeys: 1, password: false, sso: [], totp: false },
@@ -139,5 +138,20 @@ describe('the language of a person', () => {
 		expect(() => personSchema.parse({ ...person, locale: 'xx' })).toThrow();
 		expect(() => meResponseSchema.parse({ ...me, locale: 'xx' })).toThrow();
 		expect(() => meResponseSchema.parse({ ...me, locale: undefined })).toThrow();
+	});
+
+	it('drops a stray form of address from the signed-in person', () => {
+		const me = {
+			email: 'erika@example.org',
+			id: '3f1c1a0e-6a46-4d9a-9a52-0c2f0b1d7a11',
+			locale: 'en',
+			methods: { passkeys: 1, password: false, sso: [], totp: false },
+			name: 'Erika Beispiel',
+			permissions: [],
+			roles: ['board'],
+			setupComplete: true,
+		};
+
+		expect(meResponseSchema.parse({ ...me, formOfAddress: 'du' })).toStrictEqual(me);
 	});
 });

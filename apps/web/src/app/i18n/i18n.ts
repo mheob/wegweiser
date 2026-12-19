@@ -2,7 +2,6 @@ import { DOCUMENT } from '@angular/common';
 import { inject, Injectable, InjectionToken, signal } from '@angular/core';
 import {
 	DEFAULT_LOCALE,
-	type FormOfAddress,
 	getTranslator,
 	germanTranslator,
 	type Locale,
@@ -40,7 +39,6 @@ class I18n {
 	private readonly initTimeout = inject(INIT_TIMEOUT_MS);
 	private readonly loader = inject(MESSAGE_LOADER);
 	private readonly settings = inject(SettingsStore);
-	private readonly formSignal = signal<FormOfAddress>('Sie');
 	private readonly localeSignal = signal<Locale>(DEFAULT_LOCALE);
 	private readonly translatorSignal = signal<Translator>(germanTranslator);
 	/** Counts the calls of `use`; a load that is no longer the newest one must not apply. */
@@ -59,26 +57,15 @@ class I18n {
 	}
 
 	/**
-	 * Translates a message. It reads signals, so a template or computed that calls it updates when
-	 * the language or the form of address changes.
+	 * Translates a message. It reads a signal, so a template or computed that calls it updates when
+	 * the language changes.
 	 *
 	 * @param key - The message key.
-	 * @param params - The values of the message; `form` defaults to the current form of address.
+	 * @param params - The values of the message.
 	 * @returns The text.
 	 */
 	public translate(key: MessageKey, params?: MessageParams): string {
-		const translator = this.translatorSignal();
-		const form = this.formSignal();
-		return translator(key, params?.['form'] === undefined ? { form, ...params } : params);
-	}
-
-	/**
-	 * Sets how people are addressed: `du` for the board, `Sie` for everyone else.
-	 *
-	 * @param form - The form of address.
-	 */
-	public setForm(form: FormOfAddress): void {
-		this.formSignal.set(form);
+		return this.translatorSignal()(key, params);
 	}
 
 	/**

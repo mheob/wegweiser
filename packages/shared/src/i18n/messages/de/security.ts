@@ -1,14 +1,14 @@
-/** The security page. The `form` argument is `du` (Beirat) or `Sie` (everyone else). */
+/** The security page. */
 export const security = {
 	'security.devices.heading': 'Angemeldete Geräte',
 	'security.devices.revokeOthers': 'Auf allen anderen Geräten abmelden',
 	'security.heading': 'Sicherheit',
 	'security.oneMethodHint':
-		'{form, select, du {Es ist nur ein Zugang eingerichtet. Mit einem zweiten kommst du auch hinein, wenn ein Gerät verloren geht.} other {Es ist nur ein Zugang eingerichtet. Mit einem zweiten kommen Sie auch hinein, wenn ein Gerät verloren geht.}}',
+		'Es ist nur ein Zugang eingerichtet. Mit einem zweiten kommst du auch hinein, wenn ein Gerät verloren geht.',
 	'security.passkeyDialog.cancel': 'Abbrechen',
 	'security.passkeyDialog.confirm': 'Ja, entfernen',
 	'security.passkeyDialog.text':
-		'{form, select, du {Der Passkey „{name}“ wird entfernt. Du kannst dich damit danach nicht mehr anmelden.} other {Der Passkey „{name}“ wird entfernt. Sie können sich damit danach nicht mehr anmelden.}}',
+		'Der Passkey »{name}« wird entfernt. Du kannst dich damit danach nicht mehr anmelden.',
 	'security.passkeyDialog.title': 'Passkey entfernen?',
 	'security.passkeys.add': 'Passkey hinzufügen',
 	'security.passkeys.createdOn': 'angelegt am {date}',

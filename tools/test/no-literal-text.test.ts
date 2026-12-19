@@ -68,7 +68,7 @@ describe('the detector: templates', () => {
 		expect(templateFindings('<input value="Bitte warten" />')).toHaveLength(1);
 	});
 
-	it.each(['en', 'Sie', 'INVALID_CODE', 'signed-in'])('passes the machine value %s', (value) => {
+	it.each(['en', 'INVALID_CODE', 'signed-in'])('passes the machine value %s', (value) => {
 		expect(templateFindings(`<input type="radio" value="${value}" />`)).toStrictEqual([]);
 	});
 
@@ -84,7 +84,6 @@ describe('the detector: templates', () => {
 
 	it('passes keys and machine values in a binding', () => {
 		expect(templateFindings(`<span>{{ ok ? 'shell.on' : 'shell.off' }}</span>`)).toStrictEqual([]);
-		expect(templateFindings(`<p [class]="x === 'Sie' ? 'a' : 'b'">{{ x }}</p>`)).toStrictEqual([]);
 	});
 
 	it('passes classes, URLs, route paths, ids and other technical attributes', () => {
@@ -194,11 +193,22 @@ describe('the detector: human-text positions in code', () => {
 			const d = { label: 'INVALID_CODE', text: 'MAX_BODY_BYTES' };
 			function e() { return 'property_management'; }
 			function f() { return 'INVALID_CODE'; }
-			function g(form: string) { return form === 'du' ? 'du' : 'Sie'; }
 			const h = { label: undefined, title: name, text: \`\${a}\`, description: 42 };
 		`;
 
 		expect(codeFindings(source)).toStrictEqual([]);
+	});
+
+	it('flags Sie, which is no machine value', () => {
+		expect(templateFindings('<input type="radio" value="Sie" />')).toHaveLength(1);
+		expect(codeFindings(`function g() { return 'Sie'; }`)).toHaveLength(1);
+	});
+
+	it('flags a formal address in any position', () => {
+		expect(codeFindings(`const greeting = isBoard ? 'Hallo' : 'Guten Tag';`)).toHaveLength(1);
+		expect(codeFindings('const m = t(`${isBoard ? "Hallo" : "Guten Tag"}`);')).toHaveLength(1);
+		expect(codeFindings(`const hint = 'Klicken Sie hier';`)).toHaveLength(1);
+		expect(codeFindings(`const form = ['du', 'Sie'];`)).toHaveLength(1);
 	});
 
 	it('passes a capitalized string that is not in a human-text position', () => {
@@ -208,7 +218,6 @@ describe('the detector: human-text positions in code', () => {
 			response.append('Set-Cookie', cookie);
 			const headers = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' };
 			const names = { appName: 'WEGweiser', issuer: 'WEGweiser' };
-			const form = ['du', 'Sie'];
 			const x = 'Aktiv';
 		`;
 

@@ -1,6 +1,5 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- stories build mutable doubles */
 import type { ApplicationConfig } from '@angular/core';
-import { inject, provideAppInitializer } from '@angular/core';
 import { applicationConfig } from '@storybook/angular-vite';
 import type { MeResponse, SsoProvider } from '@wegweiser/shared';
 import { formatBerlinDate } from '@wegweiser/shared';
@@ -12,7 +11,6 @@ import { provideSsoOptions } from '#/auth/testing/fake-sso-options';
 import type { ScriptedAnswers } from '#/auth/testing/scripted-auth-actions';
 import { ScriptedAuthActions, provideScripted } from '#/auth/testing/scripted-auth-actions';
 import { provideQuery } from '#/auth/testing/stub-route';
-import { I18n } from '#/i18n/i18n';
 import { SecurityPage } from '#/settings/security-page';
 import preview from '#storybook/preview';
 import { storyLanguage, t } from '#storybook/translate';
@@ -28,9 +26,6 @@ const SECOND_PASSKEY = { createdAt: new Date('2026-12-20T12:00:00Z'), id: 'passk
 function nameOf(passkey: { readonly createdAt: Date }): string {
 	return t('common.passkeyName', { date: formatBerlinDate(passkey.createdAt, storyLanguage()) });
 }
-
-/** The board is addressed with `du`: the example person of most stories is `BOARD_ME`. */
-const DU = { form: 'du' } as const;
 
 /**
  * @param passkey - An example passkey.
@@ -73,10 +68,6 @@ function setup(
 			provideFakeSession(me),
 			provideQuery(page.query),
 			provideSsoOptions(page.providers),
-			// The story does not run the locale applier, which would also switch the language.
-			provideAppInitializer(() => {
-				inject(I18n).setForm(me.formOfAddress);
-			}),
 		],
 	};
 }
@@ -106,7 +97,7 @@ export const OnePasskey = meta.story({
 		).toBeVisible();
 		await expect(await canvas.findByText(nameOf(PASSKEY))).toBeVisible();
 		await expect(canvas.getByText(createdOn(PASSKEY))).toBeVisible();
-		await expect(canvas.getByText(t('security.oneMethodHint', DU))).toBeVisible();
+		await expect(canvas.getByText(t('security.oneMethodHint'))).toBeVisible();
 		await expect(canvas.getByText(t('security.password.stateOff'))).toBeVisible();
 		// Without configured providers and linked accounts, no section for them.
 		await expect(canvas.queryByRole('heading', { name: t('security.sso.heading') })).toBeNull();
@@ -216,7 +207,7 @@ export const TwoMethods = meta.story({
 	],
 	async play({ canvas }) {
 		await expect(await canvas.findByText(nameOf(SECOND_PASSKEY))).toBeVisible();
-		await expect(canvas.queryByText(t('security.oneMethodHint', DU))).toBeNull();
+		await expect(canvas.queryByText(t('security.oneMethodHint'))).toBeNull();
 		await expect(
 			canvas.getAllByRole('button', { name: t('security.passkeys.remove') }),
 		).toHaveLength(2);
@@ -261,7 +252,7 @@ export const RemovePasskey = meta.story({
 		if (row === null) throw new Error('row missing');
 		await userEvent.click(within(row).getByRole('button', { name: t('security.passkeys.remove') }));
 		const dialog = within(await canvas.findByRole('dialog'));
-		const consequence = t('security.passkeyDialog.text', { ...DU, name: nameOf(SECOND_PASSKEY) });
+		const consequence = t('security.passkeyDialog.text', { name: nameOf(SECOND_PASSKEY) });
 		await expect(dialog.getByText(consequence)).toBeVisible();
 		await userEvent.click(
 			dialog.getByRole('button', { name: t('security.passkeyDialog.confirm') }),

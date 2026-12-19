@@ -10,7 +10,7 @@ Internal, non-public web app of the Verwaltungsbeirat (advisory board) of a WEG 
 ## Language
 
 - Code, comments, commit messages and repository docs are English.
-- Visible text is a message key; German is the source language (clear, factual, no jargon, no emojis). Address by role: Beirat = informal "du", HV, owners and guests = formal "Sie".
+- Visible text is a message key; German is the source language (clear, factual, no jargon, no emojis). Everyone is addressed with "du", several people with "ihr"; there is no "Sie".
 
 ## Stack and constraints
 

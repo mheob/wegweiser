@@ -44,6 +44,12 @@ describe(I18n, () => {
 		expect(i18n.translate(BOARD)).toBe('Beirat');
 	});
 
+	it('speaks du before anyone signs in', () => {
+		expect(createI18n().translate('auth.setup.lead')).toBe(
+			'Wie möchtest du dich künftig anmelden?',
+		);
+	});
+
 	it('use switches the texts and html lang', async () => {
 		const i18n = createI18n();
 
@@ -133,21 +139,12 @@ describe(I18n, () => {
 		expect(i18n.locale()).toBe('de');
 	});
 
-	it('adds the form of address', async () => {
-		const messages = {
-			[BOARD]: '{form, select, du {Dein Beirat} Sie {Ihr Beirat} other {Beirat}}',
-		};
+	it('fills in no form of address', async () => {
+		const messages = { [BOARD]: '{form, select, du {du} Sie {Sie} other {keine}}' };
 		const i18n = createI18n(vi.fn<Loader>().mockResolvedValue(createTranslator('de', messages)));
 		await i18n.use('de');
-		const key = BOARD;
 
-		i18n.setForm('du');
-
-		expect(i18n.translate(key)).toBe('Dein Beirat');
-
-		i18n.setForm('Sie');
-
-		expect(i18n.translate(key)).toBe('Ihr Beirat');
-		expect(i18n.translate(key, { form: 'du' })).toBe('Dein Beirat');
+		// No `form` value: the damaged test message gives way to the German catalog text, not to 'Sie'.
+		expect(i18n.translate(BOARD)).toBe('Beirat');
 	});
 });

@@ -5,9 +5,6 @@ import { describe, expect, it } from 'vite-plus/test';
 
 import { DEFAULT_LOCALE, intlTag, LOCALES, loadMessages, type Locale } from '#/index';
 
-/** The select argument that carries the du/Sie distinction. A language without it may omit it. */
-const FORM_ARGUMENT = 'form';
-
 type Kind = 'argument' | 'number' | 'date' | 'time' | 'plural' | 'select' | 'tag';
 type Catalog = Readonly<Record<string, string>>;
 type Values = Record<string, string | number | Date | ((chunks: readonly string[]) => string)>;
@@ -199,17 +196,13 @@ function formatErrors(locale: Locale, messages: Catalog): string[] {
 /**
  * @param own - A language's catalog.
  * @param source - The German catalog.
- * @returns The keys whose arguments differ from German, each with both lists. A language without
- *   the du/Sie distinction may leave out the select `form`.
+ * @returns The keys whose arguments differ from German, each with both lists.
  */
 function argumentDifferences(own: Catalog, source: Catalog): string[] {
 	const differences: string[] = [];
 	for (const [key, text] of entries(own)) {
 		const actual = argumentsOf(text);
-		const expected = new Map(argumentsOf(source[key] ?? ''));
-		if (!actual.has(FORM_ARGUMENT) && expected.get(FORM_ARGUMENT) === 'select') {
-			expected.delete(FORM_ARGUMENT);
-		}
+		const expected = argumentsOf(source[key] ?? '');
 		if (describeArguments(actual) !== describeArguments(expected)) {
 			differences.push(
 				`${key}: (${describeArguments(actual)}) but German has (${describeArguments(expected)})`,
@@ -217,6 +210,29 @@ function argumentDifferences(own: Catalog, source: Catalog): string[] {
 		}
 	}
 	return differences;
+}
+
+/** The formal address in German: `Sie`, `Ihnen`, `Ihr`, `Ihre`, `Ihrem`, `Ihren`, `Ihrer`, `Ihres`. */
+const FORMAL_ADDRESS = /\b(?:Sie|Ihnen|Ihre[mnrs]?|Ihr)\b/gu;
+
+/**
+ * The capitalized words count as the formal address only because the catalog is German and has no
+ * other use for them: a sentence about a thing does not start with "Sie", and a sentence to several
+ * people does not start with "Ihr" (it says "Bitte plant …"). Lower-case `sie`, `ihr` and `ihre`
+ * are ordinary German and pass.
+ *
+ * @param messages - The German catalog.
+ * @returns In catalog order, `<key>: form` for a message with a `form` argument, then
+ *   `<key>: <word>` for each match of the formal address, in reading order.
+ */
+function addressFindings(messages: Catalog): string[] {
+	return entries(messages).flatMap(([key, text]) => {
+		const findings = argumentsOf(text).has('form') ? [`${key}: form`] : [];
+		for (const [word] of text.matchAll(FORMAL_ADDRESS)) {
+			findings.push(`${key}: ${word}`);
+		}
+		return findings;
+	});
 }
 
 /**
@@ -268,6 +284,10 @@ describe('the message catalog', () => {
 
 	it.each(LOCALES)('no %s message is empty', async (locale) => {
 		expect(emptyKeys(await loadMessages(locale))).toStrictEqual([]);
+	});
+
+	it('no German message addresses anyone with Sie', async () => {
+		expect(addressFindings(await loadMessages(DEFAULT_LOCALE))).toStrictEqual([]);
 	});
 
 	it('keys start with their file name', () => {
@@ -325,16 +345,31 @@ describe('the catalog guard itself', () => {
 		expect(argumentDifferences({ 'x.y': '{n}' }, { 'x.y': '{n}' })).toStrictEqual([]);
 	});
 
-	it('lets a language leave out the form select only', () => {
-		const german = { 'x.y': '{form, select, du {a} Sie {b} other {b}}' };
-
-		expect(argumentDifferences({ 'x.y': 'c' }, german)).toStrictEqual([]);
-		expect(argumentDifferences({ 'x.y': '{form, plural, other {c}}' }, german)).toHaveLength(1);
+	it('flags a language that leaves out a select', () => {
 		expect(
-			argumentDifferences(
-				{ 'x.y': '{a, select, other {c}}' },
-				{ 'x.y': '{a, select, other {c}}{b}' },
-			),
+			argumentDifferences({ 'x.y': 'c' }, { 'x.y': '{form, select, du {a} other {b}}' }),
 		).toHaveLength(1);
+	});
+
+	it('finds the formal address and a form argument', () => {
+		expect(
+			addressFindings({
+				'x.a': 'Wie möchten Sie sich anmelden?',
+				'x.b': 'Ihr Zugang ist eingerichtet.',
+				'x.c': 'Wir schicken Ihnen einen Link für Ihre Anmeldung.',
+				'x.d': '{form, select, du {dein} other {dein}} Zugang',
+			}),
+		).toStrictEqual(['x.a: Sie', 'x.b: Ihr', 'x.c: Ihnen', 'x.c: Ihre', 'x.d: form']);
+	});
+
+	it('passes du, ihr and words that only begin like the formal address', () => {
+		expect(
+			addressFindings({
+				'x.a': 'Wie möchtest du dich anmelden?',
+				'x.b': 'Der Vorgang wartet auf eure Rückmeldungen.',
+				'x.c': 'Bitte plant die Termine, ihr findet sie im Plan.',
+				'x.d': 'Siedlung und Ihringen',
+			}),
+		).toStrictEqual([]);
 	});
 });

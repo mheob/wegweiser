@@ -43,7 +43,7 @@ The library inside approach 2 (for example Transloco or ngx-translate, or Angula
 3. **Interface.** Switching happens in the browser without reload. `<html lang>` follows the language. Page titles and `aria` labels are translated like every other text.
 4. **E-mails.** Subject and body are rendered in the recipient's language. The e-mail templates use the same translation files and the same keys.
 5. **Formats.** `Intl` for dates, numbers and amounts, with the person's locale. The date helpers of plans 1b and 1c (`formatBerlinDate`) take the locale and keep `Europe/Berlin`.
-6. **Tone by role.** German keeps "du" for Beirat and "Sie" for HV, owners and guests. In other languages the same keys can carry different texts by role where the language has the distinction; if not, the text is the same for every role. The role is chosen by the key's variant, not by `if` in components.
+6. **One tone.** German says "du" to everyone and "ihr" to several people; there is no "Sie" (Alex, 2026-12-13, corporate design). Every text has one version; where a role sees or does something else, that text has its own key. A later language that needs a formal form gets its own design.
 7. **Retention and history.** Audit entries store codes and values, not translated text, so a person with another language reads the history in their own language.
 8. **Tests.**
    - A check in CI fails when a key is missing, unused or has different placeholders in any language.

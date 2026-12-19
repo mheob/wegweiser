@@ -32,9 +32,9 @@ In 1c itself few things produce content: costs, resolutions, approvals and the r
 
 - Stack and portability as in AGENTS.md and plan 1a: NestJS API, Drizzle on Postgres (Neon, PGlite in tests), only `apps/api/src/db/` touches the database, no `@vercel/*` package or `VERCEL_*` variable under `apps/api/src/`, configuration only through `readConfig`.
 - Amounts are readable only with the app permission `amounts.read` (Beirat and HV, also not for an Admin without one of these roles), inside history entries and mails too.
-- The rules of plan 1b apply: deny by default, rights checks only through the functions of `packages/shared` (`resolveAccessLevel`, `hasLevel`, `hasAppPermission`), the address from `formOfAddress(roles)`, no tokens, secrets or links in logs.
+- The rules of plan 1b apply: deny by default, rights checks only through the functions of `packages/shared` (`resolveAccessLevel`, `hasLevel`, `hasAppPermission`), no tokens, secrets or links in logs.
 - Deadlines and times are concrete dates. Times are stored in UTC and shown in Europe/Berlin.
-- User-facing text is German; Beirat is addressed with "du", HV, owners and guests with "Sie" (plan 1b provides the role-dependent address).
+- User-facing text is German; everyone is addressed with "du", several people with "ihr".
 - The repository is public: no secrets, example data only.
 
 ## 4. Decisions by Alex (2026-12-16)
@@ -94,7 +94,7 @@ Alex did not object to the choice for scheduling.
 - **Immediate:** after the transaction of the change has committed, the same request sends the new deliveries of recipients in `immediate` mode: one mail per person and request, the recipients in parallel, with a time limit of a few seconds in total. Whatever fails or runs out of time stays pending for the retry job; the change itself is never rolled back because of a mail. Deliveries of people in `off` mode are marked skipped. The hook runs in the services after their transaction (in 1c: `UsersService`); the plan names it.
 - **Retry:** a job every 2 hours sends due pending deliveries of people in `immediate` mode, including reminders whose `dueAt` has passed.
 - **Daily:** the digest job runs at 05:00 and 06:00 UTC, because Vercel Cron runs in UTC. It sends only once it is at least 7:00 in Europe/Berlin (06:00 UTC in winter, 05:00 UTC in summer, when the 06:00 run catches a missed or failed one). A claim per person and day keeps it to one digest a day. Each person in `daily` mode with pending deliveries gets one mail per day; an empty digest is not sent.
-- **Kinds:** each notification kind has its German subject and text for both forms of address (`formOfAddress` of the recipient's roles), and a link into the app built from `APP_ORIGIN` (plan 1b). Mails are plain text, like plan 1b's access mails, without tracking, with a footer that links to `/einstellungen`.
+- **Kinds:** each notification kind has its German subject and text in du, and a link into the app built from `APP_ORIGIN` (plan 1b). Mails are plain text, like plan 1b's access mails, without tracking, with a footer that links to `/einstellungen`.
 - **In 1c:** a person whose roles change gets a notification (kind `roles.changed`). Later stages add their kinds.
 - **Failures:** a failed delivery is retried by the next run; after 5 attempts it is marked failed and logged without mail content or addresses. Delivery is at least once: if a mail went out but marking it sent failed, a retry can send it a second time. That is rare and accepted.
 
@@ -153,6 +153,6 @@ Push and an in-app notification list (later extension), notification settings pe
 
 Alex made the app multilingual (`2026-12-17-multilingual-design.md`). For this stage it means:
 
-- A mail is written in the recipient's language (`users.locale`), next to the address (du or Sie). Digests are built per person, so no grouping by language is needed.
+- A mail is written in the recipient's language (`users.locale`). Digests are built per person, so no grouping by language is needed.
 - Every text of mails, settings and the history page is a message key with a German source text; dates follow the language (`formatBerlinDate(date, locale)`).
 - The history stores codes and values, not translated text. An anonymized person is stored with a technical marker, and the API answers `name: null`; the web app shows the words "deleted person" in the reader's language. The automatic reason of the retention job is a code (`retention.deactivated_3_years`); a reason an admin types is written content and stays as typed.

@@ -63,7 +63,6 @@ interface Recipient {
 	readonly name: string;
 	readonly email: string;
 	readonly locale: Locale;
-	readonly roles: readonly Role[];
 }
 
 /**

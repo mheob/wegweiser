@@ -1,6 +1,6 @@
 /**
  * The people page: the list, the invitation and roles dialog, the confirmations, the link panel
- * and the texts of a refused change. They avoid the address, so one text serves "du" and "Sie".
+ * and the texts of a refused change. They avoid the address.
  */
 export const people = {
 	'people.action.changeRoles': 'Rollen ändern',

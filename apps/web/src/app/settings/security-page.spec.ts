@@ -3,7 +3,7 @@ import { provideRouter } from '@angular/router';
 import { assert, describe, expect, it } from 'vite-plus/test';
 
 import { AuthActions } from '#/auth/auth-actions';
-import { BOARD_ME } from '#/auth/testing/example-people';
+import { ADMIN_ME, BOARD_ME } from '#/auth/testing/example-people';
 import { provideFakeSession } from '#/auth/testing/fake-session-store';
 import { provideSsoOptions } from '#/auth/testing/fake-sso-options';
 import { ScriptedAuthActions } from '#/auth/testing/scripted-auth-actions';
@@ -43,17 +43,16 @@ describe(SecurityPage, () => {
 		expect(row()).toStrictEqual(['Passkey from 16 December 2026', 'created on 16 December 2026']);
 	});
 
-	it('addresses the board with du and everyone else with Sie', async () => {
+	it('speaks du to a person outside the Beirat', async () => {
 		TestBed.configureTestingModule({
 			providers: [
 				{ provide: AuthActions, useValue: new ScriptedAuthActions() },
 				{ provide: SETTINGS_STORAGE, useValue: null },
-				provideFakeSession(BOARD_ME),
+				provideFakeSession(ADMIN_ME),
 				provideRouter([]),
 				provideSsoOptions(),
 			],
 		});
-		const i18n = TestBed.inject(I18n);
 		const fixture = TestBed.createComponent(SecurityPage);
 		await fixture.whenStable();
 
@@ -61,14 +60,8 @@ describe(SecurityPage, () => {
 		assert(host instanceof HTMLElement);
 		const hint = (): string | undefined => host.querySelector('.wg-hint')?.textContent.trim();
 
-		i18n.setForm('du');
-		await fixture.whenStable();
-
-		expect(hint()).toContain('kommst du auch hinein');
-
-		i18n.setForm('Sie');
-		await fixture.whenStable();
-
-		expect(hint()).toContain('kommen Sie auch hinein');
+		expect(hint()).toBe(
+			'Es ist nur ein Zugang eingerichtet. Mit einem zweiten kommst du auch hinein, wenn ein Gerät verloren geht.',
+		);
 	});
 });

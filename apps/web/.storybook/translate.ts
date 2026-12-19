@@ -33,13 +33,12 @@ export function storyLanguage(): Locale {
 
 /**
  * The text of a catalog message in the language of the running story project, for `play` functions
- * that look for a text the page renders from the catalog. Like the app, it addresses people with
- * `Sie` unless the story passes a `form`.
+ * that look for a text the page renders from the catalog.
  *
  * @param key - The message key.
  * @param params - The values of the message.
  * @returns The text.
  */
 export function t(key: MessageKey, params?: MessageParams): string {
-	return story().translator(key, { form: 'Sie', ...params });
+	return story().translator(key, params);
 }

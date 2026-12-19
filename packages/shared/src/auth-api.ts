@@ -31,7 +31,6 @@ const MIN_PASSWORD_LENGTH = 12;
 const MAX_PASSWORD_LENGTH = 128;
 
 const ssoProviderSchema = zodEnum(SSO_PROVIDERS);
-const formOfAddressSchema = zodEnum(['du', 'Sie']);
 
 /** At least one role, none twice. */
 const rolesSchema = array(roleSchema).check(
@@ -48,7 +47,6 @@ const signInMethodsSchema = object({
 
 export const meResponseSchema = object({
 	email: string(),
-	formOfAddress: formOfAddressSchema,
 	id: uuid(),
 	locale: localeSchema,
 	methods: signInMethodsSchema,
