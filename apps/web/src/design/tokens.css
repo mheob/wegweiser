@@ -72,8 +72,8 @@
   --space-8: 64px; /* Äußerer Seitenabstand oben/unten auf großen Bildschirmen. */
   --radius-none: 0px; /* Tabellen und exportierte Dokumente: Papier ist eckig. */
   --radius-s: 6px; /* Buttons, Eingabefelder, Checkboxen, Auswahlfelder. */
-  --radius-m: 10px; /* Karten und Kästen (Kastenfläche). */
-  --radius-l: 16px; /* Dialoge. */
+  --radius-m: 10px; /* Banner, Icon-Kacheln und gestapelte Tabellenzeilen. */
+  --radius-l: 16px; /* Karten und Dialoge. */
   --radius-pill: 999px; /* Status-Chips und Zähler – nur dort. */
   --touch-min: 44px; /* Mindestgröße jedes Klick- und Tippziels. */
   --control-height: 48px; /* Höhe von Buttons und Eingabefeldern. */
