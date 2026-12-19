@@ -1,46 +1,79 @@
 <a class="skip-link" href="#main" (click)="skipToMain($event)">{{ 'shell.skipLink' | t }}</a>
-<header class="shell-brand">
-	<wg-wordmark />
-	@if (session.me()) {
-		<button type="button" class="wg-btn wg-btn--tertiary wg-btn--sm" (click)="signOut()">
-			{{ 'shell.signOut' | t }}
+<div class="wg-app" [attr.data-sidebar]="collapsed() ? 'collapsed' : 'expanded'">
+	<aside class="wg-sidebar">
+		<a class="wg-sidebar__brand" routerLink="/" [attr.aria-label]="'shell.brandLink' | t">
+			<img class="wg-logo wg-logo--light" src="logos/WEGweiser-App-Icon-hell.svg" alt="" />
+			<img class="wg-logo wg-logo--dark" src="logos/WEGweiser-App-Icon-dunkel.svg" alt="" />
+			<span>
+				<wg-wordmark />
+				@if (identity(); as weg) {
+					<small>{{ weg.address }}</small>
+				}
+			</span>
+		</a>
+		<button
+			type="button"
+			class="wg-sidebar__toggle"
+			aria-controls="sidebar-nav"
+			[attr.aria-expanded]="!collapsed()"
+			[attr.aria-label]="'shell.sidebarToggle' | t"
+			(click)="toggleSidebar()"
+		>
+			<span><wg-icon name="chevron-down" /></span>
 		</button>
-	}
-</header>
-<div class="wg-shell">
-	<nav class="wg-nav" [attr.aria-label]="'shell.navLabel' | t">
-		<div class="wg-nav__brand">
-			<wg-wordmark />
-			@if (identity(); as weg) {
-				<span>{{ weg.address }}</span>
+		<nav id="sidebar-nav" class="wg-sidebar__nav" [attr.aria-label]="'shell.navLabel' | t">
+			@for (group of groups(); track group.id) {
+				<div class="wg-sidebar__group">
+					<p class="wg-sidebar__label" [id]="'nav-group-' + group.id">{{ group.labelKey | t }}</p>
+					<ul [attr.aria-labelledby]="'nav-group-' + group.id">
+						@for (item of group.items; track item.path) {
+							<li>
+								<a
+									[routerLink]="'/' + item.path"
+									routerLinkActive
+									ariaCurrentWhenActive="page"
+									[routerLinkActiveOptions]="{ exact: item.path === '' }"
+								>
+									<wg-icon [name]="item.icon" />
+									<span class="wg-sidebar__text">{{ item.labelKey | t }}</span>
+								</a>
+							</li>
+						}
+					</ul>
+				</div>
 			}
-		</div>
-		<ul>
-			@for (item of navItems(); track item.path) {
-				<li>
-					<a
-						[routerLink]="'/' + item.path"
-						routerLinkActive
-						ariaCurrentWhenActive="page"
-						[routerLinkActiveOptions]="{ exact: item.path === '' }"
-					>
-						<wg-icon [name]="item.icon" />
-						{{ item.labelKey | t }}
-					</a>
-				</li>
-			}
-		</ul>
+		</nav>
 		@if (session.me(); as me) {
-			<div class="shell-account">
-				<span>{{ me.name }}</span>
-				<button type="button" class="wg-btn wg-btn--tertiary wg-btn--sm" (click)="signOut()">
-					{{ 'shell.signOut' | t }}
+			<div class="wg-sidebar__user">
+				<span class="wg-avatar" aria-hidden="true">{{ initials() }}</span>
+				<div>
+					<strong>{{ me.name }}</strong>
+					<small>
+						@for (key of roleKeys(); track key; let last = $last) {<span>{{ key | t }}</span>@if (
+								!last
+							) {,
+							}}
+					</small>
+				</div>
+				<button
+					type="button"
+					class="wg-iconbtn"
+					[attr.aria-label]="'shell.signOut' | t"
+					(click)="signOut()"
+				>
+					<wg-icon name="log-out" />
 				</button>
 			</div>
 		}
-	</nav>
-	<div>
-		<main #main id="main" class="wg-main" tabindex="-1">
+	</aside>
+	<div class="wg-body">
+		<header class="wg-topbar">
+			<a class="wg-topbar__brand" routerLink="/" [attr.aria-label]="'shell.brandLink' | t">
+				<wg-wordmark />
+			</a>
+			<span class="wg-topbar__spacer"></span>
+		</header>
+		<main #main id="main" class="wg-content" tabindex="-1">
 			<router-outlet />
 		</main>
 		<footer class="wg-footer">
@@ -54,18 +87,18 @@
 				<span>{{ 'shell.version' | t: { version } }}</span>
 			}
 		</footer>
+		<nav class="wg-tabbar" [attr.aria-label]="'shell.tabbarLabel' | t">
+			@for (item of tabs(); track item.path) {
+				<a
+					[routerLink]="'/' + item.path"
+					routerLinkActive
+					ariaCurrentWhenActive="page"
+					[routerLinkActiveOptions]="{ exact: item.path === '' }"
+				>
+					<wg-icon [name]="item.icon" />
+					{{ item.labelKey | t }}
+				</a>
+			}
+		</nav>
 	</div>
-	<nav class="wg-tabbar" [attr.aria-label]="'shell.tabbarLabel' | t">
-		@for (item of navItems(); track item.path) {
-			<a
-				[routerLink]="'/' + item.path"
-				routerLinkActive
-				ariaCurrentWhenActive="page"
-				[routerLinkActiveOptions]="{ exact: item.path === '' }"
-			>
-				<wg-icon [name]="item.icon" />
-				{{ item.labelKey | t }}
-			</a>
-		}
-	</nav>
 </div>

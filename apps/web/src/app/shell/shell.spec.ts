@@ -1,14 +1,18 @@
+/* oxlint-disable typescript/prefer-readonly-parameter-types -- DOM types are mutable */
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import type { IdentityResponse } from '@wegweiser/shared';
-import { assert, beforeEach, describe, expect, it } from 'vite-plus/test';
+import type { IdentityResponse, MeResponse } from '@wegweiser/shared';
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { AppVersion } from '#/api/app-version';
 import { WegIdentity } from '#/api/weg-identity';
-import { BOARD_ME } from '#/auth/testing/example-people';
+import { SessionStore } from '#/auth/session-store';
+import { ADMIN_ME, BOARD_ME } from '#/auth/testing/example-people';
 import { provideFakeSession } from '#/auth/testing/fake-session-store';
 import { I18n } from '#/i18n/i18n';
+import { SETTINGS_STORAGE } from '#/settings/settings-store';
+import { FakeMediaQuery } from '#/settings/testing/fake-media-query';
 import { Shell } from '#/shell/shell';
 
 const EXAMPLE: IdentityResponse = {
@@ -16,91 +20,208 @@ const EXAMPLE: IdentityResponse = {
 	contactEmail: 'beirat@example.org',
 };
 
+/**
+ * The sidebar state the frame shows.
+ *
+ * @param host - The element to search in.
+ * @returns The `data-sidebar` value of `.wg-app`.
+ */
+function sidebarState(host: HTMLElement): string | undefined {
+	const app = host.querySelector('.wg-app');
+	assert(app instanceof HTMLElement);
+	return app.dataset['sidebar'];
+}
+
+/**
+ * The trimmed texts of the elements a selector finds.
+ *
+ * @param host - The element to search in.
+ * @param selector - The CSS selector.
+ * @returns The texts, in document order.
+ */
+function texts(host: HTMLElement, selector: string): string[] {
+	return [...host.querySelectorAll(selector)].map((element) => element.textContent.trim());
+}
+
 describe(Shell, () => {
 	const identity = signal<IdentityResponse | null>(null);
 
-	beforeEach(async () => {
+	beforeEach(() => {
+		localStorage.clear();
 		identity.set(null);
+		vi.stubGlobal('matchMedia', () => new FakeMediaQuery(false));
+	});
+
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	/**
+	 * Renders the shell for a person.
+	 *
+	 * @param me - The signed-in person.
+	 * @returns The host element.
+	 */
+	async function render(me: MeResponse = BOARD_ME): Promise<HTMLElement> {
 		await TestBed.configureTestingModule({
 			imports: [Shell],
 			providers: [
 				provideRouter([]),
-				provideFakeSession(BOARD_ME),
+				provideFakeSession(me),
+				{ provide: SETTINGS_STORAGE, useValue: localStorage },
 				{ provide: AppVersion, useValue: { version: signal(null) } },
 				{ provide: WegIdentity, useValue: { identity } },
 			],
 		}).compileComponents();
-	});
-
-	it('renders the WEGweiser wordmark', async () => {
 		const fixture = TestBed.createComponent(Shell);
 		await fixture.whenStable();
-
 		const host: unknown = fixture.nativeElement;
 		assert(host instanceof HTMLElement);
+		return host;
+	}
+
+	it('renders the WEGweiser wordmark', async () => {
+		const host = await render();
 
 		expect(host.querySelector('.wg-wordmark')?.textContent).toBe('WEGweiser');
 		expect(host.querySelector('.wg-wordmark__weiser')?.textContent).toBe('weiser');
 	});
 
-	it('shows the name of the person and a sign-out button, and no admin item', async () => {
-		const fixture = TestBed.createComponent(Shell);
-		await fixture.whenStable();
+	it('shows a person without users.manage only the Beirat group', async () => {
+		const host = await render();
 
-		const host: unknown = fixture.nativeElement;
-		assert(host instanceof HTMLElement);
-
-		expect(host.querySelector('nav .shell-account')?.textContent).toContain(BOARD_ME.name);
-		expect(host.querySelector('nav .shell-account button')?.textContent.trim()).toBe('Abmelden');
-		expect(host.querySelector('nav')?.textContent).not.toContain('Personen');
+		expect(texts(host, '.wg-sidebar__label')).toStrictEqual(['Beirat']);
+		expect(texts(host, '#sidebar-nav a')).toStrictEqual(['Übersicht']);
+		expect(texts(host, '.wg-tabbar a')).toStrictEqual(['Übersicht', 'Einstellungen']);
 	});
 
-	it('leaves the identity and the logo out until the values are loaded', async () => {
-		const fixture = TestBed.createComponent(Shell);
-		await fixture.whenStable();
+	it('shows an admin the Verwaltung group with Personen', async () => {
+		const host = await render(ADMIN_ME);
 
-		const host: unknown = fixture.nativeElement;
-		assert(host instanceof HTMLElement);
+		expect(texts(host, '.wg-sidebar__label')).toStrictEqual(['Beirat', 'Verwaltung']);
+		expect(texts(host, '.wg-tabbar a')).toStrictEqual(['Übersicht', 'Personen', 'Einstellungen']);
+	});
+
+	it('names each list by its group title', async () => {
+		const host = await render(ADMIN_ME);
+
+		const groups = [...host.querySelectorAll('.wg-sidebar__group')];
+		const labelIds = groups.map((group) => group.querySelector('.wg-sidebar__label')?.id);
+		const listLabels = groups.map((group) =>
+			group.querySelector('ul')?.getAttribute('aria-labelledby'),
+		);
+
+		expect(groups).toHaveLength(2);
+		expect(listLabels).toStrictEqual(labelIds);
+		expect(new Set(labelIds).size).toBe(2);
+	});
+
+	it('shows the person in the user card and signs out', async () => {
+		const host = await render();
+		const signOut = vi.spyOn(TestBed.inject(SessionStore), 'signOut');
+
+		const button = host.querySelector('.wg-sidebar__user [aria-label="Abmelden"]');
+		assert(button instanceof HTMLButtonElement);
+		button.click();
+
+		expect(host.querySelector('.wg-sidebar__user strong')?.textContent).toBe(BOARD_ME.name);
+		expect(host.querySelector('.wg-sidebar__user small')?.textContent).toBe('Beirat');
+		expect(host.querySelector('.wg-sidebar__user .wg-avatar')?.textContent).toBe('EB');
+		expect(signOut).toHaveBeenCalledOnce();
+	});
+
+	it('lists every role of the person', async () => {
+		const host = await render({ ...BOARD_ME, roles: ['board', 'admin'] });
+
+		expect(host.querySelector('.wg-sidebar__user small')?.textContent).toBe('Beirat, Admin');
+	});
+
+	it('labels the sidebar toggle and starts expanded', async () => {
+		const host = await render();
+		const toggle = host.querySelector('.wg-sidebar__toggle');
+		assert(toggle instanceof HTMLButtonElement);
+
+		expect(toggle.getAttribute('aria-label')).toBe('Seitenleiste');
+		expect(toggle.getAttribute('aria-controls')).toBe('sidebar-nav');
+		expect(toggle.getAttribute('aria-expanded')).toBe('true');
+		expect(sidebarState(host)).toBe('expanded');
+	});
+
+	it('collapses the sidebar and keeps the choice', async () => {
+		const host = await render();
+		const toggle = host.querySelector('.wg-sidebar__toggle');
+		assert(toggle instanceof HTMLButtonElement);
+
+		toggle.click();
+		TestBed.tick();
+
+		expect(sidebarState(host)).toBe('collapsed');
+		expect(toggle.getAttribute('aria-expanded')).toBe('false');
+		expect(toggle.getAttribute('aria-label')).toBe('Seitenleiste');
+		expect(localStorage.getItem('wg.settings')).toContain('"sidebar":"collapsed"');
+	});
+
+	it('starts collapsed when the device keeps it so', async () => {
+		localStorage.setItem('wg.settings', '{"sidebar":"collapsed"}');
+		const host = await render();
+
+		expect(sidebarState(host)).toBe('collapsed');
+		expect(host.querySelector('.wg-sidebar__toggle')?.getAttribute('aria-expanded')).toBe('false');
+	});
+
+	it('builds on wg-app, not on the old shell', async () => {
+		const host = await render();
+
+		const body = host.querySelector('.wg-body');
+		assert(body instanceof HTMLElement);
+
+		expect(host.querySelectorAll('.wg-shell, .wg-nav, .shell-brand, .shell-account')).toHaveLength(
+			0,
+		);
+		expect(body.querySelector('main#main.wg-content')).not.toBeNull();
+		expect([...body.children].slice(-3).map((child) => child.tagName)).toStrictEqual([
+			'MAIN',
+			'FOOTER',
+			'NAV',
+		]);
+	});
+
+	it('leaves the identity and the footer logo out until the values are loaded', async () => {
+		const host = await render();
 
 		expect(host.querySelector('footer')?.textContent).not.toContain(EXAMPLE.contactEmail);
-		expect(host.querySelector('.wg-nav__brand')?.textContent).not.toContain(EXAMPLE.address);
-		expect(host.querySelectorAll('img')).toHaveLength(0);
+		expect(host.querySelector('.wg-sidebar__brand')?.textContent).not.toContain(EXAMPLE.address);
+		expect(host.querySelectorAll('footer img')).toHaveLength(0);
 		expect(host.querySelector('.wg-wordmark')).not.toBeNull();
 	});
 
 	it('shows the identity and the logo once the values are loaded', async () => {
-		const fixture = TestBed.createComponent(Shell);
-		await fixture.whenStable();
-
-		const host: unknown = fixture.nativeElement;
-		assert(host instanceof HTMLElement);
+		const host = await render();
 
 		identity.set(EXAMPLE);
-		await fixture.whenStable();
+		TestBed.tick();
 
 		expect(host.querySelector('footer')?.textContent).toContain(
 			`Verwaltungsbeirat der WEG ${EXAMPLE.address} · ${EXAMPLE.contactEmail}`,
 		);
-		expect(host.querySelector('.wg-nav__brand')?.textContent).toContain(EXAMPLE.address);
-		expect(host.querySelectorAll(`img[alt="Logo der WEG ${EXAMPLE.address}"]`)).toHaveLength(2);
+		expect(host.querySelector('.wg-sidebar__brand small')?.textContent).toBe(EXAMPLE.address);
+		expect(host.querySelectorAll(`footer img[alt="Logo der WEG ${EXAMPLE.address}"]`)).toHaveLength(
+			2,
+		);
 	});
 
 	it('shows the texts in English after a language switch', async () => {
-		const fixture = TestBed.createComponent(Shell);
-		await fixture.whenStable();
-
-		const host: unknown = fixture.nativeElement;
-		assert(host instanceof HTMLElement);
+		const host = await render();
 
 		identity.set(EXAMPLE);
 		await TestBed.inject(I18n).use('en');
-		await fixture.whenStable();
+		TestBed.tick();
 
 		const shown = {
 			footer: host.querySelector('footer span')?.textContent,
-			label: host.querySelector('nav')?.getAttribute('aria-label'),
-			logos: host.querySelectorAll(`img[alt="Logo of the WEG ${EXAMPLE.address}"]`).length,
-			signOut: host.querySelector('nav .shell-account button')?.textContent.trim(),
+			label: host.querySelector('#sidebar-nav')?.getAttribute('aria-label'),
+			logos: host.querySelectorAll(`footer img[alt="Logo of the WEG ${EXAMPLE.address}"]`).length,
+			signOut: host.querySelector('.wg-sidebar__user button')?.getAttribute('aria-label'),
 			skipLink: host.querySelector('.skip-link')?.textContent,
 		};
 
@@ -111,6 +232,6 @@ describe(Shell, () => {
 			signOut: 'Sign out',
 			skipLink: 'Skip to content',
 		});
-		expect(host.querySelector('nav')?.textContent).toContain('Overview');
+		expect(host.querySelector('#sidebar-nav')?.textContent).toContain('Overview');
 	});
 });

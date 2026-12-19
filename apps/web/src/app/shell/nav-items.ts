@@ -66,6 +66,3 @@ export function visibleGroups(
 export function tabItems(groups: readonly NavGroup[]): readonly NavItem[] {
 	return [...groups.flatMap((group) => group.items), SETTINGS_ITEM];
 }
-
-/** Temporary: the shell uses this until the frame is rebuilt (Task 4 deletes it). */
-export const NAV_ITEMS: readonly NavItem[] = [...tabItems(NAV_GROUPS)];

@@ -19,43 +19,35 @@
 	transform: none;
 }
 
-/* The side navigation (with the wordmark) is hidden on a narrow screen: the page shows the wordmark in
-   its own header instead. Same breakpoint (960 px) as `.wg-nav` in bundle.css; px, because a rem breakpoint
-   follows the user's font size and would disagree with it. */
-.shell-brand {
-	display: none;
-	padding: var(--space-3) var(--space-4) 0;
+:host {
+	display: block;
 }
 
-/* The signed-in person in the side navigation: name and sign-out button. The narrow header has the button only. */
-.shell-account {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	justify-content: space-between;
-	gap: var(--space-2);
-	padding: 0 var(--space-3);
+/* At least the visible viewport: the `100vh` of bundle.css is the tallest viewport on a phone, so a
+   short page would put the tab bar under the browser's toolbar (#91). */
+.wg-app {
+	min-height: 100dvh;
 }
 
-.wg-nav .shell-account {
-	margin-block-start: auto;
-}
-
-/* The footer sits after `main`, not in it: it keeps the side spacing of `.wg-main` (bundle.css). */
+/* The footer sits after `main`, not in it: it keeps the side spacing of `.wg-content` (bundle.css). */
 .wg-footer {
 	margin-inline: var(--space-6);
 	max-width: var(--content-max);
 }
 
+/* 960 px as in bundle.css: px, because a rem breakpoint follows the user's font size and would disagree. */
 @media (max-width: 960px) {
-	.shell-brand {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-3);
-	}
-
 	.wg-footer {
 		margin-inline: var(--space-4);
+	}
+
+	/* The tab bar is sticky in the flow and covers nothing at the end, so the 6rem of bundle.css
+	   would only push the footer away. */
+	.wg-content {
+		padding-block-end: var(--space-5);
+	}
+
+	.wg-tabbar {
+		padding-block-end: env(safe-area-inset-bottom, 0);
 	}
 }
