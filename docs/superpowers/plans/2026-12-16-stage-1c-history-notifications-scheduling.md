@@ -913,7 +913,7 @@ The Neon integration keeps setting `DATABASE_URL` in Vercel; the app no longer r
 **Files:**
 - Create: `.changeset/history-notifications-scheduling.md`
 - Modify:
-  - `README.md`, `.github/CONTRIBUTING.md`
+  - `docs/operations.md`, `.github/CONTRIBUTING.md`
   - `docs/agents/security.md`, `docs/agents/testing.md`, `docs/agents/tooling.md`
   - `docs/superpowers/specs/2026-12-01-wegweiser-design.md` (§5 "Zeitsteuerung" and "E-Mail-Versand": decided on 2026-12-16)
   - `.cspell.json`, `.codebook.toml` (through `pnpm cspell:sync`)
@@ -932,7 +932,7 @@ The Neon integration keeps setting `DATABASE_URL` in Vercel; the app no longer r
     - time-dependent code is tested with an injected `CLOCK`
     - the test mail senders
   - `docs/agents/tooling.md` gains the `croner` pin and the rule that a new job must fit the wake-up limit.
-  - `README.md` gains these:
+  - `docs/operations.md` gains these (the README stays a short entry point):
     - The table "Database roles and connections" from this plan.
     - The local stack after 1c: run `docker compose down -v` once, so the init script creates the role's login.
     - Jobs:

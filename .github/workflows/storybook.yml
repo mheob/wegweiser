@@ -17,7 +17,7 @@ env:
   # `vp install` runs `prepare` (`vp config`); CI needs no Git hooks.
   VP_GIT_HOOKS: "0"
 
-# Every action is pinned to the commit of its release (Renovate updates the pins, see README).
+# Every action is pinned to the commit of its release (Renovate updates the pins, see docs/operations.md).
 jobs:
   # Only the commit at the tip of main deploys. CI runs can finish out of order: when an older
   # commit's run finishes after a newer one's, deploying it would replace the newer version.
