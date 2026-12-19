@@ -204,6 +204,13 @@ describe('the detector: human-text positions in code', () => {
 		expect(codeFindings(`function g() { return 'Sie'; }`)).toHaveLength(1);
 	});
 
+	it('flags a formal address in any position', () => {
+		expect(codeFindings(`const greeting = isBoard ? 'Hallo' : 'Guten Tag';`)).toHaveLength(1);
+		expect(codeFindings('const m = t(`${isBoard ? "Hallo" : "Guten Tag"}`);')).toHaveLength(1);
+		expect(codeFindings(`const hint = 'Klicken Sie hier';`)).toHaveLength(1);
+		expect(codeFindings(`const form = ['du', 'Sie'];`)).toHaveLength(1);
+	});
+
 	it('passes a capitalized string that is not in a human-text position', () => {
 		const source = `
 			const logger = new Logger('Database');
@@ -211,7 +218,6 @@ describe('the detector: human-text positions in code', () => {
 			response.append('Set-Cookie', cookie);
 			const headers = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' };
 			const names = { appName: 'WEGweiser', issuer: 'WEGweiser' };
-			const form = ['du', 'Sie'];
 			const x = 'Aktiv';
 		`;
 
