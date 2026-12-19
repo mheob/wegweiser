@@ -2,27 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { SETTINGS_STORAGE, SettingsStore } from '#/settings/settings-store';
+import { FakeMediaQuery } from '#/settings/testing/fake-media-query';
 import { ThemeApplier } from '#/settings/theme-applier';
-
-/** A fake `MediaQueryList` for `(prefers-color-scheme: dark)` that tests can fire. */
-class FakeMediaQuery extends EventTarget {
-	public matches: boolean;
-
-	public constructor(matches: boolean) {
-		super();
-		this.matches = matches;
-	}
-
-	/**
-	 * Changes the match and fires `change`, like the browser does.
-	 *
-	 * @param matches - The new match.
-	 */
-	public fire(matches: boolean): void {
-		this.matches = matches;
-		this.dispatchEvent(new Event('change'));
-	}
-}
 
 /**
  * Starts the applier with a system theme.
