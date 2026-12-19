@@ -52,7 +52,6 @@ describe(SessionStore, () => {
 
 		expect(store.status()).toBe('signed-in');
 		expect(store.me()).toStrictEqual(BOARD_ME);
-		expect(store.address()).toBe('du');
 		expect(store.can('amounts.read')).toBe(true);
 		expect(store.can('users.manage')).toBe(false);
 	});
@@ -66,7 +65,6 @@ describe(SessionStore, () => {
 
 		expect(store.status()).toBe('signed-out');
 		expect(store.me()).toBeNull();
-		expect(store.address()).toBe('Sie');
 	});
 
 	it('is signed out when the body does not match the schema', async () => {

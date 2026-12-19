@@ -31,8 +31,7 @@ const KEYS: Readonly<Record<Problem, MessageKey>> = {
 };
 
 /**
- * The text for a failed call of the setup and the security pages. The texts avoid the address, so one
- * text serves "du" and "Sie".
+ * The text for a failed call of the setup and the security pages. The texts avoid the address.
  *
  * @param problem - The code of the failed call, or `LINK_FAILED`.
  * @param t - The translator of the language shown.

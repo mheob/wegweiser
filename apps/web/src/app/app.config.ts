@@ -23,7 +23,7 @@ export const appConfig: ApplicationConfig = {
 		}),
 		// Loads the language of this device before the first page renders.
 		provideAppInitializer(async () => inject(I18n).init()),
-		// Applies the language and the form of address of the signed-in person.
+		// Applies the language of the signed-in person.
 		provideAppInitializer(() => {
 			inject(LocaleApplier);
 		}),

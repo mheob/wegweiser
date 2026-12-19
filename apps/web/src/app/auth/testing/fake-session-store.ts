@@ -1,5 +1,5 @@
 import { computed, signal } from '@angular/core';
-import type { AppPermission, FormOfAddress, MeResponse } from '@wegweiser/shared';
+import type { AppPermission, MeResponse } from '@wegweiser/shared';
 
 import type { SessionStatus } from '#/auth/session-store';
 import { SessionStore } from '#/auth/session-store';
@@ -18,7 +18,6 @@ export class FakeSession {
 	private readonly person = signal<MeResponse | null>(null);
 
 	public readonly me = this.person.asReadonly();
-	public readonly address = computed<FormOfAddress>(() => this.person()?.formOfAddress ?? 'Sie');
 	public readonly status = computed<SessionStatus>(() =>
 		this.person() === null ? 'signed-out' : 'signed-in',
 	);

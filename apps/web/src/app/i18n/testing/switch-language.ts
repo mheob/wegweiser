@@ -31,7 +31,7 @@ export async function expectSwitchToTheOtherLanguage(
 
 	await waitFor(async () => expect(document.documentElement.lang).toBe(other));
 	await expect(
-		canvas.getByRole('heading', { level: 1, name: translate(headingKey, { form: 'Sie' }) }),
+		canvas.getByRole('heading', { level: 1, name: translate(headingKey) }),
 	).toBeVisible();
 	await expect(canvas.getByRole('radio', { name: LOCALE_NAMES[other] })).toBeChecked();
 }

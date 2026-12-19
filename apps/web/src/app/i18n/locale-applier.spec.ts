@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { SessionStore } from '#/auth/session-store';
-import { ADMIN_ME, BOARD_ME } from '#/auth/testing/example-people';
+import { BOARD_ME } from '#/auth/testing/example-people';
 import { FakeSession } from '#/auth/testing/fake-session-store';
 import { I18n } from '#/i18n/i18n';
 import { LocaleApplier } from '#/i18n/locale-applier';
@@ -38,9 +38,8 @@ describe(LocaleApplier, () => {
 		document.documentElement.lang = 'de';
 	});
 
-	it('applies the language and the form of address of the signed-in person', async () => {
+	it('applies the language of the signed-in person', async () => {
 		const { i18n, session, settings } = setup(null);
-		const setForm = vi.spyOn(i18n, 'setForm');
 		TestBed.tick();
 
 		session.set({ ...BOARD_ME, locale: 'en' });
@@ -50,34 +49,9 @@ describe(LocaleApplier, () => {
 			expect(i18n.locale()).toBe('en');
 		});
 
-		expect(setForm).toHaveBeenLastCalledWith('du');
 		expect(i18n.translate(KEY)).toBe('Advisory board');
 		expect(settings.language()).toBe('en');
 		expect(document.documentElement.lang).toBe('en');
-	});
-
-	it('takes over the form of address of the person', () => {
-		const { i18n, session } = setup(BOARD_ME);
-		const formUsed = vi.spyOn(i18n, 'setForm');
-		TestBed.tick();
-
-		expect(formUsed).toHaveBeenLastCalledWith('du');
-
-		session.set(ADMIN_ME);
-		TestBed.tick();
-
-		expect(formUsed).toHaveBeenLastCalledWith('Sie');
-	});
-
-	it('goes back to Sie when signed out', () => {
-		const { i18n, session } = setup(BOARD_ME);
-		const formUsed = vi.spyOn(i18n, 'setForm');
-		TestBed.tick();
-
-		session.set(null);
-		TestBed.tick();
-
-		expect(formUsed).toHaveBeenLastCalledWith('Sie');
 	});
 
 	it('leaves the language alone when signed out', async () => {

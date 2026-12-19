@@ -1,6 +1,5 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- stories build mutable doubles */
 import type { ApplicationConfig } from '@angular/core';
-import { inject, provideAppInitializer } from '@angular/core';
 import { Router } from '@angular/router';
 import { applicationConfig } from '@storybook/angular-vite';
 import type { MeResponse, SsoProvider } from '@wegweiser/shared';
@@ -15,7 +14,6 @@ import { ScriptedAuthActions, provideScripted } from '#/auth/testing/scripted-au
 import { provideQuery } from '#/auth/testing/stub-route';
 import { StubRouter } from '#/auth/testing/stub-router';
 import { WEBAUTHN_SUPPORTED } from '#/auth/webauthn-support';
-import { I18n } from '#/i18n/i18n';
 import { LocaleApi } from '#/i18n/locale-api';
 import { StubLocaleApi } from '#/i18n/testing/stub-locale-api';
 import { expectSwitchToTheOtherLanguage } from '#/i18n/testing/switch-language';
@@ -24,13 +22,10 @@ import { t } from '#storybook/translate';
 
 const NO_METHODS: MeResponse['methods'] = { passkeys: 0, password: false, sso: [], totp: false };
 
-/** The Beirat is addressed with `du`: the example person of most stories is `BOARD_SETUP`. */
-const DU = { form: 'du' } as const;
-
-/** A Beirat person who has not set up a sign-in method yet: addressed with "du". */
+/** A Beirat person who has not set up a sign-in method yet. */
 const BOARD_SETUP: MeResponse = { ...BOARD_ME, methods: NO_METHODS, setupComplete: false };
 
-/** A person of the property management in the same state: addressed with "Sie". */
+/** A person of the property management in the same state. */
 const MANAGEMENT_SETUP: MeResponse = {
 	...BOARD_SETUP,
 	email: 'paula@example.org',
@@ -73,10 +68,6 @@ function setup(
 			provideSsoOptions(page.providers),
 			{ provide: Router, useClass: StubRouter },
 			{ provide: WEBAUTHN_SUPPORTED, useValue: page.webauthn ?? true },
-			// The story does not run the locale applier, which would also set the form of address.
-			provideAppInitializer(() => {
-				inject(I18n).setForm(me.formOfAddress);
-			}),
 		],
 	};
 }
@@ -120,7 +111,7 @@ export const ChooseMethodBoard = meta.story({
 		await expect(
 			canvas.getByRole('heading', { level: 1, name: t('auth.setup.heading') }),
 		).toBeVisible();
-		await expect(canvas.getByText(t('auth.setup.lead', DU))).toBeVisible();
+		await expect(canvas.getByText(t('auth.setup.lead'))).toBeVisible();
 		await expect(
 			canvas.getByRole('heading', { name: t('auth.setup.passkey.heading') }),
 		).toBeVisible();
@@ -151,7 +142,7 @@ export const SsoCardBoard = meta.story({
 	decorators: [applicationConfig(setup(BOARD_SETUP, {}, { providers: ['google', 'microsoft'] }))],
 	async play({ canvas }) {
 		await expect(canvas.getByRole('heading', { name: t('auth.setup.sso.heading') })).toBeVisible();
-		await expect(canvas.getByText(t('auth.setup.sso.text', DU))).toBeVisible();
+		await expect(canvas.getByText(t('auth.setup.sso.text'))).toBeVisible();
 		await expect(canvas.getByRole('button', { name: t('auth.sso.link.microsoft') })).toBeVisible();
 
 		await userEvent.click(canvas.getByRole('button', { name: t('auth.sso.link.google') }));
@@ -179,7 +170,7 @@ export const SsoLinked = meta.story({
 	],
 	async play({ canvas }) {
 		await expect(canvas.getByRole('heading', { name: t('auth.setup.done.heading') })).toBeVisible();
-		await expect(canvas.getByText(t('auth.setup.done.text', DU))).toBeVisible();
+		await expect(canvas.getByText(t('auth.setup.done.text'))).toBeVisible();
 	},
 });
 
@@ -369,7 +360,7 @@ export const Done = meta.story({
 		).toBeVisible();
 		// No name: the passkey plugin would put it into the credential (`AuthActions.addPasskey`).
 		await expect(holder.fake.received['addPasskey']).toEqual([undefined]);
-		await expect(canvas.getByText(t('auth.setup.done.text', DU))).toBeVisible();
+		await expect(canvas.getByText(t('auth.setup.done.text'))).toBeVisible();
 		await expect(canvas.getByRole('button', { name: t('auth.setup.second.now') })).toBeVisible();
 		await expect(canvas.getByRole('button', { name: t('auth.setup.second.later') })).toBeVisible();
 	},

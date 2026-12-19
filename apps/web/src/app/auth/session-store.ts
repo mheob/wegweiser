@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import type { AppPermission, FormOfAddress, MeResponse } from '@wegweiser/shared';
+import type { AppPermission, MeResponse } from '@wegweiser/shared';
 import { API_PATHS, meResponseSchema } from '@wegweiser/shared';
 import { firstValueFrom } from 'rxjs';
 
@@ -26,8 +26,6 @@ export class SessionStore {
 
 	public readonly me = this.meState.asReadonly();
 	public readonly status = this.statusState.asReadonly();
-	/** "Sie" while signed out: texts before the sign-in avoid the address, and "Sie" is the safe one. */
-	public readonly address = computed<FormOfAddress>(() => this.meState()?.formOfAddress ?? 'Sie');
 
 	public can(permission: AppPermission): boolean {
 		return this.meState()?.permissions.includes(permission) ?? false;
