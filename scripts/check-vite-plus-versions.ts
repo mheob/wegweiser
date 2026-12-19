@@ -3,10 +3,13 @@
 // package.json; `@vitest/coverage-v8` and `@vitest/browser-playwright` must match `vitest`. The
 // `vite@*` and `vitest@*` overrides in pnpm-workspace.yaml force the catalog's versions onto those
 // pins, so a catalog entry that drifts from them installs without an error.
+// Every workspace project must also get the root's copy of `vite-plus`: when pnpm installs it
+// twice (two peer variants), the tests import `vite-plus/test` from another copy than the `vp` that
+// runs them, and every test file fails with `Cannot read properties of undefined (reading 'config')`.
 // This script compares what is installed with what `vite-plus` declares and exits with code 1 on
 // a mismatch. Run it after `pnpm install`: `pnpm check:vite-plus`.
 
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
@@ -95,6 +98,61 @@ function label(id: PackageId): string {
 	return `${id.name}@${id.version}`;
 }
 
+/** The globbed folders of the workspace (`apps/*` and `packages/*` in pnpm-workspace.yaml). */
+const WORKSPACE_FOLDERS = ['apps', 'packages'] as const;
+
+/** The single-package workspace entries (`e2e` and `tools`). */
+const WORKSPACE_PACKAGES = ['e2e', 'tools'] as const;
+
+function isMissingFile(error: unknown): boolean {
+	return (
+		error instanceof Error && 'code' in error && ['ENOENT', 'ENOTDIR'].includes(String(error.code))
+	);
+}
+
+/**
+ * Tells whether a workspace project depends on `vite-plus`.
+ *
+ * @param manifest - The absolute path of its package.json.
+ * @returns Whether it does; `false` when the file does not exist.
+ */
+async function dependsOnVitePlus(manifest: string): Promise<boolean> {
+	const json = await readManifest(manifest).catch((error: unknown) => {
+		if (isMissingFile(error)) return null;
+		throw error;
+	});
+	if (json === null) return false;
+
+	return ['dependencies', 'devDependencies'].some((field) => {
+		const dependencies = json[field];
+		return isJsonObject(dependencies) && 'vite-plus' in dependencies;
+	});
+}
+
+/**
+ * Lists the package.json files of the workspace projects besides the root that depend on
+ * `vite-plus`.
+ *
+ * @returns Their paths, relative to the repository root.
+ */
+async function listVitePlusProjects(): Promise<string[]> {
+	const globbed = await Promise.all(
+		WORKSPACE_FOLDERS.map(async (folder) => {
+			const names = await readdir(new URL(`${folder}/`, rootUrl));
+			return names.map((name) => `${folder}/${name}/package.json`);
+		}),
+	);
+	const manifests = [
+		...globbed.flat(),
+		...WORKSPACE_PACKAGES.map((name) => `${name}/package.json`),
+	];
+	const used = await Promise.all(
+		manifests.map(async (manifest) => dependsOnVitePlus(fileURLToPath(new URL(manifest, rootUrl)))),
+	);
+
+	return manifests.filter((_manifest, index) => used[index] === true);
+}
+
 const rootManifest = fileURLToPath(new URL('package.json', rootUrl));
 const webManifest = fileURLToPath(new URL('apps/web/package.json', rootUrl));
 const vitePlus = await resolveInstalled(rootManifest, 'vite-plus');
@@ -148,10 +206,41 @@ async function findMismatch(expectation: Expectation): Promise<string[]> {
 			];
 }
 
-const results = await Promise.all(
-	expectations.map(async (expectation) => findMismatch(expectation)),
-);
-const mismatches = results.flat();
+/**
+ * Shows the folder of a package.json relative to the repository root.
+ *
+ * @param manifest - The path of the package.json, absolute or relative to the root.
+ * @returns The folder, for the report.
+ */
+function folderOf(manifest: string): string {
+	const root = fileURLToPath(rootUrl);
+	const relativeManifest = manifest.startsWith(root) ? manifest.slice(root.length) : manifest;
+	return relativeManifest.replace(/\/?package\.json$/u, '') || '.';
+}
+
+/**
+ * Resolves `vite-plus` from one workspace project and compares it with the root's copy.
+ *
+ * @param manifest - The project's package.json, relative to the repository root.
+ * @returns One line when the project gets another copy, else none.
+ */
+async function findOtherCopy(manifest: string): Promise<string[]> {
+	const copy = await resolveInstalled(fileURLToPath(new URL(manifest, rootUrl)), 'vite-plus');
+	return copy.path === vitePlus.path
+		? []
+		: [
+				`${folderOf(manifest)} resolves vite-plus from ${folderOf(copy.path)}, ` +
+					`the root from ${folderOf(vitePlus.path)}.`,
+			];
+}
+
+const projects = await listVitePlusProjects();
+const [versionResults, copyResults] = await Promise.all([
+	Promise.all(expectations.map(async (expectation) => findMismatch(expectation))),
+	Promise.all(projects.map(async (manifest) => findOtherCopy(manifest))),
+]);
+const mismatches = versionResults.flat();
+const otherCopies = copyResults.flat();
 
 if (mismatches.length > 0) {
 	console.error(
@@ -162,8 +251,22 @@ if (mismatches.length > 0) {
 		].join('\n'),
 	);
 	process.exitCode = 1;
-} else {
+}
+
+if (otherCopies.length > 0) {
+	console.error(
+		[
+			...otherCopies,
+			'pnpm installed vite-plus more than once (peer variants; `grep "^  vite-plus@" pnpm-lock.yaml`).',
+			'Find the peer that differs between the variants; see `@noble/hashes` in pnpm-workspace.yaml.',
+		].join('\n'),
+	);
+	process.exitCode = 1;
+}
+
+if (mismatches.length === 0 && otherCopies.length === 0) {
 	console.log(
-		`vite-plus ${vitePlus.id.version}: vite ${label(vite)} and vitest ${label(vitest)} are installed as declared.`,
+		`vite-plus ${vitePlus.id.version}: vite ${label(vite)} and vitest ${label(vitest)} are installed as declared, ` +
+			`one vite-plus for the root and ${projects.length} projects.`,
 	);
 }

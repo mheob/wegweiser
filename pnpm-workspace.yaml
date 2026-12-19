@@ -44,6 +44,12 @@ catalog:
   "@nestjs/schematics": ^12.0.17
   "@nestjs/serve-static": ^12.1.1
   "@nestjs/testing": ^12.7.3
+  # A root devDependency that nothing imports. jsdom's `@exodus/bytes` has it as an optional peer
+  # (for runtimes without Node's crypto), and pnpm resolves that peer from the root's dependencies,
+  # so every project gets the same jsdom and with it the same vite-plus. Without it, an incremental
+  # vite-plus update resolved the peer to `supertest`'s 1.8.2 in some projects and to Better Auth's
+  # 2.x in others, installed vite-plus twice, and every `tools` test failed.
+  "@noble/hashes": ^2.5.1
   "@playwright/test": ^1.66.1
   "@resvg/resvg-js": ^2.6.2
   "@storybook/addon-a11y": ^11.0.7
@@ -96,14 +102,10 @@ catalog:
   uqr: ^0.1.3
   # vite-plus pins vite, vitest and its tools; the overrides below force these versions on every
   # package, and `pnpm check:vite-plus` checks that they still match vite-plus.
-  vite: npm:@voidzero-dev/vite-plus-core@8.4.2000
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
   # Exact, so a lockfile refresh cannot move it away from the `vite` and `vitest` pins it declares.
-  # Not 1.11.0 or 1.11.1: with them, pnpm installs vite-plus twice (two peer variants, jsdom with
-  # `@noble/hashes` 1.8.2 and with 2.5.0), `apps/api`, `packages/shared` and `tools` get the second
-  # copy, and every `tools` test fails before it starts (`Cannot read properties of undefined
-  # (reading 'config')`). The variants follow the optional peer `@noble/hashes` of jsdom's
-  # `@exodus/bytes`.
-  vite-plus: 1.10.0
+  # `pnpm check:vite-plus` also checks that every project gets one copy (see `@noble/hashes`).
+  vite-plus: 1.11.1
   # Pinned to the Vitest that vite-plus bundles (`vp toolchain`).
   vitest: 5.1.2
   zod: ^4.6.7

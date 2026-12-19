@@ -36,7 +36,7 @@ Run these from the repository root:
 | Build shared, the web app and the API | `pnpm run build` |
 | Everything the CI jobs run, except the network and pull-request-only steps | `pnpm run ci` (always with `run`: `pnpm ci` without it is pnpm's built-in clean install) |
 | Dependencies are all from `catalog:` | `pnpm check:catalog` |
-| `vite`, `vitest` and `@vitest/*` match Vite+ | `pnpm check:vite-plus` |
+| `vite`, `vitest` and `@vitest/*` match Vite+, and every project gets one Vite+ copy | `pnpm check:vite-plus` |
 | Design token rule for the app's CSS | `pnpm lint:css` |
 | Angular templates | `pnpm --filter @wegweiser/web run lint:templates` |
 | Spell check | `pnpm cspell` |

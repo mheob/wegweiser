@@ -35,6 +35,7 @@
 		"@mheob/commitlint-config": "catalog:",
 		"@mheob/oxfmt-config": "catalog:",
 		"@mheob/oxlint-config": "catalog:",
+		"@noble/hashes": "catalog:",
 		"@types/node": "catalog:",
 		"@vitest/coverage-v8": "catalog:",
 		"cspell": "catalog:",
