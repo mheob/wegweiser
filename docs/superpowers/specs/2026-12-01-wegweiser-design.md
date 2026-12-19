@@ -213,7 +213,7 @@ Alex hat am 16.12.2026 verlangt, Sicherheit von Anfang an mitzudenken, auch bei 
 | Kalender-Feed | Der persönliche iCal-Feed ist eine Adresse ohne Anmeldung und damit selbst ein Geheimnis: langer Zufallswert, jederzeit erneuerbar, nur Inhalte, die die Person sehen darf. | 3 |
 | E-Mail | Absenderdomain mit SPF, DKIM und DMARC. Benachrichtigungen nennen keine Beträge und keine internen Inhalte, nur den Anlass und den Link (*Annahme*). | 1c, 3 |
 | Verlauf | Der App-Zugang zur Datenbank darf Verlaufstabellen nur ergänzen, nicht ändern oder löschen (eingeschränkte Datenbankrolle in Neon). | 1c |
-| Betrieb | Zwei-Faktor-Anmeldung auf allen Betreiberkonten. Previews sind geschützt. Abhängigkeiten und Aktionen sind angeheftet und werden geprüft (README, „Supply-chain security“). Das Docker-Image läuft nicht als root. DNS mit CAA und DMARC. | 0, 1a, Betrieb |
+| Betrieb | Zwei-Faktor-Anmeldung auf allen Betreiberkonten. Previews sind geschützt. Abhängigkeiten und Aktionen sind angeheftet und werden geprüft (docs/operations.md, „Supply-chain security“). Das Docker-Image läuft nicht als root. DNS mit CAA und DMARC. | 0, 1a, Betrieb |
 
 **Prüfen**
 - Jede Stufe bekommt Tests für die Sicherheitsfälle ihrer Routen: keine Anmeldung, falsche Rolle, falsche `Origin`.
