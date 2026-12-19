@@ -96,11 +96,11 @@ Tasks 1–11 run locally. These owner steps are sub-issues of the stage 1c epic 
   - Mails carry no tracking and no images.
   - Every subject has at least 10 characters (Scaleway's minimum).
   - Logs and error messages never contain addresses, subjects or mail content, only the HTTP status.
-- **Address:** a mail uses `formOfAddress` of the recipient's roles at sending time.
-- **Language:** a mail uses `users.locale` of the recipient at sending time, like the address.
+- **Address:** every mail says du; the greeting is `Hallo {name},`.
+- **Language:** a mail uses `users.locale` of the recipient at sending time.
 - **Texts:**
   - Every text of this plan that is written in German (mails, settings, history page, dialogs) is the German value of a message key in `packages/shared/src/i18n/messages/de/` (namespaces `notification`, `audit`, `settings` and `people`), and each key has an English value. Code and templates use the key; the German text of a table or a test below stays the expected German output.
-  - A message that depends on the address is one key with `{form, select, du {…} Sie {…} other {…}}`; counts use ICU `plural`.
+  - Every text has one version, in du; a text differs only where a role sees or does something else, and then it is its own key. There is no `form` select and no role check that picks a wording. Counts use ICU `plural`.
   - Web stories and specs query by `t(key)` from `#storybook/translate`, never by a German literal, so they run in the English project too.
   - The history stores codes and values, never translated text (`reason` as the admin typed it is written content and stays as typed). Where this plan names a German text stored in the database (the anonymized name, the automatic reason), Tasks 7 and 10 replace it by a code, below.
 - **Time:**
@@ -378,7 +378,7 @@ The Neon integration keeps setting `DATABASE_URL` in Vercel; the app no longer r
 - Test: `apps/api/test/notification-settings.test.ts`, `apps/api/test/notify.test.ts`, `apps/api/test/notification-mails.test.ts`
 
 **Interfaces:**
-- Consumes: `DbExecutor`, `appendAudit` (Task 3); `NOTIFICATION_MODES`, `DEFAULT_NOTIFICATION_MODE`, the settings schemas (Task 1); `ROLES`, `ROLE_LABELS`, `formOfAddress`, `MAIL_SENDER`, `OutgoingMail` (1b).
+- Consumes: `DbExecutor`, `appendAudit` (Task 3); `NOTIFICATION_MODES`, `DEFAULT_NOTIFICATION_MODE`, the settings schemas (Task 1); `ROLES`, `ROLE_LABELS`, `MAIL_SENDER`, `OutgoingMail` (1b).
 - Produces:
   - The tables:
     - `notification_settings`:
@@ -403,34 +403,31 @@ The Neon integration keeps setting `DATABASE_URL` in Vercel; the app no longer r
     - It sets `created_at` to `now` and `due_at` to `dueAt ?? now`. Callers pass `CLOCK.now()`, so tests never mix database time with the test clock.
     - It removes duplicates, the acting person, and people who are deactivated (or anonymized, Task 7).
     - It creates one notification and one `pending` delivery on `email` per remaining recipient, and returns the notification ids.
-  - `NOTIFICATION_KINDS` in `notifications/notification-kinds.ts`, keyed by kind. Each entry has `dataSchema` and `render(data, context: { t: Translator; form: FormOfAddress; locale: Locale }): { subject: string; text: string; path: string }`, which reads its texts from the catalog (keys `notification.<kind>.subject` and `.text`, with the `form` select instead of one row per address). `type NotificationKind`, `type NotificationData<K>`. The 1c kind:
+  - `NOTIFICATION_KINDS` in `notifications/notification-kinds.ts`, keyed by kind. Each entry has `dataSchema` and `render(data, context: { t: Translator; locale: Locale }): { subject: string; text: string; path: string }`, which reads its texts from the catalog (keys `notification.<kind>.subject` and `.text`). `type NotificationKind`, `type NotificationData<K>`. The 1c kind:
 
-| Kind | Data | Address | Subject | Text | Path |
-|---|---|---|---|---|---|
-| `roles.changed` | `{ roles: Role[] }` | du | `Deine Rollen in WEGweiser wurden geändert` | `Deine Rollen sind jetzt: {labels}.` | `/` |
-| | | Sie | `Ihre Rollen in WEGweiser wurden geändert` | `Ihre Rollen sind jetzt: {labels}.` | `/` |
+| Kind | Data | Subject | Text | Path |
+|---|---|---|---|---|
+| `roles.changed` | `{ roles: Role[] }` | `Deine Rollen in WEGweiser wurden geändert` | `Deine Rollen sind jetzt: {labels}.` | `/` |
 
-  `{labels}` are the role names of the recipient's language (`roles.*` keys, multilingual ground Task 2), in `ROLES` order, joined with `, `. The English values of this kind are the subject `Your roles in WEGweiser have changed` and the text `Your roles are now: {labels}.` (no address variant).
+  `{labels}` are the role names of the recipient's language (`roles.*` keys, multilingual ground Task 2), in `ROLES` order, joined with `, `. The English values of this kind are the subject `Your roles in WEGweiser have changed` and the text `Your roles are now: {labels}.`.
 
-  - `notificationMail(input: { name: string; roles: readonly Role[]; locale: Locale; items: readonly { kind: NotificationKind; data: unknown }[]; appOrigin: string; mode: 'immediate' | 'daily'; now: Date }): Promise<Omit<OutgoingMail, 'to'>>` in `notification-mails.ts`. It is async because it gets its translator with `getTranslator(locale)`. The wording below is the German catalog text; the English subjects are `WEGweiser: {n} updates` (several items) and `WEGweiser: Summary of {date}` (daily, `8 January 2027` style).
+  - `notificationMail(input: { name: string; locale: Locale; items: readonly { kind: NotificationKind; data: unknown }[]; appOrigin: string; mode: 'immediate' | 'daily'; now: Date }): Promise<Omit<OutgoingMail, 'to'>>` in `notification-mails.ts`. It is async because it gets its translator with `getTranslator(locale)`. The wording below is the German catalog text; the English subjects are `WEGweiser: {n} updates` (several items) and `WEGweiser: Summary of {date}` (daily, `8 January 2027` style).
     - `kind` is `notification` for `immediate` and `digest` for `daily`.
     - The subject:
       - immediate with one item: that item's subject
       - immediate with several items: `WEGweiser: {n} Neuigkeiten`
       - daily: `WEGweiser: Zusammenfassung vom {dd.MM.yyyy}`, with the date in Berlin
     - The text blocks are separated by blank lines:
-      1. The greeting: `Hallo {name},` (du) or `Guten Tag {name},` (Sie).
+      1. The greeting: `Hallo {name},`.
       2. The intro, which is missing for immediate with one item: `Es gibt {n} Neuigkeiten in WEGweiser:` (immediate, several items) or `Das ist neu in WEGweiser:` (daily).
       3. Per item, its text, and on the next line `{appOrigin}{path}`.
       4. `Viele Grüße` / `WEGweiser`.
       5. The footer:
 
-| Address | Mode | Footer |
-|---|---|---|
-| du | immediate | `Du bekommst diese E-Mail, weil du Benachrichtigungen sofort erhältst. Einstellen kannst du das hier: {appOrigin}/einstellungen` |
-| du | daily | `Du bekommst diese E-Mail, weil du einmal täglich eine Zusammenfassung erhältst. Einstellen kannst du das hier: {appOrigin}/einstellungen` |
-| Sie | immediate | `Sie bekommen diese E-Mail, weil Sie Benachrichtigungen sofort erhalten. Einstellen können Sie das hier: {appOrigin}/einstellungen` |
-| Sie | daily | `Sie bekommen diese E-Mail, weil Sie einmal täglich eine Zusammenfassung erhalten. Einstellen können Sie das hier: {appOrigin}/einstellungen` |
+| Mode | Footer |
+|---|---|
+| immediate | `Du bekommst diese E-Mail, weil du Benachrichtigungen sofort erhältst. Einstellen kannst du das hier: {appOrigin}/einstellungen` |
+| daily | `Du bekommst diese E-Mail, weil du einmal täglich eine Zusammenfassung erhältst. Einstellen kannst du das hier: {appOrigin}/einstellungen` |
 
   - `berlinDate(d: Date): string` (`yyyy-MM-dd`) and `berlinHour(d: Date): number` in `berlin-time.ts`, with `Intl.DateTimeFormat` and `timeZone: 'Europe/Berlin'`. `formatBerlinDate` is not redefined here: use the one in `@wegweiser/shared` (`formatBerlinDate(date, locale)`).
   - Add to `notification-mails.test.ts`: "an English recipient gets English text": a recipient with `locale: 'en'` and the roles `['admin', 'board']` gets the subject `Your roles in WEGweiser have changed` and the text containing `Your roles are now: Advisory board, Admin.`; "a digest names the date in the recipient's language": `now: 2027-03-27T23:30:00Z` gives `WEGweiser: Summary of 28 March 2027`.
@@ -455,15 +452,14 @@ The Neon integration keeps setting `DATABASE_URL` in Vercel; the app no longer r
     - "changing one's own roles notifies nobody".
     - "a refused role change leaves no notification": the 409 `last_admin` case.
   - `notification-mails.test.ts`:
-    - "an immediate mail to the board uses du": for Erika Beispiel with `['admin', 'board']` and one item:
+    - "an immediate mail uses du": for Erika Beispiel with `['admin', 'board']` and one item:
       - the subject is `Deine Rollen in WEGweiser wurden geändert`
       - the text starts with `Hallo Erika Beispiel,` and contains `Deine Rollen sind jetzt: Beirat, Admin.` followed by the line `http://localhost:3000/`
       - the text ends with the du footer for immediate
       - `kind` is `notification`
-    - "an immediate mail to the management uses Sie": `Guten Tag Max Muster,` and the Sie footer.
     - "several items get a counting subject": two items give `WEGweiser: 2 Neuigkeiten` and the intro `Es gibt 2 Neuigkeiten in WEGweiser:`.
     - "a digest names the Berlin date": `now: 2027-03-27T23:30:00Z` gives `WEGweiser: Zusammenfassung vom 28.03.2027`, and `kind` is `digest`.
-    - "every subject has at least 10 characters": for every kind and both addresses, and for both fixed subjects.
+    - "every subject has at least 10 characters": for every kind, and for both fixed subjects.
 - [ ] **Step 2: Run the tests.** Expected: FAIL.
 - [ ] **Step 3: Implement** the tables, the migration, `notify`, the kinds, the mail texts, the time helpers, the controller and the call in `setRoles`.
 - [ ] **Step 4: Run the checks.** `pnpm --filter @wegweiser/api test && vp check --deny-warnings && pnpm cspell`. Expected: PASS.
@@ -572,7 +568,7 @@ The Neon integration keeps setting `DATABASE_URL` in Vercel; the app no longer r
     - A success sets `sent`, `sent_at` and `attempts + 1`.
     - A failure sets `attempts + 1` and `last_attempt_at`, and sets `failed` once `attempts` reaches `MAX_DELIVERY_ATTEMPTS`.
     - A failure is logged as `Notification delivery failed (status N)`, never with an address.
-    - The address and the name come from the recipient's current roles and name.
+    - The name comes from the recipient's current row.
   - `UsersService.setRoles` awaits `dispatcher.sendNow(ids)` after its transaction has committed, before it returns. Later stages call `sendNow` the same way after their own transactions.
   - Access mails from 1b, now that a real sender can fail:
     - `invite`, `resetAccess` and `reactivate` send their access mail only after the commit, with `AbortSignal.timeout(MAIL_SEND_BUDGET_MS)`.
@@ -584,7 +580,7 @@ The Neon integration keeps setting `DATABASE_URL` in Vercel; the app no longer r
 
 - [ ] **Step 1: Write the failing tests.**
   - `dispatch-immediate.test.ts`. The admin changes Max's roles through `PUT /api/users/:id/roles`:
-    - "sends at once in immediate mode": Max set to `immediate`. When the answer arrives, the `MemoryMailSender` holds one mail to `max@example.org` with the subject `Ihre Rollen in WEGweiser wurden geändert`, and the delivery is `sent`.
+    - "sends at once in immediate mode": Max set to `immediate`. When the answer arrives, the `MemoryMailSender` holds one mail to `max@example.org` with the subject `Deine Rollen in WEGweiser wurden geändert`, and the delivery is `sent`.
     - "leaves it for the digest in daily mode": no mail; the delivery is `pending` with 0 attempts.
     - "skips it in off mode": no mail; the delivery is `skipped`.
     - "a hanging mail service does not hold up the change": with `hangingMailSender()` (and the test budget of 200 ms), the answer is 204 within 2 seconds, the roles are changed, and the delivery is `pending` with 1 attempt.
