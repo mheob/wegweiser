@@ -2,6 +2,8 @@ import type { Messages } from '#/i18n/translator';
 
 export const shell = {
 	'shell.footer': 'Advisory board of the WEG {address} · {contactEmail}',
+	'shell.group.admin': 'Administration',
+	'shell.group.board': 'Advisory board',
 	'shell.logoAlt': 'Logo of the WEG {address}',
 	'shell.nav.overview': 'Overview',
 	'shell.nav.people': 'People',
