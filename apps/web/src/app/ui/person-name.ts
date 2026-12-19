@@ -45,6 +45,7 @@ export function initials(name: string): string {
 	if (first === undefined) {
 		return '';
 	}
-	const last = list.at(LAST_WORD) ?? first;
-	return list.length > 1 ? `${letter(first)}${letter(last)}` : letter(first);
+	// Without a second word `slice(1)` is empty, so `last` is `undefined` and one letter shows.
+	const last = list.slice(1).at(LAST_WORD);
+	return last === undefined ? letter(first) : `${letter(first)}${letter(last)}`;
 }
