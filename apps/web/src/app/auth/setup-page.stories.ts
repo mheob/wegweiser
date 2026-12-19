@@ -29,7 +29,6 @@ const BOARD_SETUP: MeResponse = { ...BOARD_ME, methods: NO_METHODS, setupComplet
 const MANAGEMENT_SETUP: MeResponse = {
 	...BOARD_SETUP,
 	email: 'paula@example.org',
-	formOfAddress: 'Sie',
 	name: 'Paula Probe',
 	permissions: ['amounts.read'],
 	roles: ['property_management'],

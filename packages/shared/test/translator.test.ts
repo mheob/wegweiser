@@ -23,13 +23,13 @@ describe(createTranslator, () => {
 		expect(t(key('x.n'), { count: 2 })).toBe('2 Personen');
 	});
 
-	it('picks the du or Sie variant', () => {
+	it('picks a select branch', () => {
 		const t = createTranslator('de', {
-			'x.f': '{form, select, du {dein} Sie {Ihr} other {Ihr}} Zugang',
+			'x.f': '{kind, select, task {die Aufgabe} other {den Vorgang}}',
 		});
 
-		expect(t(key('x.f'), { form: 'du' })).toBe('dein Zugang');
-		expect(t(key('x.f'), { form: 'Sie' })).toBe('Ihr Zugang');
+		expect(t(key('x.f'), { kind: 'task' })).toBe('die Aufgabe');
+		expect(t(key('x.f'), { kind: 'plan' })).toBe('den Vorgang');
 	});
 
 	it('formats numbers for the language', () => {

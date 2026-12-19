@@ -38,7 +38,6 @@ describe('the signed-in person (GET /api/me)', () => {
 		expect(res.status).toBe(200);
 		expect(meResponseSchema.parse(res.body)).toStrictEqual({
 			email: user.email,
-			formOfAddress: 'du',
 			id: user.id,
 			locale: 'de',
 			methods: { passkeys: 1, password: false, sso: [], totp: false },
@@ -47,6 +46,7 @@ describe('the signed-in person (GET /api/me)', () => {
 			roles: ['board'],
 			setupComplete: true,
 		});
+		expect(res.body).not.toHaveProperty('formOfAddress');
 	});
 
 	it('works during setup', async () => {
@@ -62,7 +62,7 @@ describe('the signed-in person (GET /api/me)', () => {
 		});
 	});
 
-	it('addresses the property management with Sie', async () => {
+	it('sends no form of address to the property management either', async () => {
 		app = await createTestApp();
 		const user = await createUser(app, {
 			methods: ['passkey'],
@@ -73,8 +73,8 @@ describe('the signed-in person (GET /api/me)', () => {
 		const res = await request(app.getHttpServer()).get(API_PATHS.me).set('Cookie', cookie);
 
 		expect(res.status).toBe(200);
+		expect(res.body).not.toHaveProperty('formOfAddress');
 		expect(meResponseSchema.parse(res.body)).toMatchObject({
-			formOfAddress: 'Sie',
 			permissions: ['amounts.read'],
 			roles: ['property_management'],
 		});

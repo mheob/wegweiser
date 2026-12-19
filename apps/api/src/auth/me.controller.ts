@@ -4,7 +4,6 @@ import {
 	type MeResponse,
 	type SetLocaleRequest,
 	appPermissionsOf,
-	formOfAddress,
 	isSetupComplete,
 	setLocaleRequestSchema,
 } from '@wegweiser/shared';
@@ -30,7 +29,6 @@ export class MeController {
 		if (data === null) throw new ApiCodeException(HttpStatus.UNAUTHORIZED, 'unauthenticated');
 		return {
 			email: data.email,
-			formOfAddress: formOfAddress(data.roles),
 			id: principal.userId,
 			locale: data.locale,
 			methods: data.methods,
