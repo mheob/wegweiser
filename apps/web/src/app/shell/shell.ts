@@ -12,6 +12,7 @@ import { roleLabelKey } from '@wegweiser/shared';
 import { AppVersion } from '#/api/app-version';
 import { WegIdentity } from '#/api/weg-identity';
 import { SessionStore } from '#/auth/session-store';
+import { I18n } from '#/i18n/i18n';
 import { TPipe } from '#/i18n/t-pipe';
 import { EffectiveTheme } from '#/settings/effective-theme';
 import { SettingsStore } from '#/settings/settings-store';
@@ -39,6 +40,7 @@ import { WordmarkComponent } from '#/ui/wordmark';
 })
 export class Shell {
 	protected readonly identity = inject(WegIdentity).identity;
+	private readonly i18n = inject(I18n);
 	protected readonly session = inject(SessionStore);
 	protected readonly settings = inject(SettingsStore);
 	protected readonly dark = inject(EffectiveTheme).dark;
@@ -55,9 +57,11 @@ export class Shell {
 	protected readonly initials = computed(() => initials(this.session.me()?.name ?? ''));
 	/** Whether the large text size is on. */
 	protected readonly largeText = computed(() => this.settings.textSize() === 'large');
-	/** The message keys of the person's roles, in the order the server lists them. */
-	protected readonly roleKeys = computed(() =>
-		(this.session.me()?.roles ?? []).map((role) => roleLabelKey(role)),
+	/** The person's roles in the language shown, in the order the server lists them. */
+	protected readonly roleLine = computed(() =>
+		(this.session.me()?.roles ?? [])
+			.map((role) => this.i18n.translate(roleLabelKey(role)))
+			.join(', '),
 	);
 
 	private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
