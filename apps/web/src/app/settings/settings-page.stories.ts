@@ -5,39 +5,10 @@ import { expect, userEvent, waitFor } from 'storybook/test';
 
 import { SettingsPage } from '#/settings/settings-page';
 import { SETTINGS_STORAGE } from '#/settings/settings-store';
+import { MemoryStorage } from '#/settings/testing/memory-storage';
 import { ThemeApplier } from '#/settings/theme-applier';
 import preview from '#storybook/preview';
 import { t } from '#storybook/translate';
-
-/** A storage that lives in memory, so the story leaves nothing in `localStorage`. */
-class MemoryStorage implements Storage {
-	[name: string]: unknown;
-	private readonly items = new Map<string, string>();
-
-	public get length(): number {
-		return this.items.size;
-	}
-
-	public clear(): void {
-		this.items.clear();
-	}
-
-	public getItem(key: string): string | null {
-		return this.items.get(key) ?? null;
-	}
-
-	public key(index: number): string | null {
-		return [...this.items.keys()][index] ?? null;
-	}
-
-	public removeItem(key: string): void {
-		this.items.delete(key);
-	}
-
-	public setItem(key: string, value: string): void {
-		this.items.set(key, value);
-	}
-}
 
 /** The smallest height of a control (`docs/agents/ui.md`, the token `--touch-min`). */
 const MIN_TARGET_PX = 44;

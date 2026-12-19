@@ -41,6 +41,8 @@ Visible text is a message key (`docs/agents/i18n.md`). Two tests keep it so, and
 ## Storybook
 
 - `.storybook/preview.ts` loads the translator of the project language, stores it in `localStorage['wg.settings']` and starts every story's `I18n` in it, so a page renders in German or English. A `play` function that looks for a text from the catalog imports `t` from `#storybook/translate` and asserts `t('some.key')`, never a literal, so the same story passes in every language project.
+- A story for a narrow screen sets `globals: { viewport: { isRotated: false, value: 'mobile1' } }` (320 × 568). The Vitest addon resizes the page to it; without it a story runs at 1200 × 900.
+- A story that changes `<html>` (the text size, for example) undoes it in the cleanup its `beforeEach` returns.
 - Storybook runs as its own Vercel project behind Vercel Authentication, so only Alex can open it.
 - Its workflow refuses to deploy while that protection is off: `scripts/check-storybook-protection.ts` expects `401`, or a `302` that redirects to `vercel.com` (the sign-in), from an anonymous request, before and after each deploy. Never remove that guard: the repository is public, so the code is visible to everyone.
 - When every story fails at once after a change to `packages/shared` or to the Storybook config, Storybook's dependency cache is stale. Delete `apps/web/node_modules/.cache/storybook` and run the stories again.
