@@ -19,8 +19,7 @@ export const Overview = meta.story({
 			canvas.getByRole('heading', { level: 1, name: t('pages.overview.heading') }),
 		).toBeVisible();
 		await expect(
-			canvas.getByText(t('pages.overview.greeting', { firstName: 'Erika' }), { exact: false }),
+			canvas.getByText(t('pages.overview.greeting', { firstName: 'Erika' }), { exact: true }),
 		).toBeVisible();
-		await expect(canvas.getByText(t('pages.overview.text'), { exact: false })).toBeVisible();
 	},
 });

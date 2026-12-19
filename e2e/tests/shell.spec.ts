@@ -70,7 +70,9 @@ test('shows the shell with wordmark and title', async ({ page }) => {
 	// The side navigation (with its wordmark) is hidden on a phone; the phone wordmark lives in the top bar.
 	await expect(page.locator('.wg-wordmark:visible').first()).toBeVisible();
 	await expect(page.locator('html[lang="de"]')).toHaveCount(1);
-	await expect(page.getByText('Hallo Erika.')).toBeVisible();
+	await expect(
+		page.getByText('Hallo Erika, hier entstehen bald Aufgaben, Termine und Sitzungen.'),
+	).toBeVisible();
 });
 
 test('navigation by keyboard opens the people page', async ({ page }) => {
