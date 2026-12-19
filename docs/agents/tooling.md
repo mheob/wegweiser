@@ -20,6 +20,7 @@ These versions stay behind "newest stable" on purpose (decision record `docs/sup
 - `typescript` stays on `~6.0.x` until Angular, the Nest CLI and typescript-eslint accept 7. `vp check` type-checks with its own TypeScript 7 port regardless.
 - `vite-plus` is pinned exactly. `vite`, `vitest` and every `@vitest/*` package take the versions Vite+ declares (`vp toolchain`); the overrides in `pnpm-workspace.yaml` force them, and `pnpm check:vite-plus` checks them.
 - After every install, `pnpm why vitest` and `pnpm why typescript` each show exactly one version.
+- `@noble/hashes` is a root devDependency that nothing imports. pnpm resolves the optional peer `@noble/hashes` of jsdom's `@exodus/bytes` from it, so every project gets one jsdom and one vite-plus. Without it, a vite-plus update installed vite-plus twice and the `tools` tests failed. `pnpm check:vite-plus` fails when a project gets a second copy.
 - `strictDepBuilds` stays on. A package whose install script fails the install goes into `allowBuilds` as `false` only when it ships prebuilt binaries, with the reason as a comment. No build script is allowed (`true`) without Alex's OK.
 - Docker base images are pinned by digest, with the tag in a comment.
 
