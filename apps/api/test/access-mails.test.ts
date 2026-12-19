@@ -71,7 +71,6 @@ describe('access mails', () => {
 			locale: 'de',
 			name: 'Erika Beispiel',
 			purpose: 'invite',
-			roles: ['board'],
 		});
 
 		expect(mail).toStrictEqual({
@@ -82,33 +81,6 @@ describe('access mails', () => {
 		expect(mail.text.split('\n')).toContain(LINK);
 	});
 
-	it('addresses the property management with du', async () => {
-		const mail = await accessMail({
-			expiresAt: EXPIRES_AT,
-			link: LINK,
-			locale: 'de',
-			name: 'Max Muster',
-			purpose: 'invite',
-			roles: ['property_management'],
-		});
-
-		expect(mail.text).toContain('Hallo Max Muster,');
-		expect(mail.text).toContain('Über diesen Link richtest du deinen Zugang ein:');
-	});
-
-	it('addresses a person with the board role among others with du', async () => {
-		const mail = await accessMail({
-			expiresAt: EXPIRES_AT,
-			link: LINK,
-			locale: 'de',
-			name: 'Paula Probe',
-			purpose: 'invite',
-			roles: ['admin', 'board'],
-		});
-
-		expect(mail.text).toContain('Hallo Paula Probe,');
-	});
-
 	it('shows the expiry as a concrete date', async () => {
 		const mail = await accessMail({
 			expiresAt: EXPIRES_AT,
@@ -116,7 +88,6 @@ describe('access mails', () => {
 			locale: 'de',
 			name: 'Erika Beispiel',
 			purpose: 'invite',
-			roles: ['board'],
 		});
 
 		expect(mail.text).toContain('bis zum 08.01.2027');
@@ -129,7 +100,6 @@ describe('access mails', () => {
 			locale: 'de',
 			name: 'Erika Beispiel',
 			purpose: 'invite',
-			roles: ['board'],
 		});
 
 		expect(mail.text).toContain('bis zum 09.01.2027');
@@ -142,27 +112,11 @@ describe('access mails', () => {
 			locale: 'de',
 			name: 'Max Muster',
 			purpose: 'reset',
-			roles: ['property_management'],
 		});
 
 		expect(mail.subject).toBe('Neuer Zugang zu WEGweiser');
 		expect(mail.kind).toBe('reset');
 		expect(mail.text).toBe(RESET);
-	});
-
-	it('uses the reset wording with du for the board', async () => {
-		const mail = await accessMail({
-			expiresAt: EXPIRES_AT,
-			link: LINK,
-			locale: 'de',
-			name: 'Erika Beispiel',
-			purpose: 'reset',
-			roles: ['board'],
-		});
-
-		expect(mail.text).toContain(
-			'für deinen Zugang zu WEGweiser gibt es einen neuen Link. Über ihn richtest du deine Anmeldung neu ein:',
-		);
 	});
 
 	it('writes the English invitation', async () => {
@@ -172,7 +126,6 @@ describe('access mails', () => {
 			locale: 'en',
 			name: 'Erika Beispiel',
 			purpose: 'invite',
-			roles: ['board'],
 		});
 
 		expect(mail).toStrictEqual({
@@ -186,19 +139,6 @@ describe('access mails', () => {
 		);
 	});
 
-	it('writes the English invitation the same for every role', async () => {
-		const mail = await accessMail({
-			expiresAt: EXPIRES_AT,
-			link: LINK,
-			locale: 'en',
-			name: 'Erika Beispiel',
-			purpose: 'invite',
-			roles: ['property_management'],
-		});
-
-		expect(mail.text).toBe(ENGLISH_INVITATION);
-	});
-
 	it('writes the English reset mail', async () => {
 		const mail = await accessMail({
 			expiresAt: EXPIRES_AT,
@@ -206,7 +146,6 @@ describe('access mails', () => {
 			locale: 'en',
 			name: 'Max Muster',
 			purpose: 'reset',
-			roles: ['property_management'],
 		});
 
 		expect(mail).toStrictEqual({
@@ -223,7 +162,6 @@ describe('access mails', () => {
 			locale: 'en',
 			name: 'Erika Beispiel',
 			purpose: 'invite',
-			roles: ['board'],
 		});
 
 		expect(mail.text).toContain('valid until 9 January 2027 and');
@@ -239,7 +177,6 @@ describe('access mails', () => {
 					locale,
 					name,
 					purpose: 'invite',
-					roles: ['board'],
 				});
 				return mail.text.split('\n')[0];
 			}),

@@ -1,17 +1,10 @@
-import {
-	formatBerlinDate,
-	formOfAddress,
-	getTranslator,
-	type Locale,
-	type Role,
-} from '@wegweiser/shared';
+import { formatBerlinDate, getTranslator, type Locale } from '@wegweiser/shared';
 
 import type { OutgoingMail } from '#/mail/mail-sender';
 
 interface AccessMailInput {
 	readonly name: string;
 	readonly locale: Locale;
-	readonly roles: readonly Role[];
 	readonly link: string;
 	readonly expiresAt: Readonly<Date>;
 	readonly purpose: 'invite' | 'reset';
@@ -24,10 +17,9 @@ export async function accessMail(
 	input: Readonly<AccessMailInput>,
 ): Promise<Omit<OutgoingMail, 'to'>> {
 	const t = await getTranslator(input.locale);
-	const form = formOfAddress(input.roles);
 	const text = [
-		t(`mail.access.${input.purpose}.greeting`, { form, name: input.name }),
-		t(`mail.access.${input.purpose}.intro`, { form }),
+		t(`mail.access.${input.purpose}.greeting`, { name: input.name }),
+		t(`mail.access.${input.purpose}.intro`, { name: input.name }),
 		input.link,
 		t('mail.access.expiry', { date: formatBerlinDate(input.expiresAt, input.locale) }),
 		t('mail.access.farewell'),
