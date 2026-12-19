@@ -4,11 +4,11 @@ export const pages = {
 	'pages.notFound.heading': 'Page not found',
 	'pages.notFound.text': 'This address does not exist.',
 	'pages.notFound.toOverview': 'Back to the overview',
-	'pages.overview.greeting': 'Hello {firstName}.',
+	'pages.overview.greeting':
+		'Hello {firstName}, this is where tasks, appointments and meetings will appear soon.',
 	'pages.overview.heading': 'Overview',
 	'pages.overview.overline': 'Advisory board',
-	'pages.overview.text':
-		'Tasks, appointments and meetings will appear here. The first areas follow in the next stages.',
+	'pages.overview.text': 'This is where tasks, appointments and meetings will appear soon.',
 	'pages.title.invitation': 'Invitation – WEGweiser',
 	'pages.title.notFound': 'Page not found – WEGweiser',
 	'pages.title.overview': 'Overview – WEGweiser',

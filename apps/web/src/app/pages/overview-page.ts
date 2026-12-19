@@ -20,12 +20,11 @@ export class OverviewPage {
 	/** The first word of the signed-in person's name; `''` without a person or a name. */
 	protected readonly firstName = computed(() => firstName(this.session.me()?.name ?? ''));
 
-	/** The lead: the greeting, when the person has a first name, and the text, one space apart. */
+	/** The lead, one sentence: it greets the person when they have a first name. */
 	protected readonly lead = computed(() => {
-		const text = this.i18n.translate('pages.overview.text');
 		const name = this.firstName();
 		return name === ''
-			? text
-			: `${this.i18n.translate('pages.overview.greeting', { firstName: name })} ${text}`;
+			? this.i18n.translate('pages.overview.text')
+			: this.i18n.translate('pages.overview.greeting', { firstName: name });
 	});
 }

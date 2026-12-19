@@ -4,10 +4,10 @@ import { assert, describe, expect, it } from 'vite-plus/test';
 
 import { BOARD_ME } from '#/auth/testing/example-people';
 import { provideFakeSession } from '#/auth/testing/fake-session-store';
+import { I18n } from '#/i18n/i18n';
 import { OverviewPage } from '#/pages/overview-page';
 
-const TEXT =
-	'Hier entstehen Aufgaben, Termine und Sitzungen. Die ersten Bereiche folgen mit den nächsten Ausbaustufen.';
+const TEXT = 'Hier entstehen bald Aufgaben, Termine und Sitzungen.';
 
 /**
  * Renders the overview page for a person and reads its lead.
@@ -27,15 +27,33 @@ async function leadFor(me: MeResponse | null): Promise<string | null | undefined
 }
 
 describe(OverviewPage, () => {
-	it('greets the person by the first word of the name', async () => {
-		await expect(leadFor(BOARD_ME)).resolves.toBe(`Hallo Erika. ${TEXT}`);
+	it('greets the person by the first word of the name in one sentence', async () => {
+		await expect(leadFor(BOARD_ME)).resolves.toBe(
+			'Hallo Erika, hier entstehen bald Aufgaben, Termine und Sitzungen.',
+		);
 	});
 
 	it('greets a one-word name', async () => {
-		await expect(leadFor({ ...BOARD_ME, name: 'Cher' })).resolves.toBe(`Hallo Cher. ${TEXT}`);
+		await expect(leadFor({ ...BOARD_ME, name: 'Cher' })).resolves.toBe(
+			'Hallo Cher, hier entstehen bald Aufgaben, Termine und Sitzungen.',
+		);
 	});
 
 	it('leaves the greeting out without a name', async () => {
 		await expect(leadFor(null)).resolves.toBe(TEXT);
+	});
+
+	it('follows a language switch', async () => {
+		TestBed.configureTestingModule({ providers: [provideFakeSession(BOARD_ME)] });
+		const fixture = TestBed.createComponent(OverviewPage);
+		await TestBed.inject(I18n).use('en');
+		await fixture.whenStable();
+
+		const host: unknown = fixture.nativeElement;
+		assert(host instanceof HTMLElement);
+
+		expect(host.querySelector('p.wg-pagehead__lead')?.textContent).toBe(
+			'Hello Erika, this is where tasks, appointments and meetings will appear soon.',
+		);
 	});
 });
