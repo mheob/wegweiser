@@ -4,10 +4,10 @@
 	"description": "The Vercel CLI for the deploy workflows, a pnpm project of its own outside the app's workspace.",
 	"license": "MIT",
 	"dependencies": {
-		"vercel": "69.2.0"
+		"vercel": "69.5.0"
 	},
 	"engines": {
 		"node": "^26.0.0"
 	},
-	"packageManager": "pnpm@12.29.0"
+	"packageManager": "pnpm@12.30.1"
 }

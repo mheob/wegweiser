@@ -2,7 +2,7 @@
 # node:26-alpine, pinned by the digest of its multi-arch index (Renovate updates the digest).
 
 # Build: installs the workspace, builds it and deploys the API with its production dependencies.
-FROM node:26-alpine@sha256:df75aada7d777a1df91caffb68473c444bd6c9704280d878e6d66b4f638a58d3 AS build
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS build
 WORKDIR /repo
 # The root `prepare` script runs `vp config`; the image needs no Git hooks (as in ci.yml).
 ENV VP_GIT_HOOKS=0
@@ -20,7 +20,7 @@ RUN pnpm run build
 RUN pnpm deploy --filter @wegweiser/api --prod /out/api
 
 # Runtime: the deployed API (`dist/`, `drizzle/`, production dependencies) and the web build.
-FROM node:26-alpine@sha256:df75aada7d777a1df91caffb68473c444bd6c9704280d878e6d66b4f638a58d3
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
 ENV NODE_ENV=production PORT=8080 WEB_DIST_DIR=/app/web
 WORKDIR /app/api
 COPY --from=build /out/api ./
