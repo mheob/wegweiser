@@ -15,7 +15,7 @@
 				<wg-wordmark />
 				<!-- A real space: axe joins the text nodes of a link without one and would read "WEGweiserMusterstraße". -->
 				&ngsp;
-				@if (identity(); as weg) {
+				@if (weg) {
 					<small>{{ weg.address }}</small>
 				}
 			</span>

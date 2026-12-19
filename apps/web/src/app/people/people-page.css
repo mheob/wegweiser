@@ -19,6 +19,12 @@ app-link-panel {
 	gap: var(--space-2);
 }
 
+/* Positioned, so the visually hidden header of the action column (`position: absolute`) stays inside the
+   clip of the wrapper and cannot widen the page. */
+.wg-table-wrap {
+	position: relative;
+}
+
 /* A modal dialog: the design's `.wg-dialog` is a box, the browser's `<dialog>` needs its frame removed. */
 dialog.wg-dialog {
 	border: 0;

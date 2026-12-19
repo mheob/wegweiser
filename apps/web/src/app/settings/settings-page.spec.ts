@@ -17,7 +17,6 @@ describe(SettingsPage, () => {
 			providers: [
 				{ provide: SETTINGS_STORAGE, useValue: null },
 				provideFakeSession(BOARD_ME),
-				provideFakeSession(BOARD_ME),
 				provideRouter([]),
 			],
 		});
@@ -42,7 +41,6 @@ describe(SettingsPage, () => {
 		TestBed.configureTestingModule({
 			providers: [
 				{ provide: SETTINGS_STORAGE, useValue: null },
-				provideFakeSession(BOARD_ME),
 				provideFakeSession(BOARD_ME),
 				provideRouter([]),
 			],
@@ -87,7 +85,6 @@ describe(SettingsPage, () => {
 		TestBed.configureTestingModule({
 			providers: [
 				{ provide: SETTINGS_STORAGE, useValue: null },
-				provideFakeSession(BOARD_ME),
 				provideFakeSession(BOARD_ME),
 				provideRouter([]),
 			],

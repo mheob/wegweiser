@@ -29,6 +29,12 @@
 	min-height: 100dvh;
 }
 
+/* Same as `.wg-app`: the `100vh` of bundle.css is the tallest viewport, so with a dynamic toolbar the user
+   card at the foot of the sidebar could start below the visible area. */
+.wg-sidebar {
+	height: 100dvh;
+}
+
 /* The footer sits after `main`, not in it: it keeps the side spacing of `.wg-content` (bundle.css). */
 .wg-footer {
 	margin-inline: var(--space-6);
@@ -45,9 +51,5 @@
 	   would only push the footer away. */
 	.wg-content {
 		padding-block-end: var(--space-5);
-	}
-
-	.wg-tabbar {
-		padding-block-end: env(safe-area-inset-bottom, 0);
 	}
 }
