@@ -5,13 +5,14 @@
 
 /* The sticky bars of the frame must never hide the element that has keyboard focus (WCAG 2.4.11): the
    browser scrolls a focused element only as far as the padding says. Pages outside the frame (sign-in,
-   invitation, setup) have no bars. 960 px as in bundle.css: px, because a rem breakpoint follows the font size. */
+   invitation, setup) have no bars. 960 px as in bundle.css: px, because a rem breakpoint follows the font size.
+   The extra space token holds the focus ring (3 px outline, 2 px offset) clear of the bar. */
 html:has(.wg-app) {
-	scroll-padding-block-start: var(--topbar-h);
+	scroll-padding-block-start: calc(var(--topbar-h) + var(--space-2));
 }
 
 @media (max-width: 960px) {
 	html:has(.wg-app) {
-		scroll-padding-block-end: var(--tabbar-h);
+		scroll-padding-block-end: calc(var(--tabbar-h) + var(--space-2));
 	}
 }

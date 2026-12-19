@@ -20,7 +20,7 @@ Visible text is a message key, never a literal in a template or in code: see `do
 
 - Every signed-in page sits in `wg-app`: sidebar with groups (collapsible to icons), sticky top bar, page head with overline, title, at most one lead sentence and at most two secondary actions, tab bar below 960 px (`wg-shell` and `wg-nav` are not used).
 - One primary button per view: normally the top bar's main action. A page with its own main decision makes the top bar's action secondary there.
-- Dashboards show at most four key figures and cards in the 12-column grid `wg-dash`. Each card names its target ("Alle ansehen"). Numbers read "x von y" or carry a word. No sparklines or trend lines as decoration.
+- Dashboards show at most four key figures and cards in the 12-column grid `wg-dash`. Each card names its target with a link text from a message key (for example "Alle ansehen" in German, not a literal). Numbers read "x von y" or carry a word. No sparklines or trend lines as decoration.
 
 ## Logos
 

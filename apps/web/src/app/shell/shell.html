@@ -57,12 +57,7 @@
 				<span class="wg-avatar" aria-hidden="true">{{ initials() }}</span>
 				<div>
 					<strong>{{ me.name }}</strong>
-					<small>
-						@for (key of roleKeys(); track key; let last = $last) {<span>{{ key | t }}</span>@if (
-								!last
-							) {,
-							}}
-					</small>
+					<small>{{ roleLine() }}</small>
 				</div>
 				<button
 					type="button"

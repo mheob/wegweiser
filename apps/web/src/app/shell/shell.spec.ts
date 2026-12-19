@@ -145,25 +145,50 @@ describe(Shell, () => {
 		vi.stubGlobal('matchMedia', () => new FakeMediaQuery(true));
 		const host = await render();
 		const button = topbarButton(host, 'Dunkles Design');
+		const settings = TestBed.inject(SettingsStore);
 
+		expect(settings.theme()).toBe('system');
 		expect(button.getAttribute('aria-pressed')).toBe('true');
 
 		button.click();
 
-		expect(TestBed.inject(SettingsStore).theme()).toBe('light');
+		expect(settings.theme()).toBe('light');
 	});
 
 	it('links the avatar to the settings', async () => {
 		const host = await render();
 
 		const link = host.querySelector('.wg-topbar a.wg-iconbtn');
+		assert(link instanceof HTMLAnchorElement);
 
-		expect(link?.getAttribute('href')).toBe('/einstellungen');
-		expect(link?.hasAttribute('aria-label')).toBe(false);
-		expect(link?.querySelector('.wg-sr')?.textContent).toBe('Deine Einstellungen');
-		expect(link?.querySelector('.wg-avatar.wg-avatar--s[aria-hidden="true"]')?.textContent).toBe(
+		expect(link.getAttribute('href')).toBe('/einstellungen');
+		expect(link.hasAttribute('aria-label')).toBe(false);
+		expect(link.querySelector('.wg-sr')?.textContent).toBe('Deine Einstellungen');
+		expect(link.querySelector('.wg-avatar.wg-avatar--s[aria-hidden="true"]')?.textContent).toBe(
 			'EB',
 		);
+	});
+
+	it('names the top bar brand link', async () => {
+		const host = await render();
+
+		const link = host.querySelector('.wg-topbar a.wg-topbar__brand');
+		assert(link instanceof HTMLAnchorElement);
+
+		expect(link.getAttribute('aria-label')).toBe('WEGweiser, zur Übersicht');
+		expect(link.getAttribute('href')).toBe('/');
+	});
+
+	it('hides the app icons of the sidebar brand from assistive technology', async () => {
+		const host = await render();
+
+		const images = [...host.querySelectorAll('.wg-sidebar__brand img')];
+
+		expect(images.map((image) => image.getAttribute('alt'))).toStrictEqual(['', '']);
+		expect(images.map((image) => image.getAttribute('src'))).toStrictEqual([
+			'logos/WEGweiser-App-Icon-hell.svg',
+			'logos/WEGweiser-App-Icon-dunkel.svg',
+		]);
 	});
 
 	it('has no primary action and no divider', async () => {
@@ -228,6 +253,17 @@ describe(Shell, () => {
 		const host = await render({ ...BOARD_ME, roles: ['board', 'admin'] });
 
 		expect(host.querySelector('.wg-sidebar__user small')?.textContent).toBe('Beirat, Admin');
+	});
+
+	it('follows a language switch in the role line', async () => {
+		const host = await render({ ...BOARD_ME, roles: ['board', 'admin'] });
+
+		await TestBed.inject(I18n).use('en');
+		TestBed.tick();
+
+		expect(host.querySelector('.wg-sidebar__user small')?.textContent).toBe(
+			'Advisory board, Admin',
+		);
 	});
 
 	it('labels the sidebar toggle and starts expanded', async () => {

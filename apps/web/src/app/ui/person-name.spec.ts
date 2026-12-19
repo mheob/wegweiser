@@ -8,6 +8,10 @@ describe(firstName, () => {
 		expect(firstName('  Cher ')).toBe('Cher');
 		expect(firstName('   ')).toBe('');
 	});
+
+	it('keeps an astral first letter whole', () => {
+		expect(firstName('𝒜da Beispiel')).toBe('𝒜da');
+	});
 });
 
 describe(initials, () => {
@@ -23,6 +27,10 @@ describe(initials, () => {
 
 	it('counts a hyphenated name as one word', () => {
 		expect(initials('Friederike-Wilhelmine von Beispielfeld-Musterfeld')).toBe('FB');
+	});
+
+	it('keeps an astral first letter whole', () => {
+		expect(initials('𝒜da Beispiel')).toBe('𝒜B');
 	});
 
 	it('gives nothing for a blank name', () => {

@@ -1,4 +1,4 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 
 import { SettingsStore } from '#/settings/settings-store';
 
@@ -17,8 +17,12 @@ export class EffectiveTheme {
 	public constructor() {
 		const query = matchMedia('(prefers-color-scheme: dark)');
 		this.systemDark.set(query.matches);
-		query.addEventListener('change', () => {
+		const follow = (): void => {
 			this.systemDark.set(query.matches);
+		};
+		query.addEventListener('change', follow);
+		inject(DestroyRef).onDestroy(() => {
+			query.removeEventListener('change', follow);
 		});
 	}
 }

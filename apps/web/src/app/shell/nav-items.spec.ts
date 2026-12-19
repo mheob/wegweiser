@@ -26,6 +26,12 @@ describe('navigation groups', () => {
 		expect(paths).toStrictEqual(['', 'personen', 'einstellungen']);
 	});
 
+	it('shows only the overview and the settings in the tab bar without permissions', () => {
+		const paths = tabItems(visibleGroups(NAV_GROUPS, () => false)).map((item) => item.path);
+
+		expect(paths).toStrictEqual(['', 'einstellungen']);
+	});
+
 	it('never needs "Mehr" with the entries of today', () => {
 		for (const can of [() => true, () => false]) {
 			expect(tabItems(visibleGroups(NAV_GROUPS, can)).length).toBeLessThanOrEqual(MAX_TABS);

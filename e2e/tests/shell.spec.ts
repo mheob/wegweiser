@@ -25,9 +25,81 @@ async function tabTo(page: Page, text: string): Promise<void> {
 
 const FOCUS_PRESSES = 40;
 
+/** The box of an element in viewport pixels. */
+interface Box {
+	readonly bottom: number;
+	readonly left: number;
+	readonly right: number;
+	readonly top: number;
+}
+
+/** What {@link focusedRing} reads: the focused element, its focus ring and the sticky bars. */
+interface FocusState {
+	readonly bars: readonly (Box & { readonly contains: boolean; readonly name: string })[];
+	readonly exempt: boolean;
+	readonly label: string;
+	/** The box of the focused element, extended by its focus ring (outline width plus offset). */
+	readonly ring: Box;
+	readonly viewport: { readonly height: number; readonly width: number };
+}
+
 /**
- * Tabs forward and then back through the page and collects every focused element that sits fully
- * under a sticky bar it is not part of (WCAG 2.4.11).
+ * Reads the focused element in the page. It runs in the page, so it uses nothing outside itself.
+ *
+ * @returns The state; exempt and empty when nothing but the document has focus.
+ */
+function focusedRing(): FocusState {
+	const active = document.activeElement;
+	if (!active || active === document.body) {
+		const none = { bottom: 0, left: 0, right: 0, top: 0 };
+		return {
+			bars: [],
+			exempt: true,
+			label: 'nothing',
+			ring: none,
+			viewport: { height: window.innerHeight, width: window.innerWidth },
+		};
+	}
+	const box = active.getBoundingClientRect();
+	const style = getComputedStyle(active);
+	// Computed lengths are in px.
+	const reach =
+		style.outlineStyle === 'none'
+			? 0
+			: [style.outlineWidth, style.outlineOffset]
+					.map((length) => Number(length.replace('px', '')))
+					.reduce((sum, length) => sum + length, 0);
+	return {
+		bars: [...document.querySelectorAll('.wg-topbar, .wg-tabbar')].map((bar) => {
+			const barBox = bar.getBoundingClientRect();
+			return {
+				bottom: barBox.height > 0 ? barBox.bottom : Number.NaN,
+				contains: bar.contains(active),
+				left: barBox.left,
+				name: bar.className,
+				right: barBox.right,
+				top: barBox.top,
+			};
+		}),
+		// The skip link shows itself above the top bar on purpose. The sidebar brand sits beside the
+		// top bar in the same row: the ring may reach into it, but nothing is covered. The sidebar
+		// toggle straddles the sidebar edge and is stacked above the top bar (`z-index`), so it is
+		// never covered either.
+		exempt: active.matches('.skip-link, .wg-sidebar__brand, .wg-sidebar__toggle'),
+		label: `${active.tagName} "${active.textContent.trim()}"`,
+		ring: {
+			bottom: box.bottom + reach,
+			left: box.left - reach,
+			right: box.right + reach,
+			top: box.top - reach,
+		},
+		viewport: { height: window.innerHeight, width: window.innerWidth },
+	};
+}
+
+/**
+ * Tabs forward and then back through the page and collects every focused element whose box, with
+ * its focus ring, overlaps a sticky bar it is not part of (WCAG 2.4.11).
  *
  * @param page - The page.
  * @returns The elements that were hidden, each with the key press that focused it.
@@ -37,27 +109,17 @@ async function focusHiddenUnderBars(page: Page): Promise<string[]> {
 	for (const key of ['Tab', 'Shift+Tab']) {
 		for (let presses = 0; presses < FOCUS_PRESSES; presses += 1) {
 			await page.keyboard.press(key);
-			const verdict = await page.evaluate((pressed) => {
-				const active = document.activeElement;
-				// The skip link shows itself above the top bar on purpose.
-				if (!active || active === document.body || active.matches('.skip-link')) return '';
-				const box = active.getBoundingClientRect();
-				for (const bar of document.querySelectorAll('.wg-topbar, .wg-tabbar')) {
-					const barBox = bar.getBoundingClientRect();
-					const underneath =
-						barBox.height > 0 &&
-						!bar.contains(active) &&
-						box.top >= barBox.top &&
-						box.bottom <= barBox.bottom &&
-						box.left >= barBox.left &&
-						box.right <= barBox.right;
-					if (underneath) {
-						return `${pressed}: ${active.tagName} "${active.textContent.trim()}" under ${bar.className}`;
-					}
-				}
-				return '';
-			}, key);
-			if (verdict !== '') hidden.push(verdict);
+			const state = await page.evaluate(focusedRing);
+			const bars = state.exempt ? [] : state.bars;
+			for (const bar of bars) {
+				const overlaps =
+					!bar.contains &&
+					state.ring.top < bar.bottom &&
+					state.ring.bottom > bar.top &&
+					state.ring.left < bar.right &&
+					state.ring.right > bar.left;
+				if (overlaps) hidden.push(`${key}: ${state.label} under ${bar.name}`);
+			}
 		}
 	}
 	return hidden;
@@ -121,6 +183,15 @@ test('the collapsed sidebar survives a reload and shows labels on keyboard focus
 		.evaluate((element) => element.getBoundingClientRect().width);
 
 	expect(width).toBeGreaterThan(1);
+
+	// The focused link and its ring stay inside the viewport, so nothing of them is cut off.
+	const state = await page.evaluate(focusedRing);
+
+	expect(state.label).toBe('A "Übersicht"');
+	expect(state.ring.left).toBeGreaterThanOrEqual(0);
+	expect(state.ring.top).toBeGreaterThanOrEqual(0);
+	expect(state.ring.right).toBeLessThanOrEqual(state.viewport.width);
+	expect(state.ring.bottom).toBeLessThanOrEqual(state.viewport.height);
 });
 
 test('the tab bar sits at the bottom edge of the screen', async ({ page }, testInfo) => {
@@ -170,6 +241,29 @@ test('focus stays clear of the top bar on a desktop', async ({ page }, testInfo)
 	await expect(page.getByRole('heading', { level: 1, name: 'Personen' })).toBeVisible();
 
 	expect(await focusHiddenUnderBars(page)).toStrictEqual([]);
+});
+
+test('the top bar keeps its height with large text on the narrowest phone', async ({
+	page,
+}, testInfo) => {
+	test.skip(testInfo.project.name !== 'phone', 'The narrow layout is a phone layout.');
+
+	// The scroll padding in `styles.css` assumes the top bar is exactly `--topbar-h` high: a bar that
+	// wraps would outgrow it and hide the focused element again.
+	await page.setViewportSize({ height: 568, width: 320 });
+	await page.goto('/');
+	await page.getByRole('button', { name: 'Große Schrift' }).click();
+
+	await expect(page.locator('html[data-textsize="large"]')).toHaveCount(1);
+
+	const { actual, expected } = await page.evaluate(() => ({
+		actual: document.querySelector('.wg-topbar')?.getBoundingClientRect().height,
+		expected: Number(
+			getComputedStyle(document.documentElement).getPropertyValue('--topbar-h').replace('px', ''),
+		),
+	}));
+
+	expect(actual).toBe(expected);
 });
 
 test('the settings page names the signed-in person on a phone', async ({ page }, testInfo) => {
