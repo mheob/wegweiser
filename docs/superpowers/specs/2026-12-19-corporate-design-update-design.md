@@ -95,6 +95,7 @@ Part 1 first: the frame needs the new `bundle.css`, tokens and icons. Parts 2 an
 - Build the frame now, with the pages that exist (2026-12-19).
 - Everyone says du, several people ihr; there is no Sie (2026-12-13, in the corporate design).
 - The Word and PDF templates use the muted gray and the new logo (2026-12-13 in the corporate design; PDF confirmed on 2026-12-19).
+- Until a person picks a theme, the app follows the device, as today; the corporate design's "light is the default" is not adopted (2026-12-19).
 
 ## Calls made by the author
 
