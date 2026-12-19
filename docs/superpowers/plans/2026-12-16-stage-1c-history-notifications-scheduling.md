@@ -430,7 +430,7 @@ The Neon integration keeps setting `DATABASE_URL` in Vercel; the app no longer r
 | daily | `Du bekommst diese E-Mail, weil du einmal täglich eine Zusammenfassung erhältst. Einstellen kannst du das hier: {appOrigin}/einstellungen` |
 
   - `berlinDate(d: Date): string` (`yyyy-MM-dd`) and `berlinHour(d: Date): number` in `berlin-time.ts`, with `Intl.DateTimeFormat` and `timeZone: 'Europe/Berlin'`. `formatBerlinDate` is not redefined here: use the one in `@wegweiser/shared` (`formatBerlinDate(date, locale)`).
-  - Add to `notification-mails.test.ts`: "an English recipient gets English text": a recipient with `locale: 'en'` and the roles `['admin', 'board']` gets the subject `Your roles in WEGweiser have changed` and the text containing `Your roles are now: Advisory board, Admin.`; "a digest names the date in the recipient's language": `now: 2027-03-27T23:30:00Z` gives `WEGweiser: Summary of 28 March 2027`.
+  - Add to `notification-mails.test.ts`: "an English recipient gets English text": an English recipient with one `roles.changed` item with `{ roles: ['admin', 'board'] }` gets the subject `Your roles in WEGweiser have changed` and the text containing `Your roles are now: Advisory board, Admin.`; "a digest names the date in the recipient's language": `now: 2027-03-27T23:30:00Z` gives `WEGweiser: Summary of 28 March 2027`.
   - The routes, with the default guard (signed in, setup complete):
     - `GET /api/me/notification-settings` answers `{ email: <mode>, mailEnabled: MAIL_SENDER.enabled }`.
     - `PUT /api/me/notification-settings` (body `notificationSettingsRequestSchema`) answers 204.
@@ -452,7 +452,7 @@ The Neon integration keeps setting `DATABASE_URL` in Vercel; the app no longer r
     - "changing one's own roles notifies nobody".
     - "a refused role change leaves no notification": the 409 `last_admin` case.
   - `notification-mails.test.ts`:
-    - "an immediate mail uses du": for Erika Beispiel with `['admin', 'board']` and one item:
+    - "an immediate mail uses du": for Erika Beispiel with one `roles.changed` item with `{ roles: ['admin', 'board'] }`:
       - the subject is `Deine Rollen in WEGweiser wurden geändert`
       - the text starts with `Hallo Erika Beispiel,` and contains `Deine Rollen sind jetzt: Beirat, Admin.` followed by the line `http://localhost:3000/`
       - the text ends with the du footer for immediate

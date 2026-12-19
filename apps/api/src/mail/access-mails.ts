@@ -19,7 +19,7 @@ export async function accessMail(
 	const t = await getTranslator(input.locale);
 	const text = [
 		t(`mail.access.${input.purpose}.greeting`, { name: input.name }),
-		t(`mail.access.${input.purpose}.intro`, { name: input.name }),
+		t(`mail.access.${input.purpose}.intro`),
 		input.link,
 		t('mail.access.expiry', { date: formatBerlinDate(input.expiresAt, input.locale) }),
 		t('mail.access.farewell'),

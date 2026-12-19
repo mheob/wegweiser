@@ -7,7 +7,7 @@ import { MemoryMailSender } from '#test/memory-mail-sender';
 const LINK = 'https://beirat.example.org/einladung#token-123';
 const EXPIRES_AT = new Date('2027-01-08T10:00:00Z');
 
-const BOARD_INVITATION = [
+const INVITATION = [
 	'Hallo Erika Beispiel,',
 	'',
 	'du bist zu WEGweiser eingeladen, der gemeinsamen Arbeitsplattform von Beirat und Hausverwaltung. Über diesen Link richtest du deinen Zugang ein:',
@@ -64,7 +64,7 @@ const ENGLISH_RESET = [
 ].join('\n');
 
 describe('access mails', () => {
-	it('addresses the board with du', async () => {
+	it('writes the German invitation in du', async () => {
 		const mail = await accessMail({
 			expiresAt: EXPIRES_AT,
 			link: LINK,
@@ -76,7 +76,7 @@ describe('access mails', () => {
 		expect(mail).toStrictEqual({
 			kind: 'invitation',
 			subject: 'Einladung zu WEGweiser',
-			text: BOARD_INVITATION,
+			text: INVITATION,
 		});
 		expect(mail.text.split('\n')).toContain(LINK);
 	});
