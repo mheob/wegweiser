@@ -2,3 +2,16 @@
 @import './design/tokens.css';
 @import './design/bundle.css';
 @import './design/app-tokens.css';
+
+/* The sticky bars of the frame must never hide the element that has keyboard focus (WCAG 2.4.11): the
+   browser scrolls a focused element only as far as the padding says. Pages outside the frame (sign-in,
+   invitation, setup) have no bars. 960 px as in bundle.css: px, because a rem breakpoint follows the font size. */
+html:has(.wg-app) {
+	scroll-padding-block-start: var(--topbar-h);
+}
+
+@media (max-width: 960px) {
+	html:has(.wg-app) {
+		scroll-padding-block-end: var(--tabbar-h);
+	}
+}

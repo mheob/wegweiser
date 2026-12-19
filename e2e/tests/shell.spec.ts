@@ -23,11 +23,51 @@ async function tabTo(page: Page, text: string): Promise<void> {
 	throw new Error(`Tab did not reach "${text}" in ${MAX_TABS} presses`);
 }
 
+const FOCUS_PRESSES = 40;
+
+/**
+ * Tabs forward and then back through the page and collects every focused element that sits fully
+ * under a sticky bar it is not part of (WCAG 2.4.11).
+ *
+ * @param page - The page.
+ * @returns The elements that were hidden, each with the key press that focused it.
+ */
+async function focusHiddenUnderBars(page: Page): Promise<string[]> {
+	const hidden: string[] = [];
+	for (const key of ['Tab', 'Shift+Tab']) {
+		for (let presses = 0; presses < FOCUS_PRESSES; presses += 1) {
+			await page.keyboard.press(key);
+			const verdict = await page.evaluate((pressed) => {
+				const active = document.activeElement;
+				// The skip link shows itself above the top bar on purpose.
+				if (!active || active === document.body || active.matches('.skip-link')) return '';
+				const box = active.getBoundingClientRect();
+				for (const bar of document.querySelectorAll('.wg-topbar, .wg-tabbar')) {
+					const barBox = bar.getBoundingClientRect();
+					const underneath =
+						barBox.height > 0 &&
+						!bar.contains(active) &&
+						box.top >= barBox.top &&
+						box.bottom <= barBox.bottom &&
+						box.left >= barBox.left &&
+						box.right <= barBox.right;
+					if (underneath) {
+						return `${pressed}: ${active.tagName} "${active.textContent.trim()}" under ${bar.className}`;
+					}
+				}
+				return '';
+			}, key);
+			if (verdict !== '') hidden.push(verdict);
+		}
+	}
+	return hidden;
+}
+
 test('shows the shell with wordmark and title', async ({ page }) => {
 	await page.goto('/');
 
 	await expect(page).toHaveTitle('Übersicht – WEGweiser');
-	// The side navigation (with its wordmark) is hidden on a phone; the page content has one too.
+	// The side navigation (with its wordmark) is hidden on a phone; the phone wordmark lives in the top bar.
 	await expect(page.locator('.wg-wordmark:visible').first()).toBeVisible();
 	await expect(page.locator('html[lang="de"]')).toHaveCount(1);
 	await expect(page.getByText('Hallo Erika.')).toBeVisible();
@@ -108,6 +148,26 @@ test('the tab bar sits at the bottom edge of the screen', async ({ page }, testI
 	await expect(tabBar).toBeVisible();
 
 	expect(Math.abs(await distanceToEdge())).toBeLessThanOrEqual(1);
+});
+
+test('focus stays clear of the sticky bars on a phone', async ({ page }, testInfo) => {
+	test.skip(testInfo.project.name !== 'phone', 'The tab bar is a phone layout.');
+
+	await page.goto('/einstellungen');
+
+	await expect(page.getByRole('heading', { level: 1, name: 'Einstellungen' })).toBeVisible();
+
+	expect(await focusHiddenUnderBars(page)).toStrictEqual([]);
+});
+
+test('focus stays clear of the top bar on a desktop', async ({ page }, testInfo) => {
+	test.skip(testInfo.project.name !== 'desktop', 'The sidebar is a desktop layout.');
+
+	await page.goto('/personen');
+
+	await expect(page.getByRole('heading', { level: 1, name: 'Personen' })).toBeVisible();
+
+	expect(await focusHiddenUnderBars(page)).toStrictEqual([]);
 });
 
 test('the settings page names the signed-in person on a phone', async ({ page }, testInfo) => {

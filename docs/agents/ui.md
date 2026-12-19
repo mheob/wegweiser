@@ -32,4 +32,4 @@ Visible text is a message key, never a literal in a template or in code: see `do
 - Text contrast at least 4.5:1, UI elements and large text at least 3:1, in light and dark. Check every new color pair.
 - The gray #8A8A8A is not allowed as text color; use `text-muted`.
 - Status is always shown with icon and word, never color alone.
-- Controls are at least 44 px high, focus is always visible, everything works by keyboard.
+- Controls are at least 44 px high, focus is always visible, everything works by keyboard. Sticky bars come with a matching `scroll-padding` (`styles.css`, `--topbar-h`, `--tabbar-h`), so focus never hides under them.
