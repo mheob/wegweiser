@@ -84,9 +84,6 @@ const TEXT_KEYS: ReadonlySet<string> = new Set([
 	'title',
 ]);
 
-/** Capitalized strings that are machine values: the formal form of address (`du` or `Sie`). */
-const MACHINE_VALUES: ReadonlySet<string> = new Set(['Sie']);
-
 const UMLAUT = /[äöüÄÖÜß]/u;
 const LETTER = /\p{L}/u;
 const CAPITALIZED = /^\p{Lu}/u;
@@ -112,7 +109,7 @@ const POSITION_KEYS: ReadonlySet<string> = new Set([
 
 /**
  * Whether a literal reads as text and not as a value: it starts with a
- * capital letter and is no constant (`INVALID_CODE`) and no machine value. Keys of the catalog
+ * capital letter and is no constant (`INVALID_CODE`). Keys of the catalog
  * (`settings.language.legend`), enum values (`signed-in`, `property_management`) and CSS classes
  * are lowercase and pass.
  *
@@ -121,7 +118,7 @@ const POSITION_KEYS: ReadonlySet<string> = new Set([
  */
 function readsAsText(text: string): boolean {
 	const trimmed = text.trimStart();
-	return CAPITALIZED.test(trimmed) && !CONSTANT.test(trimmed) && !MACHINE_VALUES.has(trimmed);
+	return CAPITALIZED.test(trimmed) && !CONSTANT.test(trimmed);
 }
 
 /**
