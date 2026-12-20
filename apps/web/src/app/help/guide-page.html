@@ -15,7 +15,14 @@
 					<li>
 						<p>{{ stepTextKey(guide.id, $index) | t }}</p>
 						@if (step.screenshot; as screenshot) {
-							<img class="help-shot" [src]="screenshot" [alt]="stepAltKey(guide.id, $index) | t" />
+							<img
+								class="help-shot"
+								loading="lazy"
+								[src]="shotPath(screenshot)"
+								[width]="shotSize.width"
+								[height]="shotSize.height"
+								[alt]="stepAltKey(guide.id, $index) | t"
+							/>
 						}
 					</li>
 				}

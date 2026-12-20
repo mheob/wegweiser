@@ -109,6 +109,31 @@ describe('the help pages', () => {
 		expect(links(host)).toContain('/hilfe/begriffe#passkey');
 	});
 
+	it('shows the screenshot of a step in the shown language, lazily and with its size', async () => {
+		const { host, http } = render(GuidePage, null, 'sign-in-passkey');
+		http.expectOne(API_PATHS.contact).flush({ contactEmail: 'beirat@example.org' });
+		await TestBed.inject(ApplicationRef).whenStable();
+
+		const images = host.querySelectorAll('ol li img');
+
+		expect(images).toHaveLength(1);
+
+		const [image] = images;
+
+		const attributes = ['src', 'loading', 'width', 'height'].map((name) => [
+			name,
+			image.getAttribute(name),
+		]);
+
+		expect(Object.fromEntries(attributes)).toStrictEqual({
+			height: '800',
+			loading: 'lazy',
+			src: '/help/de/sign-in-passkey-2.png',
+			width: '1280',
+		});
+		expect(image.getAttribute('alt')).toContain('Mit Passkey anmelden');
+	});
+
 	it('leaves a related guide out when the person may not open it', async () => {
 		const { host, http } = render(GuidePage, BOARD_ME, 'settings-security');
 		http.expectOne(API_PATHS.identity).flush({ address: 'x', contactEmail: 'beirat@example.org' });

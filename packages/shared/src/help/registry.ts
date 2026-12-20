@@ -1,6 +1,7 @@
 import type { AppPermission } from '#/access';
 
-// A step without a screenshot yet (#123 adds them). Types are hoisted, so this may precede the exports.
+// A step without a screenshot: it describes something no screen shows (a mail, an authenticator app).
+// Types are hoisted, so this may precede the exports.
 const PLAIN: GuideStep = {};
 
 export const TOPICS = ['signIn', 'settings', 'admin'] as const;
@@ -28,7 +29,10 @@ export const GUIDE_IDS = [
 ] as const;
 export type GuideId = (typeof GUIDE_IDS)[number];
 
-/** One step of a guide. `screenshot` is the file name of its image once screenshots exist (#123). */
+/**
+ * One step of a guide. `screenshot` is the file name of its image, `<guide id>-<step number>.png`;
+ * the generator (`e2e/screenshots/`) writes it to `public/help/<language>/`.
+ */
 export interface GuideStep {
 	readonly screenshot?: string;
 }
@@ -61,7 +65,7 @@ export const GUIDES: readonly Guide[] = [
 		id: 'sign-in-passkey',
 		public: true,
 		related: ['sign-in-authenticator', 'sign-in-locked-out'],
-		steps: [PLAIN, PLAIN, PLAIN],
+		steps: [PLAIN, { screenshot: 'sign-in-passkey-2.png' }, PLAIN],
 		topic: 'signIn',
 	},
 	{
@@ -93,7 +97,7 @@ export const GUIDES: readonly Guide[] = [
 		id: 'settings-appearance',
 		public: false,
 		related: ['settings-language'],
-		steps: [PLAIN, PLAIN, PLAIN],
+		steps: [PLAIN, { screenshot: 'settings-appearance-2.png' }, PLAIN],
 		topic: 'settings',
 	},
 	{
@@ -101,7 +105,7 @@ export const GUIDES: readonly Guide[] = [
 		id: 'settings-language',
 		public: false,
 		related: ['settings-appearance'],
-		steps: [PLAIN, PLAIN],
+		steps: [PLAIN, { screenshot: 'settings-language-2.png' }],
 		topic: 'settings',
 	},
 	{
@@ -109,7 +113,7 @@ export const GUIDES: readonly Guide[] = [
 		id: 'settings-security',
 		public: false,
 		related: ['sign-in-passkey', 'sign-in-authenticator'],
-		steps: [PLAIN, PLAIN, PLAIN, PLAIN],
+		steps: [PLAIN, { screenshot: 'settings-security-2.png' }, PLAIN, PLAIN],
 		topic: 'settings',
 	},
 	{
@@ -118,7 +122,7 @@ export const GUIDES: readonly Guide[] = [
 		permission: 'users.manage',
 		public: false,
 		related: ['admin-reset-access'],
-		steps: [PLAIN, PLAIN, PLAIN, PLAIN],
+		steps: [{ screenshot: 'admin-invite-1.png' }, PLAIN, PLAIN, PLAIN],
 		topic: 'admin',
 	},
 	{

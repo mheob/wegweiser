@@ -6,6 +6,12 @@ const remoteBaseURL = process.env.BASE_URL;
 const isCi = Boolean(process.env.CI);
 /** Against the local Docker stack, not a deployed app. */
 const isLocal = remoteBaseURL === undefined;
+/**
+ * The help screenshots (`e2e/scripts/screenshots.sh`): the project `screenshots` exists only then, and
+ * the browser of its shots runs in the pinned Playwright container, so the pixels are the same on
+ * every machine. The signed-in state still comes from the `setup` project on this machine.
+ */
+const screenshotsBrowser = process.env.SCREENSHOTS_WS;
 
 const desktop = { ...devices['Desktop Chrome'], viewport: { height: 800, width: 1280 } };
 const phone = {
@@ -55,7 +61,27 @@ export default defineConfig({
 			testIgnore: LAST_ADMIN_SPEC,
 			use: { ...phone, storageState: signedIn.storageState },
 		},
-		...(isLocal
+		...(isLocal && screenshotsBrowser !== undefined
+			? [
+					{
+						dependencies: ['setup'],
+						name: 'screenshots',
+						// A shot is a pixel comparison, never a retry: a flaky page has to be fixed.
+						retries: 0,
+						snapshotPathTemplate: '../apps/web/public/help/{arg}{ext}',
+						testDir: './screenshots',
+						use: {
+							...desktop,
+							colorScheme: 'light' as const,
+							connectOptions: { exposeNetwork: '<loopback>', wsEndpoint: screenshotsBrowser },
+							storageState: ADMIN_STATE,
+							// The artifacts would hold nothing secret here, but a pass needs none.
+							trace: 'off' as const,
+						},
+					},
+				]
+			: []),
+		...(isLocal && screenshotsBrowser === undefined
 			? [
 					{
 						dependencies: ['desktop', 'phone'],

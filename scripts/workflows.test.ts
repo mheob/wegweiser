@@ -102,6 +102,7 @@ const workflows = {
 	'ci.yml': await read('ci.yml'),
 	'deploy.yml': await read('deploy.yml'),
 	'release.yml': await read('release.yml'),
+	'renew-screenshots.yml': await read('renew-screenshots.yml'),
 	'storybook.yml': await read('storybook.yml'),
 };
 
@@ -115,8 +116,14 @@ const ciRuns = workflows['ci.yml']
 	.map((line) => line.slice('run: '.length));
 
 describe('ci.yml', () => {
-	it('has the jobs check, test, build and e2e', () => {
-		expect(jobNames(workflows['ci.yml'])).toStrictEqual(['check', 'test', 'build', 'e2e']);
+	it('has the jobs check, test, build, e2e and screenshots', () => {
+		expect(jobNames(workflows['ci.yml'])).toStrictEqual([
+			'check',
+			'test',
+			'build',
+			'e2e',
+			'screenshots',
+		]);
 	});
 
 	// A step may add arguments (`vp test run --coverage`), but `… run test` is not `… run test:stories`.
@@ -200,6 +207,38 @@ describe('release.yml', () => {
 
 	it('runs only on main, also when dispatched by hand', () => {
 		expect(workflows['release.yml']).toContain("if: github.ref == 'refs/heads/main'");
+	});
+});
+
+describe('renew-screenshots.yml', () => {
+	const text = workflows['renew-screenshots.yml'];
+
+	it('is started by hand and refuses the default branch', () => {
+		expect(text).toMatch(/^ {2}workflow_dispatch:$/mu);
+		expect(text).toContain('if: inputs.branch != github.event.repository.default_branch');
+		expect(text).not.toContain('pull_request_target');
+	});
+
+	// A branch name is text anyone with write access chooses: it must not reach a shell as code.
+	it('uses the branch only in the group, the condition, the checkout and an env entry', () => {
+		const uses = text
+			.split('\n')
+			.filter((line) => line.includes('inputs.branch'))
+			.map((line) => line.trim());
+
+		expect(uses).toStrictEqual([
+			`group: \${{ github.workflow }}-\${{ inputs.branch }}`,
+			'if: inputs.branch != github.event.repository.default_branch',
+			`ref: \${{ inputs.branch }}`,
+			`BRANCH: \${{ inputs.branch }}`,
+		]);
+	});
+
+	it('creates the token of the helper app only after the generator ran', () => {
+		expect(text.indexOf('screenshots:update')).toBeGreaterThan(-1);
+		expect(text.indexOf('screenshots:update')).toBeLessThan(
+			text.indexOf('create-github-app-token@'),
+		);
 	});
 });
 

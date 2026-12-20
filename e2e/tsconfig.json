@@ -4,5 +4,5 @@
 		"lib": ["ESNext", "DOM"],
 		"types": ["node"]
 	},
-	"include": ["*.ts", "support", "tests"]
+	"include": ["*.ts", "screenshots", "support", "tests"]
 }

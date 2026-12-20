@@ -25,6 +25,7 @@ export const help = {
 	'help.glossary.weg.text':
 		'The Wohnungseigentümergemeinschaft, the community of everyone who owns a flat in the building.',
 	'help.guide.adminInvite.lead': 'How to invite a person and hand over the link.',
+	'help.guide.adminInvite.step1.alt': 'The "People" page with the button "Invite person".',
 	'help.guide.adminInvite.step1.text':
 		'Open "People" in the navigation and choose "Invite person".',
 	'help.guide.adminInvite.step2.text':
@@ -46,6 +47,8 @@ export const help = {
 		'You adjust the appearance and the text size for your device.',
 	'help.guide.settingsAppearance.step1.text':
 		'Open "Settings" in the navigation or choose your profile in the top bar.',
+	'help.guide.settingsAppearance.step2.alt':
+		'The settings with the choices for appearance and text size.',
 	'help.guide.settingsAppearance.step2.text':
 		'Under "Appearance" choose "Light", "Dark" or "Like the system".',
 	'help.guide.settingsAppearance.step3.text':
@@ -53,12 +56,15 @@ export const help = {
 	'help.guide.settingsAppearance.title': 'Change appearance and text size',
 	'help.guide.settingsLanguage.lead': 'WEGweiser is available in German and in English.',
 	'help.guide.settingsLanguage.step1.text': 'Open "Settings" in the navigation.',
+	'help.guide.settingsLanguage.step2.alt': 'The settings with the choice of language.',
 	'help.guide.settingsLanguage.step2.text':
 		'Under "Language" choose the language you want. It is saved in your account and applies on every device.',
 	'help.guide.settingsLanguage.title': 'Change the language',
 	'help.guide.settingsSecurity.lead':
 		'With more than one way to sign in you can still get in when a device is lost.',
 	'help.guide.settingsSecurity.step1.text': 'Open "Settings" and choose "Sign-in and security".',
+	'help.guide.settingsSecurity.step2.alt':
+		'The "Sign-in and security" page with the "Passkeys" section and the button "Add passkey".',
 	'help.guide.settingsSecurity.step2.text':
 		'Under "Passkeys" choose "Add passkey" and confirm on your device. You can do this on a second device too.',
 	'help.guide.settingsSecurity.step3.text':
@@ -88,6 +94,8 @@ export const help = {
 	'help.guide.signInLockedOut.title': 'I can no longer get in',
 	'help.guide.signInPasskey.lead': 'With a passkey you do not need a password.',
 	'help.guide.signInPasskey.step1.text': 'Open the WEGweiser sign-in page.',
+	'help.guide.signInPasskey.step2.alt':
+		'The WEGweiser sign-in page with the button "Sign in with passkey".',
 	'help.guide.signInPasskey.step2.text': 'Choose "Sign in with passkey".',
 	'help.guide.signInPasskey.step3.text':
 		'Confirm on your device with your fingerprint, your face or your PIN. Then you are signed in.',

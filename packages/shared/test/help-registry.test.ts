@@ -59,7 +59,22 @@ const isIncomplete = (guide: Guide): boolean =>
 const permissionsOf = (guides: readonly Guide[]): string[] =>
 	guides.flatMap((guide) => (guide.permission === undefined ? [] : [guide.permission]));
 
+/**
+ * @param guide - A guide.
+ * @returns The screenshots whose file name is not `<guide id>-<step number>.png` of their own step.
+ */
+const misnamedShots = (guide: Guide): string[] =>
+	guide.steps.flatMap((step, index) =>
+		step.screenshot === undefined || step.screenshot === `${guide.id}-${index + 1}.png`
+			? []
+			: [`${guide.id} step ${index + 1}: ${step.screenshot}`],
+	);
+
 describe('the help registry', () => {
+	it('names every screenshot after its guide and step', () => {
+		expect(GUIDES.flatMap((guide) => misnamedShots(guide))).toStrictEqual([]);
+	});
+
 	it('lists every guide and glossary entry once', () => {
 		expect(GUIDES.map((guide) => guide.id).toSorted()).toStrictEqual([...GUIDE_IDS].toSorted());
 		expect(GLOSSARY.map((entry) => entry.id).toSorted()).toStrictEqual(

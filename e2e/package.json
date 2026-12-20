@@ -3,9 +3,12 @@
 	"private": true,
 	"type": "module",
 	"imports": {
+		"#screenshots/*": "./screenshots/*.ts",
 		"#support/*": "./support/*.ts"
 	},
 	"scripts": {
+		"screenshots": "scripts/screenshots.sh",
+		"screenshots:update": "scripts/screenshots.sh --update",
 		"test:e2e": "playwright test"
 	},
 	"dependencies": {
