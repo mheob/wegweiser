@@ -4,6 +4,7 @@ import {
 	Component,
 	computed,
 	type ComponentRef,
+	DestroyRef,
 	effect,
 	type ElementRef,
 	inject,
@@ -93,8 +94,13 @@ export class Shell {
 	private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
 	private readonly container = inject(ViewContainerRef);
 	private introductionDialog: ComponentRef<WelcomeDialog> | null = null;
+	private destroyed = false;
 
 	public constructor() {
+		inject(DestroyRef).onDestroy(() => {
+			this.destroyed = true;
+			this.removeIntroduction();
+		});
 		effect(() => {
 			const visible = this.introduction.visible();
 			untracked(() => {
@@ -124,7 +130,8 @@ export class Shell {
 	 */
 	private async showIntroduction(): Promise<void> {
 		const dialog = await loadWelcomeDialog();
-		if (dialog === null) return;
+		// The person may have left this frame while the code loaded.
+		if (dialog === null || this.destroyed) return;
 		if (this.introductionDialog !== null || !this.introduction.visible()) return;
 		const created = this.container.createComponent(dialog);
 		created.setInput('steps', this.introduction.steps());

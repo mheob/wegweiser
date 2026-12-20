@@ -14,7 +14,8 @@ export class Introduction {
 	private readonly api = inject(IntroductionApi);
 	private readonly session = inject(SessionStore);
 
-	private readonly reopened = signal(false);
+	/** The person who opened the dialog again from the help overview. */
+	private readonly reopenedFor = signal<string | null>(null);
 	/** The person whose dialog was closed in this visit, so a failed recording does not bring it back. */
 	private readonly closedFor = signal<string | null>(null);
 	private closing: Promise<void> | null = null;
@@ -30,13 +31,16 @@ export class Introduction {
 		);
 	});
 
-	public readonly visible = computed(() => this.reopened() || this.unseen());
+	public readonly visible = computed(() => {
+		const me = this.session.me();
+		return me !== null && (this.reopenedFor() === me.id || this.unseen());
+	});
 	/** The steps of the person: the ones their permissions allow. */
 	public readonly steps = computed(() => introductionSteps(this.session.me()?.permissions ?? []));
 
 	/** Opens the dialog again, for a person who may have seen it. */
 	public reopen(): void {
-		this.reopened.set(true);
+		this.reopenedFor.set(this.session.me()?.id ?? null);
 	}
 
 	/**
@@ -56,12 +60,11 @@ export class Introduction {
 	}
 
 	private async finish(): Promise<void> {
-		if (this.reopened()) {
-			this.reopened.set(false);
-			return;
-		}
 		const me = this.session.me();
 		if (me === null) return;
+		const wasUnseen = this.unseen();
+		this.reopenedFor.set(null);
+		if (!wasUnseen) return;
 		this.closedFor.set(me.id);
 		if (await this.api.record()) await this.session.refresh();
 	}

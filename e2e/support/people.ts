@@ -196,7 +196,14 @@ async function acceptInvitation(page: Page, link: string): Promise<void> {
 async function dismissIntroduction(page: Page): Promise<void> {
 	const dialog = page.getByRole('dialog', { name: 'Willkommen bei WEGweiser' });
 	await expect(dialog).toBeVisible();
+	// The native close hides the dialog before the request leaves: wait for the answer, or the next
+	// step (a sign-out, a saved session, a navigation) could abort the recording.
+	const recorded = page.waitForResponse(
+		(response) => new URL(response.url()).pathname === API_PATHS.meIntroduction,
+	);
 	await dialog.getByRole('button', { name: 'Überspringen' }).click();
+	const answer = await recorded;
+	expect(answer.ok()).toBe(true);
 	await expect(dialog).toBeHidden();
 }
 

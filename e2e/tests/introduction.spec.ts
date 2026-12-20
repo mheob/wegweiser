@@ -109,7 +109,7 @@ test('a new person sees the welcome dialog once, skips it and is not asked again
 
 	await expect(dialog).toBeHidden();
 	await expect(person.locator('main')).toBeFocused();
-	expect(await storedVersion(person)).toBe(INTRODUCTION_VERSION);
+	await expect.poll(async () => storedVersion(person)).toBe(INTRODUCTION_VERSION);
 
 	await person.reload();
 
@@ -148,7 +148,7 @@ test('Escape records the introduction like skipping it', async ({
 	await page.keyboard.press('Escape');
 
 	await expect(page.getByRole('dialog', DIALOG)).toBeHidden();
-	expect(await storedVersion(page)).toBe(INTRODUCTION_VERSION);
+	await expect.poll(async () => storedVersion(page)).toBe(INTRODUCTION_VERSION);
 
 	await page.reload();
 
@@ -234,6 +234,31 @@ test('on a narrow screen with the large text the buttons stay in view', async ({
 	await expect(dialog).toBeVisible();
 	await expect(dialog.getByRole('button', { name: 'Weiter' })).toBeInViewport();
 	await expect(dialog.getByRole('button', { name: 'Überspringen' })).toBeInViewport();
+
+	await context.close();
+});
+
+test('the link to a guide closes the introduction for good', async ({
+	baseURL,
+	browser,
+	request,
+}, testInfo) => {
+	const link = await invitePerson(request, baseURL, {
+		email: exampleEmail(testInfo, 'max.muster', 'welcome-link'),
+		name: 'Max Muster',
+		roles: ['board'],
+	});
+	const { context, page } = await personWithOpenDialog({ browser, link });
+	const dialog = page.getByRole('dialog', DIALOG);
+	for (let step = 1; step < 4; step += 1)
+		await dialog.getByRole('button', { name: 'Weiter' }).click();
+
+	await dialog.getByRole('link', { name: 'Mehr dazu in der Hilfe' }).click();
+
+	await expect(page).toHaveURL(/\/hilfe\/settings-appearance$/u);
+	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+	await expect(page.getByRole('dialog')).toHaveCount(0);
+	await expect.poll(async () => storedVersion(page)).toBe(INTRODUCTION_VERSION);
 
 	await context.close();
 });

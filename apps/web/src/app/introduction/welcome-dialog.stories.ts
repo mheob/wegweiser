@@ -132,6 +132,17 @@ export const GuideLink = meta.story({
 	},
 });
 
+/** The link to a guide reports the close at once, before the page it opens destroys the dialog. */
+export const GuideLinkCloses = meta.story({
+	decorators: [applicationConfig({ providers: [provideRouter([{ children: [], path: '**' }])] })],
+	async play({ args, canvas }) {
+		const element = await canvas.findByRole('dialog', { name: t('welcome.title') });
+		await pressNext(element, 3);
+		await userEvent.click(within(element).getByRole('link', { name: t('welcome.guideLink') }));
+		await expect(args.closed).toHaveBeenCalledOnce();
+	},
+});
+
 /** A phone with the large text: the buttons stay in view and keep their 44 px. */
 export const NarrowLargeText = meta.story({
 	args: { steps: ADMIN_STEPS },

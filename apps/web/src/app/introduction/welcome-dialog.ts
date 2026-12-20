@@ -44,6 +44,8 @@ export class WelcomeDialog {
 
 	private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
+	private reported = false;
+
 	protected readonly index = signal(0);
 	protected readonly current = computed(() => this.steps()[this.index()]);
 	protected readonly progress = computed(() => ({
@@ -73,8 +75,19 @@ export class WelcomeDialog {
 		else this.index.update((index) => index + 1);
 	}
 
-	/** Closes the dialog; its `close` event reports it once, also for Escape. */
+	/**
+	 * Closes the dialog and reports it at once: a link to a guide navigates away in the same moment and
+	 * destroys the dialog before the browser fires `close`.
+	 */
 	protected close(): void {
 		this.dialog().nativeElement.close();
+		this.report();
+	}
+
+	/** Reports the close once, whether it came from a button, the link or Escape (the `close` event). */
+	protected report(): void {
+		if (this.reported) return;
+		this.reported = true;
+		this.closed.emit();
 	}
 }
