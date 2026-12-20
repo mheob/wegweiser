@@ -58,7 +58,7 @@ Run these from the repository root:
 | --- | --- |
 | `DATABASE_URL` | Postgres connection URL, required. Locally the database of `compose.yaml`; on Vercel the pooled Neon URL, which the Neon integration sets. |
 | `WEG_ADDRESS` | Street address of the WEG, required, not empty. The API serves it at `GET /api/identity`; the app shows it in the side navigation and the footer. |
-| `WEG_CONTACT_EMAIL` | Contact e-mail address of the Verwaltungsbeirat, required, must be a valid address. Shown in the footer. |
+| `WEG_CONTACT_EMAIL` | Contact e-mail address of the Verwaltungsbeirat, required, must be a valid address. Shown in the footer and in the help. The help also serves it without a session (`GET /api/contact`), so it is public and must stay a role address of the board, never a person's own address. |
 | `APP_ORIGIN` | The origin the browser sees, required: `https://…` without a path or a trailing slash, or `http://localhost:<port>` locally. Better Auth, the passkeys and the invitation links use it. Locally `http://localhost:4200` (the dev server), `http://localhost:8080` in the Compose stack, `https://beirat.weg-ths.de` on Vercel. |
 | `AUTH_SECRET` | Signs and encrypts the sign-in cookies and the stored provider tokens, required, at least 32 characters (`openssl rand -base64 32`). A value of its own for each environment, never reused. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | The OAuth client for the sign-in with Google, optional: both or none. Its redirect URI is `<APP_ORIGIN>/api/auth/callback/google`. |

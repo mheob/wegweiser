@@ -12,12 +12,15 @@ import {
 	loadMessages,
 	TOPICS,
 	topicKey,
+	type Guide,
 	type Locale,
 } from '#/index';
 
 const LOCALES_UNDER_TEST: readonly Locale[] = ['de', 'en'];
+
 const isPublicGlossary = (id: string): boolean =>
 	GLOSSARY.some((entry) => entry.id === id && entry.public);
+
 const derivedKeys = (): Set<string> =>
 	new Set<string>([
 		...GUIDES.flatMap((guide) => guideKeys(guide)),
@@ -25,62 +28,72 @@ const derivedKeys = (): Set<string> =>
 		...TOPICS.map((topic) => topicKey(topic)),
 	]);
 
+/**
+ * @param guide - A guide.
+ * @returns Its link problems, each as `guide -> target`.
+ */
+const linkProblems = (guide: Guide): string[] => [
+	...guide.related
+		.filter((id) => findGuide(id) === undefined || id === guide.id)
+		.map((id) => `${guide.id} -> ${id}`),
+	...guide.glossary.filter((id) => !GLOSSARY_IDS.includes(id)).map((id) => `${guide.id} -> ${id}`),
+];
+
+/**
+ * @param guide - A public guide.
+ * @returns What it may not have: another topic, a permission, a target that is not public.
+ */
+const publicProblems = (guide: Guide): string[] => [
+	...TOPICS.filter(() => guide.topic !== 'signIn').map(() => `${guide.id}: topic`),
+	...APP_PERMISSIONS.filter((permission) => permission === guide.permission).map(
+		() => `${guide.id}: permission`,
+	),
+	...guide.related
+		.filter((id) => findGuide(id)?.public !== true)
+		.map((id) => `${guide.id} -> ${id}`),
+	...guide.glossary.filter((id) => !isPublicGlossary(id)).map((id) => `${guide.id} -> ${id}`),
+];
+
+const isIncomplete = (guide: Guide): boolean =>
+	guide.steps.length === 0 || !TOPICS.includes(guide.topic);
+const permissionsOf = (guides: readonly Guide[]): string[] =>
+	guides.flatMap((guide) => (guide.permission === undefined ? [] : [guide.permission]));
+
 describe('the help registry', () => {
 	it('lists every guide and glossary entry once', () => {
-		expect(GUIDES.map((guide) => guide.id).toSorted()).toEqual([...GUIDE_IDS].toSorted());
-		expect(GLOSSARY.map((entry) => entry.id).toSorted()).toEqual([...GLOSSARY_IDS].toSorted());
+		expect(GUIDES.map((guide) => guide.id).toSorted()).toStrictEqual([...GUIDE_IDS].toSorted());
+		expect(GLOSSARY.map((entry) => entry.id).toSorted()).toStrictEqual(
+			[...GLOSSARY_IDS].toSorted(),
+		);
 	});
 
 	it('gives every guide a topic and at least one step', () => {
-		const problems = GUIDES.filter(
-			(guide) => !TOPICS.includes(guide.topic) || guide.steps.length === 0,
-		).map((guide) => guide.id);
-
-		expect(problems).toEqual([]);
+		expect(GUIDES.filter((guide) => isIncomplete(guide))).toStrictEqual([]);
 	});
 
 	it('links only to guides and glossary entries that exist', () => {
-		const problems = GUIDES.flatMap((guide) => [
-			...guide.related
-				.filter((id) => findGuide(id) === undefined || id === guide.id)
-				.map((id) => `${guide.id} -> ${id}`),
-			...guide.glossary
-				.filter((id) => !GLOSSARY_IDS.includes(id))
-				.map((id) => `${guide.id} -> ${id}`),
-		]);
-
-		expect(problems).toEqual([]);
+		expect(GUIDES.flatMap((guide) => linkProblems(guide))).toStrictEqual([]);
 	});
 
 	it('keeps public guides to the sign-in topic and to public targets', () => {
 		const publicGuides = GUIDES.filter((guide) => guide.public);
 
 		expect(publicGuides.length).toBeGreaterThan(0);
-
-		const problems = publicGuides.flatMap((guide) => [
-			...(guide.topic === 'signIn' ? [] : [`${guide.id}: topic`]),
-			...(guide.permission === undefined ? [] : [`${guide.id}: permission`]),
-			...guide.related
-				.filter((id) => findGuide(id)?.public !== true)
-				.map((id) => `${guide.id} -> ${id}`),
-			...guide.glossary.filter((id) => !isPublicGlossary(id)).map((id) => `${guide.id} -> ${id}`),
-		]);
-
-		expect(problems).toEqual([]);
+		expect(publicGuides.flatMap((guide) => publicProblems(guide))).toStrictEqual([]);
 	});
 
 	it('names only permissions that exist', () => {
-		const problems = GUIDES.filter(
-			(guide) => guide.permission !== undefined && !APP_PERMISSIONS.includes(guide.permission),
-		).map((guide) => guide.id);
+		const named = permissionsOf(GUIDES);
 
-		expect(problems).toEqual([]);
+		expect(
+			named.filter((permission) => !(APP_PERMISSIONS as readonly string[]).includes(permission)),
+		).toStrictEqual([]);
 	});
 
 	it.each(LOCALES_UNDER_TEST)('has every derived key in %s', async (locale) => {
 		const catalog = await loadMessages(locale);
 
-		expect([...derivedKeys()].filter((key) => !(key in catalog))).toEqual([]);
+		expect([...derivedKeys()].filter((key) => !(key in catalog))).toStrictEqual([]);
 	});
 
 	it.each(LOCALES_UNDER_TEST)(
@@ -92,7 +105,7 @@ describe('the help registry', () => {
 				/^help\.(?:guide|glossary|topic)\./u.test(key),
 			);
 
-			expect(registered.filter((key) => !derived.has(key))).toEqual([]);
+			expect(registered.filter((key) => !derived.has(key))).toStrictEqual([]);
 		},
 	);
 });

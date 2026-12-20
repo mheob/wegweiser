@@ -5,6 +5,7 @@ import { routes } from '#/app.routes';
 
 /** The parts of a route this check reads, so the check needs no mutable Angular type. */
 interface RouteNode {
+	readonly canMatch?: readonly unknown[];
 	readonly children?: readonly RouteNode[];
 	readonly component?: unknown;
 	readonly path?: string;
@@ -35,7 +36,7 @@ describe('the route table', () => {
 	});
 
 	it('mounts the help pages in the shell and in the plain layout', () => {
-		const mounts = routes.filter((route) => route.path === 'hilfe');
+		const mounts = all.filter((route) => route.path === 'hilfe');
 
 		expect(mounts).toHaveLength(2);
 		expect(mounts.map((route) => route.children?.map((child) => child.path))).toStrictEqual([
@@ -43,7 +44,7 @@ describe('the route table', () => {
 			['', 'begriffe', ':guide'],
 		]);
 		// Only the shell mount is matched by a guard: the plain layout takes everyone else.
-		expect(mounts.map((route) => route.canMatch?.length ?? 0)).toStrictEqual([1, 0]);
+		expect(mounts.map((route) => route.canMatch?.length)).toStrictEqual([1, undefined]);
 	});
 
 	it('every page has a title', () => {

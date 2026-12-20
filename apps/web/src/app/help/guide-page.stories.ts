@@ -1,11 +1,11 @@
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { provideRouter } from '@angular/router';
 import { applicationConfig } from '@storybook/angular-vite';
-import { of } from 'rxjs';
 import { expect } from 'storybook/test';
 
 import { provideFakeSession } from '#/auth/testing/fake-session-store';
 import { GuidePage } from '#/help/guide-page';
 import { provideFakeContact } from '#/help/testing/fake-contact';
+import { provideGuideRoute } from '#/help/testing/fake-guide-route';
 import preview from '#storybook/preview';
 import { t } from '#storybook/translate';
 
@@ -24,12 +24,7 @@ const meta = preview.meta({
 export const SignInGuide = meta.story({
 	decorators: [
 		applicationConfig({
-			providers: [
-				{
-					provide: ActivatedRoute,
-					useValue: { paramMap: of(convertToParamMap({ guide: 'sign-in-passkey' })) },
-				},
-			],
+			providers: [provideGuideRoute('sign-in-passkey')],
 		}),
 	],
 	async play({ canvas }) {

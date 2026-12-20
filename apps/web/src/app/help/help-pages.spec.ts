@@ -2,10 +2,9 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef, type Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { provideRouter } from '@angular/router';
 import type { MeResponse } from '@wegweiser/shared';
 import { API_PATHS } from '@wegweiser/shared';
-import { of } from 'rxjs';
 import { assert, describe, expect, it } from 'vite-plus/test';
 
 import { ADMIN_ME, BOARD_ME } from '#/auth/testing/example-people';
@@ -13,6 +12,7 @@ import { provideFakeSession } from '#/auth/testing/fake-session-store';
 import { GlossaryPage } from '#/help/glossary-page';
 import { GuidePage } from '#/help/guide-page';
 import { HelpOverviewPage } from '#/help/help-overview-page';
+import { provideGuideRoute } from '#/help/testing/fake-guide-route';
 
 /**
  * Renders a page for a person, answers the contact request and returns the page's element.
@@ -23,6 +23,7 @@ import { HelpOverviewPage } from '#/help/help-overview-page';
  * @returns The page element and the request controller.
  */
 function render(
+	// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Angular's component type
 	page: Type<unknown>,
 	// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- example data of a spec
 	me: MeResponse | null,
@@ -34,10 +35,7 @@ function render(
 			provideHttpClient(),
 			provideHttpClientTesting(),
 			provideRouter([]),
-			{
-				provide: ActivatedRoute,
-				useValue: { paramMap: of(convertToParamMap(guide === undefined ? {} : { guide })) },
-			},
+			provideGuideRoute(guide),
 		],
 	});
 	const fixture = TestBed.createComponent(page);
@@ -49,8 +47,10 @@ function render(
 	return { host, http };
 }
 
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- DOM types are mutable
 const links = (host: HTMLElement): string[] =>
-	[...host.querySelectorAll('a')].map((link) => link.getAttribute('href') ?? '');
+	// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- DOM types are mutable
+	[...host.querySelectorAll('a')].map((link) => String(link.getAttribute('href')));
 
 describe('the help pages', () => {
 	it('lists only the sign-in guides on the overview for a visitor, and asks the public contact route', async () => {
@@ -123,6 +123,7 @@ describe('the help pages', () => {
 		http.expectOne(API_PATHS.contact).flush({ contactEmail: 'beirat@example.org' });
 		await TestBed.inject(ApplicationRef).whenStable();
 
+		// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- DOM types are mutable
 		expect([...host.querySelectorAll('dt')].map((term) => term.textContent)).toStrictEqual([
 			'Authenticator-App',
 			'Passkey',

@@ -30,10 +30,11 @@ export class HelpAccess {
 
 	/** The guides the person may open, grouped by topic in the order of `TOPICS`; empty topics are left out. */
 	public readonly groups = computed<readonly TopicGroup[]>(() =>
-		TOPICS.map((topic) => ({
-			guides: GUIDES.filter((guide) => guide.topic === topic && this.canSee(guide)),
-			topic,
-		})).filter((group) => group.guides.length > 0),
+		TOPICS.flatMap((topic) => {
+			// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the registry's guides are readonly data
+			const guides = GUIDES.filter((guide) => guide.topic === topic && this.canSee(guide));
+			return guides.length > 0 ? [{ guides, topic }] : [];
+		}),
 	);
 
 	/** The glossary entries the person may read. */

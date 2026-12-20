@@ -71,6 +71,9 @@ test('no axe violations on the signed-in pages in light and dark', async ({ page
 		{ heading: 'Einstellungen', path: '/einstellungen' },
 		{ heading: 'Sicherheit', path: '/einstellungen/sicherheit' },
 		{ heading: 'Personen', path: '/personen' },
+		{ heading: 'Hilfe', path: '/hilfe' },
+		{ heading: 'Eine Person einladen', path: '/hilfe/admin-invite' },
+		{ heading: 'Begriffe', path: '/hilfe/begriffe' },
 	]);
 });
 
@@ -83,6 +86,14 @@ test.describe('signed out', () => {
 		await checkPages(page, [
 			{ heading: 'Anmelden', path: '/anmelden' },
 			{ heading: 'Willkommen bei WEGweiser', path: `/einladung#${TOKEN}` },
+		]);
+	});
+
+	test('no axe violations on the public help pages in light and dark', async ({ page }) => {
+		await checkPages(page, [
+			{ heading: 'Hilfe', path: '/hilfe' },
+			{ heading: 'Mit Passkey anmelden', path: '/hilfe/sign-in-passkey' },
+			{ heading: 'Begriffe', path: '/hilfe/begriffe' },
 		]);
 	});
 });

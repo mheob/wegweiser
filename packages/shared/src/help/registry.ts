@@ -1,5 +1,8 @@
 import type { AppPermission } from '#/access';
 
+// A step without a screenshot yet (#123 adds them). Types are hoisted, so this may precede the exports.
+const PLAIN: GuideStep = {};
+
 export const TOPICS = ['signIn', 'settings', 'admin'] as const;
 export type TopicId = (typeof TOPICS)[number];
 
@@ -52,15 +55,13 @@ export interface GlossaryEntry {
 	readonly public: boolean;
 }
 
-const steps = (count: number): readonly GuideStep[] => Array.from({ length: count }, () => ({}));
-
 export const GUIDES: readonly Guide[] = [
 	{
 		glossary: ['passkey'],
 		id: 'sign-in-passkey',
 		public: true,
 		related: ['sign-in-authenticator', 'sign-in-locked-out'],
-		steps: steps(3),
+		steps: [PLAIN, PLAIN, PLAIN],
 		topic: 'signIn',
 	},
 	{
@@ -68,7 +69,7 @@ export const GUIDES: readonly Guide[] = [
 		id: 'sign-in-authenticator',
 		public: true,
 		related: ['sign-in-passkey', 'sign-in-locked-out'],
-		steps: steps(4),
+		steps: [PLAIN, PLAIN, PLAIN, PLAIN],
 		topic: 'signIn',
 	},
 	{
@@ -76,7 +77,7 @@ export const GUIDES: readonly Guide[] = [
 		id: 'sign-in-sso',
 		public: true,
 		related: ['sign-in-locked-out'],
-		steps: steps(3),
+		steps: [PLAIN, PLAIN, PLAIN],
 		topic: 'signIn',
 	},
 	{
@@ -84,7 +85,7 @@ export const GUIDES: readonly Guide[] = [
 		id: 'sign-in-locked-out',
 		public: true,
 		related: ['sign-in-passkey', 'sign-in-authenticator'],
-		steps: steps(4),
+		steps: [PLAIN, PLAIN, PLAIN, PLAIN],
 		topic: 'signIn',
 	},
 	{
@@ -92,7 +93,7 @@ export const GUIDES: readonly Guide[] = [
 		id: 'settings-appearance',
 		public: false,
 		related: ['settings-language'],
-		steps: steps(3),
+		steps: [PLAIN, PLAIN, PLAIN],
 		topic: 'settings',
 	},
 	{
@@ -100,7 +101,7 @@ export const GUIDES: readonly Guide[] = [
 		id: 'settings-language',
 		public: false,
 		related: ['settings-appearance'],
-		steps: steps(2),
+		steps: [PLAIN, PLAIN],
 		topic: 'settings',
 	},
 	{
@@ -108,7 +109,7 @@ export const GUIDES: readonly Guide[] = [
 		id: 'settings-security',
 		public: false,
 		related: ['sign-in-passkey', 'sign-in-authenticator'],
-		steps: steps(4),
+		steps: [PLAIN, PLAIN, PLAIN, PLAIN],
 		topic: 'settings',
 	},
 	{
@@ -117,7 +118,7 @@ export const GUIDES: readonly Guide[] = [
 		permission: 'users.manage',
 		public: false,
 		related: ['admin-reset-access'],
-		steps: steps(4),
+		steps: [PLAIN, PLAIN, PLAIN, PLAIN],
 		topic: 'admin',
 	},
 	{
@@ -126,7 +127,7 @@ export const GUIDES: readonly Guide[] = [
 		permission: 'users.manage',
 		public: false,
 		related: ['admin-invite'],
-		steps: steps(3),
+		steps: [PLAIN, PLAIN, PLAIN],
 		topic: 'admin',
 	},
 ];

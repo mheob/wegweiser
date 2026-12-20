@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import type { MeResponse } from '@wegweiser/shared';
+import type { Guide, GuideId, MeResponse } from '@wegweiser/shared';
 import { findGuide } from '@wegweiser/shared';
 import { assert, describe, expect, it } from 'vite-plus/test';
 
@@ -17,8 +17,19 @@ function accessFor(me: MeResponse | null): HelpAccess {
 	return TestBed.inject(HelpAccess);
 }
 
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the service of a spec
 const ids = (access: HelpAccess): string[] =>
 	access.groups().flatMap((group) => group.guides.map((guide) => guide.id));
+
+/**
+ * @param id - A guide id.
+ * @returns The guide.
+ */
+function guideOf(id: GuideId): Guide {
+	const guide = findGuide(id);
+	assert(guide !== undefined);
+	return guide;
+}
 
 describe(HelpAccess, () => {
 	it('shows a signed-out visitor the sign-in guides and the public terms only', () => {
@@ -62,18 +73,12 @@ describe(HelpAccess, () => {
 
 	it('lets a visitor open a public guide but not an admin guide', () => {
 		const access = accessFor(null);
-		const invite = findGuide('admin-invite');
-		const passkey = findGuide('sign-in-passkey');
-		assert(invite !== undefined && passkey !== undefined);
 
-		expect(access.canSee(passkey)).toBe(true);
-		expect(access.canSee(invite)).toBe(false);
+		expect(access.canSee(guideOf('sign-in-passkey'))).toBe(true);
+		expect(access.canSee(guideOf('admin-invite'))).toBe(false);
 	});
 
 	it('lets an admin open an admin guide', () => {
-		const invite = findGuide('admin-invite');
-		assert(invite !== undefined);
-
-		expect(accessFor(ADMIN_ME).canSee(invite)).toBe(true);
+		expect(accessFor(ADMIN_ME).canSee(guideOf('admin-invite'))).toBe(true);
 	});
 });

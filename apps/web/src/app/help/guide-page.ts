@@ -26,6 +26,7 @@ import { TPipe } from '#/i18n/t-pipe';
 export class GuidePage {
 	private readonly access = inject(HelpAccess);
 	private readonly id = toSignal(
+		// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Angular's ParamMap
 		inject(ActivatedRoute).paramMap.pipe(map((params) => params.get('guide'))),
 		{ initialValue: null },
 	);
