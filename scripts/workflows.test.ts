@@ -242,6 +242,20 @@ describe('renew-screenshots.yml', () => {
 	});
 });
 
+// The project `setup` of the generator runs on the runner, outside the container, and needs Chromium.
+describe.each([
+	['ci.yml', 'screenshots', '@wegweiser/e2e run screenshots'],
+	['renew-screenshots.yml', 'renew', '@wegweiser/e2e run screenshots:update'],
+] as const)('%s', (name, jobName, generator) => {
+	it('installs Chromium on the runner before it runs the generator', () => {
+		const steps = job(workflows[name], jobName);
+		const install = steps.indexOf('playwright install --with-deps chromium');
+
+		expect(install).toBeGreaterThan(-1);
+		expect(install).toBeLessThan(steps.indexOf(generator));
+	});
+});
+
 describe('ci.yml trigger', () => {
 	it('runs push only on main', () => {
 		expect(workflows['ci.yml']).toMatch(/^ {2}push:\n {4}branches: \[main\]$/mu);
