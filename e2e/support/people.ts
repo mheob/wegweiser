@@ -7,6 +7,7 @@ import {
 } from '@playwright/test';
 import {
 	API_PATHS,
+	INTRODUCTION_VERSION,
 	type Locale,
 	type Person,
 	type Role,
@@ -187,16 +188,35 @@ async function acceptInvitation(page: Page, link: string): Promise<void> {
 }
 
 /**
- * On the setup page: sets up a passkey with the page's virtual authenticator, chooses `Später` and
- * waits for the overview.
+ * Skips the welcome dialog every new person sees on their first page after the setup. A test that
+ * ends a setup on the overview calls it, or the open modal dialog blocks every click behind it.
+ *
+ * @param page - The page of a person who has just finished the setup.
+ */
+async function dismissIntroduction(page: Page): Promise<void> {
+	const dialog = page.getByRole('dialog', { name: 'Willkommen bei WEGweiser' });
+	await expect(dialog).toBeVisible();
+	await dialog.getByRole('button', { name: 'Überspringen' }).click();
+	await expect(dialog).toBeHidden();
+}
+
+/**
+ * On the setup page: sets up a passkey with the page's virtual authenticator, chooses `Später`, waits
+ * for the overview and skips the welcome dialog.
  *
  * @param page - The setup page.
+ * @param options - `keepIntroduction` leaves the welcome dialog open, for a test about it.
+ * @param options.keepIntroduction - Whether to leave the welcome dialog open.
  */
-async function setUpPasskey(page: Page): Promise<void> {
+async function setUpPasskey(
+	page: Page,
+	options: { readonly keepIntroduction?: boolean } = {},
+): Promise<void> {
 	await page.getByRole('button', { name: 'Passkey einrichten' }).click();
 	await expect(page.getByRole('heading', { name: 'Geschafft' })).toBeVisible();
 	await page.getByRole('button', { name: 'Später' }).click();
 	await expect(page.getByRole('heading', { level: 1, name: 'Übersicht' })).toBeVisible();
+	if (options.keepIntroduction !== true) await dismissIntroduction(page);
 }
 
 /**
@@ -261,6 +281,24 @@ async function writeOk(request: APIRequestContext, step: string, write: Write): 
 }
 
 /**
+ * Records the introduction for the signed-in person: their first page would open the welcome dialog,
+ * which a test about something else does not want in the way.
+ *
+ * @param request - The API client of the person.
+ * @param headers - The headers of a write.
+ */
+async function recordIntroduction(
+	request: APIRequestContext,
+	headers: { readonly Origin: string },
+): Promise<void> {
+	const response = await request.put(API_PATHS.meIntroduction, {
+		data: { version: INTRODUCTION_VERSION },
+		headers,
+	});
+	if (!response.ok()) throw new Error(`Recording the introduction failed: ${response.status()}`);
+}
+
+/**
  * Accepts an invitation and sets up password and authenticator app, all through the API: a person
  * whose setup is complete, for tests that need one without the pages.
  *
@@ -300,11 +338,13 @@ async function setUpByApi(
 		headers,
 		url: '/api/auth/two-factor/verify-totp',
 	});
+	await recordIntroduction(request, headers);
 }
 
 export {
 	type NewPerson,
 	acceptInvitation,
+	dismissIntroduction,
 	invitePerson,
 	invitePersonOnPage,
 	listPeople,

@@ -4,6 +4,7 @@ import { API_PATHS } from '@wegweiser/shared';
 import { exampleEmail, expect, newPersonContext, newPersonRequest, test } from '#support/fixtures';
 import {
 	acceptInvitation,
+	dismissIntroduction,
 	invitePerson,
 	invitePersonOnPage,
 	setUpByApi,
@@ -55,6 +56,7 @@ test('an invited person sets up password and authenticator app', async ({
 
 	await expect(person.getByRole('heading', OVERVIEW)).toBeVisible();
 
+	await dismissIntroduction(person);
 	await signOut(person);
 	const code = await signInWithPassword(person, email);
 	await code.fill(await freshTotpCode(secret));
