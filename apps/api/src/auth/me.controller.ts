@@ -2,9 +2,11 @@ import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Put } from '@nestj
 import {
 	API_PATHS,
 	type MeResponse,
+	type SetIntroductionRequest,
 	type SetLocaleRequest,
 	appPermissionsOf,
 	isSetupComplete,
+	setIntroductionRequestSchema,
 	setLocaleRequestSchema,
 } from '@wegweiser/shared';
 
@@ -30,6 +32,7 @@ export class MeController {
 		return {
 			email: data.email,
 			id: principal.userId,
+			introductionVersion: data.introductionVersion,
 			locale: data.locale,
 			methods: data.methods,
 			name: data.name,
@@ -55,5 +58,22 @@ export class MeController {
 		@Body({ schema: setLocaleRequestSchema }) body: SetLocaleRequest,
 	): Promise<void> {
 		await createUsersRepository(this.db).setLocale(principal.userId, body.locale);
+	}
+
+	/**
+	 * Records that the signed-in person finished or skipped the current introduction. Only their own:
+	 * the id comes from the session, never from the body.
+	 *
+	 * @param principal - The signed-in person.
+	 * @param body - The version, only the current one (`INTRODUCTION_VERSION`).
+	 */
+	// The global prefix `api` (configure-app.ts) adds the first segment of the shared path.
+	@Put(API_PATHS.meIntroduction.replace(/^\/api\//u, ''))
+	@HttpCode(HttpStatus.NO_CONTENT)
+	public async setIntroduction(
+		@CurrentPrincipal() principal: Principal,
+		@Body({ schema: setIntroductionRequestSchema }) body: SetIntroductionRequest,
+	): Promise<void> {
+		await createUsersRepository(this.db).setIntroductionVersion(principal.userId, body.version);
 	}
 }

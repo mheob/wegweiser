@@ -5,9 +5,11 @@ import {
 	acceptInvitationRequestSchema,
 	apiErrorSchema,
 	createPasswordRequestSchema,
+	INTRODUCTION_VERSION,
 	inviteRequestSchema,
 	meResponseSchema,
 	personSchema,
+	setIntroductionRequestSchema,
 	setLocaleRequestSchema,
 	setRolesRequestSchema,
 } from '#/index';
@@ -16,6 +18,7 @@ import {
 const me = {
 	email: 'erika@example.org',
 	id: '3f1c1a0e-6a46-4d9a-9a52-0c2f0b1d7a11',
+	introductionVersion: 0,
 	locale: 'en',
 	methods: { passkeys: 1, password: false, sso: [], totp: false },
 	name: 'Erika Beispiel',
@@ -23,6 +26,18 @@ const me = {
 	roles: ['board'],
 	setupComplete: true,
 };
+
+describe('set introduction request schema', () => {
+	it('accepts only the current version', () => {
+		expect(setIntroductionRequestSchema.parse({ version: INTRODUCTION_VERSION })).toStrictEqual({
+			version: INTRODUCTION_VERSION,
+		});
+		expect(() => setIntroductionRequestSchema.parse({ version: 0 })).toThrow();
+		expect(() =>
+			setIntroductionRequestSchema.parse({ version: INTRODUCTION_VERSION + 1 }),
+		).toThrow();
+	});
+});
 
 describe('invite request schema', () => {
 	it('normalizes an invitation', () => {

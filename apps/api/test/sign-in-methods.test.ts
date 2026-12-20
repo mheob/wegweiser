@@ -41,6 +41,7 @@ describe('sign-in method queries', () => {
 		await expect(loadPrincipalData(db, user.id)).resolves.toStrictEqual({
 			deactivated: false,
 			email: user.email,
+			introductionVersion: 0,
 			locale: 'de',
 			methods: { passkeys: 1, password: true, sso: ['google'], totp: true },
 			name: 'Paula Probe',

@@ -34,6 +34,8 @@ export const users = pgTable(
 		deactivatedAt: timestamp('deactivated_at', { withTimezone: true }),
 		// Our own field, not Better Auth's: the language of the interface and of the mails.
 		locale: text('locale', { enum: LOCALES }).notNull().default(DEFAULT_LOCALE),
+		// Our own field: the introduction version the person finished or skipped; 0 until then.
+		introductionVersion: integer('introduction_version').notNull().default(0),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp('updated_at', { withTimezone: true })
 			.notNull()
@@ -44,6 +46,7 @@ export const users = pgTable(
 	(table) => [
 		check('users_email_lowercase', sql`${table.email} = lower(${table.email})`),
 		check('users_locale_check', sql`${table.locale} in (${sqlList(LOCALES)})`),
+		check('users_introduction_version_check', sql`${table.introductionVersion} >= 0`),
 	],
 );
 

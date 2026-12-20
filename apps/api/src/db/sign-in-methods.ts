@@ -193,6 +193,7 @@ export async function loadSignInMethodsOf(
 export interface PrincipalData {
 	readonly name: string;
 	readonly email: string;
+	readonly introductionVersion: number;
 	readonly locale: Locale;
 	/** In the order of `ROLES`. */
 	readonly roles: Role[];
@@ -213,6 +214,7 @@ export async function loadPrincipalData(db: Db, userId: string): Promise<Princip
 		.select({
 			deactivatedAt: users.deactivatedAt,
 			email: users.email,
+			introductionVersion: users.introductionVersion,
 			locale: users.locale,
 			name: users.name,
 			twoFactorEnabled: users.twoFactorEnabled,
@@ -228,6 +230,7 @@ export async function loadPrincipalData(db: Db, userId: string): Promise<Princip
 	return {
 		deactivated: user.deactivatedAt !== null,
 		email: user.email,
+		introductionVersion: user.introductionVersion,
 		locale: user.locale,
 		methods,
 		name: user.name,
