@@ -7,6 +7,7 @@ import { writeHeaders } from '#support/people';
 /** A moment the pages never show; the clock stands still there so that no date or time varies. */
 const FROZEN_AT = new Date('2026-06-15T10:00:00+02:00');
 const NO_CONTENT = 204;
+const MASK_COLOR = '#e9e1d9';
 
 /** Where and how a shot is taken. */
 interface ShotContext {
@@ -72,6 +73,10 @@ async function takeShot(page: Page, shot: Shot, context: ShotContext): Promise<v
 	await expect(page).toHaveScreenshot([context.language, shot.file], {
 		animations: 'disabled',
 		caret: 'hide',
+		// A little room for anti-aliasing; a changed screen is far above it.
+		maxDiffPixelRatio: 0.002,
+		// A neutral tone of the app's surfaces, not Playwright's pink.
+		maskColor: MASK_COLOR,
 		mask: shot.mask === undefined ? [] : [page.getByText(shot.mask)],
 	});
 }

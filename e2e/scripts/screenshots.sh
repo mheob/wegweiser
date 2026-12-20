@@ -4,20 +4,24 @@
 #   screenshots.sh            compare (what CI runs)
 #   screenshots.sh --update   write the images to apps/web/public/help/
 #
-# The browser runs in the pinned Playwright container, so the pixels are the same on every machine;
-# the tests run here and reach the app on localhost through it (`exposeNetwork`).
+# The browser runs in the pinned Playwright container, always as linux/amd64 like on CI (slower on a
+# Mac with Apple silicon), so the pixels are the same on every machine. The tests run here and reach
+# the app on localhost through it (`exposeNetwork`).
 set -euo pipefail
 
-# Keep the tag in step with `@playwright/test` in pnpm-workspace.yaml; the check below fails when not.
-IMAGE='mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199'
+# The image of `@playwright/test`'s version, pinned by the digest of its linux/amd64 manifest (not of
+# the multi-platform index, so a Mac pulls the same bytes as CI). Keep both values in step with
+# `@playwright/test` in pnpm-workspace.yaml; the check below fails when the version is not.
+IMAGE_VERSION='1.66.1'
+IMAGE='mcr.microsoft.com/playwright@sha256:6e4815b5ff11cda4a541946976a4d75be8ad3aa034198628327e1e251067d79e'
 PORT=3917
 NAME='wegweiser-screenshots-browser'
 
 cd "$(dirname "$0")/.."
 
 installed="$(pnpm exec playwright --version | awk '{print $2}')"
-if [[ "$IMAGE" != *":v${installed}-"* ]]; then
-	echo "The pinned image does not match Playwright ${installed}: update IMAGE in e2e/scripts/screenshots.sh." >&2
+if [[ "$IMAGE_VERSION" != "$installed" ]]; then
+	echo "The pinned image is for Playwright ${IMAGE_VERSION}, not ${installed}: update IMAGE_VERSION and IMAGE in e2e/scripts/screenshots.sh." >&2
 	exit 1
 fi
 
@@ -38,7 +42,7 @@ docker rm -f "$NAME" >/dev/null 2>&1 || true
 down
 trap 'docker rm -f "$NAME" >/dev/null 2>&1 || true; down' EXIT
 
-docker run -d --rm --init --ipc=host --name "$NAME" -p "127.0.0.1:${PORT}:${PORT}" "$IMAGE" \
+docker run -d --rm --init --ipc=host --platform linux/amd64 --name "$NAME" -p "127.0.0.1:${PORT}:${PORT}" "$IMAGE" \
 	npx -y "playwright@${installed}" run-server --host 0.0.0.0 --port "$PORT" >/dev/null
 
 # The server prints its address when it is ready.
