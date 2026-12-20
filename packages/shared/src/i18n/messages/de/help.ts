@@ -28,6 +28,8 @@ export const help = {
 	'help.glossary.weg.text':
 		'Die Wohnungseigentümergemeinschaft: alle, denen eine Wohnung im Haus gehört.',
 	'help.guide.adminInvite.lead': 'So lädst du eine Person ein und gibst ihr den Link.',
+	'help.guide.adminInvite.step1.alt':
+		'Die Seite »Personen« mit der Schaltfläche »Person einladen«.',
 	'help.guide.adminInvite.step1.text':
 		'Öffne »Personen« in der Navigation und wähle »Person einladen«.',
 	'help.guide.adminInvite.step2.text':
@@ -49,6 +51,8 @@ export const help = {
 	'help.guide.settingsAppearance.lead': 'Darstellung und Schriftgröße passt du für dein Gerät an.',
 	'help.guide.settingsAppearance.step1.text':
 		'Öffne »Einstellungen« in der Navigation oder wähle in der Kopfleiste dein Profil.',
+	'help.guide.settingsAppearance.step2.alt':
+		'Die Einstellungen mit den Auswahlfeldern für Darstellung und Schriftgröße.',
 	'help.guide.settingsAppearance.step2.text':
 		'Wähle bei »Darstellung« zwischen »Hell«, »Dunkel« und »Wie das System«.',
 	'help.guide.settingsAppearance.step3.text':
@@ -56,6 +60,7 @@ export const help = {
 	'help.guide.settingsAppearance.title': 'Darstellung und Schriftgröße ändern',
 	'help.guide.settingsLanguage.lead': 'WEGweiser gibt es auf Deutsch und auf Englisch.',
 	'help.guide.settingsLanguage.step1.text': 'Öffne »Einstellungen« in der Navigation.',
+	'help.guide.settingsLanguage.step2.alt': 'Die Einstellungen mit der Auswahl der Sprache.',
 	'help.guide.settingsLanguage.step2.text':
 		'Wähle bei »Sprache« die gewünschte Sprache. Das wird in deinem Konto gespeichert und gilt auf jedem Gerät.',
 	'help.guide.settingsLanguage.title': 'Die Sprache wechseln',
@@ -63,6 +68,8 @@ export const help = {
 		'Mit mehr als einem Zugang kommst du auch hinein, wenn ein Gerät verloren geht.',
 	'help.guide.settingsSecurity.step1.text':
 		'Öffne »Einstellungen« und wähle »Anmeldung und Sicherheit«.',
+	'help.guide.settingsSecurity.step2.alt':
+		'Die Seite »Anmeldung und Sicherheit« mit dem Abschnitt »Passkeys« und der Schaltfläche »Passkey hinzufügen«.',
 	'help.guide.settingsSecurity.step2.text':
 		'Wähle bei »Passkeys« die Option »Passkey hinzufügen« und bestätige auf deinem Gerät. Das geht auch auf einem zweiten Gerät.',
 	'help.guide.settingsSecurity.step3.text':
@@ -92,6 +99,8 @@ export const help = {
 	'help.guide.signInLockedOut.title': 'Ich komme nicht mehr hinein',
 	'help.guide.signInPasskey.lead': 'Mit einem Passkey brauchst du kein Passwort.',
 	'help.guide.signInPasskey.step1.text': 'Öffne die Anmeldeseite von WEGweiser.',
+	'help.guide.signInPasskey.step2.alt':
+		'Die Anmeldeseite von WEGweiser mit der Schaltfläche »Mit Passkey anmelden«.',
 	'help.guide.signInPasskey.step2.text': 'Wähle »Mit Passkey anmelden«.',
 	'help.guide.signInPasskey.step3.text':
 		'Bestätige auf deinem Gerät mit Fingerabdruck, Gesicht oder PIN. Danach bist du angemeldet.',

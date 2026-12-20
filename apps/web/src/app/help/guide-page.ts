@@ -13,6 +13,7 @@ import { map } from 'rxjs';
 
 import { ContactBlock } from '#/help/contact-block';
 import { HelpAccess } from '#/help/help-access';
+import { I18n } from '#/i18n/i18n';
 import { TPipe } from '#/i18n/t-pipe';
 
 /** One guide: lead, numbered steps, related guides, terms and the contact. */
@@ -25,6 +26,7 @@ import { TPipe } from '#/i18n/t-pipe';
 })
 export class GuidePage {
 	private readonly access = inject(HelpAccess);
+	private readonly i18n = inject(I18n);
 	private readonly id = toSignal(
 		// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Angular's ParamMap
 		inject(ActivatedRoute).paramMap.pipe(map((params) => params.get('guide'))),
@@ -46,9 +48,20 @@ export class GuidePage {
 	/** Terms the person may read; public guides only list public ones by the registry test. */
 	protected readonly terms = computed(() => this.guide()?.glossary ?? []);
 
+	/** The size of every screenshot: the desktop viewport of the generator (`e2e/screenshots/`). */
+	protected readonly shotSize = { height: 800, width: 1280 } as const;
+
 	protected readonly glossaryTermKey = glossaryTermKey;
 	protected readonly guideLeadKey = guideLeadKey;
 	protected readonly guideTitleKey = guideTitleKey;
 	protected readonly stepAltKey = stepAltKey;
 	protected readonly stepTextKey = stepTextKey;
+
+	/**
+	 * @param file - The file name of a step's screenshot.
+	 * @returns Its address: the images are static files, one folder per language.
+	 */
+	protected shotPath(file: string): string {
+		return `/help/${this.i18n.locale()}/${file}`;
+	}
 }
