@@ -30,10 +30,23 @@ describe('the route table', () => {
 	it('every route title is a message key', () => {
 		// A title is a key of the German catalog, not text and not a resolver.
 		expect(titled.filter((route) => !isMessageKey(route.title))).toStrictEqual([]);
-		expect(titled).toHaveLength(8);
+		// The help pages are mounted twice, in the shell and in the plain layout.
+		expect(titled).toHaveLength(14);
+	});
+
+	it('mounts the help pages in the shell and in the plain layout', () => {
+		const mounts = routes.filter((route) => route.path === 'hilfe');
+
+		expect(mounts).toHaveLength(2);
+		expect(mounts.map((route) => route.children?.map((child) => child.path))).toStrictEqual([
+			['', 'begriffe', ':guide'],
+			['', 'begriffe', ':guide'],
+		]);
+		// Only the shell mount is matched by a guard: the plain layout takes everyone else.
+		expect(mounts.map((route) => route.canMatch?.length ?? 0)).toStrictEqual([1, 0]);
 	});
 
 	it('every page has a title', () => {
-		expect(untitledPages.map((route) => route.path)).toStrictEqual(['']);
+		expect(untitledPages.map((route) => route.path)).toStrictEqual(['hilfe', 'hilfe', '']);
 	});
 });

@@ -1,12 +1,13 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- DOM types are mutable */
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import type { Locale, MessageKey } from '@wegweiser/shared';
 import { acceptInvitationRequestSchema } from '@wegweiser/shared';
 
 import type { AuthErrorCode } from '#/auth/auth-actions';
 import { AuthActions } from '#/auth/auth-actions';
+import { InvitationToken } from '#/auth/invitation-token';
 import { SessionStore } from '#/auth/session-store';
 import { I18n } from '#/i18n/i18n';
 import { LanguageSwitch } from '#/i18n/language-switch';
@@ -30,18 +31,20 @@ const PROBLEM_KEYS: Readonly<Record<Problem, MessageKey>> = {
  * history and of anything the person copies.
  *
  * @param document - The page's document.
+ * @param kept - The token kept in memory for the visit.
  * @returns The token when it is well formed, else `null`.
  */
-function takeToken(document: Document): string | null {
+function takeToken(document: Document, kept: InvitationToken): string | null {
 	const view = document.defaultView;
 	if (view === null) return null;
 	const raw = view.location.hash.slice(1);
-	if (raw !== '') {
-		const { pathname, search } = view.location;
-		view.history.replaceState(view.history.state, '', `${pathname}${search}`);
-	}
+	// No fragment: the person may come back from the help, where the token was kept in memory.
+	if (raw === '') return kept.value;
+	const { pathname, search } = view.location;
+	view.history.replaceState(view.history.state, '', `${pathname}${search}`);
 	const parsed = acceptInvitationRequestSchema.safeParse({ token: raw });
-	return parsed.success ? parsed.data.token : null;
+	kept.value = parsed.success ? parsed.data.token : null;
+	return kept.value;
 }
 
 /**
@@ -61,7 +64,7 @@ function toProblem(code: AuthErrorCode): Problem {
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [IconComponent, LanguageSwitch, TPipe, WegLogoComponent, WordmarkComponent],
+	imports: [IconComponent, RouterLink, LanguageSwitch, TPipe, WegLogoComponent, WordmarkComponent],
 	selector: 'app-invitation-page',
 	styleUrl: './auth-page.css',
 	templateUrl: './invitation-page.html',
@@ -72,7 +75,8 @@ export class InvitationPage {
 	private readonly localeApi = inject(LocaleApi);
 	private readonly router = inject(Router);
 	private readonly session = inject(SessionStore);
-	private readonly token = takeToken(inject(DOCUMENT));
+	private readonly kept = inject(InvitationToken);
+	private readonly token = takeToken(inject(DOCUMENT), this.kept);
 
 	protected readonly busy = signal(false);
 	/**
@@ -96,8 +100,10 @@ export class InvitationPage {
 		this.problem.set(null);
 		try {
 			const result = await this.actions.acceptInvitation(this.token);
-			if (result.ok) await this.continueToSetup();
-			else this.problem.set(toProblem(result.code));
+			if (result.ok) {
+				this.kept.value = null;
+				await this.continueToSetup();
+			} else this.problem.set(toProblem(result.code));
 		} finally {
 			this.busy.set(false);
 		}

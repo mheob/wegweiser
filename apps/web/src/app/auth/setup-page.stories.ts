@@ -1,6 +1,5 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- stories build mutable doubles */
 import type { ApplicationConfig } from '@angular/core';
-import { Router } from '@angular/router';
 import { applicationConfig } from '@storybook/angular-vite';
 import type { MeResponse, SsoProvider } from '@wegweiser/shared';
 import { expect, userEvent, waitFor } from 'storybook/test';
@@ -12,7 +11,7 @@ import { provideSsoOptions } from '#/auth/testing/fake-sso-options';
 import type { ScriptedAnswers } from '#/auth/testing/scripted-auth-actions';
 import { ScriptedAuthActions, provideScripted } from '#/auth/testing/scripted-auth-actions';
 import { provideQuery } from '#/auth/testing/stub-route';
-import { StubRouter } from '#/auth/testing/stub-router';
+import { provideStubRouter } from '#/auth/testing/stub-router';
 import { WEBAUTHN_SUPPORTED } from '#/auth/webauthn-support';
 import { LocaleApi } from '#/i18n/locale-api';
 import { StubLocaleApi } from '#/i18n/testing/stub-locale-api';
@@ -63,9 +62,10 @@ function setup(
 		providers: [
 			provideScripted(holder, answers),
 			provideFakeSession(me),
+			provideStubRouter(),
+			// After the router: it replaces the route the router provides.
 			provideQuery(page.query),
 			provideSsoOptions(page.providers),
-			{ provide: Router, useClass: StubRouter },
 			{ provide: WEBAUTHN_SUPPORTED, useValue: page.webauthn ?? true },
 		],
 	};

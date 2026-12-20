@@ -1,0 +1,79 @@
+import { TestBed } from '@angular/core/testing';
+import type { MeResponse } from '@wegweiser/shared';
+import { findGuide } from '@wegweiser/shared';
+import { assert, describe, expect, it } from 'vite-plus/test';
+
+import { ADMIN_ME, BOARD_ME } from '#/auth/testing/example-people';
+import { provideFakeSession } from '#/auth/testing/fake-session-store';
+import { HelpAccess } from '#/help/help-access';
+
+/**
+ * @param me - The person, or `null` for nobody.
+ * @returns The access service for that person.
+ */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- example data of a spec
+function accessFor(me: MeResponse | null): HelpAccess {
+	TestBed.configureTestingModule({ providers: [provideFakeSession(me)] });
+	return TestBed.inject(HelpAccess);
+}
+
+const ids = (access: HelpAccess): string[] =>
+	access.groups().flatMap((group) => group.guides.map((guide) => guide.id));
+
+describe(HelpAccess, () => {
+	it('shows a signed-out visitor the sign-in guides and the public terms only', () => {
+		const access = accessFor(null);
+
+		expect(access.member()).toBe(false);
+		expect(access.groups().map((group) => group.topic)).toStrictEqual(['signIn']);
+		expect(ids(access)).toStrictEqual([
+			'sign-in-passkey',
+			'sign-in-authenticator',
+			'sign-in-sso',
+			'sign-in-locked-out',
+		]);
+		expect(access.glossary().map((entry) => entry.id)).toStrictEqual(['authenticator', 'passkey']);
+	});
+
+	it('treats a person with an open setup like a visitor', () => {
+		const access = accessFor({ ...BOARD_ME, setupComplete: false });
+
+		expect(access.member()).toBe(false);
+		expect(access.groups().map((group) => group.topic)).toStrictEqual(['signIn']);
+	});
+
+	it('hides the admin guides from a board member', () => {
+		const access = accessFor(BOARD_ME);
+
+		expect(access.groups().map((group) => group.topic)).toStrictEqual(['signIn', 'settings']);
+		expect(ids(access)).not.toContain('admin-invite');
+		expect(access.glossary()).toHaveLength(5);
+	});
+
+	it('shows an admin every guide', () => {
+		const access = accessFor(ADMIN_ME);
+
+		expect(access.groups().map((group) => group.topic)).toStrictEqual([
+			'signIn',
+			'settings',
+			'admin',
+		]);
+	});
+
+	it('lets a visitor open a public guide but not an admin guide', () => {
+		const access = accessFor(null);
+		const invite = findGuide('admin-invite');
+		const passkey = findGuide('sign-in-passkey');
+		assert(invite !== undefined && passkey !== undefined);
+
+		expect(access.canSee(passkey)).toBe(true);
+		expect(access.canSee(invite)).toBe(false);
+	});
+
+	it('lets an admin open an admin guide', () => {
+		const invite = findGuide('admin-invite');
+		assert(invite !== undefined);
+
+		expect(accessFor(ADMIN_ME).canSee(invite)).toBe(true);
+	});
+});

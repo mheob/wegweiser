@@ -1,0 +1,23 @@
+<div class="wg-pagehead">
+	<div>
+		<p class="wg-overline">{{ 'help.page.overline' | t }}</p>
+		<h1 class="wg-title">{{ 'help.page.termsHeading' | t }}</h1>
+		<p class="wg-pagehead__lead">{{ 'help.page.termsLead' | t }}</p>
+	</div>
+</div>
+
+<div class="help-stack">
+	<section class="wg-card" aria-labelledby="terms-list-title">
+		<h2 id="terms-list-title" class="wg-sr">{{ 'help.page.termsHeading' | t }}</h2>
+		<dl class="help-terms">
+			@for (entry of access.glossary(); track entry.id) {
+				<dt [id]="entry.id">{{ glossaryTermKey(entry.id) | t }}</dt>
+				<dd>{{ glossaryTextKey(entry.id) | t }}</dd>
+			}
+		</dl>
+	</section>
+	<p>
+		<a routerLink="/hilfe">{{ 'help.page.back' | t }}</a>
+	</p>
+	<app-contact-block />
+</div>

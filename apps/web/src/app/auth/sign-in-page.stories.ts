@@ -1,6 +1,5 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- stories build mutable doubles */
 import type { ApplicationConfig } from '@angular/core';
-import { Router } from '@angular/router';
 import { applicationConfig } from '@storybook/angular-vite';
 import type { SsoProvider } from '@wegweiser/shared';
 import { SECOND_FACTOR_LOCKOUT } from '@wegweiser/shared';
@@ -13,7 +12,7 @@ import { SignInPage } from '#/auth/sign-in-page';
 import { FakeAuthActions } from '#/auth/testing/fake-auth-actions';
 import { provideSsoOptions } from '#/auth/testing/fake-sso-options';
 import { provideQuery } from '#/auth/testing/stub-route';
-import { StubRouter } from '#/auth/testing/stub-router';
+import { provideStubRouter } from '#/auth/testing/stub-router';
 import { StubSessionStore } from '#/auth/testing/stub-session-store';
 import { WEBAUTHN_SUPPORTED } from '#/auth/webauthn-support';
 import { LocaleApi } from '#/i18n/locale-api';
@@ -71,7 +70,7 @@ function setup(answer: AuthResult<'done' | 'totp'>, options: PageOptions = {}): 
 		providers: [
 			{ provide: AuthActions, useValue: new SignInFake(answer, options.code) },
 			{ provide: SessionStore, useClass: StubSessionStore },
-			{ provide: Router, useClass: StubRouter },
+			provideStubRouter(),
 			provideQuery(options.query),
 			provideSsoOptions(options.providers),
 			{ provide: WEBAUTHN_SUPPORTED, useValue: options.webauthn ?? true },

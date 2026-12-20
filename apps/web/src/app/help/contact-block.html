@@ -1,0 +1,12 @@
+<section class="wg-card" aria-labelledby="contact-title">
+	<h2 id="contact-title" class="wg-card__title">{{ 'help.contact.heading' | t }}</h2>
+	<p>{{ 'help.contact.text' | t }}</p>
+	@if (contact.email(); as email) {
+		<p>
+			<a [href]="'mailto:' + email">{{ 'help.contact.link' | t: { email } }}</a>
+		</p>
+	} @else if (contact.failed()) {
+		<p>{{ 'help.contact.unavailable' | t }}</p>
+	}
+	<p class="wg-hint">{{ 'help.contact.warning' | t }}</p>
+</section>

@@ -1,6 +1,5 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- stories build mutable doubles */
 import type { ApplicationConfig } from '@angular/core';
-import { Router } from '@angular/router';
 import { applicationConfig } from '@storybook/angular-vite';
 import { expect, userEvent, waitFor } from 'storybook/test';
 
@@ -9,7 +8,7 @@ import { AuthActions } from '#/auth/auth-actions';
 import { InvitationPage } from '#/auth/invitation-page';
 import { SessionStore } from '#/auth/session-store';
 import { FakeAuthActions } from '#/auth/testing/fake-auth-actions';
-import { StubRouter } from '#/auth/testing/stub-router';
+import { provideStubRouter } from '#/auth/testing/stub-router';
 import { StubSessionStore } from '#/auth/testing/stub-session-store';
 import { expectSwitchToTheOtherLanguage } from '#/i18n/testing/switch-language';
 import preview from '#storybook/preview';
@@ -60,7 +59,7 @@ function setup(answer: AuthResult): ApplicationConfig {
 				},
 			},
 			{ provide: SessionStore, useClass: StubSessionStore },
-			{ provide: Router, useClass: StubRouter },
+			provideStubRouter(),
 		],
 	};
 }

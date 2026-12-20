@@ -1,0 +1,20 @@
+<div class="help-layout">
+	<header class="help-layout__head">
+		<wg-weg-logo [alt]="'auth.logoAlt' | t" />
+		<wg-wordmark />
+		<span class="help-layout__spacer"></span>
+		@if (canGoBack) {
+			<button type="button" class="wg-btn wg-btn--secondary" (click)="goBack()">
+				{{ 'auth.signIn.back' | t }}
+			</button>
+		} @else {
+			<a class="wg-btn wg-btn--secondary" routerLink="/anmelden">{{ 'auth.signIn.heading' | t }}</a>
+		}
+	</header>
+	<main class="help-layout__main">
+		<router-outlet />
+	</main>
+	<footer class="help-layout__foot">
+		<app-language-switch />
+	</footer>
+</div>

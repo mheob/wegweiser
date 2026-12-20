@@ -155,10 +155,21 @@ describe(Shell, () => {
 		expect(settings.theme()).toBe('light');
 	});
 
+	it('links the help from the top bar, with its word as the name', async () => {
+		const host = await render();
+
+		const link = host.querySelector('.wg-topbar a.shell-help');
+		assert(link instanceof HTMLAnchorElement);
+
+		expect(link.getAttribute('href')).toBe('/hilfe');
+		expect(link.querySelector('.wg-sr')?.textContent).toBe('Hilfe');
+		expect(link.querySelector('wg-icon')).not.toBeNull();
+	});
+
 	it('links the avatar to the settings', async () => {
 		const host = await render();
 
-		const link = host.querySelector('.wg-topbar a.wg-iconbtn');
+		const link = host.querySelector('.wg-topbar a.wg-iconbtn[href="/einstellungen"]');
 		assert(link instanceof HTMLAnchorElement);
 
 		expect(link.getAttribute('href')).toBe('/einstellungen');
