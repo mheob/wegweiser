@@ -74,9 +74,9 @@ The help area lets people find answers on their own, at the place where they get
 
 **Guided tour.** Considered: (a) build it on the info popover of #124 and the app's own dialog code (chosen); (b) a third-party tour library. (b) brings a dependency whose accessibility, CSP compatibility and bundle size would have to be proven, and its own look outside the design system. A library stays possible if the plan of #127 shows one that meets those rules (author's call).
 
-## Part 0: format of the help texts (#133, open)
+## Part 0: format of the help texts (#133, decided)
 
-Alex decides the format with the builder before the plan of #122 is written. #133 lists the options (message keys, one file per guide and locale, or a mix). Whatever is chosen must meet these rules, which this design fixes:
+Alex decided on 2026-12-20: message keys in a `help` namespace of the catalog, plus a typed registry in `packages/shared` for the structure (id, topic, public, permission, steps, links). The plan of #122 builds it. The format meets these rules, which this design fixes:
 
 - German is the source. Every offered language either has every guide or shows the German guide with a visible note; a guide never appears half translated. CI catches a missing translation.
 - Every guide has a stable id that does not depend on the language. Hints, the introduction and other guides link to that id; a test fails on a link to an id that does not exist.
