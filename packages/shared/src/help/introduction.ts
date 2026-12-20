@@ -64,6 +64,9 @@ export const WELCOME_KEYS: readonly MessageKey[] = [
 	asKey('welcome.skip'),
 	asKey('welcome.done'),
 	asKey('welcome.guideLink'),
+	asKey('welcome.reopen.action'),
+	asKey('welcome.reopen.heading'),
+	asKey('welcome.reopen.text'),
 ];
 
 /**

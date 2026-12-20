@@ -5,6 +5,10 @@ export const welcome = {
 	'welcome.guideLink': 'Mehr dazu in der Hilfe',
 	'welcome.next': 'Weiter',
 	'welcome.progress': 'Schritt {current} von {total}',
+	'welcome.reopen.action': 'Einführung ansehen',
+	'welcome.reopen.heading': 'Einführung',
+	'welcome.reopen.text':
+		'Die kurze Einführung, die du nach der ersten Anmeldung gesehen hast, kannst du dir jederzeit noch einmal ansehen.',
 	'welcome.skip': 'Überspringen',
 	'welcome.step.help.text':
 		'Oben rechts findest du den Link „Hilfe“. Dort stehen Anleitungen Schritt für Schritt und die Adresse, an die du dich wendest, wenn du nicht weiterkommst.',

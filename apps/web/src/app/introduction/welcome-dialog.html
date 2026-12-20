@@ -1,0 +1,50 @@
+<dialog
+	#dialog
+	class="wg-dialog welcome-dialog"
+	aria-labelledby="welcome-title"
+	(close)="closed.emit()"
+>
+	<h2 id="welcome-title">{{ 'welcome.title' | t }}</h2>
+
+	<div
+		class="welcome-dialog__body"
+		role="group"
+		aria-labelledby="welcome-title"
+		aria-live="polite"
+		tabindex="0"
+	>
+		<p class="welcome-dialog__progress">{{ 'welcome.progress' | t: progress() }}</p>
+		@if (current(); as step) {
+			<div class="welcome-dialog__step">
+				<span class="wg-tile"><wg-icon [name]="iconOf(step)" /></span>
+				<div>
+					<h3 class="welcome-dialog__title">{{ titleKey(step.id) | t }}</h3>
+					<p>{{ textKey(step.id) | t }}</p>
+					@if (step.guide) {
+						<p>
+							<a [routerLink]="['/hilfe', step.guide]" (click)="close()">{{
+								'welcome.guideLink' | t
+							}}</a>
+						</p>
+					}
+				</div>
+			</div>
+		}
+	</div>
+
+	<div class="wg-dialog__actions">
+		@if (!first()) {
+			<button type="button" class="wg-btn wg-btn--secondary" (click)="back()">
+				{{ 'welcome.back' | t }}
+			</button>
+		}
+		@if (!last()) {
+			<button type="button" class="wg-btn wg-btn--secondary" (click)="close()">
+				{{ 'welcome.skip' | t }}
+			</button>
+		}
+		<button type="button" class="wg-btn wg-btn--primary" autofocus (click)="forward()">
+			{{ (last() ? 'welcome.done' : 'welcome.next') | t }}
+		</button>
+	</div>
+</dialog>

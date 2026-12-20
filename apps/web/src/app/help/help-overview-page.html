@@ -28,5 +28,16 @@
 			<a routerLink="/hilfe/begriffe">{{ 'help.overview.glossaryLink' | t }}</a>
 		</p>
 	</section>
+	@if (access.member()) {
+		<section class="wg-card" aria-labelledby="topic-introduction">
+			<h2 id="topic-introduction" class="wg-card__title">{{ 'welcome.reopen.heading' | t }}</h2>
+			<p>{{ 'welcome.reopen.text' | t }}</p>
+			<p>
+				<button type="button" class="wg-btn wg-btn--secondary" (click)="introduction.reopen()">
+					{{ 'welcome.reopen.action' | t }}
+				</button>
+			</p>
+		</section>
+	}
 	<app-contact-block />
 </div>

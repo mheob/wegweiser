@@ -5,6 +5,7 @@ import { guideTitleKey, topicKey } from '@wegweiser/shared';
 import { ContactBlock } from '#/help/contact-block';
 import { HelpAccess } from '#/help/help-access';
 import { TPipe } from '#/i18n/t-pipe';
+import { Introduction } from '#/introduction/introduction';
 
 /** The help overview: the guides the person may open, by topic, the glossary and the contact. */
 @Component({
@@ -16,6 +17,7 @@ import { TPipe } from '#/i18n/t-pipe';
 })
 export class HelpOverviewPage {
 	protected readonly access = inject(HelpAccess);
+	protected readonly introduction = inject(Introduction);
 	protected readonly guideTitleKey = guideTitleKey;
 	protected readonly topicKey = topicKey;
 }
