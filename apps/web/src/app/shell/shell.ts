@@ -1,9 +1,16 @@
+import { DOCUMENT } from '@angular/common';
 import {
 	ChangeDetectionStrategy,
 	Component,
 	computed,
+	type ComponentRef,
+	DestroyRef,
+	effect,
 	type ElementRef,
 	inject,
+	type Type,
+	untracked,
+	ViewContainerRef,
 	viewChild,
 } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
@@ -14,6 +21,8 @@ import { WegIdentity } from '#/api/weg-identity';
 import { SessionStore } from '#/auth/session-store';
 import { I18n } from '#/i18n/i18n';
 import { TPipe } from '#/i18n/t-pipe';
+import { Introduction } from '#/introduction/introduction';
+import type { WelcomeDialog } from '#/introduction/welcome-dialog';
 import { EffectiveTheme } from '#/settings/effective-theme';
 import { SettingsStore } from '#/settings/settings-store';
 import { NAV_GROUPS, tabItems, visibleGroups } from '#/shell/nav-items';
@@ -21,6 +30,22 @@ import { IconComponent } from '#/ui/icon';
 import { initials } from '#/ui/person-name';
 import { WegLogoComponent } from '#/ui/weg-logo';
 import { WordmarkComponent } from '#/ui/wordmark';
+
+/**
+ * Loads the welcome dialog's code on first need, so it stays out of the initial bundle (the `@defer`
+ * runtime would cost more than the dialog).
+ *
+ * @returns The dialog, or `null` when its code does not load: the introduction is not essential, so
+ *   the person comes back to it at the next visit, and the help overview can open it too.
+ */
+async function loadWelcomeDialog(): Promise<Type<WelcomeDialog> | null> {
+	try {
+		const loaded = await import('#/introduction/welcome-dialog');
+		return loaded.WelcomeDialog;
+	} catch {
+		return null;
+	}
+}
 
 /** The frame of every page: skip link, sidebar, top bar, content, footer and tab bar. */
 @Component({
@@ -40,7 +65,9 @@ import { WordmarkComponent } from '#/ui/wordmark';
 })
 export class Shell {
 	protected readonly identity = inject(WegIdentity).identity;
+	private readonly document = inject(DOCUMENT);
 	private readonly i18n = inject(I18n);
+	protected readonly introduction = inject(Introduction);
 	protected readonly session = inject(SessionStore);
 	protected readonly settings = inject(SettingsStore);
 	protected readonly dark = inject(EffectiveTheme).dark;
@@ -65,6 +92,24 @@ export class Shell {
 	);
 
 	private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
+	private readonly container = inject(ViewContainerRef);
+	private introductionDialog: ComponentRef<WelcomeDialog> | null = null;
+	private destroyed = false;
+
+	public constructor() {
+		inject(DestroyRef).onDestroy(() => {
+			this.destroyed = true;
+			this.removeIntroduction();
+		});
+		effect(() => {
+			const visible = this.introduction.visible();
+			untracked(() => {
+				// oxlint-disable-next-line eslint/no-void -- fire and forget: the introduction is not essential
+				if (visible) void this.showIntroduction();
+				else this.removeIntroduction();
+			});
+		});
+	}
 
 	protected toggleSidebar(): void {
 		this.settings.setSidebar(this.collapsed() ? 'expanded' : 'collapsed');
@@ -77,6 +122,39 @@ export class Shell {
 	/** Sets an explicit theme, also while the settings follow the device: never `system`. */
 	protected toggleTheme(): void {
 		this.settings.setTheme(this.dark() ? 'light' : 'dark');
+	}
+
+	/**
+	 * Loads the welcome dialog on first need, so its code stays out of the initial bundle (the
+	 * `@defer` runtime would cost more than the dialog), and shows it.
+	 */
+	private async showIntroduction(): Promise<void> {
+		const dialog = await loadWelcomeDialog();
+		// The person may have left this frame while the code loaded.
+		if (dialog === null || this.destroyed) return;
+		if (this.introductionDialog !== null || !this.introduction.visible()) return;
+		const created = this.container.createComponent(dialog);
+		created.setInput('steps', this.introduction.steps());
+		created.instance.closed.subscribe(() => {
+			// oxlint-disable-next-line eslint/no-void -- an output handler cannot wait for the answer
+			void this.closeIntroduction();
+		});
+		this.introductionDialog = created;
+	}
+
+	private removeIntroduction(): void {
+		this.introductionDialog?.destroy();
+		this.introductionDialog = null;
+	}
+
+	/**
+	 * The welcome dialog was closed. After the automatic showing nothing has the focus (the dialog had
+	 * no opener), so it goes to `main`; after a reopen the browser has already returned it to the button.
+	 */
+	protected async closeIntroduction(): Promise<void> {
+		const active = this.document.activeElement;
+		if (active === null || active === this.document.body) this.main().nativeElement.focus();
+		await this.introduction.close();
 	}
 
 	protected async signOut(): Promise<void> {

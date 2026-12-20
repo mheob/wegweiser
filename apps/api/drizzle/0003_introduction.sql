@@ -1,0 +1,2 @@
+ALTER TABLE "users" ADD COLUMN "introduction_version" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "users" ADD CONSTRAINT "users_introduction_version_check" CHECK ("users"."introduction_version" >= 0);

@@ -5,7 +5,7 @@ import {
 	type Role,
 	isSetupComplete,
 } from '@wegweiser/shared';
-import { and, eq, gt, inArray, isNull, max, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, lt, max, sql } from 'drizzle-orm';
 
 import type { Db } from '#/db/client';
 import { isUniqueViolation } from '#/db/errors';
@@ -77,6 +77,8 @@ interface UsersRepository {
 	readonly replaceRoles: (userId: string, roles: readonly Role[]) => Promise<void>;
 	/** Sets the language of the interface and of the mails the person gets. */
 	readonly setLocale: (userId: string, locale: Locale) => Promise<void>;
+	/** Records the introduction the person finished or skipped; never lowers a stored version. */
+	readonly setIntroductionVersion: (userId: string, version: number) => Promise<void>;
 	/**
 	 * Waits until no other transaction changes admins, and holds that until this transaction ends.
 	 * Only inside `transaction`.
@@ -280,6 +282,13 @@ function createUsersRepository(db: Db): UsersRepository {
 
 		async setLocale(userId, locale) {
 			await db.update(users).set({ locale }).where(eq(users.id, userId));
+		},
+
+		async setIntroductionVersion(userId, version) {
+			await db
+				.update(users)
+				.set({ introductionVersion: version })
+				.where(and(eq(users.id, userId), lt(users.introductionVersion, version)));
 		},
 
 		async setDeactivated(userId, at) {

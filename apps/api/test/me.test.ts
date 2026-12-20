@@ -1,5 +1,6 @@
 import {
 	API_PATHS,
+	INTRODUCTION_VERSION,
 	type SsoProvider,
 	authOptionsResponseSchema,
 	meResponseSchema,
@@ -39,6 +40,7 @@ describe('the signed-in person (GET /api/me)', () => {
 		expect(meResponseSchema.parse(res.body)).toStrictEqual({
 			email: user.email,
 			id: user.id,
+			introductionVersion: 0,
 			locale: 'de',
 			methods: { passkeys: 1, password: false, sso: [], totp: false },
 			name: 'Erika Beispiel',
@@ -191,6 +193,110 @@ describe('the language of the signed-in person', () => {
 		await writeRequest(app, 'put', API_PATHS.meLocale).set('Cookie', cookie).send({ locale: 'en' });
 
 		await expect(storedLocale(app, other.id)).resolves.toBe('de');
+	});
+});
+
+/**
+ * @param current - The app under test.
+ * @param userId - The person.
+ * @returns The introduction version stored on the person's row.
+ */
+async function storedIntroduction(current: TestApp, userId: string): Promise<number | undefined> {
+	const rows = await current
+		.get<Db>(DB)
+		.select({ version: users.introductionVersion })
+		.from(users)
+		.where(eq(users.id, userId));
+	return rows.at(0)?.version;
+}
+
+describe('the introduction of the signed-in person (PUT /api/me/introduction)', () => {
+	let app: TestApp | undefined;
+
+	afterEach(async () => {
+		await app?.close();
+		app = undefined;
+	});
+
+	it('records the current version and me answers it', async () => {
+		app = await createTestApp();
+		const user = await createUser(app, { methods: ['passkey'] });
+		const cookie = await signInAs(app, user.id);
+		const body = { version: INTRODUCTION_VERSION };
+		const first = await writeRequest(app, 'put', API_PATHS.meIntroduction)
+			.set('Cookie', cookie)
+			.send(body);
+		const second = await writeRequest(app, 'put', API_PATHS.meIntroduction)
+			.set('Cookie', cookie)
+			.send(body);
+		const after = await request(app.getHttpServer()).get(API_PATHS.me).set('Cookie', cookie);
+
+		expect(answerOf(first)).toStrictEqual({ body: {}, status: 204 });
+		expect(second.status).toBe(204);
+		expect(meResponseSchema.parse(after.body).introductionVersion).toBe(INTRODUCTION_VERSION);
+	});
+
+	it.each([{ version: 0 }, { version: INTRODUCTION_VERSION + 1 }, { version: '1' }, {}])(
+		'refuses another version (%j)',
+		async (body: Readonly<Record<string, unknown>>) => {
+			app = await createTestApp();
+			const user = await createUser(app, { methods: ['passkey'] });
+			const cookie = await signInAs(app, user.id);
+			const res = await writeRequest(app, 'put', API_PATHS.meIntroduction)
+				.set('Cookie', cookie)
+				.send(body);
+
+			expect(answerOf(res)).toStrictEqual({ body: { error: 'invalid_request' }, status: 400 });
+			await expect(storedIntroduction(app, user.id)).resolves.toBe(0);
+		},
+	);
+
+	it('needs a session', async () => {
+		app = await createTestApp();
+		const res = await writeRequest(app, 'put', API_PATHS.meIntroduction).send({
+			version: INTRODUCTION_VERSION,
+		});
+
+		expect(answerOf(res)).toStrictEqual({ body: { error: 'unauthenticated' }, status: 401 });
+	});
+
+	it('needs a complete setup', async () => {
+		app = await createTestApp();
+		const user = await createUser(app);
+		const cookie = await signInAs(app, user.id);
+		const res = await writeRequest(app, 'put', API_PATHS.meIntroduction)
+			.set('Cookie', cookie)
+			.send({ version: INTRODUCTION_VERSION });
+
+		expect(answerOf(res)).toStrictEqual({ body: { error: 'setup_required' }, status: 403 });
+		await expect(storedIntroduction(app, user.id)).resolves.toBe(0);
+	});
+
+	it('refuses a write without the right Origin', async () => {
+		app = await createTestApp();
+		const user = await createUser(app, { methods: ['passkey'] });
+		const cookie = await signInAs(app, user.id);
+		const res = await request(app.getHttpServer())
+			.put(API_PATHS.meIntroduction)
+			.set('Cookie', cookie)
+			.set('Origin', 'https://evil.example')
+			.send({ version: INTRODUCTION_VERSION });
+
+		expect(answerOf(res)).toStrictEqual({ body: { error: 'forbidden' }, status: 403 });
+		await expect(storedIntroduction(app, user.id)).resolves.toBe(0);
+	});
+
+	it('changes only the signed-in person, whatever the body says', async () => {
+		app = await createTestApp();
+		const user = await createUser(app, { methods: ['passkey'] });
+		const other = await createUser(app, { methods: ['passkey'] });
+		const cookie = await signInAs(app, user.id);
+		await writeRequest(app, 'put', API_PATHS.meIntroduction)
+			.set('Cookie', cookie)
+			.send({ userId: other.id, version: INTRODUCTION_VERSION });
+
+		await expect(storedIntroduction(app, user.id)).resolves.toBe(INTRODUCTION_VERSION);
+		await expect(storedIntroduction(app, other.id)).resolves.toBe(0);
 	});
 });
 

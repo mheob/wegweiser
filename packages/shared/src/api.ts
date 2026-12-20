@@ -53,6 +53,7 @@ export const API_PATHS = {
 	health: '/api/health',
 	identity: '/api/identity',
 	me: '/api/me',
+	meIntroduction: '/api/me/introduction',
 	meLocale: '/api/me/locale',
 	users: '/api/users',
 } as const;

@@ -5,7 +5,9 @@ import {
 	email,
 	enum as zodEnum,
 	gte,
+	int,
 	iso,
+	literal,
 	maxLength,
 	minLength,
 	nullable,
@@ -45,9 +47,17 @@ const signInMethodsSchema = object({
 	totp: boolean(),
 });
 
+/**
+ * The version of the introduction (the welcome dialog) a person finishes or skips. A person who
+ * stored a lower one sees it again, so raise it only for a substantially changed introduction.
+ */
+export const INTRODUCTION_VERSION = 1;
+
 export const meResponseSchema = object({
 	email: string(),
 	id: uuid(),
+	// The introduction version the person last finished or skipped; 0 until then.
+	introductionVersion: number().check(int(), gte(0)),
 	locale: localeSchema,
 	methods: signInMethodsSchema,
 	name: string(),
@@ -75,6 +85,10 @@ export type SetRolesRequest = Infer<typeof setRolesRequestSchema>;
 
 export const setLocaleRequestSchema = object({ locale: localeSchema });
 export type SetLocaleRequest = Infer<typeof setLocaleRequestSchema>;
+
+/** Only the current version is accepted: the route records what the person has just seen. */
+export const setIntroductionRequestSchema = object({ version: literal(INTRODUCTION_VERSION) });
+export type SetIntroductionRequest = Infer<typeof setIntroductionRequestSchema>;
 
 export const PERSON_STATES = ['active', 'setup_open', 'deactivated'] as const;
 export type PersonState = (typeof PERSON_STATES)[number];
