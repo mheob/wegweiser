@@ -73,11 +73,11 @@ async function takeShot(page: Page, shot: Shot, context: ShotContext): Promise<v
 	await expect(page).toHaveScreenshot([context.language, shot.file], {
 		animations: 'disabled',
 		caret: 'hide',
-		// A little room for anti-aliasing; a changed screen is far above it.
-		maxDiffPixelRatio: 0.002,
+		mask: shot.mask === undefined ? [] : [page.getByText(shot.mask)],
 		// A neutral tone of the app's surfaces, not Playwright's pink.
 		maskColor: MASK_COLOR,
-		mask: shot.mask === undefined ? [] : [page.getByText(shot.mask)],
+		// A little room for anti-aliasing; a changed screen is far above it.
+		maxDiffPixelRatio: 0.002,
 	});
 }
 

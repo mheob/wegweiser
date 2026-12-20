@@ -120,11 +120,18 @@ describe('the help pages', () => {
 
 		const [image] = images;
 
-		expect(image?.getAttribute('src')).toBe('/help/de/sign-in-passkey-2.png');
-		expect(image?.getAttribute('loading')).toBe('lazy');
-		expect(image?.getAttribute('width')).toBe('1280');
-		expect(image?.getAttribute('height')).toBe('800');
-		expect(image?.getAttribute('alt')).toContain('Mit Passkey anmelden');
+		const attributes = ['src', 'loading', 'width', 'height'].map((name) => [
+			name,
+			image.getAttribute(name),
+		]);
+
+		expect(Object.fromEntries(attributes)).toStrictEqual({
+			height: '800',
+			loading: 'lazy',
+			src: '/help/de/sign-in-passkey-2.png',
+			width: '1280',
+		});
+		expect(image.getAttribute('alt')).toContain('Mit Passkey anmelden');
 	});
 
 	it('leaves a related guide out when the person may not open it', async () => {
