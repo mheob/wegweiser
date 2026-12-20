@@ -1,6 +1,7 @@
 import { access } from '#/i18n/messages/de/access';
 import { auth } from '#/i18n/messages/de/auth';
 import { common } from '#/i18n/messages/de/common';
+import { help } from '#/i18n/messages/de/help';
 import { mail } from '#/i18n/messages/de/mail';
 import { pages } from '#/i18n/messages/de/pages';
 import { people } from '#/i18n/messages/de/people';
@@ -18,6 +19,7 @@ export const de = {
 	...access,
 	...auth,
 	...common,
+	...help,
 	...mail,
 	...pages,
 	...people,

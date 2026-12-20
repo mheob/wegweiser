@@ -1,0 +1,124 @@
+import type { Messages } from '#/i18n/translator';
+
+export const help = {
+	'help.contact.heading': 'Contact for problems',
+	'help.contact.link': 'Write to {email}',
+	'help.contact.text':
+		'If you get stuck, write to us. Tell us which page you are on and what you have already tried.',
+	'help.contact.unavailable':
+		'The contact address could not be loaded. Please ask someone from the advisory board.',
+	'help.contact.warning':
+		'Never give anyone your password, a code from the authenticator app or a link from an invitation, not even us.',
+	'help.glossary.authenticator.term': 'Authenticator app',
+	'help.glossary.authenticator.text':
+		'An app on your phone that shows a new six-digit code every 30 seconds. The code proves that it is you.',
+	'help.glossary.board.term': 'Advisory board (Beirat)',
+	'help.glossary.board.text':
+		'The Verwaltungsbeirat. It supports and checks the property management and represents the owners towards it.',
+	'help.glossary.passkey.term': 'Passkey',
+	'help.glossary.passkey.text':
+		'A way to sign in without a password. You confirm on your device with your fingerprint, your face or the PIN of the device.',
+	'help.glossary.propertyManagement.term': 'Property management (HV)',
+	'help.glossary.propertyManagement.text':
+		'The company that manages the building for the owners, for example pays invoices and prepares meetings.',
+	'help.glossary.weg.term': 'WEG',
+	'help.glossary.weg.text':
+		'The Wohnungseigentümergemeinschaft, the community of everyone who owns a flat in the building.',
+	'help.guide.adminInvite.lead': 'How to invite a person and hand over the link.',
+	'help.guide.adminInvite.step1.text':
+		'Open "People" in the navigation and choose "Invite person".',
+	'help.guide.adminInvite.step2.text':
+		'Enter the name and e-mail address, pick at least one role and choose "Invite".',
+	'help.guide.adminInvite.step3.text':
+		'A link for the person appears. It works only once and is valid for 7 days. Choose "Copy link".',
+	'help.guide.adminInvite.step4.text':
+		'Give the link only to the invited person, in a way only they read. As long as WEGweiser sends no e-mails, the page says that you have to pass the link on yourself.',
+	'help.guide.adminInvite.title': 'Invite a person',
+	'help.guide.adminResetAccess.lead': 'When someone can no longer get in, you reset their access.',
+	'help.guide.adminResetAccess.step1.text':
+		'Open "People" and choose "Reset access" next to the person.',
+	'help.guide.adminResetAccess.step2.text':
+		'Read the note and confirm with "Reset". All the person’s ways to sign in are removed and all their devices are signed out.',
+	'help.guide.adminResetAccess.step3.text':
+		'Give the person the new link, as with an invitation only to them. It is valid for 7 days and works only once.',
+	'help.guide.adminResetAccess.title': 'Reset an access',
+	'help.guide.settingsAppearance.lead':
+		'You adjust the appearance and the text size for your device.',
+	'help.guide.settingsAppearance.step1.text':
+		'Open "Settings" in the navigation or choose your profile in the top bar.',
+	'help.guide.settingsAppearance.step2.text':
+		'Under "Appearance" choose "Light", "Dark" or "Like the system".',
+	'help.guide.settingsAppearance.step3.text':
+		'Under "Text size" choose "Large" if you want to read bigger text. The settings apply to this device only.',
+	'help.guide.settingsAppearance.title': 'Change appearance and text size',
+	'help.guide.settingsLanguage.lead': 'WEGweiser is available in German and in English.',
+	'help.guide.settingsLanguage.step1.text': 'Open "Settings" in the navigation.',
+	'help.guide.settingsLanguage.step2.text':
+		'Under "Language" choose the language you want. It is saved in your account and applies on every device.',
+	'help.guide.settingsLanguage.title': 'Change the language',
+	'help.guide.settingsSecurity.lead':
+		'With more than one way to sign in you can still get in when a device is lost.',
+	'help.guide.settingsSecurity.step1.text': 'Open "Settings" and choose "Sign-in and security".',
+	'help.guide.settingsSecurity.step2.text':
+		'Under "Passkeys" choose "Add passkey" and confirm on your device. You can do this on a second device too.',
+	'help.guide.settingsSecurity.step3.text':
+		'Under "Password and authenticator app" choose "Set up", pick a password of at least 12 characters and scan the QR code with the app.',
+	'help.guide.settingsSecurity.step4.text':
+		'Under "Signed-in devices" you sign out all other devices, for example when a phone is lost.',
+	'help.guide.settingsSecurity.title': 'Set up more ways to sign in',
+	'help.guide.signInAuthenticator.lead':
+		'You sign in with your e-mail address, your password and a code from the authenticator app.',
+	'help.guide.signInAuthenticator.step1.text':
+		'On the sign-in page enter your e-mail address and choose "Continue".',
+	'help.guide.signInAuthenticator.step2.text': 'Enter your password and choose "Sign in".',
+	'help.guide.signInAuthenticator.step3.text':
+		'Open the authenticator app on your phone and find the entry for WEGweiser.',
+	'help.guide.signInAuthenticator.step4.text':
+		'Enter the current six-digit code and choose "Confirm". If the code has expired, wait for the next one.',
+	'help.guide.signInAuthenticator.title': 'Sign in with a password and an authenticator app',
+	'help.guide.signInLockedOut.lead': 'The link has expired or you no longer have your device?',
+	'help.guide.signInLockedOut.step1.text':
+		'An invitation link works only once and is valid for 7 days. After that it no longer opens a setup.',
+	'help.guide.signInLockedOut.step2.text':
+		'If a device is lost, try another way to sign in that you set up: a passkey on another device, or a password with an authenticator app.',
+	'help.guide.signInLockedOut.step3.text':
+		'If nothing works any more, ask the admin to reset your access. You then get a new link.',
+	'help.guide.signInLockedOut.step4.text':
+		'Write to the advisory board if you cannot reach the admin. The address is at the bottom of this page.',
+	'help.guide.signInLockedOut.title': 'I can no longer get in',
+	'help.guide.signInPasskey.lead': 'With a passkey you do not need a password.',
+	'help.guide.signInPasskey.step1.text': 'Open the WEGweiser sign-in page.',
+	'help.guide.signInPasskey.step2.text': 'Choose "Sign in with passkey".',
+	'help.guide.signInPasskey.step3.text':
+		'Confirm on your device with your fingerprint, your face or your PIN. Then you are signed in.',
+	'help.guide.signInPasskey.title': 'Sign in with a passkey',
+	'help.guide.signInSso.lead':
+		'If your access is linked to a Google or Microsoft account, you sign in with it.',
+	'help.guide.signInSso.step1.text':
+		'Open the sign-in page. You see "Sign in with Google" or "Sign in with Microsoft" when WEGweiser is set up for it.',
+	'help.guide.signInSso.step2.text':
+		'Choose the provider your access is linked to and sign in there.',
+	'help.guide.signInSso.step3.text':
+		'If WEGweiser says that the account is linked to no access, set up the access through the invitation link first and link the account in the settings.',
+	'help.guide.signInSso.title': 'Sign in with Google or Microsoft',
+	'help.nav.link': 'Help',
+	'help.nav.signInLink': 'Help with signing in',
+	'help.overview.glossaryLink': 'Terms explained',
+	'help.overview.guideCount': '{count, plural, one {# guide} other {# guides}}',
+	'help.overview.heading': 'Help',
+	'help.overview.lead': 'Guides for everything you can do in WEGweiser.',
+	'help.overview.leadSignedOut': 'Guides for signing in. They work without signing in.',
+	'help.page.back': 'Back to help',
+	'help.page.glossary': 'Terms in this guide',
+	'help.page.overline': 'Help',
+	'help.page.related': 'More guides',
+	'help.page.steps': 'Steps',
+	'help.page.termsHeading': 'Terms',
+	'help.page.termsLead': 'Explained in short: words you meet in WEGweiser.',
+	'help.title.glossary': 'Terms – WEGweiser',
+	'help.title.guide': 'Guide – WEGweiser',
+	'help.title.overview': 'Help – WEGweiser',
+	'help.topic.admin': 'Administration',
+	'help.topic.settings': 'Settings',
+	'help.topic.signIn': 'Signing in',
+} satisfies Partial<Messages>;
