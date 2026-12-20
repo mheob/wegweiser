@@ -175,3 +175,34 @@ jobs:
             e2e/playwright-report/
             e2e/test-results/
           retention-days: 7
+
+  # The help screenshots must match the app: the generator takes them again in the pinned Playwright
+  # container and compares them with the checked-in images. When one is out of date, start the
+  # workflow "Renew screenshots" with the branch of the pull request.
+  screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: e2e
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+        with:
+          node-version-file: package.json
+          cache: true
+          run-install: |
+            - args: ['--frozen-lockfile']
+      # The generator imports @wegweiser/shared, which Node reads from its dist/.
+      - name: Build shared
+        run: pnpm --filter @wegweiser/shared build
+      # Starts the Docker stack and the pinned Playwright container, and compares the images.
+      - name: Compare the screenshots
+        run: pnpm --filter @wegweiser/e2e run screenshots
+      - name: Upload the differences
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screenshot-differences
+          path: e2e/test-results/
+          retention-days: 7

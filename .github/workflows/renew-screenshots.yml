@@ -1,0 +1,77 @@
+name: Renew screenshots
+
+# Started by hand when the check `screenshots` of a pull request says an image is out of date: it
+# takes the help screenshots again on that pull request's branch and commits them there.
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: The branch of the pull request (never main)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+# One renewal per branch at a time.
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.branch }}
+  cancel-in-progress: false
+
+env:
+  # `vp install` runs `prepare` (`vp config`); CI needs no Git hooks.
+  VP_GIT_HOOKS: "0"
+
+# Every action is pinned to the commit of its release (Renovate updates the pins, see docs/operations.md).
+jobs:
+  renew:
+    name: Renew
+    # Only a branch of this repository, never the default branch.
+    if: inputs.branch != github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # The branch holds code the generator runs, so that step has no token and no secret. The
+      # app token below is created after it, and only the push uses it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.branch }}
+      - uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+        with:
+          node-version-file: package.json
+          cache: true
+          run-install: |
+            - args: ['--frozen-lockfile']
+      # The generator imports @wegweiser/shared, which Node reads from its dist/.
+      - name: Build shared
+        run: pnpm --filter @wegweiser/shared build
+      # Starts the Docker stack and the pinned Playwright container, and writes the images.
+      - name: Take the screenshots again
+        run: pnpm --filter @wegweiser/e2e run screenshots:update
+      # An installation token of the GitHub App `mheob-helper` (not GITHUB_TOKEN), so the new commit
+      # triggers CI. It is limited to writing this repository's contents and revoked when the job ends.
+      - name: Create the token of the helper app
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.BOT_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          permission-contents: write
+      - name: Commit and push the images
+        env:
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+          BRANCH: ${{ inputs.branch }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          if git diff --quiet -- apps/web/public/help && [ -z "$(git ls-files --others --exclude-standard apps/web/public/help)" ]; then
+            echo 'The images are up to date.'
+            exit 0
+          fi
+          user_id="$(gh api "/users/${APP_SLUG}%5Bbot%5D" --jq .id)"
+          git config --local user.name "${APP_SLUG}[bot]"
+          git config --local user.email "${user_id}+${APP_SLUG}[bot]@users.noreply.github.com"
+          git add apps/web/public/help
+          git commit --message 'chore(help): renew screenshots'
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${REPOSITORY}.git" "HEAD:refs/heads/${BRANCH}"
