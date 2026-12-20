@@ -1,6 +1,6 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- DOM types are mutable */
 import { TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import type { Locale } from '@wegweiser/shared';
 import { assert, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
@@ -55,17 +55,13 @@ async function openPage(storedLanguage: Locale | null = null): Promise<{
 			{ provide: AuthActions, useClass: Actions },
 			{ provide: SessionStore, useValue: session },
 			{ provide: LocaleApi, useValue: { save } },
-			{
-				provide: Router,
-				useValue: {
-					navigateByUrl: async (url: string) => {
-						await Promise.resolve();
-						events.push(`go ${url}`);
-						return true;
-					},
-				},
-			},
+			provideRouter([]),
 		],
+	});
+	vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockImplementation(async (url) => {
+		await Promise.resolve();
+		events.push(`go ${String(url)}`);
+		return true;
 	});
 	const fixture = TestBed.createComponent(InvitationPage);
 	await fixture.whenStable();
@@ -158,5 +154,20 @@ describe(InvitationPage, () => {
 		await whenDone();
 
 		expect(save).not.toHaveBeenCalled();
+	});
+
+	it('keeps the invitation when the person comes back from the help', async () => {
+		await openPage();
+
+		expect(location.hash).toBe('');
+
+		// The person opened the help and came back: the address has no fragment any more.
+		const again = TestBed.createComponent(InvitationPage);
+		await again.whenStable();
+		const host: unknown = again.nativeElement;
+		assert(host instanceof HTMLElement);
+
+		expect(host.querySelector('button.wg-btn--primary')).not.toBeNull();
+		expect(host.querySelector('[role="alert"]')).toBeNull();
 	});
 });

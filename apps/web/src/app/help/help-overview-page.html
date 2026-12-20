@@ -1,0 +1,32 @@
+<div class="wg-pagehead">
+	<div>
+		<p class="wg-overline">{{ 'help.page.overline' | t }}</p>
+		<h1 class="wg-title">{{ 'help.overview.heading' | t }}</h1>
+		<p class="wg-pagehead__lead">
+			{{ (access.member() ? 'help.overview.lead' : 'help.overview.leadSignedOut') | t }}
+		</p>
+	</div>
+</div>
+
+<div class="help-stack">
+	@for (group of access.groups(); track group.topic) {
+		<section class="wg-card" [attr.aria-labelledby]="'topic-' + group.topic">
+			<h2 [id]="'topic-' + group.topic" class="wg-card__title">{{ topicKey(group.topic) | t }}</h2>
+			<ul class="help-links">
+				@for (guide of group.guides; track guide.id) {
+					<li>
+						<a [routerLink]="['/hilfe', guide.id]">{{ guideTitleKey(guide.id) | t }}</a>
+					</li>
+				}
+			</ul>
+		</section>
+	}
+	<section class="wg-card" aria-labelledby="topic-glossary">
+		<h2 id="topic-glossary" class="wg-card__title">{{ 'help.page.termsHeading' | t }}</h2>
+		<p>{{ 'help.page.termsLead' | t }}</p>
+		<p>
+			<a routerLink="/hilfe/begriffe">{{ 'help.overview.glossaryLink' | t }}</a>
+		</p>
+	</section>
+	<app-contact-block />
+</div>

@@ -10,7 +10,7 @@ import {
 	signal,
 	viewChild,
 } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import type { MessageKey } from '@wegweiser/shared';
 import { SECOND_FACTOR_LOCKOUT } from '@wegweiser/shared';
 
@@ -86,6 +86,7 @@ function isRestart(code: AuthErrorCode): code is Restart {
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	imports: [
+		RouterLink,
 		IconComponent,
 		LanguageSwitch,
 		SsoButtonsComponent,

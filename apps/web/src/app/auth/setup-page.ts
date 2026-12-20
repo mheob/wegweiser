@@ -8,7 +8,7 @@ import {
 	signal,
 	viewChild,
 } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import type { Translator } from '@wegweiser/shared';
 
 import type { AuthErrorCode } from '#/auth/auth-actions';
@@ -42,6 +42,7 @@ interface Failure {
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	imports: [
+		RouterLink,
 		LanguageSwitch,
 		PasswordSetupComponent,
 		ProblemAlertComponent,

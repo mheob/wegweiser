@@ -1,6 +1,7 @@
 import { access } from '#/i18n/messages/en/access';
 import { auth } from '#/i18n/messages/en/auth';
 import { common } from '#/i18n/messages/en/common';
+import { help } from '#/i18n/messages/en/help';
 import { mail } from '#/i18n/messages/en/mail';
 import { pages } from '#/i18n/messages/en/pages';
 import { people } from '#/i18n/messages/en/people';
@@ -19,6 +20,7 @@ export const en: Messages = {
 	...access,
 	...auth,
 	...common,
+	...help,
 	...mail,
 	...pages,
 	...people,

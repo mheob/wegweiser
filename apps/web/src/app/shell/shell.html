@@ -94,6 +94,11 @@
 			>
 				<wg-icon [name]="dark() ? 'sun' : 'moon'" />
 			</button>
+			<a class="wg-iconbtn shell-help" routerLink="/hilfe">
+				<wg-icon name="question" />
+				<span class="wg-sr">{{ 'help.nav.link' | t }}</span>
+				<span class="shell-help__text" aria-hidden="true">{{ 'help.nav.link' | t }}</span>
+			</a>
 			<a class="wg-iconbtn" routerLink="/einstellungen">
 				<span class="wg-avatar wg-avatar--s" aria-hidden="true">{{ initials() }}</span>
 				<span class="wg-sr">{{ 'shell.profileLink' | t }}</span>

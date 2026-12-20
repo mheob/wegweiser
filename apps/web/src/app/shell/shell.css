@@ -52,4 +52,28 @@
 	.wg-content {
 		padding-block-end: var(--space-5);
 	}
+
+	/* The help link joins the large-text button and the avatar on a 320 px screen (the theme button
+	   hides there): tighter gaps keep the top bar in one row. */
+	.wg-topbar {
+		gap: var(--space-1);
+	}
+}
+
+/* The help link carries its word from 960 px; below, the icon alone with the word as its name (`wg-sr`). */
+.shell-help__text {
+	display: none;
+}
+
+@media (min-width: 961px) {
+	.shell-help {
+		display: inline-flex;
+		gap: var(--space-2);
+		width: auto;
+		padding-inline: var(--space-3);
+	}
+
+	.shell-help__text {
+		display: inline;
+	}
 }

@@ -10,6 +10,9 @@ import {
 import { InvitationPage } from '#/auth/invitation-page';
 import { SetupPage } from '#/auth/setup-page';
 import { SignInPage } from '#/auth/sign-in-page';
+import { helpInShellMatch } from '#/help/help-guards';
+import { HelpLayout } from '#/help/help-layout';
+import { HELP_CHILDREN } from '#/help/help-routes';
 import { NotFoundPage } from '#/pages/not-found-page';
 import { OverviewPage } from '#/pages/overview-page';
 import { PeoplePage } from '#/people/people-page';
@@ -35,6 +38,15 @@ export const routes: Routes = [
 		path: 'einrichten',
 		title: 'pages.title.setup',
 	},
+	{
+		// Help inside the app frame for people with a complete setup; the same paths below open the
+		// plain layout for everyone else, which shows the public sign-in help only.
+		canMatch: [helpInShellMatch],
+		children: HELP_CHILDREN,
+		component: Shell,
+		path: 'hilfe',
+	},
+	{ children: HELP_CHILDREN, component: HelpLayout, path: 'hilfe' },
 	{
 		// The shell frames every page after the sign-in; no route outside it may load the WEG identity.
 		canMatch: [signedInGuard, setupDoneGuard],

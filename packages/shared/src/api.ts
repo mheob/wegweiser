@@ -16,6 +16,10 @@ export const identityResponseSchema = object({
 });
 export type IdentityResponse = Infer<typeof identityResponseSchema>;
 
+/** The contact address alone, for the help pages that open without a session. */
+export const contactResponseSchema = object({ contactEmail: email() });
+export type ContactResponse = Infer<typeof contactResponseSchema>;
+
 /** Every code a route can answer in `{ error: '<code>' }`. */
 export const API_ERROR_CODES = [
 	'invalid_request',
@@ -45,6 +49,7 @@ export const API_PATHS = {
 	acceptInvitation: '/api/auth/invitation/accept',
 	accountPassword: '/api/account/password',
 	authOptions: '/api/auth-options',
+	contact: '/api/contact',
 	health: '/api/health',
 	identity: '/api/identity',
 	me: '/api/me',
