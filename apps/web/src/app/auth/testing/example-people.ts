@@ -1,9 +1,11 @@
-import type { MeResponse } from '@wegweiser/shared';
+import { INTRODUCTION_VERSION, type MeResponse } from '@wegweiser/shared';
 
 /** Invented people for specs and stories. */
 export const BOARD_ME: MeResponse = {
 	email: 'erika@example.org',
 	id: '0b1f6c1e-3f3a-4f43-9a58-6f2f1d0a1a11',
+	// The introduction is done, so the shell stories stay quiet; a story that wants it sets 0.
+	introductionVersion: INTRODUCTION_VERSION,
 	locale: 'de',
 	methods: { passkeys: 1, password: false, sso: [], totp: false },
 	name: 'Erika Beispiel',

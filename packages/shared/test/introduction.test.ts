@@ -33,16 +33,16 @@ const PERMISSION_SETS: readonly (readonly AppPermission[])[] = [
  */
 const guideOf = (step: IntroStep): string | undefined => step.guide;
 
+/** @returns Every key the introduction derives: the dialog's own and those of every step. */
+const derivedKeys = (): Set<string> =>
+	new Set<string>([...WELCOME_KEYS, ...INTRODUCTION_STEPS.flatMap((step) => introStepKeys(step))]);
+
 /**
  * @param messages - A catalog.
  * @returns Its `welcome.*` keys that the introduction does not use.
  */
 const orphansIn = (messages: Readonly<Record<string, string>>): string[] =>
 	Object.keys(messages).filter((key) => key.startsWith('welcome.') && !derivedKeys().has(key));
-
-/** @returns Every key the introduction derives: the dialog's own and those of every step. */
-const derivedKeys = (): Set<string> =>
-	new Set<string>([...WELCOME_KEYS, ...INTRODUCTION_STEPS.flatMap((step) => introStepKeys(step))]);
 
 const ids = (permissions: readonly AppPermission[]): string[] =>
 	introductionSteps(permissions).map((step) => step.id);
