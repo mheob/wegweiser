@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A short welcome dialog shown once to each person after the first sign-in, skippable, reopenable from the help overview, with "seen" stored per person on the server.
+**Goal:** A short welcome dialog shown once to each person after the first sign-in, skippable, can be opened again from the help overview, with "seen" stored per person on the server.
 
 **Architecture:** The person row gets `introduction_version` (0 until they finish or skip); `GET /api/me` returns it and `PUT /api/me/introduction` records the current version, a constant in `packages/shared`, which a later tour (#127) raises. The steps are a typed registry in `packages/shared/src/help/introduction.ts` with message keys in a new `welcome` namespace, in the same style as the guide registry. The shell shows the dialog from a root service that decides when (unseen version, or reopened); the dialog component is loaded with `@defer`, so its code stays out of the initial bundle.
 
