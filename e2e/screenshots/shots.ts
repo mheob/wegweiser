@@ -1,0 +1,30 @@
+/** Where a screenshot of a help guide is taken, and as whom. Data only: the spec walks it. */
+interface Shot {
+	/** The file name the registry names: `<guide id>-<step number>.png`. */
+	readonly file: string;
+	/** The page to open; the shot is the viewport, not the whole page. */
+	readonly route: string;
+	/**
+	 * Text that changes from run to run (a creation date the server sets) or must never show (a link, a
+	 * secret): a pattern for the text, drawn over in the image.
+	 */
+	readonly mask?: RegExp;
+	/** Whether the page is shown to a visitor who is not signed in. */
+	readonly signedOut?: true;
+}
+
+/**
+ * One entry per step of a guide that carries a `screenshot` (`packages/shared/src/help/registry.ts`).
+ * The spec fails on a step without an entry and on an entry without a step. Every page shows the
+ * invented first admin of the throwaway stack (`#support/stack`) and nothing that signs a person in:
+ * no invitation link, no authenticator secret, no recovery code. A shot of such a screen masks it.
+ */
+const SHOTS: readonly Shot[] = [
+	{ file: 'admin-invite-1.png', route: '/personen' },
+	{ file: 'settings-appearance-2.png', route: '/einstellungen' },
+	{ file: 'settings-language-2.png', route: '/einstellungen' },
+	{ file: 'settings-security-2.png', mask: /\b20\d\d\b/u, route: '/einstellungen/sicherheit' },
+	{ file: 'sign-in-passkey-2.png', route: '/anmelden', signedOut: true },
+];
+
+export { SHOTS, type Shot };
