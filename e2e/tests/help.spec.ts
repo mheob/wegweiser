@@ -62,7 +62,8 @@ test.describe('signed out', () => {
 	test('a guide that is not public sends a visitor to the sign-in page', async ({ page }) => {
 		await page.goto('/hilfe/settings-language');
 
-		await expect(page).toHaveURL(/\/anmelden\?ziel=%2Fhilfe%2Fsettings-language$/u);
+		await expect(page).toHaveURL(/\/anmelden\?ziel=/u);
+		expect(new URL(page.url()).searchParams.get('ziel')).toBe('/hilfe/settings-language');
 		await expect(page.getByRole('heading', { level: 1, name: 'Anmelden' })).toBeVisible();
 	});
 

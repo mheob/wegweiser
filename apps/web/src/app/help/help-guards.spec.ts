@@ -29,7 +29,9 @@ describe(guideGuard, () => {
 	});
 
 	it('sends a signed-out visitor of another guide to the sign-in, with the way back', () => {
-		expect(guard(null, 'settings-language')).toBe('/anmelden?ziel=%2Fhilfe%2Fsettings-language');
+		expect(guard(null, 'settings-language')).toBe(
+			`/anmelden?ziel=${encodeURIComponent('/hilfe/settings-language')}`,
+		);
 	});
 
 	it('sends a person without the permission to the start page', () => {
