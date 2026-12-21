@@ -48,10 +48,10 @@ const signInMethodsSchema = object({
 });
 
 /**
- * The version of the introduction (the welcome dialog) a person finishes or skips. A person who
+ * The version of the introduction (the guided tour) a person finishes or skips. A person who
  * stored a lower one sees it again, so raise it only for a substantially changed introduction.
  */
-export const INTRODUCTION_VERSION = 1;
+export const INTRODUCTION_VERSION = 2;
 
 export const meResponseSchema = object({
 	email: string(),

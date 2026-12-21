@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { API_PATHS, INTRODUCTION_VERSION } from '@wegweiser/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
 
-import { IntroductionApi } from '#/introduction/introduction-api';
+import { IntroductionApi } from '#/tour/introduction-api';
 
 describe(IntroductionApi, () => {
 	let http: HttpTestingController;

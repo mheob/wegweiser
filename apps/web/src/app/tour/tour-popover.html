@@ -1,0 +1,53 @@
+@if (tour.step(); as step) {
+	<div
+		#ringBox
+		class="tour-ring"
+		popover="manual"
+		aria-hidden="true"
+		[class.tour-ring--off]="ring() === null"
+		[style.top.px]="ring()?.top"
+		[style.left.px]="ring()?.left"
+		[style.width.px]="ring()?.width"
+		[style.height.px]="ring()?.height"
+	></div>
+	<div
+		#dialog
+		class="wg-popover tour-popover"
+		popover="manual"
+		role="dialog"
+		aria-labelledby="tour-title"
+		aria-describedby="tour-text"
+		[class.tour-popover--centered]="ring() === null"
+		[class.tour-popover--top]="onTop()"
+		[style.top.px]="placement()?.top"
+		[style.left.px]="placement()?.left"
+	>
+		<p class="tour-popover__progress">{{ 'tour.progress' | t: tour.progress() }}</p>
+		<h2 #heading id="tour-title" class="tour-popover__title" tabindex="-1">
+			{{ titleKey(step.id) | t }}
+		</h2>
+		<p id="tour-text">{{ textKey(step.id) | t }}</p>
+		@if (step.guide) {
+			<p>
+				<a class="wg-popover__link" [routerLink]="['/hilfe', step.guide]" (click)="end()">{{
+					'tour.guideLink' | t
+				}}</a>
+			</p>
+		}
+		<div class="tour-popover__actions">
+			@if (!tour.first()) {
+				<button type="button" class="wg-btn wg-btn--secondary" (click)="back()">
+					{{ 'tour.back' | t }}
+				</button>
+			}
+			@if (!tour.last()) {
+				<button type="button" class="wg-btn wg-btn--secondary" (click)="end()">
+					{{ 'tour.skip' | t }}
+				</button>
+			}
+			<button type="button" class="wg-btn wg-btn--primary" (click)="next()">
+				{{ (tour.last() ? 'tour.done' : 'tour.next') | t }}
+			</button>
+		</div>
+	</div>
+}

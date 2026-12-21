@@ -7,6 +7,8 @@ export interface NavItem {
 	/** The message of the item's text. */
 	readonly labelKey: MessageKey;
 	readonly path: string;
+	/** The name of the guided tour's step that points at this entry (`data-tour`). */
+	readonly tourAnchor?: string;
 	/** The app permission the item needs; without one, every signed-in person sees it. */
 	readonly permission?: AppPermission;
 }
@@ -27,7 +29,13 @@ export const NAV_GROUPS: readonly NavGroup[] = [
 	{
 		id: 'admin',
 		items: [
-			{ icon: 'users', labelKey: 'shell.nav.people', path: 'personen', permission: 'users.manage' },
+			{
+				icon: 'users',
+				labelKey: 'shell.nav.people',
+				path: 'personen',
+				permission: 'users.manage',
+				tourAnchor: 'people',
+			},
 		],
 		labelKey: 'shell.group.admin',
 	},

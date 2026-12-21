@@ -1,0 +1,28 @@
+export const tour = {
+	'tour.back': 'Back',
+	'tour.done': 'Done',
+	'tour.guideLink': 'More in the help',
+	'tour.next': 'Next',
+	'tour.progress': 'Step {current} of {total}',
+	'tour.reopen.action': 'Watch the introduction',
+	'tour.reopen.heading': 'Introduction',
+	'tour.reopen.text':
+		'You can take the short tour of WEGweiser you saw after your first sign-in again at any time.',
+	'tour.skip': 'Skip',
+	'tour.step.help.text':
+		'“Help” opens step-by-step guides and gives the address to write to when you get stuck.',
+	'tour.step.help.title': 'Help and contact',
+	'tour.step.navigation.text':
+		'Here you reach every page. On a phone, the same pages are in the bar at the bottom.',
+	'tour.step.navigation.title': 'Finding your way around',
+	'tour.step.people.text':
+		'Under “People” you invite new people. Give the link you get there only to the person it is meant for.',
+	'tour.step.people.title': 'Inviting people',
+	'tour.step.purpose.text':
+		'WEGweiser is the shared workplace of the advisory board and the property management. This tour shows you in a few steps where to find what.',
+	'tour.step.purpose.title': 'What WEGweiser is for',
+	'tour.step.settings.text':
+		'Here you reach your settings: text size, light or dark design and language.',
+	'tour.step.settings.title': 'Text, design and language',
+	'tour.title': 'Tour of WEGweiser',
+} as const;

@@ -6,7 +6,7 @@ import { ADMIN_ME, BOARD_ME } from '#/auth/testing/example-people';
 import { provideFakeSession } from '#/auth/testing/fake-session-store';
 import { HelpOverviewPage } from '#/help/help-overview-page';
 import { provideFakeContact } from '#/help/testing/fake-contact';
-import { Introduction } from '#/introduction/introduction';
+import { Tour } from '#/tour/tour';
 import preview from '#storybook/preview';
 import { t } from '#storybook/translate';
 
@@ -21,7 +21,7 @@ const meta = preview.meta({
 				provideRouter([]),
 				provideFakeContact(ADDRESS),
 				provideFakeSession(BOARD_ME),
-				{ provide: Introduction, useValue: { reopen } },
+				{ provide: Tour, useValue: { reopen } },
 			],
 		}),
 	],
@@ -48,7 +48,7 @@ export const MemberOverview = meta.story({
 /** A person inside the app can watch the introduction again. */
 export const ReopensTheIntroduction = meta.story({
 	async play({ canvas }) {
-		await userEvent.click(canvas.getByRole('button', { name: t('welcome.reopen.action') }));
+		await userEvent.click(canvas.getByRole('button', { name: t('tour.reopen.action') }));
 		await expect(reopen).toHaveBeenCalledOnce();
 	},
 });
@@ -76,7 +76,7 @@ export const SignedOutOverview = meta.story({
 			canvas.queryByRole('link', { name: t('help.guide.settingsLanguage.title') }),
 		).not.toBeInTheDocument();
 		await expect(
-			canvas.queryByRole('button', { name: t('welcome.reopen.action') }),
+			canvas.queryByRole('button', { name: t('tour.reopen.action') }),
 		).not.toBeInTheDocument();
 	},
 });

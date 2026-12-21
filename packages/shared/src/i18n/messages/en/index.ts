@@ -10,7 +10,7 @@ import { security } from '#/i18n/messages/en/security';
 import { settings } from '#/i18n/messages/en/settings';
 import { shell } from '#/i18n/messages/en/shell';
 import { status } from '#/i18n/messages/en/status';
-import { welcome } from '#/i18n/messages/en/welcome';
+import { tour } from '#/i18n/messages/en/tour';
 import type { Messages } from '#/i18n/translator';
 
 /**
@@ -30,5 +30,5 @@ export const en: Messages = {
 	...settings,
 	...shell,
 	...status,
-	...welcome,
+	...tour,
 };

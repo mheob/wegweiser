@@ -16,7 +16,8 @@ import { addVirtualAuthenticator } from '#support/virtual-authenticator';
 // An invented password for invented people of the local stack.
 const PASSWORD = 'Beispiel-Passwort-für-Tests';
 const OVERVIEW = { level: 1, name: 'Übersicht' } as const;
-const DIALOG = { name: 'Willkommen bei WEGweiser' } as const;
+const FIRST = { name: 'Wofür WEGweiser da ist' } as const;
+const NAVIGATION = { name: 'So findest du dich zurecht' } as const;
 const schemes = ['light', 'dark'] as const;
 
 /**
@@ -29,17 +30,15 @@ async function storedVersion(page: Page): Promise<number> {
 }
 
 /**
- * Invites a person through the API, lets them accept and sets up a passkey, and leaves the welcome
- * dialog open.
+ * Invites a person through the API, lets them accept and sets up a passkey, and leaves the tour
+ * open.
  *
  * @param setup - What the person needs.
- * @param setup.baseURL - The `baseURL` fixture.
  * @param setup.browser - The `browser` fixture.
- * @param setup.email - The person's address.
  * @param setup.link - Their invitation link.
  * @returns The person's context and page.
  */
-async function personWithOpenDialog(setup: {
+async function personWithOpenTour(setup: {
 	readonly browser: Browser;
 	readonly link: string;
 }): Promise<{ readonly context: BrowserContext; readonly page: Page }> {
@@ -49,13 +48,44 @@ async function personWithOpenDialog(setup: {
 	await acceptInvitation(page, setup.link);
 	await setUpPasskey(page, { keepIntroduction: true });
 
-	await expect(page.getByRole('dialog', DIALOG)).toBeVisible();
+	await expect(page.getByRole('dialog', FIRST)).toBeVisible();
 
 	return { context, page };
 }
 
 /**
- * @param dialog - The open welcome dialog.
+ * @param locator - An element on the page.
+ * @returns Its box: the left, top, right and bottom edge.
+ */
+async function edges(locator: Locator): Promise<readonly [number, number, number, number]> {
+	const box = await locator.boundingBox();
+	if (box === null) throw new Error('The element has no box');
+	return [box.x, box.y, box.x + box.width, box.y + box.height];
+}
+
+/**
+ * @param page - A page with the tour on a step that has an element.
+ * @param anchor - The name of the element (`data-tour`).
+ */
+async function expectRingOn(page: Page, anchor: string): Promise<void> {
+	const ring = page.locator('.tour-ring');
+
+	await expect(ring).toBeVisible();
+
+	const [left, top, right, bottom] = await edges(ring);
+	const [x, y, x2, y2] = await edges(page.locator(`[data-tour="${anchor}"]:visible`).first());
+
+	// The ring surrounds the element with a small gap and nothing else.
+	expect([left <= x + 1, top <= y + 1, right >= x2 - 1, bottom >= y2 - 1]).toStrictEqual([
+		true,
+		true,
+		true,
+		true,
+	]);
+}
+
+/**
+ * @param dialog - The open tour popover.
  * @param page - Its page.
  * @param colorScheme - The scheme to check.
  */
@@ -75,14 +105,14 @@ async function expectNoViolations(
 		.withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
 		.analyze();
 
-	expect(violations, `welcome dialog (${colorScheme})`).toStrictEqual([]);
+	expect(violations, `tour (${colorScheme})`).toStrictEqual([]);
 }
 
-test('a new person sees the welcome dialog once, skips it and is not asked again', async ({
+test('a new person sees the tour once, skips it and is not asked again', async ({
 	browser,
 	page,
 }, testInfo) => {
-	const email = exampleEmail(testInfo, 'paula.probe', 'welcome');
+	const email = exampleEmail(testInfo, 'paula.probe', 'tour');
 	const link = await invitePersonOnPage(page, { email, name: 'Paula Probe', roles: ['Beirat'] });
 	const context = await newPersonContext(browser);
 	const person = await context.newPage();
@@ -92,31 +122,39 @@ test('a new person sees the welcome dialog once, skips it and is not asked again
 
 	await expect(person.getByRole('heading', OVERVIEW)).toBeVisible();
 
-	const dialog = person.getByRole('dialog', DIALOG);
+	const first = person.getByRole('dialog', FIRST);
 
-	await expect(dialog).toBeVisible();
-	await expect(dialog.getByText('Schritt 1 von 4')).toBeVisible();
+	await expect(first).toBeVisible();
+	await expect(first.getByText('Schritt 1 von 4')).toBeVisible();
+	await expect(first.getByRole('heading')).toBeFocused();
 
-	for (const scheme of schemes) await expectNoViolations(dialog, person, scheme);
+	for (const scheme of schemes) await expectNoViolations(first, person, scheme);
 
-	await dialog.getByRole('button', { name: 'Weiter' }).click();
+	await first.getByRole('button', { name: 'Weiter' }).click();
 
-	await expect(dialog.getByText('Schritt 2 von 4')).toBeVisible();
+	const navigation = person.getByRole('dialog', NAVIGATION);
 
-	await dialog.getByRole('button', { name: 'Zurück' }).click();
+	await expect(navigation.getByText('Schritt 2 von 4')).toBeVisible();
+	await expect(navigation.getByRole('heading')).toBeFocused();
 
-	await expect(dialog.getByText('Schritt 1 von 4')).toBeVisible();
+	await expectRingOn(person, 'navigation');
 
-	await dialog.getByRole('button', { name: 'Überspringen' }).click();
+	for (const scheme of schemes) await expectNoViolations(navigation, person, scheme);
 
-	await expect(dialog).toBeHidden();
+	await navigation.getByRole('button', { name: 'Zurück' }).click();
+
+	await expect(person.getByRole('dialog', FIRST)).toBeVisible();
+
+	await person.getByRole('dialog', FIRST).getByRole('button', { name: 'Überspringen' }).click();
+
+	await expect(person.getByRole('dialog')).toHaveCount(0);
 	await expect(person.locator('main')).toBeFocused();
 	await expect.poll(async () => storedVersion(person)).toBe(INTRODUCTION_VERSION);
 
 	await person.reload();
 
 	await expect(person.getByRole('heading', OVERVIEW)).toBeVisible();
-	await expect(dialog).toHaveCount(0);
+	await expect(person.getByRole('dialog')).toHaveCount(0);
 
 	// A second device: a new browser context signs in with password and code.
 	const second = await newPersonContext(browser);
@@ -135,21 +173,21 @@ test('a new person sees the welcome dialog once, skips it and is not asked again
 	await context.close();
 });
 
-test('Escape records the introduction like skipping it', async ({
+test('Escape ends the tour and records it like skipping', async ({
 	baseURL,
 	browser,
 	request,
 }, testInfo) => {
 	const link = await invitePerson(request, baseURL, {
-		email: exampleEmail(testInfo, 'max.muster', 'welcome-escape'),
+		email: exampleEmail(testInfo, 'max.muster', 'tour-escape'),
 		name: 'Max Muster',
 		roles: ['property_management'],
 	});
-	const { context, page } = await personWithOpenDialog({ browser, link });
+	const { context, page } = await personWithOpenTour({ browser, link });
 
 	await page.keyboard.press('Escape');
 
-	await expect(page.getByRole('dialog', DIALOG)).toBeHidden();
+	await expect(page.getByRole('dialog')).toHaveCount(0);
 	await expect.poll(async () => storedVersion(page)).toBe(INTRODUCTION_VERSION);
 
 	await page.reload();
@@ -160,14 +198,14 @@ test('Escape records the introduction like skipping it', async ({
 	await context.close();
 });
 
-test('an admin learns where to invite people, a board member does not', async ({
+test('an admin is shown where to invite people, a board member is not', async ({
 	baseURL,
 	browser,
 	request,
 }, testInfo) => {
 	const people = [
-		{ name: 'Anna Admin', roles: ['admin'], steps: 5, tag: 'welcome-admin' },
-		{ name: 'Bert Beirat', roles: ['board'], steps: 4, tag: 'welcome-board' },
+		{ name: 'Anna Admin', roles: ['admin'], steps: 5, tag: 'tour-admin' },
+		{ name: 'Bert Beirat', roles: ['board'], steps: 4, tag: 'tour-board' },
 	] as const;
 
 	for (const { name, roles, steps, tag } of people) {
@@ -176,8 +214,8 @@ test('an admin learns where to invite people, a board member does not', async ({
 			name,
 			roles,
 		});
-		const { context, page } = await personWithOpenDialog({ browser, link });
-		const dialog = page.getByRole('dialog', DIALOG);
+		const { context, page } = await personWithOpenTour({ browser, link });
+		const dialog = page.getByRole('dialog');
 
 		await expect(dialog.getByText(`Schritt 1 von ${steps}`)).toBeVisible();
 
@@ -186,28 +224,30 @@ test('an admin learns where to invite people, a board member does not', async ({
 
 		await expect(dialog.getByText('Personen einladen')).toHaveCount(roles[0] === 'admin' ? 1 : 0);
 
+		if (roles[0] === 'admin') await expectRingOn(page, 'people');
+
 		await dialog.getByRole('button', { name: 'Fertig' }).click();
 
-		await expect(dialog).toBeHidden();
+		await expect(page.getByRole('dialog')).toHaveCount(0);
 
 		await context.close();
 	}
 });
 
-test('the help overview opens the introduction again and leaves what is stored alone', async ({
+test('the help overview starts the tour again and leaves what is stored alone', async ({
 	page,
 }) => {
 	const before = await storedVersion(page);
 	await page.goto('/hilfe');
 	const button = page.getByRole('button', { name: 'Einführung ansehen' });
 	await button.click();
-	const dialog = page.getByRole('dialog', DIALOG);
+	const dialog = page.getByRole('dialog', FIRST);
 
 	await expect(dialog).toBeVisible();
 
 	await dialog.getByRole('button', { name: 'Überspringen' }).click();
 
-	await expect(dialog).toBeHidden();
+	await expect(page.getByRole('dialog')).toHaveCount(0);
 	await expect(button).toBeFocused();
 	expect(await storedVersion(page)).toBe(before);
 });
@@ -218,7 +258,7 @@ test('on a narrow screen with the large text the buttons stay in view', async ({
 	request,
 }, testInfo) => {
 	const link = await invitePerson(request, baseURL, {
-		email: exampleEmail(testInfo, 'max.muster', 'welcome-narrow'),
+		email: exampleEmail(testInfo, 'max.muster', 'tour-narrow'),
 		name: 'Max Muster',
 		roles: ['admin'],
 	});
@@ -231,27 +271,35 @@ test('on a narrow screen with the large text the buttons stay in view', async ({
 	await addVirtualAuthenticator(page);
 	await acceptInvitation(page, link);
 	await setUpPasskey(page, { keepIntroduction: true });
-	const dialog = page.getByRole('dialog', DIALOG);
+	const dialog = page.getByRole('dialog', FIRST);
 
 	await expect(dialog).toBeVisible();
 	await expect(dialog.getByRole('button', { name: 'Weiter' })).toBeInViewport();
 	await expect(dialog.getByRole('button', { name: 'Überspringen' })).toBeInViewport();
 
+	await dialog.getByRole('button', { name: 'Weiter' }).click();
+
+	await expect(page.getByRole('dialog', NAVIGATION)).toBeVisible();
+
+	await expectRingOn(page, 'navigation');
+
+	await expect(page.getByRole('button', { name: 'Weiter' })).toBeInViewport();
+
 	await context.close();
 });
 
-test('the link to a guide closes the introduction for good', async ({
+test('the link to a guide ends the tour for good', async ({
 	baseURL,
 	browser,
 	request,
 }, testInfo) => {
 	const link = await invitePerson(request, baseURL, {
-		email: exampleEmail(testInfo, 'max.muster', 'welcome-link'),
+		email: exampleEmail(testInfo, 'max.muster', 'tour-link'),
 		name: 'Max Muster',
 		roles: ['board'],
 	});
-	const { context, page } = await personWithOpenDialog({ browser, link });
-	const dialog = page.getByRole('dialog', DIALOG);
+	const { context, page } = await personWithOpenTour({ browser, link });
+	const dialog = page.getByRole('dialog');
 	for (let step = 1; step < 4; step += 1)
 		await dialog.getByRole('button', { name: 'Weiter' }).click();
 

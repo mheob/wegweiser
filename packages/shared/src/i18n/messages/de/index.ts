@@ -10,7 +10,7 @@ import { security } from '#/i18n/messages/de/security';
 import { settings } from '#/i18n/messages/de/settings';
 import { shell } from '#/i18n/messages/de/shell';
 import { status } from '#/i18n/messages/de/status';
-import { welcome } from '#/i18n/messages/de/welcome';
+import { tour } from '#/i18n/messages/de/tour';
 
 /**
  * The German catalog, the source of every key and the fallback of every other language. One file
@@ -29,5 +29,5 @@ export const de = {
 	...settings,
 	...shell,
 	...status,
-	...welcome,
+	...tour,
 } as const;
