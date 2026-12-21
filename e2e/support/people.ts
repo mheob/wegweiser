@@ -188,16 +188,16 @@ async function acceptInvitation(page: Page, link: string): Promise<void> {
 }
 
 /**
- * Skips the welcome dialog every new person sees on their first page after the setup. A test that
- * ends a setup on the overview calls it, or the open modal dialog blocks every click behind it.
+ * Skips the guided tour every new person sees on their first page after the setup. A test that ends
+ * a setup on the overview calls it, or the tour's dim and popover lie over the page and in the way.
  *
  * @param page - The page of a person who has just finished the setup.
  */
 async function dismissIntroduction(page: Page): Promise<void> {
-	const dialog = page.getByRole('dialog', { name: 'Willkommen bei WEGweiser' });
+	const dialog = page.getByRole('dialog', { name: 'Wofür WEGweiser da ist' });
 	await expect(dialog).toBeVisible();
-	// The native close hides the dialog before the request leaves: wait for the answer, or the next
-	// step (a sign-out, a saved session, a navigation) could abort the recording.
+	// Wait for the answer, or the next step (a sign-out, a saved session, a navigation) could abort
+	// the recording.
 	const recorded = page.waitForResponse(
 		(response) => new URL(response.url()).pathname === API_PATHS.meIntroduction,
 	);
@@ -209,11 +209,11 @@ async function dismissIntroduction(page: Page): Promise<void> {
 
 /**
  * On the setup page: sets up a passkey with the page's virtual authenticator, chooses `Später`, waits
- * for the overview and skips the welcome dialog.
+ * for the overview and skips the guided tour.
  *
  * @param page - The setup page.
- * @param options - `keepIntroduction` leaves the welcome dialog open, for a test about it.
- * @param options.keepIntroduction - Whether to leave the welcome dialog open.
+ * @param options - `keepIntroduction` leaves the tour open, for a test about it.
+ * @param options.keepIntroduction - Whether to leave the tour open.
  */
 async function setUpPasskey(
 	page: Page,
@@ -288,7 +288,7 @@ async function writeOk(request: APIRequestContext, step: string, write: Write): 
 }
 
 /**
- * Records the introduction for the signed-in person: their first page would open the welcome dialog,
+ * Records the introduction for the signed-in person: their first page would start the guided tour,
  * which a test about something else does not want in the way.
  *
  * @param request - The API client of the person.
