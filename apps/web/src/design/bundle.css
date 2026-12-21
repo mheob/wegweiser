@@ -266,6 +266,23 @@ a:hover { color: var(--text-brand); }
 .wg-dialog h2 { font: 700 1.75rem/1.2 var(--font-display); color: var(--text-brand); margin: 0 0 var(--space-3); }
 .wg-dialog__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-3); margin-top: var(--space-5); }
 
+/* Info popover: info-i button next to a page title or field label, with a short explanation. */
+.wg-heading-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+.wg-heading-row > .wg-title, .wg-heading-row > .wg-label { margin: 0; }
+.wg-info { position: relative; display: inline-flex; vertical-align: middle; }
+.wg-info .wg-info__btn { color: var(--text-brand); }
+.wg-info .wg-info__btn[aria-expanded="true"] { background: var(--surface-strong); }
+.wg-popover { position: absolute; z-index: 10; top: calc(100% + var(--space-1)); left: 0; width: min(24rem, calc(100vw - 2 * var(--space-4))); padding: var(--space-4); padding-right: calc(var(--touch-min) + var(--space-1)); background: var(--bg); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius-m); box-shadow: var(--shadow-dialog); font-size: 1rem; line-height: 1.5; font-weight: 400; font-style: normal; text-align: left; }
+.wg-popover[hidden] { display: none; }
+.wg-popover p { margin: 0; }
+.wg-popover p + p, .wg-popover p + .wg-popover__link { margin-top: var(--space-3); }
+.wg-popover__link { display: inline-block; }
+.wg-popover .wg-popover__close { position: absolute; top: var(--space-1); right: var(--space-1); }
+@media (max-width: 640px) {
+  .wg-popover { position: fixed; top: auto; right: 0; bottom: 0; left: 0; width: auto; max-height: 70vh; overflow-y: auto; border-width: 1px 0 0; border-radius: var(--radius-l) var(--radius-l) 0 0; padding: var(--space-5); padding-right: calc(var(--touch-min) + var(--space-3)); }
+  .wg-popover .wg-popover__close { top: var(--space-3); right: var(--space-3); }
+}
+
 /* Navigation */
 .wg-shell { display: grid; grid-template-columns: var(--sidebar-w) 1fr; min-height: 100%; }
 .wg-nav { background: var(--surface); padding: var(--space-5) var(--space-4); display: flex; flex-direction: column; gap: var(--space-5); }
