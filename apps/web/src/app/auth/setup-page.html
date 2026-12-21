@@ -32,7 +32,10 @@
 		}
 
 		<section class="wg-card auth-card" aria-labelledby="passkey-title">
-			<h2 id="passkey-title" class="wg-card__title">{{ 'auth.setup.passkey.heading' | t }}</h2>
+			<div class="wg-heading-row">
+				<h2 id="passkey-title" class="wg-card__title">{{ 'auth.setup.passkey.heading' | t }}</h2>
+				<app-info-hint hint="passkey" />
+			</div>
 			<p>{{ 'auth.setup.passkey.text' | t }}</p>
 			@if (passkeySupported) {
 				<div class="wg-btnrow">

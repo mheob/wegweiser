@@ -109,6 +109,20 @@ export const help = {
 	'help.guide.signInSso.step3.text':
 		'If WEGweiser says that the account is linked to no access, set up the access through the invitation link first and link the account in the settings.',
 	'help.guide.signInSso.title': 'Sign in with Google or Microsoft',
+	'help.hint.authenticatorCode.label': 'What is the code with six digits?',
+	'help.hint.authenticatorCode.text':
+		'The authenticator app on your phone shows a code with six digits. It changes every 30 seconds. Enter the code that is shown right now.',
+	'help.hint.close': 'Close hint',
+	'help.hint.guideLink': 'More in the help',
+	'help.hint.passkey.label': 'What is a passkey?',
+	'help.hint.passkey.text':
+		'A passkey replaces the password. You confirm the sign-in on your device with your fingerprint, your face or the device PIN.',
+	'help.hint.peopleInvite.label': 'How do I invite a person?',
+	'help.hint.peopleInvite.text':
+		'You invite a person with a name, an e-mail address and a role. They get a link that works only once and is valid for 7 days. Give it only to the person it is for.',
+	'help.hint.securityAccess.label': 'Why do I need a second way in?',
+	'help.hint.securityAccess.text':
+		'With a second way to sign in you still get in when you lose a device. For example, set up another passkey or an authenticator app.',
 	'help.nav.link': 'Help',
 	'help.nav.signInLink': 'Help with signing in',
 	'help.overview.glossaryLink': 'Terms explained',

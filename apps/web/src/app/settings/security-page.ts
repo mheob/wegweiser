@@ -25,6 +25,7 @@ import { SessionStore } from '#/auth/session-store';
 import { SSO_PROVIDER_NAMES, SsoButtonsComponent } from '#/auth/sso-buttons';
 import { SsoOptions } from '#/auth/sso-options';
 import { returnedFailed, returnedLinked } from '#/auth/sso-return';
+import { InfoHint } from '#/help/info-hint';
 import { I18n } from '#/i18n/i18n';
 import { TPipe } from '#/i18n/t-pipe';
 import { IconComponent } from '#/ui/icon';
@@ -64,6 +65,7 @@ function toRow(passkey: PasskeyEntry, t: Translator, locale: Locale): PasskeyRow
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	imports: [
 		IconComponent,
+		InfoHint,
 		PasswordSetupComponent,
 		ProblemAlertComponent,
 		SsoButtonsComponent,

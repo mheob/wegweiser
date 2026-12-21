@@ -1,7 +1,10 @@
 <div class="wg-pagehead">
 	<div>
 		<p class="wg-overline">{{ 'people.overline' | t }}</p>
-		<h1 id="people-title" class="wg-title">{{ 'people.heading' | t }}</h1>
+		<div class="wg-heading-row">
+			<h1 id="people-title" class="wg-title">{{ 'people.heading' | t }}</h1>
+			<app-info-hint hint="peopleInvite" />
+		</div>
 	</div>
 	<div class="wg-pagehead__actions">
 		<button type="button" class="wg-btn wg-btn--primary" (click)="openInvite()">

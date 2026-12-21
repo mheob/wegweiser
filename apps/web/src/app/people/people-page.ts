@@ -22,6 +22,7 @@ import { roleLabelKey } from '@wegweiser/shared';
 
 import { ProblemAlertComponent } from '#/auth/problem-alert';
 import { SessionStore } from '#/auth/session-store';
+import { InfoHint } from '#/help/info-hint';
 import { I18n } from '#/i18n/i18n';
 import { TPipe } from '#/i18n/t-pipe';
 import { LinkPanelComponent } from '#/people/link-panel';
@@ -58,7 +59,14 @@ const STALE_CODES: ReadonlySet<ApiErrorCode> = new Set(['person_active', 'person
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [IconComponent, LinkPanelComponent, PersonDialogComponent, ProblemAlertComponent, TPipe],
+	imports: [
+		IconComponent,
+		InfoHint,
+		LinkPanelComponent,
+		PersonDialogComponent,
+		ProblemAlertComponent,
+		TPipe,
+	],
 	selector: 'app-people-page',
 	styleUrl: './people-page.css',
 	templateUrl: './people-page.html',

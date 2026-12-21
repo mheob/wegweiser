@@ -22,6 +22,7 @@ import { SsoButtonsComponent } from '#/auth/sso-buttons';
 import { SsoOptions } from '#/auth/sso-options';
 import { returnedFailed } from '#/auth/sso-return';
 import { WEBAUTHN_SUPPORTED } from '#/auth/webauthn-support';
+import { InfoHint } from '#/help/info-hint';
 import { I18n } from '#/i18n/i18n';
 import { LanguageSwitch } from '#/i18n/language-switch';
 import { TPipe } from '#/i18n/t-pipe';
@@ -88,6 +89,7 @@ function isRestart(code: AuthErrorCode): code is Restart {
 	imports: [
 		RouterLink,
 		IconComponent,
+		InfoHint,
 		LanguageSwitch,
 		SsoButtonsComponent,
 		TPipe,

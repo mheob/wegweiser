@@ -1,0 +1,35 @@
+<span class="wg-info">
+	<button
+		#button
+		type="button"
+		class="wg-iconbtn wg-info__btn"
+		[attr.aria-label]="labelKey() | t"
+		[attr.aria-expanded]="open()"
+		[attr.aria-controls]="popoverId"
+		(click)="toggle()"
+	>
+		<wg-icon name="info" />
+	</button>
+	<div
+		class="wg-popover"
+		role="group"
+		[id]="popoverId"
+		[attr.aria-label]="labelKey() | t"
+		[hidden]="!open()"
+	>
+		<p>{{ textKey() | t }}</p>
+		@if (guide(); as id) {
+			<a class="wg-popover__link" [routerLink]="['/hilfe', id]" (click)="leave()">{{
+				'help.hint.guideLink' | t
+			}}</a>
+		}
+		<button
+			type="button"
+			class="wg-iconbtn wg-popover__close"
+			[attr.aria-label]="'help.hint.close' | t"
+			(click)="close()"
+		>
+			<wg-icon name="x" />
+		</button>
+	</div>
+</span>

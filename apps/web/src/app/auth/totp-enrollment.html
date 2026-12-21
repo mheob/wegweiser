@@ -13,7 +13,10 @@
 
 		<form class="totp__form" novalidate (submit)="confirm($event, code.value)">
 			<div class="wg-field">
-				<label class="wg-label" for="totp-code">{{ 'auth.codeLabel' | t }}</label>
+				<div class="wg-heading-row">
+					<label class="wg-label" for="totp-code">{{ 'auth.codeLabel' | t }}</label>
+					<app-info-hint hint="authenticatorCode" />
+				</div>
 				<input
 					#code
 					id="totp-code"
