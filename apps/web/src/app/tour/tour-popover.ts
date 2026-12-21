@@ -1,6 +1,6 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- DOM types are mutable */
 import { DOCUMENT } from '@angular/common';
-import type { ElementRef } from '@angular/core';
+import type { ElementRef, OnInit } from '@angular/core';
 import {
 	afterNextRender,
 	ChangeDetectionStrategy,
@@ -113,7 +113,7 @@ function open(element: ElementRef<HTMLElement> | undefined): void {
 	styleUrl: './tour-popover.css',
 	templateUrl: './tour-popover.html',
 })
-export class TourPopover {
+export class TourPopover implements OnInit {
 	protected readonly tour = inject(Tour);
 	private readonly document = inject(DOCUMENT);
 	private readonly injector = inject(Injector);
@@ -160,6 +160,10 @@ export class TourPopover {
 				);
 			});
 		});
+	}
+
+	/** Starts the tour on its first step; the shell does not wait for it. */
+	public ngOnInit(): void {
 		// oxlint-disable-next-line eslint/no-void -- fire and forget: the shell does not wait for the first step
 		void this.tour.start();
 	}
