@@ -64,7 +64,9 @@ async function expectNoViolations(
 	page: Page,
 	colorScheme: (typeof schemes)[number],
 ): Promise<void> {
-	await page.emulateMedia({ colorScheme });
+	// Reduced motion turns the button transitions off, so axe reads the final colors and not a
+	// frame in the middle of the 0.15 s color change.
+	await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
 
 	await expect(page.locator(`html[data-theme="${colorScheme}"]`)).toHaveCount(1);
 	await expect(dialog).toBeVisible();

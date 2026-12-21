@@ -46,6 +46,10 @@ jobs:
       # The generator imports @wegweiser/shared, which Node reads from its dist/.
       - name: Build shared
         run: pnpm --filter @wegweiser/shared build
+      # The generator's project `setup` invites the first admin on this runner, in Chromium; only
+      # the shots run in the container.
+      - name: Install Chromium
+        run: pnpm --filter @wegweiser/e2e exec playwright install --with-deps chromium
       # Starts the Docker stack and the pinned Playwright container, and writes the images.
       - name: Take the screenshots again
         run: pnpm --filter @wegweiser/e2e run screenshots:update
