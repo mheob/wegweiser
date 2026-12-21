@@ -23,7 +23,10 @@ export interface TourStep {
 	 * centered step without an element.
 	 */
 	readonly anchor: string | null;
-	/** The page the element is on, as a router path without the leading slash (`''` is the overview). */
+	/**
+	 * The page to open when the element is not on the current one, as a router path without the leading
+	 * slash (`''` is the overview). Elements of the app frame are on every page and need no navigation.
+	 */
 	readonly route: string;
 	/** The app permission a person needs to see the step. */
 	readonly permission?: AppPermission;
@@ -43,7 +46,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
 		guide: 'admin-invite',
 		id: 'people',
 		permission: 'users.manage',
-		route: 'personen',
+		route: '',
 	},
 ];
 

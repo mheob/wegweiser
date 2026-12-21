@@ -30,7 +30,12 @@
 		>
 			<span><wg-icon name="chevron-down" /></span>
 		</button>
-		<nav id="sidebar-nav" class="wg-sidebar__nav" [attr.aria-label]="'shell.navLabel' | t">
+		<nav
+			id="sidebar-nav"
+			class="wg-sidebar__nav"
+			data-tour="navigation"
+			[attr.aria-label]="'shell.navLabel' | t"
+		>
 			@for (group of groups(); track group.id) {
 				<div class="wg-sidebar__group">
 					<p class="wg-sidebar__label" [id]="'nav-group-' + group.id">{{ group.labelKey | t }}</p>
@@ -38,6 +43,7 @@
 						@for (item of group.items; track item.path) {
 							<li>
 								<a
+									[attr.data-tour]="item.tourAnchor ?? null"
 									[routerLink]="'/' + item.path"
 									routerLinkActive
 									ariaCurrentWhenActive="page"
@@ -94,12 +100,12 @@
 			>
 				<wg-icon [name]="dark() ? 'sun' : 'moon'" />
 			</button>
-			<a class="wg-iconbtn shell-help" routerLink="/hilfe">
+			<a class="wg-iconbtn shell-help" data-tour="help" routerLink="/hilfe">
 				<wg-icon name="question" />
 				<span class="wg-sr">{{ 'help.nav.link' | t }}</span>
 				<span class="shell-help__text" aria-hidden="true">{{ 'help.nav.link' | t }}</span>
 			</a>
-			<a class="wg-iconbtn" routerLink="/einstellungen">
+			<a class="wg-iconbtn" data-tour="settings" routerLink="/einstellungen">
 				<span class="wg-avatar wg-avatar--s" aria-hidden="true">{{ initials() }}</span>
 				<span class="wg-sr">{{ 'shell.profileLink' | t }}</span>
 			</a>
@@ -118,9 +124,10 @@
 				<span>{{ 'shell.version' | t: { version } }}</span>
 			}
 		</footer>
-		<nav class="wg-tabbar" [attr.aria-label]="'shell.tabbarLabel' | t">
+		<nav class="wg-tabbar" data-tour="navigation" [attr.aria-label]="'shell.tabbarLabel' | t">
 			@for (item of tabs(); track item.path) {
 				<a
+					[attr.data-tour]="item.tourAnchor ?? null"
 					[routerLink]="'/' + item.path"
 					routerLinkActive
 					ariaCurrentWhenActive="page"
