@@ -16,3 +16,19 @@ html:has(.wg-app) {
 		scroll-padding-block-end: calc(var(--tabbar-h) + var(--space-2));
 	}
 }
+
+/* A heading with an info-i hint: the design system zeroes the margin of `.wg-title` and `.wg-label` in
+   `.wg-heading-row` only. A `.wg-h2` or card title keeps its spacing on the row instead, so the button
+   centers on the text and not on the text plus its margin. */
+.wg-heading-row:has(> .wg-h2) {
+	margin: var(--space-5) 0 var(--space-2);
+}
+
+.wg-heading-row:has(> .wg-card__title) {
+	margin: 0 0 var(--space-2);
+}
+
+.wg-heading-row > .wg-h2,
+.wg-heading-row > .wg-card__title {
+	margin: 0;
+}

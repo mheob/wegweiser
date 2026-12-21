@@ -21,6 +21,7 @@ import { AuthActions } from '#/auth/auth-actions';
 import { ProblemAlertComponent } from '#/auth/problem-alert';
 import { problemText } from '#/auth/problem-text';
 import { QrCodeComponent } from '#/auth/qr-code';
+import { InfoHint } from '#/help/info-hint';
 import { I18n } from '#/i18n/i18n';
 import { TPipe } from '#/i18n/t-pipe';
 
@@ -47,7 +48,7 @@ function groupedSecret(uri: string): string {
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [ProblemAlertComponent, QrCodeComponent, TPipe],
+	imports: [InfoHint, ProblemAlertComponent, QrCodeComponent, TPipe],
 	selector: 'app-totp-enrollment',
 	styleUrl: './totp-enrollment.css',
 	templateUrl: './totp-enrollment.html',

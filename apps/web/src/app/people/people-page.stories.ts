@@ -1,5 +1,6 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- stories build mutable doubles */
 import type { ApplicationConfig } from '@angular/core';
+import { provideRouter } from '@angular/router';
 import { applicationConfig } from '@storybook/angular-vite';
 import type { MeResponse, Person, PersonListResponse } from '@wegweiser/shared';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -73,7 +74,7 @@ function setup(answers: PeopleAnswers = {}, list: PersonListResponse = LIST): Ap
 	const people = providePeople(list, answers, (fake) => {
 		holder.fake = fake;
 	});
-	return { providers: [people, provideFakeSession(ME)] };
+	return { providers: [people, provideFakeSession(ME), provideRouter([])] };
 }
 
 /**

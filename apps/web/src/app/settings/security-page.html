@@ -1,7 +1,10 @@
 <div class="wg-pagehead">
 	<div>
 		<p class="wg-overline">{{ 'security.overline' | t }}</p>
-		<h1 class="wg-title">{{ 'security.heading' | t }}</h1>
+		<div class="wg-heading-row">
+			<h1 class="wg-title">{{ 'security.heading' | t }}</h1>
+			<app-info-hint hint="securityAccess" />
+		</div>
 	</div>
 </div>
 
@@ -23,7 +26,10 @@
 }
 
 <section aria-labelledby="passkeys-heading">
-	<h2 id="passkeys-heading" class="wg-h2">{{ 'security.passkeys.heading' | t }}</h2>
+	<div class="wg-heading-row">
+		<h2 id="passkeys-heading" class="wg-h2">{{ 'security.passkeys.heading' | t }}</h2>
+		<app-info-hint hint="passkey" />
+	</div>
 	@if (passkeys(); as list) {
 		@if (list.length === 0) {
 			<p>{{ 'security.passkeys.none' | t }}</p>

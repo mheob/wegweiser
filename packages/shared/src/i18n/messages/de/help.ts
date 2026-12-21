@@ -114,6 +114,20 @@ export const help = {
 	'help.guide.signInSso.step3.text':
 		'Meldet WEGweiser, dass das Konto mit keinem Zugang verknüpft ist, richte den Zugang zuerst über den Einladungslink ein und verknüpfe das Konto in den Einstellungen.',
 	'help.guide.signInSso.title': 'Mit Google oder Microsoft anmelden',
+	'help.hint.authenticatorCode.label': 'Was ist der Code mit sechs Ziffern?',
+	'help.hint.authenticatorCode.text':
+		'Den Code mit sechs Ziffern zeigt die Authenticator-App auf deinem Handy. Er wechselt alle 30 Sekunden. Gib den Code ein, der gerade angezeigt wird.',
+	'help.hint.close': 'Hinweis schließen',
+	'help.hint.guideLink': 'Mehr in der Hilfe',
+	'help.hint.passkey.label': 'Was ist ein Passkey?',
+	'help.hint.passkey.text':
+		'Ein Passkey ersetzt das Passwort. Du bestätigst die Anmeldung auf deinem Gerät mit Fingerabdruck, Gesicht oder der PIN des Geräts.',
+	'help.hint.peopleInvite.label': 'Wie lade ich eine Person ein?',
+	'help.hint.peopleInvite.text':
+		'Du lädst eine Person mit Namen, E-Mail-Adresse und Rolle ein. Die Person bekommt einen Link, der nur einmal funktioniert und 7 Tage gültig ist. Gib ihn nur der Person selbst.',
+	'help.hint.securityAccess.label': 'Warum brauche ich einen zweiten Zugang?',
+	'help.hint.securityAccess.text':
+		'Mit einem zweiten Anmeldeweg kommst du auch dann hinein, wenn du ein Gerät verlierst. Richte dafür zum Beispiel einen weiteren Passkey oder eine Authenticator-App ein.',
 	'help.nav.link': 'Hilfe',
 	'help.nav.signInLink': 'Hilfe zur Anmeldung',
 	'help.overview.glossaryLink': 'Begriffe erklärt',

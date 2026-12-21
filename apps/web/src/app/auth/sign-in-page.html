@@ -66,7 +66,10 @@
 	} @else {
 		<form class="auth-form" novalidate (submit)="submitCode($event, code.value)">
 			<div class="wg-field">
-				<label class="wg-label" for="code">{{ 'auth.codeLabel' | t }}</label>
+				<div class="wg-heading-row">
+					<label class="wg-label" for="code">{{ 'auth.codeLabel' | t }}</label>
+					<app-info-hint hint="authenticatorCode" />
+				</div>
 				<input
 					#codeField
 					#code
