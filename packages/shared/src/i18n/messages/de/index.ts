@@ -10,6 +10,7 @@ import { security } from '#/i18n/messages/de/security';
 import { settings } from '#/i18n/messages/de/settings';
 import { shell } from '#/i18n/messages/de/shell';
 import { status } from '#/i18n/messages/de/status';
+import { tour } from '#/i18n/messages/de/tour';
 import { welcome } from '#/i18n/messages/de/welcome';
 
 /**
@@ -29,5 +30,6 @@ export const de = {
 	...settings,
 	...shell,
 	...status,
+	...tour,
 	...welcome,
 } as const;

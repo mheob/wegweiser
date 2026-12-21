@@ -5,6 +5,7 @@ export * from '#/access';
 export * from '#/auth-api';
 export * from '#/help/hints';
 export * from '#/help/introduction';
+export * from '#/help/tour';
 export * from '#/help/keys';
 export * from '#/help/registry';
 export * from '#/i18n/format';
