@@ -30,11 +30,11 @@
 	</section>
 	@if (access.member()) {
 		<section class="wg-card" aria-labelledby="topic-introduction">
-			<h2 id="topic-introduction" class="wg-card__title">{{ 'welcome.reopen.heading' | t }}</h2>
-			<p>{{ 'welcome.reopen.text' | t }}</p>
+			<h2 id="topic-introduction" class="wg-card__title">{{ 'tour.reopen.heading' | t }}</h2>
+			<p>{{ 'tour.reopen.text' | t }}</p>
 			<p>
-				<button type="button" class="wg-btn wg-btn--secondary" (click)="introduction.reopen()">
-					{{ 'welcome.reopen.action' | t }}
+				<button type="button" class="wg-btn wg-btn--secondary" (click)="tour.reopen()">
+					{{ 'tour.reopen.action' | t }}
 				</button>
 			</p>
 		</section>

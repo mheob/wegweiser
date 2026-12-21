@@ -5,7 +5,7 @@ import { INTRODUCTION_VERSION, tourSteps, type TourStep } from '@wegweiser/share
 import { firstValueFrom, timer } from 'rxjs';
 
 import { SessionStore } from '#/auth/session-store';
-import { IntroductionApi } from '#/introduction/introduction-api';
+import { IntroductionApi } from '#/tour/introduction-api';
 import { findAnchor } from '#/tour/tour-anchors';
 import { TOUR_ANCHOR_TIMEOUT_MS } from '#/tour/tour-config';
 
@@ -14,6 +14,14 @@ const FORWARD = 1;
 const BACKWARD = -1;
 
 type Direction = typeof BACKWARD | typeof FORWARD;
+
+/** A move to a step: where to, which way, which move it is (a newer one takes over) and where from. */
+interface Move {
+	readonly direction: Direction;
+	readonly origin: string | undefined;
+	readonly target: number;
+	readonly ticket: number;
+}
 
 /**
  * The guided tour: when it runs, which step is current, and where the person goes. It runs once for
@@ -136,21 +144,16 @@ export class Tour {
 	 */
 	private async go(target: number, direction: Direction): Promise<void> {
 		this.moving += 1;
-		await this.show(target, direction, this.moving, this.step()?.id);
+		await this.show({ direction, origin: this.step()?.id, target, ticket: this.moving });
 	}
 
 	/**
-	 * @param target - The index of the step to show.
-	 * @param direction - Which way the person is going.
-	 * @param ticket - The number of this move; a newer move (a quick second click) takes over.
-	 * @param origin - The id of the step the person was on, to stay there when nothing can be shown.
+	 * Shows the step of a move, or drops it and tries the next one when its element is missing.
+	 *
+	 * @param move - Where the person goes and why.
 	 */
-	private async show(
-		target: number,
-		direction: Direction,
-		ticket: number,
-		origin: string | undefined,
-	): Promise<void> {
+	private async show(move: Move): Promise<void> {
+		const { direction, origin, target, ticket } = move;
 		const step = target < 0 ? undefined : this.remaining().at(target);
 		if (step === undefined) {
 			// Nothing more to show forwards: the tour is over. Backwards the person stays where they were.
@@ -169,7 +172,7 @@ export class Tour {
 			return;
 		}
 		this.dropped.update((ids) => [...ids, step.id]);
-		await this.show(target + Math.min(direction, 0), direction, ticket, origin);
+		await this.show({ ...move, target: target + Math.min(direction, 0) });
 	}
 
 	/**

@@ -6,8 +6,8 @@ import { afterEach, describe, expect, it } from 'vite-plus/test';
 import { SessionStore } from '#/auth/session-store';
 import { ADMIN_ME, BOARD_ME } from '#/auth/testing/example-people';
 import { FakeSession } from '#/auth/testing/fake-session-store';
-import { IntroductionApi } from '#/introduction/introduction-api';
-import { StubIntroductionApi } from '#/introduction/testing/stub-introduction-api';
+import { IntroductionApi } from '#/tour/introduction-api';
+import { StubIntroductionApi } from '#/tour/testing/stub-introduction-api';
 import { Tour } from '#/tour/tour';
 import { TOUR_ANCHOR_TIMEOUT_MS } from '#/tour/tour-config';
 
@@ -16,7 +16,7 @@ const UNSEEN_ADMIN: MeResponse = { ...ADMIN_ME, introductionVersion: 0 };
 
 interface Setup {
 	readonly api: StubIntroductionApi;
-	readonly navigations: string[];
+	readonly opened: string[];
 	readonly session: FakeSession;
 	readonly tour: Tour;
 }
@@ -40,7 +40,7 @@ function renderAnchors(names: readonly string[]): void {
 function setup(me: MeResponse | null, url = '/'): Setup {
 	const session = new FakeSession(me);
 	const api = new StubIntroductionApi();
-	const navigations: string[] = [];
+	const opened: string[] = [];
 	session.onRefresh = () => {
 		const current = session.me();
 		if (current !== null) session.set({ ...current, introductionVersion: INTRODUCTION_VERSION });
@@ -53,7 +53,7 @@ function setup(me: MeResponse | null, url = '/'): Setup {
 				provide: Router,
 				useValue: {
 					navigateByUrl: async (target: string) => {
-						navigations.push(target);
+						opened.push(target);
 						await Promise.resolve();
 						return true;
 					},
@@ -63,7 +63,7 @@ function setup(me: MeResponse | null, url = '/'): Setup {
 			{ provide: TOUR_ANCHOR_TIMEOUT_MS, useValue: 120 },
 		],
 	});
-	return { api, navigations, session, tour: TestBed.inject(Tour) };
+	return { api, opened, session, tour: TestBed.inject(Tour) };
 }
 
 describe(Tour, () => {
@@ -145,12 +145,12 @@ describe(Tour, () => {
 
 describe('the steps of the tour', () => {
 	it('starts on the first step, which has no element and needs no page', async () => {
-		const { navigations, tour } = setup(UNSEEN);
+		const { opened, tour } = setup(UNSEEN);
 		await tour.start();
 
 		expect([tour.step()?.id]).toStrictEqual(['purpose']);
 		expect(tour.progress()).toStrictEqual({ current: 1, total: 4 });
-		expect(navigations).toStrictEqual([]);
+		expect(opened).toStrictEqual([]);
 	});
 
 	it('goes forward and back through the steps', async () => {
@@ -186,7 +186,7 @@ describe('the steps of the tour', () => {
 
 	it('skips a step whose element is missing and counts only the steps left', async () => {
 		renderAnchors(['navigation', 'settings']);
-		const { navigations, tour } = setup(UNSEEN);
+		const { opened, tour } = setup(UNSEEN);
 		await tour.start();
 		await tour.next();
 		await tour.next();
@@ -194,7 +194,7 @@ describe('the steps of the tour', () => {
 		expect([tour.step()?.id]).toStrictEqual(['settings']);
 		expect(tour.progress()).toStrictEqual({ current: 3, total: 3 });
 		// The person is already on the page of the missing element, so nothing is opened.
-		expect(navigations).toStrictEqual([]);
+		expect(opened).toStrictEqual([]);
 	});
 
 	it('does not land on a dropped step when going back', async () => {
@@ -220,7 +220,7 @@ describe('the steps of the tour', () => {
 
 	it('opens the page of a step when its element is not on the current one', async () => {
 		renderAnchors(['navigation']);
-		const { navigations, tour } = setup(UNSEEN, '/hilfe');
+		const { opened, tour } = setup(UNSEEN, '/hilfe');
 		await tour.start();
 		setTimeout(() => {
 			renderAnchors(['navigation', 'help']);
@@ -229,7 +229,7 @@ describe('the steps of the tour', () => {
 		await tour.next();
 
 		expect([tour.step()?.id]).toStrictEqual(['help']);
-		expect(navigations).toStrictEqual(['/']);
+		expect(opened).toStrictEqual(['/']);
 	});
 
 	it('offers the people step only to a person who may manage people', () => {

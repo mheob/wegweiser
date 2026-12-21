@@ -11,7 +11,6 @@ import { settings } from '#/i18n/messages/en/settings';
 import { shell } from '#/i18n/messages/en/shell';
 import { status } from '#/i18n/messages/en/status';
 import { tour } from '#/i18n/messages/en/tour';
-import { welcome } from '#/i18n/messages/en/welcome';
 import type { Messages } from '#/i18n/translator';
 
 /**
@@ -32,5 +31,4 @@ export const en: Messages = {
 	...shell,
 	...status,
 	...tour,
-	...welcome,
 };

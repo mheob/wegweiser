@@ -7,13 +7,13 @@ import { AppVersion } from '#/api/app-version';
 import { WegIdentity } from '#/api/weg-identity';
 import { ADMIN_ME, BOARD_ME } from '#/auth/testing/example-people';
 import { provideFakeSession } from '#/auth/testing/fake-session-store';
-import { IntroductionApi } from '#/introduction/introduction-api';
-import { StubIntroductionApi } from '#/introduction/testing/stub-introduction-api';
 import { OverviewPage } from '#/pages/overview-page';
 import { SettingsPage } from '#/settings/settings-page';
 import { SETTINGS_STORAGE } from '#/settings/settings-store';
 import { MemoryStorage } from '#/settings/testing/memory-storage';
 import { Shell } from '#/shell/shell';
+import { IntroductionApi } from '#/tour/introduction-api';
+import { StubIntroductionApi } from '#/tour/testing/stub-introduction-api';
 import preview from '#storybook/preview';
 import { t } from '#storybook/translate';
 
@@ -255,32 +255,7 @@ export const IdentityLoading = meta.story({
 	},
 });
 
-/** A person who has not seen the introduction gets the welcome dialog, and skipping returns to `main`. */
-export const UnseenIntroduction = meta.story({
-	decorators: [
-		applicationConfig({
-			providers: [provideFakeSession({ ...BOARD_ME, introductionVersion: 0 })],
-		}),
-	],
-	async play({ canvas, canvasElement }) {
-		// The dialog's code loads on first need: give it time.
-		const dialog = await canvas.findByRole(
-			'dialog',
-			{ name: t('welcome.title') },
-			{ timeout: 5000 },
-		);
-		await expect(dialog.matches(':modal')).toBe(true);
-		await expect(within(dialog).getByRole('button', { name: t('welcome.next') })).toHaveFocus();
-
-		await userEvent.click(within(dialog).getByRole('button', { name: t('welcome.skip') }));
-
-		await waitFor(async () => expect(canvas.queryByRole('dialog')).toBeNull());
-		// The focus moves when the dialog reports that it closed, a moment after it is gone.
-		await waitFor(async () => expect(required(canvasElement.querySelector('main'))).toHaveFocus());
-	},
-});
-
-/** A person who has seen it gets no dialog. */
+/** A person who has seen the introduction gets no tour. */
 export const SeenIntroduction = meta.story({
 	async play({ canvas }) {
 		await canvas.findByRole('navigation', { name: t('shell.navLabel') });
