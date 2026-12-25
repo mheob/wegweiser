@@ -13,6 +13,7 @@ import { HealthController } from '#/health/health.controller';
 import { IdentityController } from '#/identity/identity.controller';
 import { MailModule } from '#/mail/mail.module';
 import { NotificationsModule } from '#/notifications/notifications.module';
+import { RetentionModule } from '#/retention/retention.module';
 import { UsersModule } from '#/users/users.module';
 
 const NOT_FOUND: ApiError = { error: 'not_found' };
@@ -29,6 +30,7 @@ const NOT_FOUND: ApiError = { error: 'not_found' };
 		AuditModule,
 		MailModule,
 		NotificationsModule,
+		RetentionModule,
 		UsersModule,
 		// The Docker image serves the web build itself (`WEB_DIST_DIR`): its files as they are, and
 		// `index.html` for every other GET outside `/api`, so the Angular router handles deep links.

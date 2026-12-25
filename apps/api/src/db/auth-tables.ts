@@ -32,6 +32,8 @@ export const users = pgTable(
 		twoFactorEnabled: boolean('two_factor_enabled').notNull().default(false),
 		// Our own field (`additionalFields`): null while the person is active.
 		deactivatedAt: timestamp('deactivated_at', { withTimezone: true }),
+		// Our own field: set when the personal data was deleted. The row stays for the history.
+		anonymizedAt: timestamp('anonymized_at', { withTimezone: true }),
 		// Our own field, not Better Auth's: the language of the interface and of the mails.
 		locale: text('locale', { enum: LOCALES }).notNull().default(DEFAULT_LOCALE),
 		// Our own field: the introduction version the person finished or skipped; 0 until then.

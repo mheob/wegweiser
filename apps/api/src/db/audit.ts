@@ -63,7 +63,8 @@ export async function appendAudit<A extends AuditAction>(
 }
 
 /**
- * Lists the history of all people, newest first, with the names the people have now.
+ * Lists the history of all people, newest first, with the names the people have now; an anonymized
+ * person has none.
  *
  * @param db - The database.
  * @param page - The page.
@@ -79,7 +80,13 @@ export async function listPeopleAudit(
 	const subject = alias(users, 'subject');
 	const before = page.before === undefined ? null : BigInt(page.before);
 	const rows = await db
-		.select({ actorName: actor.name, entry: auditEntries, subjectName: subject.name })
+		.select({
+			actorGone: actor.anonymizedAt,
+			actorName: actor.name,
+			entry: auditEntries,
+			subjectGone: subject.anonymizedAt,
+			subjectName: subject.name,
+		})
 		.from(auditEntries)
 		.leftJoin(actor, eq(actor.id, auditEntries.actorId))
 		.leftJoin(subject, eq(sql`${subject.id}::text`, auditEntries.subjectId))
@@ -92,17 +99,24 @@ export async function listPeopleAudit(
 		.orderBy(desc(auditEntries.id))
 		.limit(page.limit);
 	const entries: AuditEntry[] = [];
-	for (const { actorName, entry, subjectName } of rows) {
+	for (const { actorGone, actorName, entry, subjectGone, subjectName } of rows) {
 		const correctsId = entry.correctsId === null ? null : String(entry.correctsId);
 		const parsed = auditEntrySchema.parse({
 			action: entry.action,
-			actor: entry.actorId === null ? null : { id: entry.actorId, name: actorName },
+			actor:
+				entry.actorId === null
+					? null
+					: { id: entry.actorId, name: actorGone === null ? actorName : null },
 			correctsId,
 			data: entry.data,
 			id: String(entry.id),
 			occurredAt: entry.occurredAt.toISOString(),
 			reason: entry.reason,
-			subject: { id: entry.subjectId, name: subjectName, type: entry.subjectType },
+			subject: {
+				id: entry.subjectId,
+				name: subjectGone === null ? subjectName : null,
+				type: entry.subjectType,
+			},
 		});
 		entries.push(parsed);
 	}

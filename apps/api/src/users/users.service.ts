@@ -139,7 +139,7 @@ async function keepAnAdmin(users: UsersRepository, before: number): Promise<void
  *
  * The rule that keeps an admin (`last_admin`) counts active admins: not deactivated and with their
  * setup complete, so that someone can still sign in and manage people. Every change of an existing
- * person (roles, reset, deactivation, reactivation) first takes an advisory lock
+ * person (roles, reset, deactivation, reactivation, anonymization) first takes an advisory lock
  * (`lockAdminChanges`), then counts before and after the change (`keepAnAdmin`): no change, and no
  * two changes at once, can leave no active admin. Inviting a new person adds no active admin and
  * takes none.
@@ -159,7 +159,7 @@ export class UsersService {
 		this.users = createUsersRepository(db);
 	}
 
-	/** @returns Every person, by name in German order. */
+	/** @returns Every person who is not anonymized, by name in German order. */
 	public async list(): Promise<Person[]> {
 		const people = await this.users.list();
 		return people
@@ -344,6 +344,34 @@ export class UsersService {
 			] as const;
 		});
 		return this.deliver(person, newLink, 'invite');
+	}
+
+	/**
+	 * Deletes the personal data of a deactivated person, for good: name, address, roles, sign-in
+	 * methods, sessions, links, settings and notifications. The history keeps its entries, which name
+	 * nobody. From then on, the person is unknown.
+	 *
+	 * @param actorId - The admin who deletes it, or `null` for the retention job.
+	 * @param userId - The person.
+	 * @param reason - Why; the history shows it.
+	 * @throws {ApiCodeException} 404 `not_found`, 409 `not_deactivated` for an active person.
+	 */
+	public async anonymize(actorId: string | null, userId: string, reason: string): Promise<void> {
+		await this.users.transaction(async (users, tx) => {
+			await users.lockAdminChanges();
+			const person = found(await users.findById(userId));
+			if (person.deactivatedAt === null) {
+				throw new ApiCodeException(HttpStatus.CONFLICT, 'not_deactivated');
+			}
+			await users.anonymize(userId, this.clock.now());
+			await appendAudit(tx, {
+				action: 'user.anonymized',
+				actorId,
+				data: {},
+				reason,
+				subject: personSubject(userId),
+			});
+		});
 	}
 
 	/**

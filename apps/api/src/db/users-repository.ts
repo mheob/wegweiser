@@ -12,6 +12,8 @@ import { isUniqueViolation } from '#/db/errors';
 import {
 	accounts,
 	invitations,
+	notificationSettings,
+	notifications,
 	passkeys,
 	sessions,
 	twoFactors,
@@ -19,6 +21,7 @@ import {
 	users,
 } from '#/db/schema';
 import { type ReadonlySignInMethods, loadSignInMethodsOf } from '#/db/sign-in-methods';
+import { ANONYMIZED_NAME, anonymizedEmail } from '#/users/anonymized-person';
 
 // The roles whose holders may manage people, and so count as admins.
 const ADMIN_ROLES = [...APP_PERMISSION_ROLES['users.manage']];
@@ -68,9 +71,12 @@ interface UsersRepository {
 	 * @returns What `fn` returns, after the commit.
 	 */
 	readonly transaction: <T>(fn: (repository: UsersRepository, tx: Db) => Promise<T>) => Promise<T>;
-	/** @returns Every person, unsorted. */
+	/** @returns Every person who is not anonymized, unsorted. */
 	readonly list: () => Promise<PersonRecord[]>;
-	/** @returns The person, or `null`. Any string is safe: only a UUID can match. */
+	/**
+	 * @returns The person, or `null`, also for an anonymized one. Any string is safe: only a UUID can
+	 *   match.
+	 */
 	readonly findById: (id: string) => Promise<UserRecord | null>;
 	/** @returns The new person's id. A taken address throws (`isEmailTaken`). */
 	readonly insertUser: (input: NewUser) => Promise<string>;
@@ -101,6 +107,11 @@ interface UsersRepository {
 	readonly deleteSessions: (userId: string) => Promise<void>;
 	/** @param at - When the person was deactivated, or `null` to activate them. */
 	readonly setDeactivated: (userId: string, at: Readonly<Date> | null) => Promise<void>;
+	/**
+	 * Deletes everything personal about someone. The row stays, without a name or an address, because
+	 * the history refers to it. Only inside `transaction`.
+	 */
+	readonly anonymize: (userId: string, at: Readonly<Date>) => Promise<void>;
 }
 
 /**
@@ -156,7 +167,7 @@ async function openLinks(db: Db): Promise<Map<string, Date>> {
 /**
  * @param db - The database, or a transaction: the queries run one after another, as a transaction's
  *   queries share one connection.
- * @returns Every person, unsorted.
+ * @returns Every person who is not anonymized, unsorted.
  */
 async function listPeople(db: Db): Promise<PersonRecord[]> {
 	const rows = await db
@@ -168,7 +179,8 @@ async function listPeople(db: Db): Promise<PersonRecord[]> {
 			name: users.name,
 			twoFactorEnabled: users.twoFactorEnabled,
 		})
-		.from(users);
+		.from(users)
+		.where(isNull(users.anonymizedAt));
 	const ids: string[] = [];
 	for (const { id } of rows) ids.push(id);
 	const roles = await rolesOf(db, ids);
@@ -197,14 +209,35 @@ async function listPeople(db: Db): Promise<PersonRecord[]> {
  * @returns The repository.
  */
 function createUsersRepository(db: Db): UsersRepository {
+	/** @param userId - The person whose ways to sign in go. */
+	async function clearSignInMethods(userId: string): Promise<void> {
+		await db.delete(passkeys).where(eq(passkeys.userId, userId));
+		await db.delete(accounts).where(eq(accounts.userId, userId));
+		await db.delete(twoFactors).where(eq(twoFactors.userId, userId));
+		await db.delete(sessions).where(eq(sessions.userId, userId));
+		await db.update(users).set({ twoFactorEnabled: false }).where(eq(users.id, userId));
+	}
+
 	return {
-		async clearSignInMethods(userId) {
-			await db.delete(passkeys).where(eq(passkeys.userId, userId));
-			await db.delete(accounts).where(eq(accounts.userId, userId));
-			await db.delete(twoFactors).where(eq(twoFactors.userId, userId));
-			await db.delete(sessions).where(eq(sessions.userId, userId));
-			await db.update(users).set({ twoFactorEnabled: false }).where(eq(users.id, userId));
+		async anonymize(userId, at) {
+			await clearSignInMethods(userId);
+			await db.delete(userRoles).where(eq(userRoles.userId, userId));
+			await db.delete(invitations).where(eq(invitations.userId, userId));
+			await db.delete(notificationSettings).where(eq(notificationSettings.userId, userId));
+			await db.delete(notifications).where(eq(notifications.recipientId, userId));
+			await db
+				.update(users)
+				.set({
+					anonymizedAt: at,
+					email: anonymizedEmail(userId),
+					emailVerified: false,
+					image: null,
+					name: ANONYMIZED_NAME,
+				})
+				.where(eq(users.id, userId));
 		},
+
+		clearSignInMethods,
 
 		async countActiveAdmins() {
 			const admins = await db
@@ -240,7 +273,7 @@ function createUsersRepository(db: Db): UsersRepository {
 					name: users.name,
 				})
 				.from(users)
-				.where(eq(users.id, id));
+				.where(and(eq(users.id, id), isNull(users.anonymizedAt)));
 			const user = rows.at(0);
 			if (user === undefined) return null;
 			const roles = await rolesOf(db, [id]);

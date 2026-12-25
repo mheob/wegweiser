@@ -11,12 +11,14 @@ import {
 } from '@nestjs/common';
 import {
 	API_PATHS,
+	type AnonymizeRequest,
 	type InvitationLinkResponse,
 	type InviteRequest,
 	type PersonListResponse,
 	type Role,
 	type SetRolesRequest,
 	type UserIdParam,
+	anonymizeRequestSchema,
 	inviteRequestSchema,
 	setRolesRequestSchema,
 	userIdParamSchema,
@@ -84,5 +86,15 @@ export class UsersController {
 		@Param({ schema: userIdParamSchema }) params: UserIdParam,
 	): Promise<InvitationLinkResponse> {
 		return this.users.reactivate(principal.userId, params.id);
+	}
+
+	@Post(':id/anonymize')
+	@HttpCode(HttpStatus.NO_CONTENT)
+	public async anonymize(
+		@CurrentPrincipal() principal: Principal,
+		@Param({ schema: userIdParamSchema }) params: UserIdParam,
+		@Body({ schema: anonymizeRequestSchema }) body: AnonymizeRequest,
+	): Promise<void> {
+		await this.users.anonymize(principal.userId, params.id, body.reason);
 	}
 }
