@@ -55,7 +55,9 @@ function timesOf(schedule: string): string[] {
  * @throws {Error} For a pattern that is not the same every day.
  */
 function dailyWakeUps(jobs: readonly { readonly schedule: string }[]): string[] {
-	return [...new Set(jobs.flatMap(({ schedule }) => timesOf(schedule)))].toSorted();
+	return [...new Set(jobs.flatMap(({ schedule }) => timesOf(schedule)))].toSorted((first, second) =>
+		first.localeCompare(second, 'en'),
+	);
 }
 
 export type { JobName };
