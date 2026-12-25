@@ -1,0 +1,27 @@
+/** The rights history: who changed whose access, and when. */
+export const audit = {
+	'audit.action.user.access_reset': 'Zugang zurückgesetzt',
+	'audit.action.user.anonymized': 'Persönliche Daten gelöscht',
+	'audit.action.user.deactivated': 'Deaktiviert',
+	'audit.action.user.invited': 'Eingeladen als {roles}',
+	'audit.action.user.reactivated': 'Wieder aktiviert',
+	'audit.action.user.roles_changed': 'Rollen geändert von {before} auf {after}',
+	'audit.automatic': 'WEGweiser (automatisch)',
+	'audit.column.action': 'Was',
+	'audit.column.actor': 'Wer',
+	'audit.column.reason': 'Begründung',
+	'audit.column.subject': 'Betrifft',
+	'audit.column.time': 'Zeitpunkt',
+	'audit.deletedPerson': 'Gelöschte Person',
+	'audit.empty': 'Noch keine Einträge.',
+	'audit.heading': 'Verlauf der Rechte',
+	'audit.lead':
+		'Einladungen, Rollen, zurückgesetzte Zugänge und Deaktivierungen. Einträge lassen sich nicht ändern oder löschen.',
+	'audit.loadMore': 'Ältere Einträge laden',
+	'audit.loading': 'Der Verlauf wird geladen.',
+	'audit.noRole': 'keine Rolle',
+	'audit.overline': 'Verwaltung',
+	'audit.problem': 'Der Verlauf konnte nicht geladen werden. Bitte noch einmal versuchen.',
+	'audit.reason.deactivated3Years': 'Automatisch nach 3 Jahren Deaktivierung',
+	'audit.toPeople': 'Zu den Personen',
+} as const;

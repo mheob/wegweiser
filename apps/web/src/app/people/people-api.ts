@@ -2,6 +2,7 @@
 import { HttpClient, httpResource } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import type {
+	AnonymizeRequest,
 	InvitationLinkResponse,
 	InviteRequest,
 	PersonListResponse,
@@ -44,6 +45,18 @@ export class PeopleApi {
 
 	public async deactivate(id: string): Promise<ApiResult> {
 		return this.change(this.http.post(`${API_PATHS.users}/${id}/deactivate`, null));
+	}
+
+	/**
+	 * Deletes the personal data of a deactivated person for good.
+	 *
+	 * @param id - The id of the person.
+	 * @param reason - Why; it stays in the history.
+	 * @returns Success, or the code of the refusal.
+	 */
+	public async anonymize(id: string, reason: string): Promise<ApiResult> {
+		const body: AnonymizeRequest = { reason };
+		return this.change(this.http.post(`${API_PATHS.users}/${id}/anonymize`, body));
 	}
 
 	public async reactivate(id: string): Promise<ApiResult<InvitationLinkResponse>> {

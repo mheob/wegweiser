@@ -7,6 +7,9 @@
 		</div>
 	</div>
 	<div class="wg-pagehead__actions">
+		<a class="wg-btn wg-btn--secondary" routerLink="/personen/verlauf">{{
+			'people.history' | t
+		}}</a>
 		<button type="button" class="wg-btn wg-btn--primary" (click)="openInvite()">
 			<wg-icon name="plus" />
 			{{ 'people.invite' | t }}
@@ -16,6 +19,13 @@
 
 @if (problem(); as text) {
 	<app-problem-alert #pageAlert [text]="text" />
+}
+
+@if (dataDeleted()) {
+	<div #deletedNotice class="wg-banner wg-banner--success" role="status" tabindex="-1">
+		<wg-icon name="check-circle" />
+		<p>{{ 'people.anonymize.done' | t }}</p>
+	</div>
 }
 
 @if (link(); as shown) {
@@ -98,6 +108,16 @@
 										{{ 'people.action.reactivate' | t }}
 									</button>
 								}
+								@if (row.canAnonymize) {
+									<button
+										type="button"
+										class="wg-btn wg-btn--danger wg-btn--sm"
+										[attr.aria-describedby]="'person-' + row.person.id"
+										(click)="askAnonymize(row.person)"
+									>
+										{{ 'people.action.anonymize' | t }}
+									</button>
+								}
 							</div>
 						</td>
 					</tr>
@@ -116,6 +136,16 @@
 		[problem]="dialogProblem()"
 		(submitted)="submitDialog(state, $event)"
 		(dismissed)="dialogDismissed()"
+	/>
+}
+
+@if (toAnonymize(); as person) {
+	<app-anonymize-dialog
+		[name]="person.name"
+		[busy]="busy()"
+		[problem]="dialogProblem()"
+		(confirmed)="anonymize(person, $event)"
+		(dismissed)="toAnonymize.set(null)"
 	/>
 }
 

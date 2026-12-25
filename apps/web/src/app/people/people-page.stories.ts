@@ -88,6 +88,25 @@ function rowOf(canvasElement: HTMLElement, name: string): HTMLElement {
 	return row;
 }
 
+/**
+ * Opens the deletion of Paula's data and confirms it with a reason.
+ *
+ * @param canvasElement - The root of the story.
+ */
+async function deletePaula(canvasElement: HTMLElement): Promise<void> {
+	await userEvent.click(
+		within(rowOf(canvasElement, 'Paula Probe')).getByRole('button', {
+			name: t('people.action.anonymize'),
+		}),
+	);
+	const dialog = within(await within(canvasElement).findByRole('dialog'));
+	await userEvent.type(
+		dialog.getByLabelText(t('people.anonymize.reasonLabel')),
+		'Löschantrag vom 03.02.2027',
+	);
+	await userEvent.click(dialog.getByRole('button', { name: t('people.anonymize.confirm') }));
+}
+
 const meta = preview.meta({
 	component: PeoplePage,
 	title: 'People/People page',
@@ -375,6 +394,52 @@ export const StaleAction = meta.story({
 		);
 		await expect(await canvas.findByRole('alert')).toHaveTextContent(t('people.problem.other'));
 		// The list shows the real state again.
+		await expect(holder.fake?.reloads).toBeGreaterThan(0);
+	},
+});
+
+export const HistoryLink = meta.story({
+	decorators: [applicationConfig(setup())],
+	async play({ canvas }) {
+		await expect(canvas.getByRole('link', { name: t('people.history') })).toHaveAttribute(
+			'href',
+			expect.stringMatching(/\/personen\/verlauf$/u),
+		);
+	},
+});
+
+export const DeletionOnlyForDeactivated = meta.story({
+	decorators: [applicationConfig(setup())],
+	async play({ canvas, canvasElement }) {
+		const buttons = canvas.getAllByRole('button', { name: t('people.action.anonymize') });
+		await expect(buttons).toHaveLength(1);
+		await expect(rowOf(canvasElement, 'Paula Probe')).toContainElement(buttons[0] ?? null);
+	},
+});
+
+export const DeleteData = meta.story({
+	decorators: [applicationConfig(setup())],
+	async play({ canvas, canvasElement }) {
+		await deletePaula(canvasElement);
+		// Her row goes away, so the page says that it worked and takes the focus there.
+		const done = await canvas.findByRole('status');
+		await expect(done).toHaveTextContent(t('people.anonymize.done'));
+		await waitFor(async () => expect(done).toHaveFocus());
+		await expect(canvas.queryByRole('dialog')).toBeNull();
+		await expect(holder.fake?.received['anonymize']).toEqual([
+			{ id: PAULA_ID, reason: 'Löschantrag vom 03.02.2027' },
+		]);
+	},
+});
+
+export const DeletionRefused = meta.story({
+	decorators: [applicationConfig(setup({ anonymize: { error: 'not_deactivated', ok: false } }))],
+	async play({ canvas, canvasElement }) {
+		await deletePaula(canvasElement);
+		await expect(await canvas.findByRole('alert')).toHaveTextContent(
+			t('people.problem.notDeactivated'),
+		);
+		// Someone reactivated her meanwhile: the list shows the real state again.
 		await expect(holder.fake?.reloads).toBeGreaterThan(0);
 	},
 });

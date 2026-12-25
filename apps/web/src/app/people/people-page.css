@@ -1,6 +1,7 @@
 /* The table is the page: the alerts and the link panel get the same gap above and below. */
 app-problem-alert,
-app-link-panel {
+app-link-panel,
+.wg-banner--success {
 	margin-block-end: var(--space-4);
 }
 

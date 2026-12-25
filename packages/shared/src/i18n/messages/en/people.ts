@@ -1,10 +1,20 @@
 import type { Messages } from '#/i18n/translator';
 
 export const people = {
+	'people.action.anonymize': 'Delete personal data',
 	'people.action.changeRoles': 'Change roles',
 	'people.action.deactivate': 'Deactivate',
 	'people.action.reactivate': 'Reactivate',
 	'people.action.reset': 'Reset access',
+	'people.anonymize.confirm': 'Delete for good',
+	'people.anonymize.done': 'The personal data has been deleted.',
+	'people.anonymize.reasonError': 'Please enter a reason.',
+	'people.anonymize.reasonHint':
+		'For example “Deletion request of 3 February 2027”. Please do not enter any names.',
+	'people.anonymize.reasonLabel': 'Reason',
+	'people.anonymize.text':
+		'The name, the e-mail address and all sign-in data will be deleted. The history will then say “Deleted person”. This cannot be undone.',
+	'people.anonymize.title': 'Delete the personal data of {name}',
 	'people.cancel': 'Cancel',
 	'people.column.actions': 'Actions',
 	'people.column.email': 'E-mail',
@@ -30,6 +40,7 @@ export const people = {
 	'people.dialog.rolesTitle': 'Roles of {name}',
 	'people.dialog.saveAction': 'Save',
 	'people.heading': 'People',
+	'people.history': 'Rights history',
 	'people.invite': 'Invite a person',
 	'people.link.copied': 'Copied',
 	'people.link.copy': 'Copy link',
@@ -41,6 +52,7 @@ export const people = {
 	'people.overline': 'Administration',
 	'people.problem.emailTaken': 'A person with this e-mail address already exists.',
 	'people.problem.lastAdmin': 'There must be at least one admin.',
+	'people.problem.notDeactivated': 'Only deactivated people can be deleted.',
 	'people.problem.other': 'That did not work. Please try again.',
 	'people.problem.selfDeactivation': 'Your own account cannot be deactivated.',
 	'people.status.active': 'Active',

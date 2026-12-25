@@ -3,10 +3,20 @@
  * and the texts of a refused change. They avoid the address.
  */
 export const people = {
+	'people.action.anonymize': 'Persönliche Daten löschen',
 	'people.action.changeRoles': 'Rollen ändern',
 	'people.action.deactivate': 'Deaktivieren',
 	'people.action.reactivate': 'Wieder aktivieren',
 	'people.action.reset': 'Zugang zurücksetzen',
+	'people.anonymize.confirm': 'Endgültig löschen',
+	'people.anonymize.done': 'Die persönlichen Daten sind gelöscht.',
+	'people.anonymize.reasonError': 'Bitte einen Grund eingeben.',
+	'people.anonymize.reasonHint':
+		'Zum Beispiel „Löschantrag vom 03.02.2027“. Bitte keine Namen eintragen.',
+	'people.anonymize.reasonLabel': 'Grund',
+	'people.anonymize.text':
+		'Name, E-Mail-Adresse und alle Anmeldedaten werden gelöscht. Im Verlauf steht danach „Gelöschte Person“. Das lässt sich nicht rückgängig machen.',
+	'people.anonymize.title': 'Persönliche Daten von {name} löschen',
 	'people.cancel': 'Abbrechen',
 	'people.column.actions': 'Aktionen',
 	'people.column.email': 'E-Mail',
@@ -32,6 +42,7 @@ export const people = {
 	'people.dialog.rolesTitle': 'Rollen von {name}',
 	'people.dialog.saveAction': 'Speichern',
 	'people.heading': 'Personen',
+	'people.history': 'Verlauf der Rechte',
 	'people.invite': 'Person einladen',
 	'people.link.copied': 'Kopiert',
 	'people.link.copy': 'Link kopieren',
@@ -43,6 +54,7 @@ export const people = {
 	'people.overline': 'Verwaltung',
 	'people.problem.emailTaken': 'Für diese E-Mail-Adresse gibt es schon einen Zugang.',
 	'people.problem.lastAdmin': 'Es muss mindestens einen Admin geben.',
+	'people.problem.notDeactivated': 'Nur deaktivierte Personen können gelöscht werden.',
 	'people.problem.other': 'Das hat nicht geklappt. Bitte noch einmal versuchen.',
 	'people.problem.selfDeactivation': 'Das eigene Konto kann nicht deaktiviert werden.',
 	'people.status.active': 'Aktiv',

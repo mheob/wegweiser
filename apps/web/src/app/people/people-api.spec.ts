@@ -130,6 +130,18 @@ describe(PeopleApi, () => {
 		for (const request of http.match(API_PATHS.users)) request.flush(LIST);
 	});
 
+	it('sends the reason of a deletion', async () => {
+		const result = api.anonymize(ERIKA_ID, 'Löschantrag vom 03.02.2027');
+		const request = http.expectOne(`${API_PATHS.users}/${ERIKA_ID}/anonymize`);
+
+		expect(request.request.method).toBe('POST');
+		expect(request.request.body).toStrictEqual({ reason: 'Löschantrag vom 03.02.2027' });
+
+		request.flush(null, { status: 204, statusText: 'No Content' });
+
+		await expect(result).resolves.toStrictEqual({ ok: true, value: undefined });
+	});
+
 	it.each([
 		['reset', 'reset'],
 		['reactivate', 'reactivate'],

@@ -32,7 +32,7 @@ describe('the route table', () => {
 		// A title is a key of the German catalog, not text and not a resolver.
 		expect(titled.filter((route) => !isMessageKey(route.title))).toStrictEqual([]);
 		// The help pages are mounted twice, in the shell and in the plain layout.
-		expect(titled).toHaveLength(14);
+		expect(titled).toHaveLength(15);
 	});
 
 	it('mounts the help pages in the shell and in the plain layout', () => {

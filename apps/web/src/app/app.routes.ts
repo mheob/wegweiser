@@ -15,6 +15,7 @@ import { HelpLayout } from '#/help/help-layout';
 import { HELP_CHILDREN } from '#/help/help-routes';
 import { NotFoundPage } from '#/pages/not-found-page';
 import { OverviewPage } from '#/pages/overview-page';
+import { PeopleHistoryPage } from '#/people/people-history-page';
 import { PeoplePage } from '#/people/people-page';
 import { SecurityPage } from '#/settings/security-page';
 import { SettingsPage } from '#/settings/settings-page';
@@ -63,6 +64,12 @@ export const routes: Routes = [
 				component: PeoplePage,
 				path: 'personen',
 				title: 'pages.title.people',
+			},
+			{
+				canActivate: [permissionGuard('users.manage')],
+				component: PeopleHistoryPage,
+				path: 'personen/verlauf',
+				title: 'pages.title.peopleHistory',
 			},
 		],
 		component: Shell,

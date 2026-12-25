@@ -1,4 +1,5 @@
 import { access } from '#/i18n/messages/de/access';
+import { audit } from '#/i18n/messages/de/audit';
 import { auth } from '#/i18n/messages/de/auth';
 import { common } from '#/i18n/messages/de/common';
 import { help } from '#/i18n/messages/de/help';
@@ -19,6 +20,7 @@ import { tour } from '#/i18n/messages/de/tour';
  */
 export const de = {
 	...access,
+	...audit,
 	...auth,
 	...common,
 	...help,

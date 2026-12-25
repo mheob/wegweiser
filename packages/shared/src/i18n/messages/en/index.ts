@@ -1,4 +1,5 @@
 import { access } from '#/i18n/messages/en/access';
+import { audit } from '#/i18n/messages/en/audit';
 import { auth } from '#/i18n/messages/en/auth';
 import { common } from '#/i18n/messages/en/common';
 import { help } from '#/i18n/messages/en/help';
@@ -20,6 +21,7 @@ import type { Messages } from '#/i18n/translator';
  */
 export const en: Messages = {
 	...access,
+	...audit,
 	...auth,
 	...common,
 	...help,
