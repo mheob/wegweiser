@@ -131,6 +131,12 @@ export class SignInPage {
 			: this.i18n.translate(ERROR_KEYS[key], { minutes: SECOND_FACTOR_LOCKOUT.minutes });
 	});
 
+	public constructor() {
+		afterNextRender(() => {
+			if (returnedFailed(this.route.snapshot.queryParamMap)) this.alert()?.nativeElement.focus();
+		});
+	}
+
 	protected async signInWithPasskey(): Promise<void> {
 		await this.run(async () => {
 			const result = await this.actions.signInPasskey();

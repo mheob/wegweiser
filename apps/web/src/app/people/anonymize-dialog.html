@@ -9,7 +9,7 @@
 	<p>{{ 'people.anonymize.text' | t }}</p>
 
 	@if (problem(); as text) {
-		<app-problem-alert [text]="text" />
+		<app-problem-alert [text]="text" [takesFocus]="true" />
 	}
 
 	<form class="person-dialog__form" novalidate (submit)="submit($event)">

@@ -5,7 +5,9 @@
 
 	@if (finished()) {
 		<section class="wg-card auth-card" aria-labelledby="done-title">
-			<h2 id="done-title" class="wg-card__title">{{ 'auth.setup.done.heading' | t }}</h2>
+			<h2 #doneHeading id="done-title" class="wg-card__title" tabindex="-1">
+				{{ 'auth.setup.done.heading' | t }}
+			</h2>
 			<p>{{ 'auth.setup.done.text' | t }}</p>
 		</section>
 		<section class="wg-card auth-card" aria-labelledby="second-title">

@@ -21,12 +21,15 @@
 	<app-problem-alert #pageAlert [text]="text" />
 }
 
-@if (dataDeleted()) {
-	<div #deletedNotice class="wg-banner wg-banner--success" role="status" tabindex="-1">
-		<wg-icon name="check-circle" />
-		<p>{{ 'people.anonymize.done' | t }}</p>
-	</div>
-}
+<!-- Always there: screen readers announce only what appears in a live region that already exists. -->
+<div #statusRegion role="status" tabindex="-1">
+	@if (done(); as message) {
+		<div class="wg-banner wg-banner--success">
+			<wg-icon name="check-circle" />
+			<p>{{ message.key | t: message.params }}</p>
+		</div>
+	}
+</div>
 
 @if (link(); as shown) {
 	<app-link-panel #linkPanel [name]="shown.name" [result]="shown.result" />
