@@ -4,8 +4,8 @@ Internal, non-public web app of the Verwaltungsbeirat (advisory board) of a WEG 
 
 ## Source of truth
 
-- Design: `docs/superpowers/specs/2026-12-01-wegweiser-design.md` (approved). Read it before any work. Section 9 lists the open decisions; do not guess them, ask Alex.
-- Plans: `docs/superpowers/plans/`, one per stage (stage 1 is split into 1a, 1b and 1c). Plan 0 (`2026-12-05-stage-0-repository-foundation.md`) runs first and sets up the repository tooling.
+- Design: `docs/superpowers/specs/2026-12-01-wegweiser-design.md` (approved). Read the sections that cover your task before you plan or change product behavior. Section 9 lists the open decisions; do not guess them, ask Alex.
+- Plans: `docs/superpowers/plans/`, one per stage or topic (stage 1 is split into 1a, 1b and 1c). Plan 0 (`2026-12-05-stage-0-repository-foundation.md`) covers the repository tooling.
 
 ## Language
 
