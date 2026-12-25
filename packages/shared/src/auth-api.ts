@@ -29,6 +29,8 @@ import { localeSchema } from '#/i18n/locales';
 import { roleSchema } from '#/roles';
 
 const MAX_NAME_LENGTH = 100;
+const MIN_REASON_LENGTH = 3;
+const MAX_REASON_LENGTH = 200;
 const MIN_PASSWORD_LENGTH = 12;
 const MAX_PASSWORD_LENGTH = 128;
 
@@ -89,6 +91,12 @@ export type SetLocaleRequest = Infer<typeof setLocaleRequestSchema>;
 /** Only the current version is accepted: the route records what the person has just seen. */
 export const setIntroductionRequestSchema = object({ version: literal(INTRODUCTION_VERSION) });
 export type SetIntroductionRequest = Infer<typeof setIntroductionRequestSchema>;
+
+/** Why a deactivated person's data is deleted. It stays in the history, so it should name nobody. */
+export const anonymizeRequestSchema = object({
+	reason: string().check(trim(), minLength(MIN_REASON_LENGTH), maxLength(MAX_REASON_LENGTH)),
+});
+export type AnonymizeRequest = Infer<typeof anonymizeRequestSchema>;
 
 export const PERSON_STATES = ['active', 'setup_open', 'deactivated'] as const;
 export type PersonState = (typeof PERSON_STATES)[number];

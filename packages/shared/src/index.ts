@@ -2,6 +2,7 @@
 export * from '#/api';
 export * from '#/roles';
 export * from '#/access';
+export * from '#/audit';
 export * from '#/auth-api';
 export * from '#/help/hints';
 export * from '#/help/tour';
@@ -10,3 +11,4 @@ export * from '#/help/registry';
 export * from '#/i18n/format';
 export * from '#/i18n/locales';
 export * from '#/i18n/translator';
+export * from '#/notifications';
