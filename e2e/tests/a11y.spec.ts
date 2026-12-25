@@ -71,6 +71,7 @@ test('no axe violations on the signed-in pages in light and dark', async ({ page
 		{ heading: 'Einstellungen', path: '/einstellungen' },
 		{ heading: 'Sicherheit', path: '/einstellungen/sicherheit' },
 		{ heading: 'Personen', path: '/personen' },
+		{ heading: 'Verlauf der Rechte', path: '/personen/verlauf' },
 		{ heading: 'Hilfe', path: '/hilfe' },
 		{ heading: 'Eine Person einladen', path: '/hilfe/admin-invite' },
 		{ heading: 'Begriffe', path: '/hilfe/begriffe' },

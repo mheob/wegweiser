@@ -149,6 +149,32 @@ async function invitePersonOnPage(
 }
 
 /**
+ * @param admin - The people page.
+ * @param email - The person's unique address: names repeat, as all tests share one list.
+ * @returns The person's row.
+ */
+function rowOf(admin: Page, email: string): Locator {
+	return admin.getByRole('row').filter({ hasText: email });
+}
+
+/**
+ * Deactivates a person on the people page and waits for the new state.
+ *
+ * @param admin - The people page.
+ * @param email - The person's address.
+ */
+async function deactivate(admin: Page, email: string): Promise<void> {
+	const row = rowOf(admin, email);
+	await row.getByRole('button', { name: 'Deaktivieren' }).click();
+	await admin
+		.getByRole('dialog', { name: 'Person deaktivieren' })
+		.getByRole('button', { name: 'Deaktivieren' })
+		.click();
+
+	await expect(row).toContainText('Deaktiviert');
+}
+
+/**
  * Opens an invitation link. Through the page, so that the link is in no step title and in no error
  * message of a failed navigation.
  *
@@ -351,12 +377,14 @@ async function setUpByApi(
 export {
 	type NewPerson,
 	acceptInvitation,
+	deactivate,
 	dismissIntroduction,
 	invitePerson,
 	invitePersonOnPage,
 	listPeople,
 	openInvitation,
 	readLinkPanel,
+	rowOf,
 	setUpByApi,
 	setUpPasskey,
 	setUpPasswordAndApp,

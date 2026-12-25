@@ -1,11 +1,13 @@
-import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
+import type { Browser, BrowserContext, Page } from '@playwright/test';
 
 import { exampleEmail, expect, newPersonContext, test } from '#support/fixtures';
 import {
 	acceptInvitation,
+	deactivate,
 	invitePersonOnPage,
 	openInvitation,
 	readLinkPanel,
+	rowOf,
 	setUpPasskey,
 } from '#support/people';
 import { addVirtualAuthenticator } from '#support/virtual-authenticator';
@@ -14,15 +16,6 @@ import { addVirtualAuthenticator } from '#support/virtual-authenticator';
 interface SignedInPerson {
 	readonly context: BrowserContext;
 	readonly page: Page;
-}
-
-/**
- * @param admin - The people page.
- * @param email - The person's unique address: names repeat, as all tests share one list.
- * @returns The person's row.
- */
-function rowOf(admin: Page, email: string): Locator {
-	return admin.getByRole('row').filter({ hasText: email });
 }
 
 /**
@@ -53,23 +46,6 @@ async function setUpPerson(
 	await expect(rowOf(admin, person.email)).toContainText('Aktiv');
 
 	return { context, page };
-}
-
-/**
- * Deactivates a person on the people page and waits for the new state.
- *
- * @param admin - The people page.
- * @param email - The person's address.
- */
-async function deactivate(admin: Page, email: string): Promise<void> {
-	const row = rowOf(admin, email);
-	await row.getByRole('button', { name: 'Deaktivieren' }).click();
-	await admin
-		.getByRole('dialog', { name: 'Person deaktivieren' })
-		.getByRole('button', { name: 'Deaktivieren' })
-		.click();
-
-	await expect(row).toContainText('Deaktiviert');
 }
 
 test("a reset ends the person's sessions", async ({ browser, page }, testInfo) => {

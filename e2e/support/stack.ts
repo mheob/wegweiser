@@ -15,6 +15,9 @@ const SIGNED_OUT = { cookies: [], origins: [] };
 /** The first admin of the local stack, an invented person. */
 const FIRST_ADMIN = { email: 'erika@example.org', name: 'Erika Beispiel' } as const;
 
+/** The secret of the job endpoint: a local value of `compose.yaml`, for the throwaway stack only. */
+const CRON_SECRET = process.env.E2E_CRON_SECRET ?? 'local-cron-secret-for-the-compose-stack-only';
+
 const LINK_PREFIX = 'Invitation link: ';
 const REFUSED = 'An admin already exists';
 
@@ -70,4 +73,4 @@ async function inviteFirstAdmin(): Promise<string> {
 	throw new Error(`The first-admin command failed (${exitCode}): ${printed} ${stderr}`.trim());
 }
 
-export { ADMIN_STATE, FIRST_ADMIN, SIGNED_OUT, inviteFirstAdmin };
+export { ADMIN_STATE, CRON_SECRET, FIRST_ADMIN, SIGNED_OUT, inviteFirstAdmin };
