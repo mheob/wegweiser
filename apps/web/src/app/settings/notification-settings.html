@@ -1,0 +1,45 @@
+<fieldset class="wg-fieldset" aria-describedby="notifications-hint">
+	<legend>{{ 'settings.notifications.legend' | t }}</legend>
+	@for (choice of choices; track choice.mode) {
+		<div>
+			<label class="wg-check">
+				<input
+					#radio
+					type="radio"
+					name="notifications"
+					[value]="choice.mode"
+					[checked]="choice.mode === mode()"
+					[disabled]="!loaded()"
+					[attr.aria-describedby]="'notifications-' + choice.mode"
+					(change)="pick(choice.mode)"
+				/>
+				{{ choice.labelKey | t }}
+			</label>
+			<p class="wg-hint notification-description" [id]="'notifications-' + choice.mode">
+				{{ choice.descriptionKey | t }}
+			</p>
+		</div>
+	}
+</fieldset>
+
+<p id="notifications-hint" class="wg-hint">{{ 'settings.notifications.hint' | t }}</p>
+
+@if (mailOff()) {
+	<div class="wg-banner wg-banner--info">
+		<wg-icon name="info" />
+		<p>{{ 'settings.notifications.mailOff' | t }}</p>
+	</div>
+}
+
+@if (loadFailed()) {
+	<p class="notification-outcome" role="alert">{{ 'settings.notifications.loadFailed' | t }}</p>
+}
+@if (outcome() === 'failed') {
+	<p class="notification-outcome" role="alert">{{ 'settings.notifications.failed' | t }}</p>
+}
+<!-- Always there, so a screen reader hears the text that comes in. -->
+<p class="notification-outcome" role="status">
+	@if (outcome() === 'saved') {
+		{{ 'settings.notifications.saved' | t }}
+	}
+</p>

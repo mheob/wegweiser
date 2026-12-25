@@ -1,7 +1,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- a story's doubles are mutable */
 import type { InvitationLinkResponse, PersonListResponse, Role } from '@wegweiser/shared';
 
-import type { ApiResult } from '#/people/people-api';
+import type { ApiResult } from '#/api/api-result';
 import { PeopleApi } from '#/people/people-api';
 
 const OK: ApiResult = { ok: true, value: undefined };

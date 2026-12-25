@@ -10,6 +10,7 @@ import { LanguageChoice } from '#/i18n/language-choice';
 import { OFFERED_LOCALES_TOKEN } from '#/i18n/offered-locales';
 import { SettingsPage } from '#/settings/settings-page';
 import { SETTINGS_STORAGE, SettingsStore } from '#/settings/settings-store';
+import { provideNotificationSettings } from '#/settings/testing/fake-notification-settings';
 
 describe(SettingsPage, () => {
 	it('shows the stored choice and stores a new one', async () => {
@@ -17,6 +18,7 @@ describe(SettingsPage, () => {
 			providers: [
 				{ provide: SETTINGS_STORAGE, useValue: null },
 				provideFakeSession(BOARD_ME),
+				provideNotificationSettings(),
 				provideRouter([]),
 			],
 		});
@@ -42,6 +44,7 @@ describe(SettingsPage, () => {
 			providers: [
 				{ provide: SETTINGS_STORAGE, useValue: null },
 				provideFakeSession(BOARD_ME),
+				provideNotificationSettings(),
 				provideRouter([]),
 			],
 		});
@@ -78,6 +81,14 @@ describe(SettingsPage, () => {
 			'Normal',
 			'Large',
 			'Appearance and text size apply to this device only.',
+			'Notifications by e-mail',
+			'At once',
+			'An e-mail as soon as there is something new.',
+			'Once a day at 7 a.m.',
+			'One summary a day, only when there is something new.',
+			'Off',
+			'No notifications by e-mail.',
+			'Applies on all devices. Invitations and new access links always come by e-mail.',
 		]);
 	});
 
@@ -86,6 +97,7 @@ describe(SettingsPage, () => {
 			providers: [
 				{ provide: SETTINGS_STORAGE, useValue: null },
 				provideFakeSession(BOARD_ME),
+				provideNotificationSettings(),
 				provideRouter([]),
 			],
 		});
@@ -109,6 +121,7 @@ describe(SettingsPage, () => {
 				{ provide: SETTINGS_STORAGE, useValue: null },
 				{ provide: OFFERED_LOCALES_TOKEN, useValue: ['de'] },
 				provideFakeSession(BOARD_ME),
+				provideNotificationSettings(),
 				provideRouter([]),
 			],
 		});
@@ -130,6 +143,7 @@ describe(SettingsPage, () => {
 				{ provide: OFFERED_LOCALES_TOKEN, useValue: ['de', 'en'] },
 				{ provide: LanguageChoice, useValue: { choose } },
 				provideFakeSession(BOARD_ME),
+				provideNotificationSettings(),
 				provideRouter([]),
 			],
 		});
@@ -161,6 +175,7 @@ describe(SettingsPage, () => {
 				{ provide: SETTINGS_STORAGE, useValue: null },
 				{ provide: LanguageChoice, useValue: { choose } },
 				provideFakeSession(BOARD_ME),
+				provideNotificationSettings(),
 				provideRouter([]),
 			],
 		});
@@ -196,6 +211,7 @@ describe(SettingsPage, () => {
 				{ provide: OFFERED_LOCALES_TOKEN, useValue: ['de', 'en'] },
 				{ provide: LanguageChoice, useValue: { choose } },
 				provideFakeSession(BOARD_ME),
+				provideNotificationSettings(),
 				provideRouter([]),
 			],
 		});
@@ -222,6 +238,7 @@ describe(SettingsPage, () => {
 			providers: [
 				{ provide: SETTINGS_STORAGE, useValue: null },
 				provideFakeSession(BOARD_ME),
+				provideNotificationSettings(),
 				provideRouter([]),
 			],
 		});
