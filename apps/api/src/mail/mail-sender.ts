@@ -18,3 +18,9 @@ export interface MailSender {
 }
 
 export const MAIL_SENDER = Symbol('MAIL_SENDER');
+
+/**
+ * Injection token for how long one request waits for its mails, all recipients together, in
+ * milliseconds.
+ */
+export const MAIL_SEND_BUDGET_MS = Symbol('MAIL_SEND_BUDGET_MS');

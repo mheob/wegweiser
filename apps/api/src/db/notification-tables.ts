@@ -2,6 +2,7 @@ import { DEFAULT_NOTIFICATION_MODE, NOTIFICATION_MODES } from '@wegweiser/shared
 import { sql } from 'drizzle-orm';
 import {
 	check,
+	date,
 	index,
 	integer,
 	jsonb,
@@ -15,6 +16,7 @@ import {
 
 import { users } from '#/db/auth-tables';
 import { sqlList } from '#/db/sql-list';
+import type { NotificationKind } from '#/notifications/notification-kinds';
 
 // Notifications are an outbox: the change that causes one writes it in its own transaction, and the
 // mail goes out after the commit, in the daily digest or in a retry.
@@ -60,7 +62,8 @@ export const notifications = pgTable(
 			.references(() => users.id),
 		// Null when the app itself acted.
 		actorId: uuid('actor_id').references(() => users.id),
-		kind: text('kind').notNull(),
+		// `notify` writes only known kinds.
+		kind: text('kind').$type<NotificationKind>().notNull(),
 		subjectType: text('subject_type').notNull(),
 		subjectId: text('subject_id').notNull(),
 		data: jsonb('data').notNull(),
@@ -98,4 +101,18 @@ export const notificationDeliveries = pgTable(
 			sql`${table.status} in (${sqlList(DELIVERY_STATUSES)})`,
 		),
 	],
+);
+
+/** The digests that went out, one per person and day: the claim that keeps a doubled run from sending twice. */
+export const notificationDigests = pgTable(
+	'notification_digests',
+	{
+		userId: uuid('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		// The day in Berlin.
+		localDate: date('local_date', { mode: 'string' }).notNull(),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+	},
+	(table) => [primaryKey({ columns: [table.userId, table.localDate] })],
 );

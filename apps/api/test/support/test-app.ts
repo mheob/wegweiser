@@ -11,11 +11,13 @@ import { configureApp } from '#/configure-app';
 import { DB, type Db } from '#/db/client';
 import { RUNTIME_ROLE_CHECK_TIMEOUT_MS } from '#/db/runtime-role';
 import { DisabledMailSender } from '#/mail/disabled-mail-sender';
-import { MAIL_SENDER, type MailSender } from '#/mail/mail-sender';
+import { MAIL_SENDER, MAIL_SEND_BUDGET_MS, type MailSender } from '#/mail/mail-sender';
 import { becomeAppRole } from '#test/db-roles';
 import { createTestDb } from '#test/test-db';
 
 const ROLE_CHECK_TIMEOUT_MS = 100;
+// Short, so that a test with a hanging mail service stays quick.
+const SEND_BUDGET_MS = 200;
 
 interface TestAppOptions {
 	/** Left as it is: the caller chooses its role. */
@@ -84,6 +86,8 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
 		// Short, so that a database that never answers does not hold up the test.
 		.overrideProvider(RUNTIME_ROLE_CHECK_TIMEOUT_MS)
 		.useValue(ROLE_CHECK_TIMEOUT_MS)
+		.overrideProvider(MAIL_SEND_BUDGET_MS)
+		.useValue(SEND_BUDGET_MS)
 		.overrideProvider(AUTH_TEST_UTILS)
 		.useValue(true)
 		// `compile()` creates the providers before the app has its HTTP adapter, so `ServeStaticModule`

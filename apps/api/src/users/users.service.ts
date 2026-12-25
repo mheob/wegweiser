@@ -1,4 +1,4 @@
-import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import {
 	DEFAULT_LOCALE,
 	type InvitationLinkResponse,
@@ -18,7 +18,6 @@ import {
 } from '#/auth/invitation-token';
 import { ApiCodeException } from '#/common/api-error';
 import { CLOCK, type Clock } from '#/common/clock';
-import { logError } from '#/common/error-log';
 import { APP_CONFIG, type AppConfig } from '#/config';
 import { type AuditSubject, appendAudit } from '#/db/audit';
 import { DB, type Db } from '#/db/client';
@@ -33,8 +32,8 @@ import {
 	createUsersRepository,
 	isEmailTaken,
 } from '#/db/users-repository';
-import { accessMail } from '#/mail/access-mails';
-import { MAIL_SENDER, type MailSender } from '#/mail/mail-sender';
+import { AccessMailer } from '#/mail/access-mailer';
+import { NotificationDispatcher } from '#/notifications/notification-dispatcher';
 import { FirstAdminRefusedError } from '#/users/first-admin-refused-error';
 
 const DAY_MS = 86_400_000;
@@ -147,15 +146,15 @@ async function keepAnAdmin(users: UsersRepository, before: number): Promise<void
  */
 @Injectable()
 export class UsersService {
-	private readonly logger = new Logger(UsersService.name);
 	private readonly users: UsersRepository;
 
 	// oxlint-disable-next-line max-params -- Nest injects them, nobody calls it
 	public constructor(
 		@Inject(DB) db: Db,
 		@Inject(APP_CONFIG) private readonly config: AppConfig,
-		@Inject(MAIL_SENDER) private readonly mail: MailSender,
 		@Inject(CLOCK) private readonly clock: Clock,
+		@Inject(AccessMailer) private readonly accessMailer: AccessMailer,
+		@Inject(NotificationDispatcher) private readonly dispatcher: NotificationDispatcher,
 	) {
 		this.users = createUsersRepository(db);
 	}
@@ -207,7 +206,8 @@ export class UsersService {
 
 	/**
 	 * Replaces a person's roles. Roles apply at once: the session guard reads them on each request.
-	 * The same roles again change nothing and leave no entry in the history.
+	 * The person hears about it. The same roles again change nothing and leave no entry in the
+	 * history.
 	 *
 	 * @param actorId - The admin who changes them.
 	 * @param userId - The person.
@@ -216,12 +216,12 @@ export class UsersService {
 	 *   the last active admin.
 	 */
 	public async setRoles(actorId: string, userId: string, roles: readonly Role[]): Promise<void> {
-		await this.users.transaction(async (users, tx) => {
+		const notificationIds = await this.users.transaction(async (users, tx) => {
 			await users.lockAdminChanges();
 			const person = found(await users.findById(userId));
 			const before = inRoleOrder(person.roles);
 			const after = inRoleOrder(roles);
-			if (before.join(',') === after.join(',')) return;
+			if (before.join(',') === after.join(',')) return [];
 			const admins = await users.countActiveAdmins();
 			await users.replaceRoles(userId, after);
 			await keepAnAdmin(users, admins);
@@ -231,7 +231,7 @@ export class UsersService {
 				data: { after, before },
 				subject: personSubject(userId),
 			});
-			await notify(tx, {
+			return notify(tx, {
 				actorId,
 				data: { roles: after },
 				kind: 'roles.changed',
@@ -240,6 +240,7 @@ export class UsersService {
 				subject: personSubject(userId),
 			});
 		});
+		await this.dispatcher.sendNow(notificationIds);
 	}
 
 	/**
@@ -397,7 +398,7 @@ export class UsersService {
 
 	/**
 	 * Mails a committed link when mail is on, and answers it in any case, so that the admin can
-	 * forward it. A failed mail is logged and answered with `mailSent: false`: the link still works.
+	 * forward it.
 	 *
 	 * @param recipient - The person.
 	 * @param newLink - The link.
@@ -409,15 +410,11 @@ export class UsersService {
 		newLink: NewLink,
 		purpose: InvitationPurpose,
 	): Promise<InvitationLinkResponse> {
-		const answer = { expiresAt: newLink.expiresAt.toISOString(), link: newLink.link };
-		if (!this.mail.enabled) return { ...answer, mailSent: false };
-		try {
-			const mail = await accessMail({ ...recipient, ...newLink, purpose });
-			await this.mail.send({ ...mail, to: recipient.email });
-			return { ...answer, mailSent: true };
-		} catch (error) {
-			logError(this.logger, 'Sending the access mail failed', error);
-			return { ...answer, mailSent: false };
-		}
+		const { email, locale, name } = recipient;
+		return {
+			expiresAt: newLink.expiresAt.toISOString(),
+			link: newLink.link,
+			mailSent: await this.accessMailer.send(email, { ...newLink, locale, name, purpose }),
+		};
 	}
 }

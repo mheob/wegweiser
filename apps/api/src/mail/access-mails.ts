@@ -2,7 +2,7 @@ import { formatBerlinDate, getTranslator, type Locale } from '@wegweiser/shared'
 
 import type { OutgoingMail } from '#/mail/mail-sender';
 
-interface AccessMailInput {
+export interface AccessMailInput {
 	readonly name: string;
 	readonly locale: Locale;
 	readonly link: string;

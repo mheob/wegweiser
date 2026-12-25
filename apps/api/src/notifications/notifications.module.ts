@@ -1,7 +1,12 @@
 import { Module } from '@nestjs/common';
 
+import { NotificationDispatcher } from '#/notifications/notification-dispatcher';
 import { NotificationSettingsController } from '#/notifications/notification-settings.controller';
 
-// `DB` and `MAIL_SENDER` come from their global modules.
-@Module({ controllers: [NotificationSettingsController] })
+// Everything they inject comes from global modules.
+@Module({
+	controllers: [NotificationSettingsController],
+	exports: [NotificationDispatcher],
+	providers: [NotificationDispatcher],
+})
 export class NotificationsModule {}
