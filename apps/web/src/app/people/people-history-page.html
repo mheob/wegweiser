@@ -1,7 +1,10 @@
 <div class="wg-pagehead">
 	<div>
 		<p class="wg-overline">{{ 'audit.overline' | t }}</p>
-		<h1 id="history-title" class="wg-title">{{ 'audit.heading' | t }}</h1>
+		<div class="wg-heading-row">
+			<h1 id="history-title" class="wg-title">{{ 'audit.heading' | t }}</h1>
+			<app-info-hint hint="history" />
+		</div>
 		<p class="wg-pagehead__lead">{{ 'audit.lead' | t }}</p>
 	</div>
 	<div class="wg-pagehead__actions">

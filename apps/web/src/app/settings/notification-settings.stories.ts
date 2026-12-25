@@ -1,5 +1,6 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- stories build mutable doubles */
 import type { ApplicationConfig } from '@angular/core';
+import { provideRouter } from '@angular/router';
 import { applicationConfig } from '@storybook/angular-vite';
 import type { NotificationMode } from '@wegweiser/shared';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -25,6 +26,7 @@ const holder: { fake: FakeNotificationSettingsApi | null } = { fake: null };
 function setup(answers: NotificationAnswers = {}): ApplicationConfig {
 	return {
 		providers: [
+			provideRouter([]),
 			provideNotificationSettings(answers, (fake) => {
 				holder.fake = fake;
 			}),

@@ -18,6 +18,12 @@ export const help = {
 	'help.glossary.board.term': 'Beirat',
 	'help.glossary.board.text':
 		'Der Verwaltungsbeirat. Er unterstützt und kontrolliert die Hausverwaltung und vertritt die Eigentümer gegenüber der Verwaltung.',
+	'help.glossary.deletedPerson.term': 'Gelöschte Person',
+	'help.glossary.deletedPerson.text':
+		'So heißt im Verlauf eine Person, deren persönliche Daten gelöscht sind. Wer es war, lässt sich in WEGweiser nicht mehr nachsehen.',
+	'help.glossary.history.term': 'Verlauf der Rechte',
+	'help.glossary.history.text':
+		'Eine Liste aller Einladungen und Änderungen an Rollen und Zugängen. Dort steht, wer wann was geändert hat. Niemand kann die Liste nachträglich ändern.',
 	'help.glossary.passkey.term': 'Passkey',
 	'help.glossary.passkey.text':
 		'Eine Anmeldung ohne Passwort. Du bestätigst auf deinem Gerät mit Fingerabdruck, Gesicht oder der PIN des Geräts.',
@@ -27,6 +33,28 @@ export const help = {
 	'help.glossary.weg.term': 'WEG',
 	'help.glossary.weg.text':
 		'Die Wohnungseigentümergemeinschaft: alle, denen eine Wohnung im Haus gehört.',
+	'help.guide.adminDeleteData.lead':
+		'Wenn eine Person nicht mehr dabei ist, löschst du ihre persönlichen Daten.',
+	'help.guide.adminDeleteData.step1.text':
+		'Öffne »Personen«. Ist die Person noch aktiv, wähle zuerst »Deaktivieren«.',
+	'help.guide.adminDeleteData.step2.text':
+		'Wähle bei der deaktivierten Person »Persönliche Daten löschen«.',
+	'help.guide.adminDeleteData.step3.text':
+		'Trage den Grund ein, zum Beispiel »Löschantrag vom 03.02.2027«. Er steht danach im Verlauf, schreib deshalb keine Namen hinein.',
+	'help.guide.adminDeleteData.step4.text':
+		'Wähle »Endgültig löschen«. Das lässt sich nicht rückgängig machen. Wer 3 Jahre deaktiviert ist, wird automatisch gelöscht.',
+	'help.guide.adminDeleteData.title': 'Persönliche Daten löschen',
+	'help.guide.adminHistory.lead':
+		'Im Verlauf siehst du, wer wen eingeladen und wer Rollen oder Zugänge geändert hat.',
+	'help.guide.adminHistory.step1.text':
+		'Öffne »Personen« in der Navigation und wähle »Verlauf der Rechte«.',
+	'help.guide.adminHistory.step2.alt':
+		'Die Seite »Verlauf der Rechte« mit einer Tabelle: Zeitpunkt, wer, was, wen es betrifft und die Begründung.',
+	'help.guide.adminHistory.step2.text':
+		'Der neueste Eintrag steht oben. »WEGweiser (automatisch)« steht dort, wo die App selbst etwas geändert hat.',
+	'help.guide.adminHistory.step3.text':
+		'Wähle »Ältere Einträge laden«, um weiter zurückzugehen. Ist nichts Älteres da, fehlt die Schaltfläche.',
+	'help.guide.adminHistory.title': 'Den Verlauf der Rechte ansehen',
 	'help.guide.adminInvite.lead': 'So lädst du eine Person ein und gibst ihr den Link.',
 	'help.guide.adminInvite.step1.alt':
 		'Die Seite »Personen« mit der Schaltfläche »Person einladen«.',
@@ -37,7 +65,7 @@ export const help = {
 	'help.guide.adminInvite.step3.text':
 		'Es erscheint ein Link für die Person. Er funktioniert nur einmal und ist 7 Tage gültig. Wähle »Link kopieren«.',
 	'help.guide.adminInvite.step4.text':
-		'Gib den Link nur der eingeladenen Person, auf einem Weg, den nur sie liest. Solange WEGweiser keine E-Mails verschickt, steht auf der Seite, dass du den Link selbst weitergeben musst.',
+		'Gib den Link nur der eingeladenen Person, auf einem Weg, den nur sie liest. Hat WEGweiser den Link schon per E-Mail verschickt, steht das auf der Seite. Dann musst du nichts weitergeben.',
 	'help.guide.adminInvite.title': 'Eine Person einladen',
 	'help.guide.adminResetAccess.lead':
 		'Wenn jemand nicht mehr hineinkommt, setzt du den Zugang zurück.',
@@ -64,6 +92,15 @@ export const help = {
 	'help.guide.settingsLanguage.step2.text':
 		'Wähle bei »Sprache« die gewünschte Sprache. Das wird in deinem Konto gespeichert und gilt auf jedem Gerät.',
 	'help.guide.settingsLanguage.title': 'Die Sprache wechseln',
+	'help.guide.settingsNotifications.lead':
+		'Du bestimmst, ob und wie oft WEGweiser dir E-Mails über Neues schickt.',
+	'help.guide.settingsNotifications.step1.text':
+		'Öffne »Einstellungen« und gehe zu »Benachrichtigungen per E-Mail«.',
+	'help.guide.settingsNotifications.step2.text':
+		'Wähle »Sofort«, »Einmal täglich um 7 Uhr« oder »Aus«. Die Zusammenfassung kommt nur, wenn es etwas Neues gibt.',
+	'help.guide.settingsNotifications.step3.text':
+		'Steht dort »Gespeichert.«, gilt die Einstellung auf allen deinen Geräten. Einladungen und neue Zugangslinks bekommst du immer per E-Mail.',
+	'help.guide.settingsNotifications.title': 'Benachrichtigungen per E-Mail einstellen',
 	'help.guide.settingsSecurity.lead':
 		'Mit mehr als einem Zugang kommst du auch hinein, wenn ein Gerät verloren geht.',
 	'help.guide.settingsSecurity.step1.text':
@@ -119,6 +156,12 @@ export const help = {
 		'Den Code mit sechs Ziffern zeigt die Authenticator-App auf deinem Handy. Er wechselt alle 30 Sekunden. Gib den Code ein, der gerade angezeigt wird.',
 	'help.hint.close': 'Hinweis schließen',
 	'help.hint.guideLink': 'Mehr in der Hilfe',
+	'help.hint.history.label': 'Warum lassen sich Einträge nicht ändern?',
+	'help.hint.history.text':
+		'Der Verlauf soll auch später noch zeigen, wer was geändert hat. Deshalb kann ihn niemand ändern oder löschen, auch kein Admin.',
+	'help.hint.notifications.label': 'Worüber benachrichtigt mich WEGweiser?',
+	'help.hint.notifications.text':
+		'Zurzeit bekommst du eine Benachrichtigung, wenn jemand deine Rollen ändert.',
 	'help.hint.passkey.label': 'Was ist ein Passkey?',
 	'help.hint.passkey.text':
 		'Ein Passkey ersetzt das Passwort. Du bestätigst die Anmeldung auf deinem Gerät mit Fingerabdruck, Gesicht oder der PIN des Geräts.',

@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import type { MessageKey, NotificationMode } from '@wegweiser/shared';
 
+import { InfoHint } from '#/help/info-hint';
 import { TPipe } from '#/i18n/t-pipe';
 import { NotificationSettingsApi } from '#/settings/notification-settings-api';
 import { IconComponent } from '#/ui/icon';
@@ -43,7 +44,7 @@ const CHOICES: readonly Choice[] = [
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [IconComponent, TPipe],
+	imports: [IconComponent, InfoHint, TPipe],
 	selector: 'app-notification-settings',
 	styleUrl: './notification-settings.css',
 	templateUrl: './notification-settings.html',

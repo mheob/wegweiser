@@ -20,6 +20,7 @@ interface Shot {
  * no invitation link, no authenticator secret, no recovery code. A shot of such a screen masks it.
  */
 const SHOTS: readonly Shot[] = [
+	{ file: 'admin-history-2.png', mask: /\b20\d\d\b/u, route: '/personen/verlauf' },
 	{ file: 'admin-invite-1.png', route: '/personen' },
 	{ file: 'settings-appearance-2.png', route: '/einstellungen' },
 	{ file: 'settings-language-2.png', route: '/einstellungen' },

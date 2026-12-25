@@ -15,6 +15,12 @@ export const help = {
 	'help.glossary.board.term': 'Advisory board (Beirat)',
 	'help.glossary.board.text':
 		'The Verwaltungsbeirat. It supports and checks the property management and represents the owners towards it.',
+	'help.glossary.deletedPerson.term': 'Deleted person',
+	'help.glossary.deletedPerson.text':
+		'The name the history shows for a person whose personal data has been deleted. Who it was can no longer be looked up in WEGweiser.',
+	'help.glossary.history.term': 'Rights history',
+	'help.glossary.history.text':
+		'A list of all invitations and changes to roles and access. It shows who changed what and when, and nobody can change it afterwards.',
 	'help.glossary.passkey.term': 'Passkey',
 	'help.glossary.passkey.text':
 		'A way to sign in without a password. You confirm on your device with your fingerprint, your face or the PIN of the device.',
@@ -24,6 +30,28 @@ export const help = {
 	'help.glossary.weg.term': 'WEG',
 	'help.glossary.weg.text':
 		'The Wohnungseigentümergemeinschaft, the community of everyone who owns a flat in the building.',
+	'help.guide.adminDeleteData.lead':
+		'When a person is no longer involved, you delete their personal data.',
+	'help.guide.adminDeleteData.step1.text':
+		'Open "People". If the person is still active, choose "Deactivate" first.',
+	'help.guide.adminDeleteData.step2.text':
+		'Choose "Delete personal data" next to the deactivated person.',
+	'help.guide.adminDeleteData.step3.text':
+		'Enter the reason, for example "Deletion request of 3 February 2027". It will be in the history, so do not write any names into it.',
+	'help.guide.adminDeleteData.step4.text':
+		'Choose "Delete for good". This cannot be undone. Anyone who has been deactivated for 3 years is deleted automatically.',
+	'help.guide.adminDeleteData.title': 'Delete personal data',
+	'help.guide.adminHistory.lead':
+		'The history shows who invited whom and who changed roles or access.',
+	'help.guide.adminHistory.step1.text':
+		'Open "People" in the navigation and choose "Rights history".',
+	'help.guide.adminHistory.step2.alt':
+		'The "Rights history" page with a table: time, who, what, whom it is about and the reason.',
+	'help.guide.adminHistory.step2.text':
+		'The newest entry is at the top. "WEGweiser (automatic)" is shown where the app itself changed something.',
+	'help.guide.adminHistory.step3.text':
+		'Choose "Load older entries" to go further back. When there is nothing older, the button is not there.',
+	'help.guide.adminHistory.title': 'View the rights history',
 	'help.guide.adminInvite.lead': 'How to invite a person and hand over the link.',
 	'help.guide.adminInvite.step1.alt': 'The "People" page with the button "Invite person".',
 	'help.guide.adminInvite.step1.text':
@@ -33,7 +61,7 @@ export const help = {
 	'help.guide.adminInvite.step3.text':
 		'A link for the person appears. It works only once and is valid for 7 days. Choose "Copy link".',
 	'help.guide.adminInvite.step4.text':
-		'Give the link only to the invited person, in a way only they read. As long as WEGweiser sends no e-mails, the page says that you have to pass the link on yourself.',
+		'Give the link only to the invited person, in a way only they read. If WEGweiser has already sent the link by e-mail, the page says so. Then you do not need to pass anything on.',
 	'help.guide.adminInvite.title': 'Invite a person',
 	'help.guide.adminResetAccess.lead': 'When someone can no longer get in, you reset their access.',
 	'help.guide.adminResetAccess.step1.text':
@@ -60,6 +88,15 @@ export const help = {
 	'help.guide.settingsLanguage.step2.text':
 		'Under "Language" choose the language you want. It is saved in your account and applies on every device.',
 	'help.guide.settingsLanguage.title': 'Change the language',
+	'help.guide.settingsNotifications.lead':
+		'You decide whether and how often WEGweiser sends you e-mails about what is new.',
+	'help.guide.settingsNotifications.step1.text':
+		'Open "Settings" and go to "Notifications by e-mail".',
+	'help.guide.settingsNotifications.step2.text':
+		'Choose "At once", "Once a day at 7 a.m." or "Off". The summary only comes when there is something new.',
+	'help.guide.settingsNotifications.step3.text':
+		'When it says "Saved.", the setting applies on all your devices. Invitations and new access links always come by e-mail.',
+	'help.guide.settingsNotifications.title': 'Set up notifications by e-mail',
 	'help.guide.settingsSecurity.lead':
 		'With more than one way to sign in you can still get in when a device is lost.',
 	'help.guide.settingsSecurity.step1.text': 'Open "Settings" and choose "Sign-in and security".',
@@ -114,6 +151,12 @@ export const help = {
 		'The authenticator app on your phone shows a code with six digits. It changes every 30 seconds. Enter the code that is shown right now.',
 	'help.hint.close': 'Close hint',
 	'help.hint.guideLink': 'More in the help',
+	'help.hint.history.label': 'Why can entries not be changed?',
+	'help.hint.history.text':
+		'The history should still show later on who changed what. That is why nobody can change or delete it, not even an admin.',
+	'help.hint.notifications.label': 'What does WEGweiser notify me about?',
+	'help.hint.notifications.text':
+		'At the moment you get a notification when someone changes your roles.',
 	'help.hint.passkey.label': 'What is a passkey?',
 	'help.hint.passkey.text':
 		'A passkey replaces the password. You confirm the sign-in on your device with your fingerprint, your face or the device PIN.',

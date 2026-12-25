@@ -23,7 +23,7 @@ export const tour = {
 		'WEGweiser ist der gemeinsame Arbeitsplatz des Verwaltungsbeirats und der Hausverwaltung. Die Tour zeigt dir in wenigen Schritten, wo du was findest.',
 	'tour.step.purpose.title': 'Wofür WEGweiser da ist',
 	'tour.step.settings.text':
-		'Hier kommst du zu deinen Einstellungen: Schriftgröße, helles oder dunkles Design und Sprache.',
+		'Hier kommst du zu deinen Einstellungen: Schriftgröße, helles oder dunkles Design, Sprache und Benachrichtigungen per E-Mail.',
 	'tour.step.settings.title': 'Schrift, Design und Sprache',
 	'tour.title': 'Tour durch WEGweiser',
 } as const;

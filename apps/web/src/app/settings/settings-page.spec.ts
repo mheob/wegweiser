@@ -89,6 +89,7 @@ describe(SettingsPage, () => {
 			'Off',
 			'No notifications by e-mail.',
 			'Applies on all devices. Invitations and new access links always come by e-mail.',
+			'More in the help',
 		]);
 	});
 

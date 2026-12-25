@@ -15,6 +15,7 @@ import type { Translator } from '@wegweiser/shared';
 import { formatBerlinDateTime } from '@wegweiser/shared';
 
 import { ProblemAlertComponent } from '#/auth/problem-alert';
+import { InfoHint } from '#/help/info-hint';
 import { I18n } from '#/i18n/i18n';
 import { TPipe } from '#/i18n/t-pipe';
 import { AuditApi } from '#/people/audit-api';
@@ -28,7 +29,7 @@ import {
 /** The history of the rights, for admins: who changed whose access, when and why. Read only. */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [ProblemAlertComponent, RouterLink, TPipe],
+	imports: [InfoHint, ProblemAlertComponent, RouterLink, TPipe],
 	selector: 'app-people-history-page',
 	styleUrl: './people-history-page.css',
 	templateUrl: './people-history-page.html',

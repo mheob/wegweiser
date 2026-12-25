@@ -10,6 +10,8 @@ export type TopicId = (typeof TOPICS)[number];
 export const GLOSSARY_IDS = [
 	'authenticator',
 	'board',
+	'deletedPerson',
+	'history',
 	'passkey',
 	'propertyManagement',
 	'weg',
@@ -17,10 +19,13 @@ export const GLOSSARY_IDS = [
 export type GlossaryId = (typeof GLOSSARY_IDS)[number];
 
 export const GUIDE_IDS = [
+	'admin-delete-data',
+	'admin-history',
 	'admin-invite',
 	'admin-reset-access',
 	'settings-appearance',
 	'settings-language',
+	'settings-notifications',
 	'settings-security',
 	'sign-in-authenticator',
 	'sign-in-locked-out',
@@ -109,6 +114,14 @@ export const GUIDES: readonly Guide[] = [
 		topic: 'settings',
 	},
 	{
+		glossary: [],
+		id: 'settings-notifications',
+		public: false,
+		related: ['settings-language'],
+		steps: [PLAIN, PLAIN, PLAIN],
+		topic: 'settings',
+	},
+	{
 		glossary: ['passkey', 'authenticator'],
 		id: 'settings-security',
 		public: false,
@@ -134,11 +147,31 @@ export const GUIDES: readonly Guide[] = [
 		steps: [PLAIN, PLAIN, PLAIN],
 		topic: 'admin',
 	},
+	{
+		glossary: ['history', 'deletedPerson'],
+		id: 'admin-history',
+		permission: 'users.manage',
+		public: false,
+		related: ['admin-delete-data'],
+		steps: [PLAIN, { screenshot: 'admin-history-2.png' }, PLAIN],
+		topic: 'admin',
+	},
+	{
+		glossary: ['deletedPerson', 'history'],
+		id: 'admin-delete-data',
+		permission: 'users.manage',
+		public: false,
+		related: ['admin-history'],
+		steps: [PLAIN, PLAIN, PLAIN, PLAIN],
+		topic: 'admin',
+	},
 ];
 
 export const GLOSSARY: readonly GlossaryEntry[] = [
 	{ id: 'authenticator', public: true },
 	{ id: 'board', public: false },
+	{ id: 'deletedPerson', public: false },
+	{ id: 'history', public: false },
 	{ id: 'passkey', public: true },
 	{ id: 'propertyManagement', public: false },
 	{ id: 'weg', public: false },

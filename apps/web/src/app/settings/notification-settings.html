@@ -22,7 +22,10 @@
 	}
 </fieldset>
 
-<p id="notifications-hint" class="wg-hint">{{ 'settings.notifications.hint' | t }}</p>
+<div class="wg-heading-row">
+	<p id="notifications-hint" class="wg-hint">{{ 'settings.notifications.hint' | t }}</p>
+	<app-info-hint hint="notifications" />
+</div>
 
 @if (mailOff()) {
 	<div class="wg-banner wg-banner--info">
