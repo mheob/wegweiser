@@ -17,7 +17,7 @@ export const audit = {
 	'audit.empty': 'No entries yet.',
 	'audit.heading': 'Rights history',
 	'audit.lead':
-		'Invitations, roles, reset accesses and deactivations. Entries cannot be changed or deleted.',
+		'Invitations, roles, access resets and deactivations. Entries cannot be changed or deleted.',
 	'audit.loadMore': 'Load older entries',
 	'audit.loading': 'The history is loading.',
 	'audit.noRole': 'no role',
