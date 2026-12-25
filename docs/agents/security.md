@@ -44,6 +44,7 @@ Read this before you touch headers, cookies, sign-in, sessions, roles, rights, u
 ## History, jobs and mail
 
 - **The history is append-only.** Code writes it only with `appendAudit`, in the transaction of the change. There is no path that changes or deletes an entry; a correction is a new entry. A new append-only table (costs, resolutions, approvals, reserve corrections) calls `wegweiser_make_append_only` in the migration that creates it.
+- **Database TLS:** every connection to a remote database checks the certificate and host name. `config.ts` sets `sslmode=verify-full` on both connection URLs (`apps/api/src/db/connection-url.ts`), whatever they ask for. Only `localhost`, the loopback addresses, a Unix socket and the Compose service `db` stay as they are.
 - **Two database roles:** the app connects only as `wegweiser_app` (`APP_DATABASE_URL`), the migrations as the owner (`DATABASE_URL`), with no fallback between them. At the start the app refuses a role that could change the history. Production code never runs `SET`, `SET ROLE`, `RESET` or session advisory locks (Neon's pooler does not support them).
 - The history stores codes and ids, not names or addresses, so that anonymizing a person reaches the older entries too.
 - **`/api/jobs/*`** answers only to `CRON_SECRET`, compared in constant time, and 404 when it is not set.

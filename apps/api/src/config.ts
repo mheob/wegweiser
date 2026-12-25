@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { withVerifiedTls } from '#/db/connection-url';
 import { BUILD_VERSION } from '#/version';
 
 const DEFAULT_PORT = 3000;
@@ -9,7 +10,7 @@ const MIN_AUTH_SECRET_LENGTH = 32;
 // `openssl rand -hex 32` gives 64.
 const MIN_CRON_SECRET_LENGTH = 32;
 
-const databaseUrlSchema = z.url({ protocol: /^postgres(?:ql)?$/u });
+const databaseUrlSchema = z.url({ protocol: /^postgres(?:ql)?$/u }).transform(withVerifiedTls);
 
 // Only the migrations read it. They run as the owner of the tables, the app never does.
 const databaseEnvSchema = z.object({ DATABASE_URL: databaseUrlSchema });
