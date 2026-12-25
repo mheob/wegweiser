@@ -23,6 +23,7 @@ import { APP_CONFIG, type AppConfig } from '#/config';
 import { type AuditSubject, appendAudit } from '#/db/audit';
 import { DB, type Db } from '#/db/client';
 import { createInvitationsRepository } from '#/db/invitations-repository';
+import { notify } from '#/db/notifications';
 import type { InvitationPurpose } from '#/db/schema';
 import {
 	type NewUser,
@@ -228,6 +229,14 @@ export class UsersService {
 				action: 'user.roles_changed',
 				actorId,
 				data: { after, before },
+				subject: personSubject(userId),
+			});
+			await notify(tx, {
+				actorId,
+				data: { roles: after },
+				kind: 'roles.changed',
+				now: this.clock.now(),
+				recipients: [userId],
 				subject: personSubject(userId),
 			});
 		});

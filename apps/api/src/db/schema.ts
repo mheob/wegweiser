@@ -2,4 +2,5 @@
 // oxlint-disable oxc/no-barrel-file -- drizzle-kit and the Drizzle client read every table from this one module
 export * from '#/db/audit-tables';
 export * from '#/db/auth-tables';
+export * from '#/db/notification-tables';
 export * from '#/db/user-tables';

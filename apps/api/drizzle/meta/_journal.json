@@ -50,6 +50,13 @@
 			"when": 1798189106383,
 			"tag": "0006_audit_append_only",
 			"breakpoints": true
+		},
+		{
+			"idx": 7,
+			"version": "7",
+			"when": 1798189414545,
+			"tag": "0007_notifications",
+			"breakpoints": true
 		}
 	]
 }

@@ -28,6 +28,7 @@ export async function accessMail(
 
 	return {
 		kind: input.purpose === 'invite' ? 'invitation' : 'reset',
+		locale: input.locale,
 		subject: t(`mail.access.${input.purpose}.subject`),
 		text,
 	};

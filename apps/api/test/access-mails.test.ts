@@ -75,6 +75,7 @@ describe('access mails', () => {
 
 		expect(mail).toStrictEqual({
 			kind: 'invitation',
+			locale: 'de',
 			subject: 'Einladung zu WEGweiser',
 			text: INVITATION,
 		});
@@ -130,6 +131,7 @@ describe('access mails', () => {
 
 		expect(mail).toStrictEqual({
 			kind: 'invitation',
+			locale: 'en',
 			subject: 'Invitation to WEGweiser',
 			text: ENGLISH_INVITATION,
 		});
@@ -150,6 +152,7 @@ describe('access mails', () => {
 
 		expect(mail).toStrictEqual({
 			kind: 'reset',
+			locale: 'en',
 			subject: 'New access to WEGweiser',
 			text: ENGLISH_RESET,
 		});
@@ -192,13 +195,25 @@ describe('mail senders', () => {
 
 		expect(sender.enabled).toBe(false);
 		await expect(
-			sender.send({ kind: 'invitation', subject: 's', text: 't', to: 'a@example.org' }),
+			sender.send({
+				kind: 'invitation',
+				locale: 'de',
+				subject: 's',
+				text: 't',
+				to: 'a@example.org',
+			}),
 		).rejects.toThrow('disabled');
 	});
 
 	it('the memory sender records what it sends', async () => {
 		const sender = new MemoryMailSender();
-		const mail = { kind: 'reset', subject: 's', text: 't', to: 'a@example.org' } as const;
+		const mail = {
+			kind: 'reset',
+			locale: 'de',
+			subject: 's',
+			text: 't',
+			to: 'a@example.org',
+		} as const;
 		await sender.send(mail);
 
 		expect(sender.enabled).toBe(true);

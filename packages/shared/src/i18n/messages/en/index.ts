@@ -3,6 +3,7 @@ import { auth } from '#/i18n/messages/en/auth';
 import { common } from '#/i18n/messages/en/common';
 import { help } from '#/i18n/messages/en/help';
 import { mail } from '#/i18n/messages/en/mail';
+import { notification } from '#/i18n/messages/en/notification';
 import { pages } from '#/i18n/messages/en/pages';
 import { people } from '#/i18n/messages/en/people';
 import { roles } from '#/i18n/messages/en/roles';
@@ -23,6 +24,7 @@ export const en: Messages = {
 	...common,
 	...help,
 	...mail,
+	...notification,
 	...pages,
 	...people,
 	...roles,
