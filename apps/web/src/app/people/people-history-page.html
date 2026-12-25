@@ -1,0 +1,62 @@
+<div class="wg-pagehead">
+	<div>
+		<p class="wg-overline">{{ 'audit.overline' | t }}</p>
+		<div class="wg-heading-row">
+			<h1 id="history-title" class="wg-title">{{ 'audit.heading' | t }}</h1>
+			<app-info-hint hint="history" />
+		</div>
+		<p class="wg-pagehead__lead">{{ 'audit.lead' | t }}</p>
+	</div>
+	<div class="wg-pagehead__actions">
+		<a class="wg-btn wg-btn--secondary" routerLink="/personen">{{ 'audit.toPeople' | t }}</a>
+	</div>
+</div>
+
+@if (failed()) {
+	<app-problem-alert [text]="'audit.problem' | t" />
+}
+
+@if (loaded()) {
+	@if (rows().length === 0) {
+		<p>{{ 'audit.empty' | t }}</p>
+	} @else {
+		<div class="wg-table-wrap">
+			<table class="wg-table wg-table--stack" aria-labelledby="history-title">
+				<thead>
+					<tr>
+						<th scope="col">{{ 'audit.column.time' | t }}</th>
+						<th scope="col">{{ 'audit.column.actor' | t }}</th>
+						<th scope="col">{{ 'audit.column.action' | t }}</th>
+						<th scope="col">{{ 'audit.column.subject' | t }}</th>
+						<th scope="col">{{ 'audit.column.reason' | t }}</th>
+					</tr>
+				</thead>
+				<tbody>
+					@for (row of rows(); track row.id) {
+						<tr>
+							<th scope="row" tabindex="-1" [id]="'entry-' + row.id">{{ row.time }}</th>
+							<td [attr.data-label]="'audit.column.actor' | t">{{ row.actor }}</td>
+							<td [attr.data-label]="'audit.column.action' | t">{{ row.action }}</td>
+							<td [attr.data-label]="'audit.column.subject' | t">{{ row.subject }}</td>
+							<td [attr.data-label]="'audit.column.reason' | t">{{ row.reason }}</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+	}
+	@if (hasMore()) {
+		<div class="wg-btnrow history-more">
+			<button
+				type="button"
+				class="wg-btn wg-btn--secondary"
+				[attr.aria-disabled]="busy()"
+				(click)="loadMore()"
+			>
+				{{ 'audit.loadMore' | t }}
+			</button>
+		</div>
+	}
+} @else if (!failed()) {
+	<p role="status">{{ 'audit.loading' | t }}</p>
+}

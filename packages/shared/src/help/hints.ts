@@ -7,7 +7,14 @@ function asKey(key: string): MessageKey {
 }
 
 /** The ids of the info-i hints (#125), one per term or consequence that needs a word of explanation. */
-export const HINT_IDS = ['authenticatorCode', 'passkey', 'peopleInvite', 'securityAccess'] as const;
+export const HINT_IDS = [
+	'authenticatorCode',
+	'history',
+	'notifications',
+	'passkey',
+	'peopleInvite',
+	'securityAccess',
+] as const;
 export type HintId = (typeof HINT_IDS)[number];
 
 /**
@@ -22,6 +29,8 @@ export interface Hint {
 
 export const HINTS: readonly Hint[] = [
 	{ guide: 'sign-in-authenticator', id: 'authenticatorCode' },
+	{ guide: 'admin-history', id: 'history' },
+	{ guide: 'settings-notifications', id: 'notifications' },
 	{ guide: 'sign-in-passkey', id: 'passkey' },
 	{ guide: 'admin-invite', id: 'peopleInvite' },
 	{ guide: 'settings-security', id: 'securityAccess' },

@@ -41,6 +41,16 @@ Read this before you touch headers, cookies, sign-in, sessions, roles, rights, u
 - Errors from Better Auth and the database are logged without their message, which can hold a query and its parameters (`apps/api/src/common/error-log.ts`).
 - The first-admin command never runs in a GitHub workflow: the logs of a public repository are public, and the command prints a link that signs in as an admin.
 
+## History, jobs and mail
+
+- **The history is append-only.** Code writes it only with `appendAudit`, in the transaction of the change. There is no path that changes or deletes an entry; a correction is a new entry. A new append-only table (costs, resolutions, approvals, reserve corrections) calls `wegweiser_make_append_only` in the migration that creates it.
+- **Two database roles:** the app connects only as `wegweiser_app` (`APP_DATABASE_URL`), the migrations as the owner (`DATABASE_URL`), with no fallback between them. At the start the app refuses a role that could change the history. Production code never runs `SET`, `SET ROLE`, `RESET` or session advisory locks (Neon's pooler does not support them).
+- The history stores codes and ids, not names or addresses, so that anonymizing a person reaches the older entries too.
+- **`/api/jobs/*`** answers only to `CRON_SECRET`, compared in constant time, and 404 when it is not set.
+- **Mail logs** hold the HTTP status, never an address, a subject or content.
+- **Amounts** in history entries and notifications are readable only with `amounts.read`, as everywhere.
+- **Retention:** a feature that stores data with a period adds its rule to `RETENTION_RULES` (`apps/api/src/retention/retention-rules.ts`) and to the table in [docs/operations.md](../operations.md#retention).
+
 ## Later stages
 
 - Files (stage 2): no public Blob URLs, download only through the API after the rights check, `Content-Disposition: attachment`, a list of allowed types and a maximum size.

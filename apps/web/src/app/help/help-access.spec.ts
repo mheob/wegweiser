@@ -57,8 +57,9 @@ describe(HelpAccess, () => {
 		const access = accessFor(BOARD_ME);
 
 		expect(access.groups().map((group) => group.topic)).toStrictEqual(['signIn', 'settings']);
-		expect(ids(access)).not.toContain('admin-invite');
-		expect(access.glossary()).toHaveLength(5);
+		expect(ids(access)).toContain('settings-notifications');
+		expect(ids(access).filter((id) => id.startsWith('admin-'))).toStrictEqual([]);
+		expect(access.glossary()).toHaveLength(7);
 	});
 
 	it('shows an admin every guide', () => {
@@ -69,6 +70,9 @@ describe(HelpAccess, () => {
 			'settings',
 			'admin',
 		]);
+		expect(ids(access)).toStrictEqual(
+			expect.arrayContaining(['admin-delete-data', 'admin-history', 'settings-notifications']),
+		);
 	});
 
 	it('lets a visitor open a public guide but not an admin guide', () => {

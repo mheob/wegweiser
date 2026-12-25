@@ -6,7 +6,7 @@ The reference for running, checking, deploying and releasing WEGweiser. The [REA
 
 - `pnpm install` also installs the Git hooks (`.vite-hooks/`) through `vp config`. The `pre-commit` hook runs `vp staged`, the `commit-msg` hook runs Commitlint, and the `pre-push` hook runs `pnpm exec changeset status --since=origin/main` and `pnpm cve`. The `pre-push` hook is skipped when `CI` is set: CI runs `pnpm cve` itself and has no changeset check.
 - `pnpm run gen` writes the generated, git-ignored files: `apps/api/src/version.ts` (the version `/api/health` reports) and the app icons in `apps/web/public/app-icons/`. Type checks and tests need them, so run it once after a fresh checkout. The apps' `build` and `test` scripts, the API's `dev` and the web app's `start` run it themselves.
-- `docker compose up -d db` starts only the local Postgres 18 on port 5432, in the background. Without `-d` it holds the terminal; `docker compose stop db` stops it again. `compose.yaml` holds throwaway credentials for it, no secrets.
+- `docker compose up -d db` starts only the local Postgres 18 on port 5432, in the background. Without `-d` it holds the terminal; `docker compose stop db` stops it again. `compose.yaml` holds throwaway credentials for it, no secrets. On its first start it creates the login of the role `wegweiser_app` (`docker/postgres-init/`). A database from before stage 1c lacks that login: run `docker compose down -v` once, which deletes the local data (or see [CONTRIBUTING.md](../.github/CONTRIBUTING.md#setup)).
 - The API's `dev` and `start` run Node against `dist/` (`dev` rebuilds it), where `@wegweiser/shared` resolves to its `dist/` too. So build `@wegweiser/shared` once, and again after changing it.
 - The API's `dev` loads `.env`, rebuilds on every change and listens on port 3000. Its `start` runs `node dist/main.js` without loading `.env`: set the variables in the shell first.
 - `pnpm --filter @wegweiser/web start` serves the app on <http://localhost:4200> and forwards `/api` to the API (`apps/web/proxy.conf.json`).
@@ -56,18 +56,43 @@ Run these from the repository root:
 
 | Variable | Meaning |
 | --- | --- |
-| `DATABASE_URL` | Postgres connection URL, required. Locally the database of `compose.yaml`; on Vercel the pooled Neon URL, which the Neon integration sets. |
+| `DATABASE_URL` | Postgres connection URL of the owner, for the migrations only. The running app never reads it (see [Database roles and connections](#database-roles-and-connections)). |
+| `APP_DATABASE_URL` | Postgres connection URL of the role `wegweiser_app`, required by the running app and its commands. Locally `postgres://wegweiser_app:wegweiser_app@localhost:5432/wegweiser`; on Vercel the pooled Neon URL with this role. |
 | `WEG_ADDRESS` | Street address of the WEG, required, not empty. The API serves it at `GET /api/identity`; the app shows it in the side navigation and the footer. |
 | `WEG_CONTACT_EMAIL` | Contact e-mail address of the Verwaltungsbeirat, required, must be a valid address. Shown in the footer and in the help. The help also serves it without a session (`GET /api/contact`), so it is public and must stay a role address of the board, never a person's own address. |
 | `APP_ORIGIN` | The origin the browser sees, required: `https://…` without a path or a trailing slash, or `http://localhost:<port>` locally. Better Auth, the passkeys and the invitation links use it. Locally `http://localhost:4200` (the dev server), `http://localhost:8080` in the Compose stack, `https://beirat.weg-ths.de` on Vercel. |
 | `AUTH_SECRET` | Signs and encrypts the sign-in cookies and the stored provider tokens, required, at least 32 characters (`openssl rand -base64 32`). A value of its own for each environment, never reused. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | The OAuth client for the sign-in with Google, optional: both or none. Its redirect URI is `<APP_ORIGIN>/api/auth/callback/google`. |
 | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | The Microsoft Entra app for the sign-in with Microsoft, optional: both or none. It takes work and personal accounts (tenant `common`); its redirect URI is `<APP_ORIGIN>/api/auth/callback/microsoft`. |
+| `MAIL_FROM`, `SCALEWAY_PROJECT_ID`, `SCALEWAY_SECRET_KEY` | The mail service, optional: all three or none. Without them no mail goes out (see [Mail](#mail)). |
+| `CRON_SECRET` | What a caller of `GET /api/jobs/<name>` must send, optional, at least 32 characters (`openssl rand -hex 32`). Without it the job routes answer 404 (see [Scheduled jobs](#scheduled-jobs)). |
+| `SCHEDULER` | `internal` runs the scheduled jobs inside the app, for a host without a scheduler of its own. Default `off`, as on Vercel. |
 | `PORT` | Port the API listens on. Default 3000, 8080 in the Docker image. |
 | `WEB_DIST_DIR` | Folder with the web build that the API serves itself, as in the Docker image (`/app/web`). Unset, the API serves no files. |
 | `APP_VERSION` | Build time only: `pnpm run gen` writes it into `apps/api/src/version.ts`. Default `dev`; the deploy workflow sets the first 7 characters of the commit. |
 
 A missing or invalid variable stops the start; the error names the variable, never its value. It fails the app start (the Vercel function, the Docker container), not `db:migrate`, which needs only `DATABASE_URL`.
+
+### Database roles and connections
+
+The app connects as `wegweiser_app`, a role that can add entries to the history but never change or delete them. Only the migrations connect as the owner of the tables. There is no fallback from one variable to the other, and the app refuses to start when its role could change the history, for example because `APP_DATABASE_URL` holds the owner's connection. When the database does not answer this check within 3 seconds, the app starts and logs a warning.
+
+| Entry point | Variable | Role |
+| --- | --- | --- |
+| Vercel function | `APP_DATABASE_URL` (pooled) | `wegweiser_app` |
+| `db:migrate` in `deploy.yml` | `DATABASE_URL`, from the GitHub secret `DATABASE_URL_UNPOOLED` | owner |
+| Docker image, first the migration | `DATABASE_URL` | owner |
+| Docker image, then the app | `APP_DATABASE_URL` | `wegweiser_app` |
+| Local `dev` of the API | `APP_DATABASE_URL` from `.env` | `wegweiser_app` |
+| Local `db:migrate` | `DATABASE_URL` from `.env` | owner `wegweiser` |
+| `admin:invite-first` and `mail:test` | `APP_DATABASE_URL` | `wegweiser_app` |
+| API tests (PGlite) | none: migrated as superuser, then `SET ROLE` | `wegweiser_app` |
+
+The migration creates the role without a login. In production the owner gives it one, once, before the first deploy that needs it:
+
+1. In the Neon SQL editor, as the owner: `CREATE ROLE wegweiser_app WITH LOGIN PASSWORD '<password>';` with a password from `openssl rand -base64 24`, kept in the password manager. Do not use Neon's Roles page: a role made there belongs to `neon_superuser` and could change the history. When the role exists already, use `ALTER ROLE` instead of `CREATE ROLE`.
+2. Take the pooled connection string from the Neon console, replace user and password (percent-encode `+`, `/` and `=` in it), and set it as the sensitive variable `APP_DATABASE_URL` in the Vercel project.
+3. Check it: `psql '<connection string>' -c 'select current_user'` prints `wegweiser_app`.
 
 The two `WEG_*` variables are the identity of the WEG. `GET /api/identity` answers only a signed-in person whose setup is complete, and the app loads it only after the sign-in, so the real values belong in the Vercel project and in the environment of your own Docker container. Never commit real values or secrets: the repository is public, and `.env.example` and `compose.yaml` hold invented examples and throwaway values only.
 
@@ -105,7 +130,7 @@ The app has two delivery paths with the same code: Vercel for production, and th
 - Vercel builds nothing, so its NestJS preset does not apply. After the workspace build, the api script `build:vercel` (`apps/api/scripts/build-vercel-output.ts`) writes our own [Build Output](https://vercel.com/docs/build-output-api/v3) to `.vercel/output/` (git-ignored), and `vercel deploy --prebuilt` uploads it as it is:
   - `static/`: the web build, which Vercel's CDN serves from the same origin.
   - `functions/api.func/`: the API as one Vercel Function in `fra1`, on the Node version of `engines.node`. It holds the production install of `@wegweiser/api` (`pnpm deploy --prod`, as in the Dockerfile). Its entry `dist/vercel.js` starts the Nest app on the first request and keeps it for the later ones; `main.ts`, which listens on a port, stays the entry of the Docker image.
-  - `config.json`: the routes. Every response gets the headers of `SECURITY_HEADERS` (`apps/api/src/security-headers.ts`), which the app itself sets too, so both delivery paths send the same ones. Files and the function answer first. `/api` and every path below it go to the function with the path of the request. Every other path gets `index.html`, so a reload on a deep link shows the app while an unknown `/api` path keeps its JSON 404.
+  - `config.json`: the routes and the cron jobs (see [Scheduled jobs](#scheduled-jobs)). Every response gets the headers of `SECURITY_HEADERS` (`apps/api/src/security-headers.ts`), which the app itself sets too, so both delivery paths send the same ones. Files and the function answer first. `/api` and every path below it go to the function with the path of the request. Every other path gets `index.html`, so a reload on a deep link shows the app while an unknown `/api` path keeps its JSON 404.
   - The script fails when the function holds a test or build tool, or the output exceeds what Vercel accepts: 15,000 files and symbolic links, 250 MB for the function (see [docs/agents/tooling.md](agents/tooling.md#production-install)).
   - `apps/api/test/build-vercel-output.test.ts` checks the routes, the function's configuration and these limits.
 - The workflows run the Vercel CLI from `deploy-tools/`, a pnpm project of its own outside the workspace, with its own lockfile and the trust-policy exceptions for the CLI (see [docs/agents/tooling.md](agents/tooling.md#deploy-tools)).
@@ -118,10 +143,10 @@ The app has two delivery paths with the same code: Vercel for production, and th
   5. It runs the `@smoke` Playwright tests against `APP_URL`, which also check that `/api/health` reports the deployed version.
 - Migrations run before the new version goes live, so each one keeps the running version working: add first, remove in a later release.
 - When the smoke tests fail, the deploy is red. `vercel rollback` (or Instant Rollback in the Vercel dashboard) restores the previous production deployment.
-- Setup by the owner (Settings, Secrets and variables, Actions): the secrets `VERCEL_TOKEN` and `DATABASE_URL_UNPOOLED` (the direct connection string from the Neon console), and the variables `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `VERCEL_STORYBOOK_PROJECT_ID`, `APP_URL` (the production URL of `wegweiser`) and `STORYBOOK_URL`. The Neon integration of the Vercel project sets `DATABASE_URL` for the function.
+- Setup by the owner (Settings, Secrets and variables, Actions): the secrets `VERCEL_TOKEN` and `DATABASE_URL_UNPOOLED` (the direct connection string from the Neon console), and the variables `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `VERCEL_STORYBOOK_PROJECT_ID`, `APP_URL` (the production URL of `wegweiser`) and `STORYBOOK_URL`. The Neon integration of the Vercel project also sets `DATABASE_URL`, which the app does not read.
 - Variables of the app project `wegweiser` (Settings, Environment Variables), set by the owner (see [Environment variables](#environment-variables)):
-  - Production: `APP_ORIGIN=https://beirat.weg-ths.de`, an `AUTH_SECRET` of its own (`openssl rand -base64 32`, kept in the password manager), the two `WEG_*` variables with the real values, and the Google and Microsoft pairs. The Google OAuth client and the Microsoft Entra app list the redirect URIs `https://beirat.weg-ths.de/api/auth/callback/google` and `https://beirat.weg-ths.de/api/auth/callback/microsoft`.
-  - Preview: an `AUTH_SECRET` of its own, the same `APP_ORIGIN` and the two `WEG_*` variables.
+  - Production: `APP_DATABASE_URL` (see [Database roles and connections](#database-roles-and-connections)), a `CRON_SECRET` of its own, the three mail variables once the mail service is set up, `APP_ORIGIN=https://beirat.weg-ths.de`, an `AUTH_SECRET` of its own (`openssl rand -base64 32`, kept in the password manager), the two `WEG_*` variables with the real values, and the Google and Microsoft pairs. The Google OAuth client and the Microsoft Entra app list the redirect URIs `https://beirat.weg-ths.de/api/auth/callback/google` and `https://beirat.weg-ths.de/api/auth/callback/microsoft`.
+  - Preview: `APP_DATABASE_URL`, an `AUTH_SECRET` of its own, the same `APP_ORIGIN` and the two `WEG_*` variables.
 
 ### Preview deployments
 
@@ -137,22 +162,68 @@ Once per production database, after the first deploy on `beirat.weg-ths.de`, the
 ```sh
 pnpm --filter @wegweiser/shared build
 pnpm --filter @wegweiser/api build
-DATABASE_URL='<direct URL>' APP_ORIGIN=https://beirat.weg-ths.de AUTH_SECRET="$(openssl rand -base64 32)" WEG_ADDRESS='Musterstraße 1, 12345 Musterstadt' WEG_CONTACT_EMAIL=beirat@example.org pnpm --filter @wegweiser/api run admin:invite-first -- --name '<name>' --email '<address>'
+APP_DATABASE_URL='<direct URL of wegweiser_app>' APP_ORIGIN=https://beirat.weg-ths.de AUTH_SECRET="$(openssl rand -base64 32)" WEG_ADDRESS='Musterstraße 1, 12345 Musterstadt' WEG_CONTACT_EMAIL=beirat@example.org pnpm --filter @wegweiser/api run admin:invite-first -- --name '<name>' --email '<address>'
 ```
 
 - Build shared first: the command runs from `apps/api/dist/`, where `@wegweiser/shared` resolves to its own `dist/`.
-- `DATABASE_URL` is the direct connection string from the Neon console. `APP_ORIGIN` is the production origin, because the link is built from it.
+- `APP_DATABASE_URL` is the direct connection string from the Neon console with the role `wegweiser_app` and its password. `APP_ORIGIN` is the production origin, because the link is built from it.
 - `readConfig` also requires `AUTH_SECRET` and the two `WEG_*` variables, but the invitation uses none of them. Throwaway values are enough, so the production secret and the real identity stay out of the shell history.
 - The command prints the link and the date it expires (7 days), and refuses when an admin exists already. The person opens the link, sets up a passkey and then a second way to sign in. The people page then shows them as `Aktiv` with the roles Admin and Beirat.
 
-### Invitations until stage 1c
+### Mail
 
-No mail goes out yet: the mail provider comes with stage 1c. After an invitation or a reset, the people page shows the link, the date it expires and a button to copy it. The admin forwards the link by hand. It is valid for 7 days and works once; a reset voids the person's older links.
+The app sends mail through [Scaleway Transactional Email](https://www.scaleway.com/en/transactional-email-tem/) (region Paris), once `MAIL_FROM`, `SCALEWAY_PROJECT_ID` and `SCALEWAY_SECRET_KEY` are set. Until then no mail goes out, and the settings page says so.
+
+- After an invitation, a reset or a reactivation, the people page always shows the link, the date it expires and a button to copy it. It also says whether the link went out by mail; when it did not, the admin forwards it by hand. The link is valid for 7 days and works once; a reset voids the person's older links.
+- Notifications go out at once, in the daily summary at 7 a.m. (Europe/Berlin) or not at all, as each person chooses. A mail that fails stays pending: the job `notifications-retry` tries an immediate one again, the job `notifications-digest` a summary. After 5 failed attempts the app gives a notification up.
+- Notifications that wait while mail is off are marked as skipped by the next job. They are not sent later, when mail is switched on.
+- Test the setup from your own machine, never in a GitHub workflow. Build shared and the API first, as for [the first admin](#the-first-admin):
+
+  ```sh
+  APP_DATABASE_URL='<direct URL of wegweiser_app>' APP_ORIGIN=https://beirat.weg-ths.de AUTH_SECRET="$(openssl rand -base64 32)" WEG_ADDRESS='Musterstraße 1, 12345 Musterstadt' WEG_CONTACT_EMAIL=beirat@example.org MAIL_FROM='<sender>' SCALEWAY_PROJECT_ID='<id>' SCALEWAY_SECRET_KEY='<key>' pnpm --filter @wegweiser/api run mail:test -- --to '<your address>'
+  ```
+
+  It prints `Sent.`, or why it failed. The headers of the mail should show SPF, DKIM and DMARC as `pass`.
+
+### Scheduled jobs
+
+`apps/api/src/jobs/job-registry.ts` lists every job. The times are UTC:
+
+| Job | Schedule | What it does |
+| --- | --- | --- |
+| `notifications-retry` | every 2 hours | Sends the mails again that failed or were too slow. |
+| `notifications-digest` | 05:00 and 06:00 | Sends the daily summary. Only the run at 7 a.m. in Berlin does something, in summer and in winter. |
+| `retention` | 02:00 | Deletes what has passed its period (see [Retention](#retention)). |
+
+- **Vercel** calls `GET /api/jobs/<name>` with `Authorization: Bearer <CRON_SECRET>`; it sends the variable `CRON_SECRET` of the project by itself. The build output registers the jobs. After a deploy they are listed under Settings, Cron Jobs, where "Run" starts one by hand.
+- **Docker** has no scheduler of its own: `SCHEDULER=internal` makes the app run the same jobs itself. Run only one such container.
+- **By hand**, against the Compose stack with the `CRON_SECRET` of `compose.yaml`:
+
+  ```sh
+  curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:8080/api/jobs/retention
+  ```
+
+- Every run is recorded in the table `job_runs`. A job that is running already is not started twice, and a failed one answers 500 and is logged without details.
+
+### Retention
+
+The job `retention` applies the rules in `apps/api/src/retention/retention-rules.ts`:
+
+| Data | Kept for |
+| --- | --- |
+| Notifications and the record of sent summaries | 90 days |
+| Invitations | 30 days |
+| Expired sessions and other expired sign-in data | 1 day |
+| Job runs | 90 days |
+| Personal data of deactivated people | 3 years after the deactivation, then anonymized (to be confirmed, [issue 50](https://github.com/mheob/wegweiser/issues/50)) |
+| History of rights | never deleted; it names an anonymized person no more |
+
+An admin can delete the personal data of a deactivated person earlier on the people page.
 
 ### Docker image
 
 - `Dockerfile` builds one image with the API and the web build. The API serves the web app itself (`WEB_DIST_DIR=/app/web`), migrates the database at start and listens on port 8080.
-- `docker compose up --build` runs the image against its own Postgres on <http://localhost:8080>. The image reads `DATABASE_URL`, `APP_ORIGIN`, `AUTH_SECRET` and the two `WEG_*` variables (all required), the optional Google and Microsoft pairs, `PORT` (8080) and `WEB_DIST_DIR` (`/app/web`); the build argument `APP_VERSION` sets the version it reports. `compose.yaml` sets `APP_ORIGIN=http://localhost:8080` and a throwaway `AUTH_SECRET` for this local stack only.
+- `docker compose up --build` runs the image against its own Postgres on <http://localhost:8080>. The image reads `DATABASE_URL` (the migration), `APP_DATABASE_URL`, `APP_ORIGIN`, `AUTH_SECRET` and the two `WEG_*` variables (all required), the optional Google and Microsoft pairs, the three mail variables, `CRON_SECRET`, `SCHEDULER`, `PORT` (8080) and `WEB_DIST_DIR` (`/app/web`); the build argument `APP_VERSION` sets the version it reports. `compose.yaml` sets `APP_ORIGIN=http://localhost:8080` and a throwaway `AUTH_SECRET` for this local stack only.
 - Run the image behind a reverse proxy that sets `X-Forwarded-For` to the single client address (overwrite, never append), as Vercel does. The rate limits key on that address, and Better Auth trusts only a header with one value: without it, or with a chain of addresses, all clients share one limit. A directly exposed container would let a client choose its own address.
 - CI's `e2e` job builds and tests the image. It is not published; that waits until the app moves to an EU host.
 

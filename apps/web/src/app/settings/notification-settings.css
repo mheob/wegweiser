@@ -1,0 +1,17 @@
+/* In line with the text of the label: the width of the radio and the gap of `.wg-check`. */
+.notification-description {
+	margin: 0;
+	padding-inline-start: calc(var(--space-5) + var(--space-3));
+}
+
+.notification-outcome {
+	margin-block: var(--space-3) 0;
+}
+
+.notification-outcome:empty {
+	margin: 0;
+}
+
+p {
+	max-width: var(--measure);
+}

@@ -5,12 +5,13 @@ import type { MessageKey } from '@wegweiser/shared';
 import { SessionStore } from '#/auth/session-store';
 import { LanguageSwitch } from '#/i18n/language-switch';
 import { TPipe } from '#/i18n/t-pipe';
+import { NotificationSettings } from '#/settings/notification-settings';
 import { SettingsStore, type TextSize, type ThemePreference } from '#/settings/settings-store';
 
-/** The settings: the language, and the theme and text size of this device. */
+/** The settings: the language, the theme and text size of this device, and the notifications. */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [LanguageSwitch, RouterLink, TPipe],
+	imports: [LanguageSwitch, NotificationSettings, RouterLink, TPipe],
 	selector: 'app-settings-page',
 	styleUrl: './settings-page.css',
 	templateUrl: './settings-page.html',

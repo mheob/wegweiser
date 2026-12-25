@@ -105,6 +105,7 @@ export default defineConfig({
 						{
 							allow: [
 								'Db',
+								{ from: 'lib', name: 'AbortSignal' },
 								{ from: 'package', name: 'Request', package: 'express' },
 								{ from: 'package', name: 'Response', package: 'express' },
 							],
@@ -119,7 +120,10 @@ export default defineConfig({
 				// as the code in `apps/api/src` takes `Db`.
 				files: ['apps/api/test/**/*.ts'],
 				rules: {
-					'typescript/prefer-readonly-parameter-types': ['warn', { allow: ['Db', 'TestApp'] }],
+					'typescript/prefer-readonly-parameter-types': [
+						'warn',
+						{ allow: ['Db', 'TestApp', { from: 'lib', name: 'AbortSignal' }] },
+					],
 				},
 			},
 			{

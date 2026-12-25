@@ -12,7 +12,7 @@ const AUTH_ENV = {
 	AUTH_SECRET: 'Beispiel-Geheimnis-nur-fuer-Tests-9f3c2a7e',
 };
 const ENV: Readonly<Record<string, string>> = {
-	DATABASE_URL: 'postgres://u:p@h:5432/d',
+	APP_DATABASE_URL: 'postgres://u:p@h:5432/d',
 	...AUTH_ENV,
 	...IDENTITY_ENV,
 };
@@ -24,12 +24,15 @@ describe(readConfig, () => {
 				appOrigin: 'https://beirat.example.org',
 				appVersion: 'abc1234',
 				authSecret: AUTH_ENV.AUTH_SECRET,
+				cronSecret: null,
 				databaseUrl: 'postgres://u:p@h:5432/d',
 				identity: {
 					address: 'Musterstraße 1, 12345 Musterstadt',
 					contactEmail: 'beirat@example.org',
 				},
+				mail: null,
 				port: 8080,
+				scheduler: 'off',
 				sso: {},
 				webDistDir: '/app/web',
 			},
@@ -44,14 +47,26 @@ describe(readConfig, () => {
 	});
 
 	it('names a missing variable', () => {
-		expect(() => readConfig({})).toThrow('DATABASE_URL');
+		expect(() => readConfig({})).toThrow('APP_DATABASE_URL');
 	});
 
 	it('never prints the value', () => {
-		const env = { ...ENV, DATABASE_URL: 'mysql://u:secret@h/d' };
+		const env = { ...ENV, APP_DATABASE_URL: 'mysql://u:secret@h/d' };
 
-		expect(() => readConfig(env)).toThrow('DATABASE_URL');
+		expect(() => readConfig(env)).toThrow('APP_DATABASE_URL');
 		expect(() => readConfig(env)).not.toThrow('secret');
+	});
+
+	it("reads the app's connection from APP_DATABASE_URL", () => {
+		const env = { ...ENV, DATABASE_URL: 'postgres://owner:p@h:5432/d' };
+
+		expect(readConfig(env).databaseUrl).toBe('postgres://u:p@h:5432/d');
+	});
+
+	it('does not fall back to DATABASE_URL', () => {
+		const { APP_DATABASE_URL: url, ...rest } = ENV;
+
+		expect(() => readConfig({ ...rest, DATABASE_URL: url })).toThrow('APP_DATABASE_URL');
 	});
 
 	it.each(Object.keys(IDENTITY_ENV))('requires %s', (name) => {
@@ -144,6 +159,58 @@ describe(readConfig, () => {
 		expect(config.sso).toStrictEqual({
 			google: { clientId: 'beispiel-client-id', clientSecret: 'beispiel-client-secret' },
 		});
+	});
+});
+
+describe('the configuration of the jobs', () => {
+	it('refuses a short cron secret without printing it', () => {
+		const env = { ...ENV, CRON_SECRET: 'kurz' };
+
+		expect(() => readConfig(env)).toThrow('CRON_SECRET');
+		expect(() => readConfig(env)).not.toThrow('kurz');
+	});
+
+	it('reads the cron secret', () => {
+		const secret = 'b'.repeat(64);
+
+		expect(readConfig({ ...ENV, CRON_SECRET: secret }).cronSecret).toBe(secret);
+	});
+
+	it('reads the scheduler switch', () => {
+		expect(readConfig({ ...ENV, SCHEDULER: 'internal' }).scheduler).toBe('internal');
+		expect(readConfig(ENV).scheduler).toBe('off');
+		expect(() => readConfig({ ...ENV, SCHEDULER: 'sometimes' })).toThrow('SCHEDULER');
+	});
+});
+
+describe('the mail configuration', () => {
+	// Invented example values.
+	const mailEnv = {
+		MAIL_FROM: 'noreply@example.org',
+		SCALEWAY_PROJECT_ID: '11111111-1111-4111-8111-111111111111',
+		SCALEWAY_SECRET_KEY: 'geheimer-schluessel',
+	};
+
+	it('needs all three mail values', () => {
+		const env = { ...ENV, SCALEWAY_SECRET_KEY: 'geheimer-schluessel' };
+
+		expect(() => readConfig(env)).toThrow('MAIL_FROM, SCALEWAY_PROJECT_ID, SCALEWAY_SECRET_KEY');
+		expect(() => readConfig(env)).not.toThrow('geheimer-schluessel');
+	});
+
+	it.each(['MAIL_FROM', 'SCALEWAY_PROJECT_ID'])('refuses an invalid %s', (name) => {
+		expect(() => readConfig({ ...ENV, ...mailEnv, [name]: 'ungültig' })).toThrow(name);
+	});
+
+	it('reads the mail configuration', () => {
+		expect(readConfig({ ...ENV, ...mailEnv }).mail).toStrictEqual({
+			from: 'noreply@example.org',
+			scaleway: {
+				projectId: '11111111-1111-4111-8111-111111111111',
+				secretKey: 'geheimer-schluessel',
+			},
+		});
+		expect(readConfig(ENV).mail).toBeNull();
 	});
 });
 

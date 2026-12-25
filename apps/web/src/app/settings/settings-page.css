@@ -7,6 +7,12 @@ app-language-fieldset + .wg-hint + .wg-fieldset {
 	margin-block-start: var(--space-5);
 }
 
+/* After the hint of the fieldsets above, which is about this device only. */
+app-notification-settings {
+	display: block;
+	margin-block-start: var(--space-5);
+}
+
 /* The user card shows who is signed in on wide screens; up to the tab bar's breakpoint the page does. */
 .settings-account {
 	display: none;

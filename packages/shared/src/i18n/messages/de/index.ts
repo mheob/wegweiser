@@ -1,8 +1,10 @@
 import { access } from '#/i18n/messages/de/access';
+import { audit } from '#/i18n/messages/de/audit';
 import { auth } from '#/i18n/messages/de/auth';
 import { common } from '#/i18n/messages/de/common';
 import { help } from '#/i18n/messages/de/help';
 import { mail } from '#/i18n/messages/de/mail';
+import { notification } from '#/i18n/messages/de/notification';
 import { pages } from '#/i18n/messages/de/pages';
 import { people } from '#/i18n/messages/de/people';
 import { roles } from '#/i18n/messages/de/roles';
@@ -18,10 +20,12 @@ import { tour } from '#/i18n/messages/de/tour';
  */
 export const de = {
 	...access,
+	...audit,
 	...auth,
 	...common,
 	...help,
 	...mail,
+	...notification,
 	...pages,
 	...people,
 	...roles,

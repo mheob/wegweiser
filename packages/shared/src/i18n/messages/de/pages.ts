@@ -12,6 +12,7 @@ export const pages = {
 	'pages.title.notFound': 'Seite nicht gefunden – WEGweiser',
 	'pages.title.overview': 'Übersicht – WEGweiser',
 	'pages.title.people': 'Personen – WEGweiser',
+	'pages.title.peopleHistory': 'Verlauf der Rechte – WEGweiser',
 	'pages.title.security': 'Sicherheit – WEGweiser',
 	'pages.title.settings': 'Einstellungen – WEGweiser',
 	'pages.title.setup': 'Zugang einrichten – WEGweiser',

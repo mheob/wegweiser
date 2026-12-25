@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import {
 	API_ERROR_CODES,
 	acceptInvitationRequestSchema,
+	anonymizeRequestSchema,
 	apiErrorSchema,
 	createPasswordRequestSchema,
 	INTRODUCTION_VERSION,
@@ -36,6 +37,18 @@ describe('set introduction request schema', () => {
 		expect(() =>
 			setIntroductionRequestSchema.parse({ version: INTRODUCTION_VERSION + 1 }),
 		).toThrow();
+	});
+});
+
+describe('anonymize request schema', () => {
+	it('trims the reason', () => {
+		expect(anonymizeRequestSchema.parse({ reason: '  Löschantrag vom 03.02.2027 ' })).toStrictEqual(
+			{ reason: 'Löschantrag vom 03.02.2027' },
+		);
+	});
+
+	it.each(['ab', '   ', 'x'.repeat(201)])('rejects the reason %j', (reason) => {
+		expect(() => anonymizeRequestSchema.parse({ reason })).toThrow(/reason/u);
 	});
 });
 

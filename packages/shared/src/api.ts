@@ -36,6 +36,8 @@ export const API_ERROR_CODES = [
 	// for one who is not deactivated.
 	'person_deactivated',
 	'person_active',
+	// Only a deactivated person's data can be deleted.
+	'not_deactivated',
 	'password_exists',
 	// A new sign-in method needs a session from the last 24 hours, not an old (possibly stolen) one.
 	'session_not_fresh',
@@ -48,12 +50,15 @@ export type ApiError = Infer<typeof apiErrorSchema>;
 export const API_PATHS = {
 	acceptInvitation: '/api/auth/invitation/accept',
 	accountPassword: '/api/account/password',
+	auditPeople: '/api/audit/people',
 	authOptions: '/api/auth-options',
 	contact: '/api/contact',
 	health: '/api/health',
 	identity: '/api/identity',
+	jobs: '/api/jobs',
 	me: '/api/me',
 	meIntroduction: '/api/me/introduction',
 	meLocale: '/api/me/locale',
+	notificationSettings: '/api/me/notification-settings',
 	users: '/api/users',
 } as const;

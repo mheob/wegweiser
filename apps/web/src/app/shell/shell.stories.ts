@@ -10,6 +10,7 @@ import { provideFakeSession } from '#/auth/testing/fake-session-store';
 import { OverviewPage } from '#/pages/overview-page';
 import { SettingsPage } from '#/settings/settings-page';
 import { SETTINGS_STORAGE } from '#/settings/settings-store';
+import { provideNotificationSettings } from '#/settings/testing/fake-notification-settings';
 import { MemoryStorage } from '#/settings/testing/memory-storage';
 import { Shell } from '#/shell/shell';
 import { IntroductionApi } from '#/tour/introduction-api';
@@ -54,6 +55,7 @@ const meta = preview.meta({
 				{ provide: AppVersion, useValue: { version: signal('abc1234') } },
 				{ provide: WegIdentity, useValue: { identity: signal(EXAMPLE_IDENTITY) } },
 				provideFakeSession(BOARD_ME),
+				provideNotificationSettings(),
 				{ provide: IntroductionApi, useClass: StubIntroductionApi },
 				// A toggle click leaves nothing in `localStorage`.
 				{ provide: SETTINGS_STORAGE, useClass: MemoryStorage },

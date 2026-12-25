@@ -6,10 +6,13 @@ const DEFAULT_PORT = 3000;
 const MAX_PORT = 65_535;
 // Better Auth needs at least 32 characters; `openssl rand -base64 32` gives 44.
 const MIN_AUTH_SECRET_LENGTH = 32;
+// `openssl rand -hex 32` gives 64.
+const MIN_CRON_SECRET_LENGTH = 32;
 
-const databaseEnvSchema = z.object({
-	DATABASE_URL: z.url({ protocol: /^postgres(?:ql)?$/u }),
-});
+const databaseUrlSchema = z.url({ protocol: /^postgres(?:ql)?$/u });
+
+// Only the migrations read it. They run as the owner of the tables, the app never does.
+const databaseEnvSchema = z.object({ DATABASE_URL: databaseUrlSchema });
 
 /**
  * Whether the value is an origin the app may run on: `https://` with any host, or `http://localhost`
@@ -28,21 +31,28 @@ function isAppOrigin(value: string): boolean {
 
 const optionalValue = z.string().min(1).optional();
 
-// Each SSO provider needs both of its variables or none.
-const SSO_ENV_PAIRS = [
+// Each SSO provider and the mail service need all of their variables or none.
+const ENV_GROUPS = [
 	['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'],
 	['MICROSOFT_CLIENT_ID', 'MICROSOFT_CLIENT_SECRET'],
+	['MAIL_FROM', 'SCALEWAY_PROJECT_ID', 'SCALEWAY_SECRET_KEY'],
 ] as const;
 
-const envSchema = databaseEnvSchema
-	.extend({
+const envSchema = z
+	.object({
+		APP_DATABASE_URL: databaseUrlSchema,
 		APP_ORIGIN: z.string().refine(isAppOrigin),
 		AUTH_SECRET: z.string().min(MIN_AUTH_SECRET_LENGTH),
+		CRON_SECRET: z.string().min(MIN_CRON_SECRET_LENGTH).optional(),
 		GOOGLE_CLIENT_ID: optionalValue,
 		GOOGLE_CLIENT_SECRET: optionalValue,
+		MAIL_FROM: z.email().optional(),
 		MICROSOFT_CLIENT_ID: optionalValue,
 		MICROSOFT_CLIENT_SECRET: optionalValue,
 		PORT: z.coerce.number().int().min(1).max(MAX_PORT).default(DEFAULT_PORT),
+		SCALEWAY_PROJECT_ID: z.uuid().optional(),
+		SCALEWAY_SECRET_KEY: optionalValue,
+		SCHEDULER: z.enum(['internal', 'off']).default('off'),
 		WEB_DIST_DIR: z.string().min(1).optional(),
 		WEG_ADDRESS: z.string().min(1),
 		WEG_CONTACT_EMAIL: z.email(),
@@ -50,11 +60,11 @@ const envSchema = databaseEnvSchema
 	.superRefine(
 		// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Zod's context collects the issues
 		(env, context) => {
-			for (const pair of SSO_ENV_PAIRS) {
-				const [first, second] = pair;
-				if ((env[first] === undefined) !== (env[second] === undefined)) {
-					for (const name of pair)
-						context.addIssue({ code: 'custom', message: 'both or none', path: [name] });
+			for (const group of ENV_GROUPS) {
+				const missing = group.filter((name) => env[name] === undefined);
+				if (missing.length > 0 && missing.length < group.length) {
+					for (const name of group)
+						context.addIssue({ code: 'custom', message: 'all or none', path: [name] });
 				}
 			}
 		},
@@ -84,6 +94,21 @@ function ssoClient(
 	return { [provider]: { clientId, clientSecret } };
 }
 
+/**
+ * @param from - The sender's address, if set.
+ * @param projectId - The Scaleway project, if set.
+ * @param secretKey - The Scaleway key, if set. The schema has checked that all or none are set.
+ * @returns The mail configuration, or `null` when mail is off.
+ */
+function mailConfig(
+	from: string | undefined,
+	projectId: string | undefined,
+	secretKey: string | undefined,
+): MailConfig | null {
+	if (from === undefined || projectId === undefined || secretKey === undefined) return null;
+	return { from, scaleway: { projectId, secretKey } };
+}
+
 /** The identity of the WEG. Not secret: it appears in the app's footer. */
 export interface WegIdentityConfig {
 	readonly address: string;
@@ -102,7 +127,17 @@ export interface SsoConfig {
 	readonly microsoft?: SsoClientConfig;
 }
 
+/** The mail service. The key is secret: never logged. */
+export interface MailConfig {
+	/** The sender's address. */
+	readonly from: string;
+	readonly scaleway: { readonly projectId: string; readonly secretKey: string };
+}
+
 export interface AppConfig {
+	/** What the caller of `GET /api/jobs/:name` must send, or null: no job over HTTP. Never logged. */
+	readonly cronSecret: string | null;
+	/** The connection of the role `wegweiser_app`, which cannot change the history. */
 	readonly databaseUrl: string;
 	readonly identity: WegIdentityConfig;
 	readonly appVersion: string;
@@ -110,7 +145,11 @@ export interface AppConfig {
 	readonly appOrigin: string;
 	/** Signs and encrypts Better Auth's cookies and secrets. Secret: never logged. */
 	readonly authSecret: string;
+	/** Null while no mail service is set up: no mail goes out. */
+	readonly mail: MailConfig | null;
 	readonly port: number;
+	/** `internal` runs the jobs in this process, for a host without its own scheduler. */
+	readonly scheduler: 'internal' | 'off';
 	readonly sso: SsoConfig;
 	readonly webDistDir: string | undefined;
 }
@@ -119,8 +158,8 @@ export interface AppConfig {
 export const APP_CONFIG = Symbol('APP_CONFIG');
 
 /**
- * Reads only what the database migration needs, so it does not depend on the rest of the
- * configuration (the deploy workflow sets only `DATABASE_URL`).
+ * Reads only what the database migration needs, the owner's connection, so it does not depend on the
+ * rest of the configuration (the deploy workflow sets only `DATABASE_URL`).
  *
  * @param env - The environment, usually `process.env`.
  * @returns The connection URL.
@@ -158,12 +197,15 @@ export function readConfig(
 		appOrigin: data.APP_ORIGIN,
 		appVersion,
 		authSecret: data.AUTH_SECRET,
-		databaseUrl: data.DATABASE_URL,
+		cronSecret: data.CRON_SECRET ?? null,
+		databaseUrl: data.APP_DATABASE_URL,
 		identity: {
 			address: data.WEG_ADDRESS,
 			contactEmail: data.WEG_CONTACT_EMAIL,
 		},
+		mail: mailConfig(data.MAIL_FROM, data.SCALEWAY_PROJECT_ID, data.SCALEWAY_SECRET_KEY),
 		port: data.PORT,
+		scheduler: data.SCHEDULER,
 		sso: {
 			...ssoClient('google', data.GOOGLE_CLIENT_ID, data.GOOGLE_CLIENT_SECRET),
 			...ssoClient('microsoft', data.MICROSOFT_CLIENT_ID, data.MICROSOFT_CLIENT_SECRET),

@@ -67,6 +67,7 @@ catalog:
   angular-eslint: ^22.8.0
   # See `@better-auth/drizzle-adapter` above.
   better-auth: 1.7.30
+  croner: ^11.2.0
   cspell: ^10.7.0
   cve-lite-cli: ^1.49.0
   czg: ^1.14.1

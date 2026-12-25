@@ -3,13 +3,18 @@ import { HttpAdapterHost } from '@nestjs/core';
 import { ServeStaticModule } from '@nestjs/serve-static';
 import type { ApiError } from '@wegweiser/shared';
 
+import { AuditModule } from '#/audit/audit.module';
 import { AuthModule } from '#/auth/auth.module';
+import { ClockModule } from '#/common/clock';
 import { APP_CONFIG, type AppConfig, readConfig } from '#/config';
 import { ContactController } from '#/contact/contact.controller';
 import { DbModule } from '#/db/db.module';
 import { HealthController } from '#/health/health.controller';
 import { IdentityController } from '#/identity/identity.controller';
+import { JobsModule } from '#/jobs/jobs.module';
 import { MailModule } from '#/mail/mail.module';
+import { NotificationsModule } from '#/notifications/notifications.module';
+import { RetentionModule } from '#/retention/retention.module';
 import { UsersModule } from '#/users/users.module';
 
 const NOT_FOUND: ApiError = { error: 'not_found' };
@@ -20,9 +25,14 @@ const NOT_FOUND: ApiError = { error: 'not_found' };
 	controllers: [ContactController, HealthController, IdentityController],
 	exports: [APP_CONFIG],
 	imports: [
+		ClockModule,
 		DbModule,
 		AuthModule,
+		AuditModule,
+		JobsModule,
 		MailModule,
+		NotificationsModule,
+		RetentionModule,
 		UsersModule,
 		// The Docker image serves the web build itself (`WEB_DIST_DIR`): its files as they are, and
 		// `index.html` for every other GET outside `/api`, so the Angular router handles deep links.

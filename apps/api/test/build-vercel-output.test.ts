@@ -5,6 +5,7 @@ import nodePath from 'node:path';
 import { afterEach, describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
 
+import { JOBS } from '#/jobs/job-registry';
 import { SECURITY_HEADERS } from '#/security-headers';
 import {
 	FUNCTION_NAME,
@@ -43,6 +44,12 @@ const ALL_PATHS = [...API_PATHS, ...WEB_PATHS];
 describe(outputConfig, () => {
 	it('uses version 3 of the Build Output API', () => {
 		expect(outputConfig(HEADERS).version).toBe(3);
+	});
+
+	it('schedules exactly the registered jobs', () => {
+		expect(outputConfig(HEADERS).crons).toStrictEqual(
+			JOBS.map(({ name, schedule }) => ({ path: `/api/jobs/${name}`, schedule })),
+		);
 	});
 
 	it('has five routes', () => {

@@ -10,6 +10,7 @@ import {
 	signal,
 	viewChild,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import type {
 	ApiErrorCode,
 	InvitationLinkResponse,
@@ -25,6 +26,7 @@ import { SessionStore } from '#/auth/session-store';
 import { InfoHint } from '#/help/info-hint';
 import { I18n } from '#/i18n/i18n';
 import { TPipe } from '#/i18n/t-pipe';
+import { AnonymizeDialogComponent } from '#/people/anonymize-dialog';
 import { LinkPanelComponent } from '#/people/link-panel';
 import { PeopleApi } from '#/people/people-api';
 import { peopleProblemText } from '#/people/people-problem-text';
@@ -50,21 +52,28 @@ interface ShownLink {
 }
 
 /** The codes that say the list on screen is out of date. */
-const STALE_CODES: ReadonlySet<ApiErrorCode> = new Set(['person_active', 'person_deactivated']);
+const STALE_CODES: ReadonlySet<ApiErrorCode> = new Set([
+	'not_deactivated',
+	'person_active',
+	'person_deactivated',
+]);
 
 /**
- * The people of the WEG, for admins: invite, change roles, reset access, deactivate, reactivate. It
+ * The people of the WEG, for admins: invite, change roles, reset access, deactivate, reactivate, delete the
+ * data of a deactivated person. It
  * only offers what the API accepts for the person's state: no reset or deactivation of one's own
  * account, no reset of a deactivated person, no reactivation of an active one.
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	imports: [
+		AnonymizeDialogComponent,
 		IconComponent,
 		InfoHint,
 		LinkPanelComponent,
 		PersonDialogComponent,
 		ProblemAlertComponent,
+		RouterLink,
 		TPipe,
 	],
 	selector: 'app-people-page',
@@ -88,6 +97,7 @@ export class PeoplePage {
 
 	private readonly confirmDialog =
 		viewChild.required<ElementRef<HTMLDialogElement>>('confirmDialog');
+	private readonly deletedNotice = viewChild<ElementRef<HTMLElement>>('deletedNotice');
 	private readonly linkPanel = viewChild<LinkPanelComponent>('linkPanel');
 	private readonly pageAlert = viewChild<ProblemAlertComponent>('pageAlert');
 	/** The refusals as codes, so the text follows a change of the language. */
@@ -96,8 +106,12 @@ export class PeoplePage {
 
 	protected readonly busy = signal(false);
 	protected readonly confirmation = signal<Confirmation | null>(null);
+	/** Whether the last change deleted a person's data. */
+	protected readonly dataDeleted = signal(false);
 	protected readonly dialog = signal<DialogState | null>(null);
 	protected readonly link = signal<ShownLink | null>(null);
+	/** The person whose data the open dialog deletes. */
+	protected readonly toAnonymize = signal<Person | null>(null);
 	protected readonly dialogProblem = computed(() => this.textOf(this.dialogProblemCode()));
 	protected readonly listProblem = computed(() =>
 		this.api.people.error() === undefined
@@ -116,6 +130,7 @@ export class PeoplePage {
 			const own = person.id === ownId;
 			const deactivated = person.state === 'deactivated';
 			return {
+				canAnonymize: !own && deactivated,
 				canDeactivate: !own && !deactivated,
 				canReactivate: !own && deactivated,
 				canReset: !own && !deactivated,
@@ -194,6 +209,27 @@ export class PeoplePage {
 		});
 	}
 
+	protected askAnonymize(person: Person): void {
+		this.dialogProblemCode.set(null);
+		this.toAnonymize.set(person);
+	}
+
+	protected async anonymize(person: Person, reason: string): Promise<void> {
+		await this.run(async () => {
+			const result = await this.api.anonymize(person.id, reason);
+			if (!result.ok) {
+				this.dialogFailed(result.error);
+				return;
+			}
+			this.toAnonymize.set(null);
+			this.dataDeleted.set(true);
+			// The row of the person goes away, and the button with it.
+			afterNextRender(() => this.deletedNotice()?.nativeElement.focus(), {
+				injector: this.injector,
+			});
+		});
+	}
+
 	/**
 	 * Puts the focus on the roles button of a row. The button the person used may be gone (a dialog
 	 * that was removed, an action that no longer applies), and the roles button is always there.
@@ -217,7 +253,7 @@ export class PeoplePage {
 	}
 
 	/**
-	 * A refusal of the invite or roles dialog shows in the dialog, which stays open.
+	 * A refusal of a dialog with a form shows in the dialog, which stays open.
 	 *
 	 * @param code - The code of the refusal.
 	 */
@@ -269,6 +305,7 @@ export class PeoplePage {
 		this.problemCode.set(null);
 		this.dialogProblemCode.set(null);
 		this.link.set(null);
+		this.dataDeleted.set(false);
 		try {
 			await action();
 		} finally {

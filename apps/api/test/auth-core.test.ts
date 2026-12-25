@@ -8,6 +8,7 @@ import { createAuthLogger } from '#/auth/auth-logger';
 import type { AppConfig } from '#/config';
 import { DB, type Db } from '#/db/client';
 import { passkeys, sessions, users } from '#/db/schema';
+import { asOwner } from '#test/db-roles';
 import { captureLogs } from '#test/logs';
 import { ProbeController } from '#test/probe.controller';
 import { TEST_CONFIG, createTestApp, type TestApp } from '#test/test-app';
@@ -296,7 +297,9 @@ describe('logging of better auth', () => {
 		const logs = captureLogs();
 		// As if the database failed: every query on `sessions` fails, and the error Drizzle throws
 		// carries the session token as a parameter of the query.
-		await db.execute(sql`alter table sessions rename to sessions_unreachable`);
+		await asOwner(db, async () =>
+			db.execute(sql`alter table sessions rename to sessions_unreachable`),
+		);
 		const server = current.getHttpServer();
 		const session = await request(server).get('/api/auth/get-session').set('Cookie', cookie);
 		const signOut = await authPost(current, '/api/auth/sign-out').set('Cookie', cookie).send({});

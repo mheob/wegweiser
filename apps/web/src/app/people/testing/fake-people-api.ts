@@ -1,13 +1,14 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- a story's doubles are mutable */
 import type { InvitationLinkResponse, PersonListResponse, Role } from '@wegweiser/shared';
 
-import type { ApiResult } from '#/people/people-api';
+import type { ApiResult } from '#/api/api-result';
 import { PeopleApi } from '#/people/people-api';
 
 const OK: ApiResult = { ok: true, value: undefined };
 
 /** The answers a story picks; a method without an answer succeeds. */
 export interface PeopleAnswers {
+	readonly anonymize?: ApiResult;
 	readonly deactivate?: ApiResult;
 	readonly invite?: ApiResult<InvitationLinkResponse>;
 	readonly reactivate?: ApiResult<InvitationLinkResponse>;
@@ -67,6 +68,10 @@ export class FakePeopleApi {
 
 	public async deactivate(id: string): Promise<ApiResult> {
 		return this.scripted('deactivate', id, this.answers.deactivate ?? OK);
+	}
+
+	public async anonymize(id: string, reason: string): Promise<ApiResult> {
+		return this.scripted('anonymize', { id, reason }, this.answers.anonymize ?? OK);
 	}
 
 	public async reactivate(id: string): Promise<ApiResult<InvitationLinkResponse>> {

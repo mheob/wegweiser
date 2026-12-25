@@ -1,0 +1,57 @@
+<dialog
+	#dialog
+	class="wg-dialog"
+	aria-labelledby="anonymize-dialog-title"
+	(close)="dismissed.emit()"
+	(cancel)="keepOpenWhileBusy($event)"
+>
+	<h2 id="anonymize-dialog-title">{{ 'people.anonymize.title' | t: { name: name() } }}</h2>
+	<p>{{ 'people.anonymize.text' | t }}</p>
+
+	@if (problem(); as text) {
+		<app-problem-alert [text]="text" />
+	}
+
+	<form class="person-dialog__form" novalidate (submit)="submit($event)">
+		<div class="wg-field" [class.wg-field--error]="invalid()">
+			<label class="wg-label" for="anonymize-reason">{{
+				'people.anonymize.reasonLabel' | t
+			}}</label>
+			<input
+				#field
+				id="anonymize-reason"
+				class="wg-input"
+				type="text"
+				name="reason"
+				autocomplete="off"
+				maxlength="200"
+				required
+				[attr.aria-invalid]="invalid()"
+				[attr.aria-describedby]="
+					invalid() ? 'anonymize-reason-error anonymize-reason-hint' : 'anonymize-reason-hint'
+				"
+			/>
+			@if (invalid()) {
+				<p id="anonymize-reason-error" class="wg-error">
+					<wg-icon name="x-circle" />
+					{{ 'people.anonymize.reasonError' | t }}
+				</p>
+			}
+			<p id="anonymize-reason-hint" class="wg-hint">{{ 'people.anonymize.reasonHint' | t }}</p>
+		</div>
+
+		<div class="wg-dialog__actions">
+			<button
+				type="button"
+				class="wg-btn wg-btn--secondary"
+				[attr.aria-disabled]="busy()"
+				(click)="cancel()"
+			>
+				{{ 'people.cancel' | t }}
+			</button>
+			<button type="submit" class="wg-btn wg-btn--danger" [attr.aria-disabled]="busy()">
+				{{ 'people.anonymize.confirm' | t }}
+			</button>
+		</div>
+	</form>
+</dialog>

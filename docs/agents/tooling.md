@@ -23,6 +23,7 @@ These versions stay behind "newest stable" on purpose (decision record `docs/sup
 - `@noble/hashes` is a root devDependency that nothing imports. pnpm resolves the optional peer `@noble/hashes` of jsdom's `@exodus/bytes` from it, so every project gets one jsdom and one vite-plus. Without it, a vite-plus update installed vite-plus twice and the `tools` tests failed. `pnpm check:vite-plus` fails when a project gets a second copy.
 - `strictDepBuilds` stays on. A package whose install script fails the install goes into `allowBuilds` as `false` only when it ships prebuilt binaries, with the reason as a comment. No build script is allowed (`true`) without Alex's OK.
 - Docker base images are pinned by digest, with the tag in a comment.
+- `croner` (the internal scheduler) runs the patterns of `apps/api/src/jobs/job-registry.ts`. A new job must fit `MAX_DAILY_WAKE_UPS` there: every run wakes the Neon database, and the free plan has a monthly limit. Reuse a time another job already has.
 
 ## Better Auth
 

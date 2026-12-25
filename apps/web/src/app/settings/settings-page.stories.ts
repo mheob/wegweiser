@@ -7,6 +7,7 @@ import { BOARD_ME } from '#/auth/testing/example-people';
 import { provideFakeSession } from '#/auth/testing/fake-session-store';
 import { SettingsPage } from '#/settings/settings-page';
 import { SETTINGS_STORAGE } from '#/settings/settings-store';
+import { provideNotificationSettings } from '#/settings/testing/fake-notification-settings';
 import { MemoryStorage } from '#/settings/testing/memory-storage';
 import { ThemeApplier } from '#/settings/theme-applier';
 import preview from '#storybook/preview';
@@ -25,6 +26,7 @@ const meta = preview.meta({
 			providers: [
 				provideRouter([]),
 				provideFakeSession(BOARD_ME),
+				provideNotificationSettings(),
 				{ provide: SETTINGS_STORAGE, useClass: MemoryStorage },
 				// The story does not load `app.config.ts`, so it starts the applier itself.
 				provideAppInitializer(() => {

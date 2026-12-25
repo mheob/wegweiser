@@ -1,0 +1,11 @@
+app-problem-alert {
+	margin-block-end: var(--space-4);
+}
+
+.history-more {
+	margin-block-start: var(--space-4);
+}
+
+p {
+	max-width: var(--measure);
+}

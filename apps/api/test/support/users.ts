@@ -359,3 +359,42 @@ export async function listSessionIds(app: TestApp, userId: string): Promise<stri
 		.where(eq(sessions.userId, userId));
 	return rows.map((row) => row.id);
 }
+
+/** A write to the api: the method and the full path. */
+export type Route = readonly [WriteMethod, string];
+
+/** A signed-in person: their id and the `Cookie` header of their session. */
+export interface SignedIn {
+	readonly id: string;
+	readonly cookie: string;
+}
+
+/**
+ * Creates a person and signs them in.
+ *
+ * @param app - The app under test.
+ * @param options - The person; default: Max Muster, an Admin with a passkey.
+ * @returns The person's id and session.
+ */
+export async function signedIn(app: TestApp, options: CreateUserOptions = {}): Promise<SignedIn> {
+	const user = await createUser(app, {
+		methods: ['passkey'],
+		name: 'Max Muster',
+		roles: ['admin'],
+		...options,
+	});
+	return { cookie: await signInAs(app, user.id), id: user.id };
+}
+
+/**
+ * A write to the api from the app's own origin.
+ *
+ * @param app - The app under test.
+ * @param cookie - The session.
+ * @param route - The method and the path.
+ * @returns The supertest request, to add a body to.
+ */
+export function write(app: TestApp, cookie: string, route: Route): request.Test {
+	const [method, path] = route;
+	return writeRequest(app, method, path).set('Cookie', cookie);
+}

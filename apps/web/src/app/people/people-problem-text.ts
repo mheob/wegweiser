@@ -3,6 +3,7 @@ import type { ApiErrorCode, MessageKey, Translator } from '@wegweiser/shared';
 const KEYS: Readonly<Partial<Record<ApiErrorCode, MessageKey>>> = {
 	email_taken: 'people.problem.emailTaken',
 	last_admin: 'people.problem.lastAdmin',
+	not_deactivated: 'people.problem.notDeactivated',
 	self_deactivation: 'people.problem.selfDeactivation',
 };
 

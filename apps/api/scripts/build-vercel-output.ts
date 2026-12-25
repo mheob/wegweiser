@@ -5,7 +5,7 @@
 // - `static/`: the web build, which Vercel's CDN serves.
 // - `functions/api.func/`: the API as one Vercel Function: the production install of this package
 //   (`pnpm deploy`, as in the Dockerfile) with `dist/vercel.js` as its entry.
-// - `config.json`: the routes. Every response gets `SECURITY_HEADERS`, and `/api` and below also get
+// - `config.json`: the scheduled jobs (`crons`, only in production) and the routes. Every response gets `SECURITY_HEADERS`, and `/api` and below also get
 //   `API_RESPONSE_HEADERS` (never cached); files and the function answer by their own paths; `/api` and below go to the function; every other path gets the web app.
 //
 // Then it checks the output: no test or build tool in the function, and the limits of Vercel
@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 
 import { z } from 'zod';
 
+import { JOBS } from '#/jobs/job-registry';
 import { API_RESPONSE_HEADERS, SECURITY_HEADERS } from '#/security-headers';
 
 /** The name of the API's function, and with it the path that reaches it: `/api`. */
@@ -96,16 +97,18 @@ interface FunctionConfig {
 }
 
 /**
- * The routes of the Build Output, in the order Vercel applies them.
+ * The scheduled jobs and the routes of the Build Output, the routes in the order Vercel applies them.
  *
  * @param headers - The headers of every response, `SECURITY_HEADERS` in the build.
  * @returns The content of `config.json`.
  */
 function outputConfig(headers: Readonly<Record<string, string>>): {
+	readonly crons: readonly { readonly path: string; readonly schedule: string }[];
 	readonly routes: readonly Route[];
 	readonly version: 3;
 } {
 	return {
+		crons: JOBS.map(({ name, schedule }) => ({ path: `/api/jobs/${name}`, schedule })),
 		routes: [
 			{ continue: true, headers, src: '^/.*$' },
 			// The CDN never stores an API answer (the app sends the same header itself).
