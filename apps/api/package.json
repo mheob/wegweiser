@@ -23,6 +23,7 @@
 		"db:migrate": "node dist/db/migrate.js",
 		"dev": "nest start --watch --exec \"node --env-file-if-exists=../../.env\"",
 		"gen": "node scripts/write-version.ts",
+		"mail:test": "node dist/cli/send-test-mail.js",
 		"prebuild": "pnpm run gen",
 		"predev": "pnpm run gen",
 		"pretest": "pnpm run gen",

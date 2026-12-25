@@ -29,10 +29,11 @@ function isAppOrigin(value: string): boolean {
 
 const optionalValue = z.string().min(1).optional();
 
-// Each SSO provider needs both of its variables or none.
-const SSO_ENV_PAIRS = [
+// Each SSO provider and the mail service need all of their variables or none.
+const ENV_GROUPS = [
 	['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'],
 	['MICROSOFT_CLIENT_ID', 'MICROSOFT_CLIENT_SECRET'],
+	['MAIL_FROM', 'SCALEWAY_PROJECT_ID', 'SCALEWAY_SECRET_KEY'],
 ] as const;
 
 const envSchema = z
@@ -42,9 +43,12 @@ const envSchema = z
 		AUTH_SECRET: z.string().min(MIN_AUTH_SECRET_LENGTH),
 		GOOGLE_CLIENT_ID: optionalValue,
 		GOOGLE_CLIENT_SECRET: optionalValue,
+		MAIL_FROM: z.email().optional(),
 		MICROSOFT_CLIENT_ID: optionalValue,
 		MICROSOFT_CLIENT_SECRET: optionalValue,
 		PORT: z.coerce.number().int().min(1).max(MAX_PORT).default(DEFAULT_PORT),
+		SCALEWAY_PROJECT_ID: z.uuid().optional(),
+		SCALEWAY_SECRET_KEY: optionalValue,
 		WEB_DIST_DIR: z.string().min(1).optional(),
 		WEG_ADDRESS: z.string().min(1),
 		WEG_CONTACT_EMAIL: z.email(),
@@ -52,11 +56,11 @@ const envSchema = z
 	.superRefine(
 		// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Zod's context collects the issues
 		(env, context) => {
-			for (const pair of SSO_ENV_PAIRS) {
-				const [first, second] = pair;
-				if ((env[first] === undefined) !== (env[second] === undefined)) {
-					for (const name of pair)
-						context.addIssue({ code: 'custom', message: 'both or none', path: [name] });
+			for (const group of ENV_GROUPS) {
+				const missing = group.filter((name) => env[name] === undefined);
+				if (missing.length > 0 && missing.length < group.length) {
+					for (const name of group)
+						context.addIssue({ code: 'custom', message: 'all or none', path: [name] });
 				}
 			}
 		},
@@ -86,6 +90,21 @@ function ssoClient(
 	return { [provider]: { clientId, clientSecret } };
 }
 
+/**
+ * @param from - The sender's address, if set.
+ * @param projectId - The Scaleway project, if set.
+ * @param secretKey - The Scaleway key, if set. The schema has checked that all or none are set.
+ * @returns The mail configuration, or `null` when mail is off.
+ */
+function mailConfig(
+	from: string | undefined,
+	projectId: string | undefined,
+	secretKey: string | undefined,
+): MailConfig | null {
+	if (from === undefined || projectId === undefined || secretKey === undefined) return null;
+	return { from, scaleway: { projectId, secretKey } };
+}
+
 /** The identity of the WEG. Not secret: it appears in the app's footer. */
 export interface WegIdentityConfig {
 	readonly address: string;
@@ -104,6 +123,13 @@ export interface SsoConfig {
 	readonly microsoft?: SsoClientConfig;
 }
 
+/** The mail service. The key is secret: never logged. */
+export interface MailConfig {
+	/** The sender's address. */
+	readonly from: string;
+	readonly scaleway: { readonly projectId: string; readonly secretKey: string };
+}
+
 export interface AppConfig {
 	/** The connection of the role `wegweiser_app`, which cannot change the history. */
 	readonly databaseUrl: string;
@@ -113,6 +139,8 @@ export interface AppConfig {
 	readonly appOrigin: string;
 	/** Signs and encrypts Better Auth's cookies and secrets. Secret: never logged. */
 	readonly authSecret: string;
+	/** Null while no mail service is set up: no mail goes out. */
+	readonly mail: MailConfig | null;
 	readonly port: number;
 	readonly sso: SsoConfig;
 	readonly webDistDir: string | undefined;
@@ -166,6 +194,7 @@ export function readConfig(
 			address: data.WEG_ADDRESS,
 			contactEmail: data.WEG_CONTACT_EMAIL,
 		},
+		mail: mailConfig(data.MAIL_FROM, data.SCALEWAY_PROJECT_ID, data.SCALEWAY_SECRET_KEY),
 		port: data.PORT,
 		sso: {
 			...ssoClient('google', data.GOOGLE_CLIENT_ID, data.GOOGLE_CLIENT_SECRET),

@@ -26,8 +26,8 @@ interface TestAppOptions {
 	readonly clock?: Clock;
 	readonly controllers?: readonly Type[];
 	readonly config?: Partial<AppConfig>;
-	/** Replaces the app's `DisabledMailSender`, for example with a `MemoryMailSender`. */
-	readonly mailSender?: MailSender;
+	/** Default: mail is off. `configured` keeps what the app builds from its configuration. */
+	readonly mailSender?: MailSender | 'configured';
 }
 
 /**
@@ -51,6 +51,7 @@ export const TEST_CONFIG: AppConfig = {
 		address: 'Musterstraße 1, 12345 Musterstadt',
 		contactEmail: 'beirat@example.org',
 	},
+	mail: null,
 	port: 0,
 	sso: {},
 	webDistDir: undefined,
@@ -69,7 +70,8 @@ export type TestApp = NestExpressApplication;
  */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- holds a database and classes
 export async function createTestApp(options: TestAppOptions = {}): Promise<TestApp> {
-	const moduleRef = await Test.createTestingModule({
+	const { mailSender = new DisabledMailSender() } = options;
+	const builder = Test.createTestingModule({
 		controllers: [...(options.controllers ?? [])],
 		imports: [AppModule],
 	})
@@ -84,14 +86,13 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
 		.useValue(ROLE_CHECK_TIMEOUT_MS)
 		.overrideProvider(AUTH_TEST_UTILS)
 		.useValue(true)
-		.overrideProvider(MAIL_SENDER)
-		.useValue(options.mailSender ?? new DisabledMailSender())
 		// `compile()` creates the providers before the app has its HTTP adapter, so `ServeStaticModule`
 		// would pick its no-op loader. `NestFactory.create` (main.ts) sets the adapter first and gets
 		// the Express loader; the tests use the same.
 		.overrideProvider(AbstractLoader)
-		.useClass(ExpressLoader)
-		.compile();
+		.useClass(ExpressLoader);
+	if (mailSender !== 'configured') builder.overrideProvider(MAIL_SENDER).useValue(mailSender);
+	const moduleRef = await builder.compile();
 	// Like `main.ts`: `configureApp` adds the body parsers after the auth handler.
 	// oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- Nest's options class has only fields
 	const app = moduleRef.createNestApplication<TestApp>({ bodyParser: false });

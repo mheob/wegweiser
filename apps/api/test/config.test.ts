@@ -29,6 +29,7 @@ describe(readConfig, () => {
 					address: 'Musterstraße 1, 12345 Musterstadt',
 					contactEmail: 'beirat@example.org',
 				},
+				mail: null,
 				port: 8080,
 				sso: {},
 				webDistDir: '/app/web',
@@ -156,6 +157,37 @@ describe(readConfig, () => {
 		expect(config.sso).toStrictEqual({
 			google: { clientId: 'beispiel-client-id', clientSecret: 'beispiel-client-secret' },
 		});
+	});
+});
+
+describe('the mail configuration', () => {
+	// Invented example values.
+	const mailEnv = {
+		MAIL_FROM: 'noreply@example.org',
+		SCALEWAY_PROJECT_ID: '11111111-1111-4111-8111-111111111111',
+		SCALEWAY_SECRET_KEY: 'geheimer-schluessel',
+	};
+
+	it('needs all three mail values', () => {
+		const env = { ...ENV, SCALEWAY_SECRET_KEY: 'geheimer-schluessel' };
+
+		expect(() => readConfig(env)).toThrow('MAIL_FROM, SCALEWAY_PROJECT_ID, SCALEWAY_SECRET_KEY');
+		expect(() => readConfig(env)).not.toThrow('geheimer-schluessel');
+	});
+
+	it.each(['MAIL_FROM', 'SCALEWAY_PROJECT_ID'])('refuses an invalid %s', (name) => {
+		expect(() => readConfig({ ...ENV, ...mailEnv, [name]: 'ungültig' })).toThrow(name);
+	});
+
+	it('reads the mail configuration', () => {
+		expect(readConfig({ ...ENV, ...mailEnv }).mail).toStrictEqual({
+			from: 'noreply@example.org',
+			scaleway: {
+				projectId: '11111111-1111-4111-8111-111111111111',
+				secretKey: 'geheimer-schluessel',
+			},
+		});
+		expect(readConfig(ENV).mail).toBeNull();
 	});
 });
 
