@@ -71,6 +71,8 @@ Run these from the repository root:
 | `WEB_DIST_DIR` | Folder with the web build that the API serves itself, as in the Docker image (`/app/web`). Unset, the API serves no files. |
 | `APP_VERSION` | Build time only: `pnpm run gen` writes it into `apps/api/src/version.ts`. Default `dev`; the deploy workflow sets the first 7 characters of the commit. |
 
+For a database that is not local, the app and the migrations set `sslmode=verify-full` on both URLs, so its certificate must be valid for its host name; local are `localhost`, the loopback addresses, a Unix socket and the Compose service `db`.
+
 A missing or invalid variable stops the start; the error names the variable, never its value. It fails the app start (the Vercel function, the Docker container), not `db:migrate`, which needs only `DATABASE_URL`.
 
 ### Database roles and connections

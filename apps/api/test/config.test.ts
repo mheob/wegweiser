@@ -12,7 +12,7 @@ const AUTH_ENV = {
 	AUTH_SECRET: 'Beispiel-Geheimnis-nur-fuer-Tests-9f3c2a7e',
 };
 const ENV: Readonly<Record<string, string>> = {
-	APP_DATABASE_URL: 'postgres://u:p@h:5432/d',
+	APP_DATABASE_URL: 'postgres://u:p@localhost:5432/d',
 	...AUTH_ENV,
 	...IDENTITY_ENV,
 };
@@ -25,7 +25,7 @@ describe(readConfig, () => {
 				appVersion: 'abc1234',
 				authSecret: AUTH_ENV.AUTH_SECRET,
 				cronSecret: null,
-				databaseUrl: 'postgres://u:p@h:5432/d',
+				databaseUrl: 'postgres://u:p@localhost:5432/d',
 				identity: {
 					address: 'Musterstraße 1, 12345 Musterstadt',
 					contactEmail: 'beirat@example.org',
@@ -58,9 +58,9 @@ describe(readConfig, () => {
 	});
 
 	it("reads the app's connection from APP_DATABASE_URL", () => {
-		const env = { ...ENV, DATABASE_URL: 'postgres://owner:p@h:5432/d' };
+		const env = { ...ENV, DATABASE_URL: 'postgres://owner:p@localhost:5432/d' };
 
-		expect(readConfig(env).databaseUrl).toBe('postgres://u:p@h:5432/d');
+		expect(readConfig(env).databaseUrl).toBe('postgres://u:p@localhost:5432/d');
 	});
 
 	it('does not fall back to DATABASE_URL', () => {
@@ -216,8 +216,8 @@ describe('the mail configuration', () => {
 
 describe(readDatabaseConfig, () => {
 	it('needs only DATABASE_URL', () => {
-		expect(readDatabaseConfig({ DATABASE_URL: 'postgres://u:p@h:5432/d' })).toStrictEqual({
-			databaseUrl: 'postgres://u:p@h:5432/d',
+		expect(readDatabaseConfig({ DATABASE_URL: 'postgres://u:p@localhost:5432/d' })).toStrictEqual({
+			databaseUrl: 'postgres://u:p@localhost:5432/d',
 		});
 	});
 
@@ -230,4 +230,47 @@ describe(readDatabaseConfig, () => {
 			'secret',
 		);
 	});
+});
+
+// The URL the app and the URL the migrations connect with.
+const read = (url: string): readonly string[] => [
+	readConfig({ ...ENV, APP_DATABASE_URL: url }).databaseUrl,
+	readDatabaseConfig({ DATABASE_URL: url }).databaseUrl,
+];
+
+describe('database TLS', () => {
+	const remote = 'postgres://u:p%2B%3D@db.example.org/d';
+
+	it.each([
+		'',
+		'?sslmode=disable',
+		'?sslmode=require',
+		'?sslmode=verify-ca',
+		'?uselibpqcompat=true&sslmode=require',
+	])('verifies the certificate of a remote host, given "%s"', (query) => {
+		const expected = `${remote}?sslmode=verify-full`;
+
+		expect(read(`${remote}${query}`)).toStrictEqual([expected, expected]);
+	});
+
+	it('keeps the other parameters', () => {
+		const [url] = read(`${remote}?sslmode=require&channel_binding=require`);
+
+		expect(url).toBe(`${remote}?sslmode=verify-full&channel_binding=require`);
+	});
+
+	it('checks the host that the host parameter names', () => {
+		const [url] = read('postgres://u:p@localhost/d?host=db.example.org');
+
+		expect(url).toBe('postgres://u:p@localhost/d?host=db.example.org&sslmode=verify-full');
+	});
+
+	it.each(['localhost', '127.0.0.1', '[::1]', 'db'])(
+		'leaves the local host %s as it is',
+		(host) => {
+			const url = `postgres://u:p@${host}:5432/d`;
+
+			expect(read(url)).toStrictEqual([url, url]);
+		},
+	);
 });
