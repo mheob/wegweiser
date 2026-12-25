@@ -39,6 +39,8 @@ export const people = {
 	'people.dialog.rolesLegend': 'Roles',
 	'people.dialog.rolesTitle': 'Roles of {name}',
 	'people.dialog.saveAction': 'Save',
+	'people.done.deactivated': '{name} has been deactivated.',
+	'people.done.roles': 'The roles of {name} have been saved.',
 	'people.heading': 'People',
 	'people.history': 'Rights history',
 	'people.invite': 'Invite a person',

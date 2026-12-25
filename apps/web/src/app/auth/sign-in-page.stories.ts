@@ -184,7 +184,9 @@ export const SsoNotLinked = meta.story({
 		),
 	],
 	async play({ canvas }) {
-		await expect(await canvas.findByRole('alert')).toHaveTextContent(t('auth.signIn.error.sso'));
+		const alert = await canvas.findByRole('alert');
+		await expect(alert).toHaveTextContent(t('auth.signIn.error.sso'));
+		await waitFor(async () => expect(alert).toHaveFocus());
 	},
 });
 

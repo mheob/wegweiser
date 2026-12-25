@@ -168,7 +168,9 @@ export const SsoLinked = meta.story({
 		),
 	],
 	async play({ canvas }) {
-		await expect(canvas.getByRole('heading', { name: t('auth.setup.done.heading') })).toBeVisible();
+		const heading = canvas.getByRole('heading', { name: t('auth.setup.done.heading') });
+		await expect(heading).toBeVisible();
+		await waitFor(async () => expect(heading).toHaveFocus());
 		await expect(canvas.getByText(t('auth.setup.done.text'))).toBeVisible();
 	},
 });
@@ -178,7 +180,9 @@ export const SsoLinkFailed = meta.story({
 		applicationConfig(setup(BOARD_SETUP, {}, { providers: ['google'], query: { fehler: 'sso' } })),
 	],
 	async play({ canvas }) {
-		await expect(await canvas.findByRole('alert')).toHaveTextContent(t('auth.problem.linkFailed'));
+		const alert = await canvas.findByRole('alert');
+		await expect(alert).toHaveTextContent(t('auth.problem.linkFailed'));
+		await waitFor(async () => expect(alert).toHaveFocus());
 		await expect(canvas.getByRole('heading', { name: t('auth.setup.sso.heading') })).toBeVisible();
 	},
 });

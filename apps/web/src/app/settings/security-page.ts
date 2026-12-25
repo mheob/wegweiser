@@ -92,6 +92,7 @@ export class SecurityPage {
 	private readonly ssoProviders = inject(SsoOptions).providers;
 
 	private readonly passkeyList = resource({ loader: async () => this.actions.listPasskeys() });
+	private readonly dialogAlert = viewChild<ProblemAlertComponent>('dialogAlert');
 	private readonly pageAlert = viewChild<ProblemAlertComponent>('pageAlert');
 	private readonly passkeyDialog =
 		viewChild.required<ElementRef<HTMLDialogElement>>('passkeyDialog');
@@ -99,6 +100,7 @@ export class SecurityPage {
 		viewChild.required<ElementRef<HTMLDialogElement>>('passwordDialog');
 	private readonly removePasswordField =
 		viewChild<ElementRef<HTMLInputElement>>('removePasswordField');
+	private readonly statusRegion = viewChild.required<ElementRef<HTMLElement>>('statusRegion');
 
 	protected readonly busy = signal(false);
 	protected readonly changeOpen = signal(false);
@@ -116,9 +118,7 @@ export class SecurityPage {
 	protected readonly providerNames = SSO_PROVIDER_NAMES;
 	protected readonly setupOpen = signal(false);
 	/** The message of the success banner; a key, so the text follows a language switch. */
-	protected readonly status = signal<MessageKey | null>(
-		returnedLinked(this.query) ? 'security.status.linked' : null,
-	);
+	protected readonly status = signal<MessageKey | null>(null);
 
 	/** The person's linked Google and Microsoft accounts. */
 	protected readonly linkedSso = computed<readonly SsoProvider[]>(
@@ -173,6 +173,14 @@ export class SecurityPage {
 		return failure === null ? null : problemText(failure, this.translator);
 	});
 
+	public constructor() {
+		// The return from Google or Microsoft: the region has to be there before its text.
+		afterNextRender(() => {
+			if (returnedLinked(this.query)) this.showStatus('security.status.linked');
+			if (returnedFailed(this.query)) this.pageAlert()?.focus();
+		});
+	}
+
 	/** The person's state changed: the store and the list learn it. */
 	private async reload(): Promise<void> {
 		this.passkeyList.reload();
@@ -187,13 +195,13 @@ export class SecurityPage {
 				return;
 			}
 			await this.reload();
-			this.status.set('security.status.passkeyAdded');
+			this.showStatus('security.status.passkeyAdded');
 		});
 	}
 
 	protected askRemovePasskey(passkey: PasskeyRow): void {
 		this.passkeyToRemove.set(passkey);
-		this.passkeyDialog().nativeElement.showModal();
+		this.openWhenRendered(this.passkeyDialog().nativeElement);
 	}
 
 	protected async removePasskey(): Promise<void> {
@@ -207,14 +215,14 @@ export class SecurityPage {
 				return;
 			}
 			await this.reload();
-			this.status.set('security.status.passkeyRemoved');
+			this.showStatus('security.status.passkeyRemoved');
 		});
 	}
 
 	protected async finishSetup(): Promise<void> {
 		this.setupOpen.set(false);
 		await this.reload();
-		this.status.set('security.status.passwordSetUp');
+		this.showStatus('security.status.passwordSetUp');
 	}
 
 	protected async changePassword(event: Event, current: string, next: string): Promise<void> {
@@ -230,7 +238,7 @@ export class SecurityPage {
 				return;
 			}
 			this.changeOpen.set(false);
-			this.status.set('security.status.passwordChanged');
+			this.showStatus('security.status.passwordChanged');
 		});
 	}
 
@@ -238,19 +246,19 @@ export class SecurityPage {
 		this.dialogFailure.set(null);
 		const field = this.removePasswordField();
 		if (field !== undefined) field.nativeElement.value = '';
-		this.passwordDialog().nativeElement.showModal();
+		this.openWhenRendered(this.passwordDialog().nativeElement);
 	}
 
 	protected async removePassword(event: Event, password: string): Promise<void> {
 		event.preventDefault();
 		if (password === '') {
-			this.dialogFailure.set('invalid_credentials');
+			this.showDialogProblem('invalid_credentials');
 			return;
 		}
 		await this.run(async () => {
 			const result = await this.actions.disableTotp(password);
 			if (!result.ok && result.code === 'invalid_credentials') {
-				this.dialogFailure.set(result.code);
+				this.showDialogProblem(result.code);
 				return;
 			}
 			this.passwordDialog().nativeElement.close();
@@ -259,7 +267,7 @@ export class SecurityPage {
 				return;
 			}
 			await this.reload();
-			this.status.set('security.status.passwordRemoved');
+			this.showStatus('security.status.passwordRemoved');
 		});
 	}
 
@@ -271,7 +279,7 @@ export class SecurityPage {
 				return;
 			}
 			await this.reload();
-			this.status.set('security.status.unlinked');
+			this.showStatus('security.status.unlinked');
 		});
 	}
 
@@ -288,7 +296,7 @@ export class SecurityPage {
 	protected async revokeOthers(): Promise<void> {
 		await this.run(async () => {
 			const result = await this.actions.revokeOtherSessions();
-			if (result.ok) this.status.set('security.status.revokedOthers');
+			if (result.ok) this.showStatus('security.status.revokedOthers');
 			else this.showProblem(result.code);
 		});
 	}
@@ -308,6 +316,40 @@ export class SecurityPage {
 		} finally {
 			this.busy.set(false);
 		}
+	}
+
+	/**
+	 * Opens a dialog after its content rendered, so a screen reader reads the text of this opening.
+	 *
+	 * @param dialog - The dialog.
+	 */
+	private openWhenRendered(dialog: HTMLDialogElement): void {
+		afterNextRender(
+			() => {
+				dialog.showModal();
+			},
+			{ injector: this.injector },
+		);
+	}
+
+	/**
+	 * Shows the result of an action and moves the focus to it: the control the person used may be gone.
+	 *
+	 * @param key - The message.
+	 */
+	private showStatus(key: MessageKey): void {
+		this.status.set(key);
+		afterNextRender(
+			() => {
+				this.statusRegion().nativeElement.focus();
+			},
+			{ injector: this.injector },
+		);
+	}
+
+	private showDialogProblem(code: AuthErrorCode): void {
+		this.dialogFailure.set(code);
+		afterNextRender(() => this.dialogAlert()?.focus(), { injector: this.injector });
 	}
 
 	private showProblem(code: AuthErrorCode): void {

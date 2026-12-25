@@ -15,15 +15,18 @@
 @if (problem(); as text) {
 	<app-problem-alert #pageAlert [text]="text" />
 }
-@if (status(); as text) {
-	<div class="wg-banner wg-banner--success" role="status">
-		<wg-icon name="check-circle" />
-		<div>
-			<span class="wg-banner__title">{{ 'security.status.title' | t }}</span>
-			<p>{{ text | t }}</p>
+<!-- Always there: screen readers announce only what appears in a live region that already exists. -->
+<div #statusRegion role="status" tabindex="-1">
+	@if (status(); as text) {
+		<div class="wg-banner wg-banner--success">
+			<wg-icon name="check-circle" />
+			<div>
+				<span class="wg-banner__title">{{ 'security.status.title' | t }}</span>
+				<p>{{ text | t }}</p>
+			</div>
 		</div>
-	</div>
-}
+	}
+</div>
 
 <section aria-labelledby="passkeys-heading">
 	<div class="wg-heading-row">
@@ -248,7 +251,7 @@
 	<h2 id="password-dialog-title">{{ 'security.passwordDialog.title' | t }}</h2>
 	<p>{{ 'security.passwordDialog.text' | t }}</p>
 	@if (dialogProblem(); as text) {
-		<app-problem-alert [text]="text" />
+		<app-problem-alert #dialogAlert [text]="text" />
 	}
 	<form
 		class="security-form"

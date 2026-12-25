@@ -226,7 +226,9 @@ export const LastAdminError = meta.story({
 		const dialog = within(await canvas.findByRole('dialog'));
 		await userEvent.click(dialog.getByRole('checkbox', { name: t('roles.admin') }));
 		await userEvent.click(dialog.getByRole('button', { name: t('people.dialog.saveAction') }));
-		await expect(await canvas.findByRole('alert')).toHaveTextContent(t('people.problem.lastAdmin'));
+		const alert = await canvas.findByRole('alert');
+		await expect(alert).toHaveTextContent(t('people.problem.lastAdmin'));
+		await waitFor(async () => expect(alert).toHaveFocus());
 		await expect(holder.fake?.received['setRoles']).toEqual([
 			{ id: BOARD_ME.id, roles: ['board'] },
 		]);
@@ -236,6 +238,7 @@ export const LastAdminError = meta.story({
 export const ChangeRoles = meta.story({
 	decorators: [applicationConfig(setup())],
 	async play({ canvas, canvasElement }) {
+		const result = canvas.getByRole('status');
 		await userEvent.click(
 			within(rowOf(canvasElement, 'Max Muster')).getByRole('button', {
 				name: t('people.action.changeRoles'),
@@ -254,6 +257,9 @@ export const ChangeRoles = meta.story({
 					name: t('people.action.changeRoles'),
 				}),
 			),
+		);
+		await waitFor(async () =>
+			expect(result).toHaveTextContent(t('people.done.roles', { name: 'Max Muster' })),
 		);
 	},
 });
@@ -293,9 +299,9 @@ export const EmailTaken = meta.story({
 		await userEvent.type(dialog.getByLabelText(t('people.dialog.emailLabel')), 'max@example.org');
 		await userEvent.click(dialog.getByRole('checkbox', { name: t('roles.property_management') }));
 		await userEvent.click(dialog.getByRole('button', { name: t('people.dialog.inviteAction') }));
-		await expect(await dialog.findByRole('alert')).toHaveTextContent(
-			t('people.problem.emailTaken'),
-		);
+		const alert = await dialog.findByRole('alert');
+		await expect(alert).toHaveTextContent(t('people.problem.emailTaken'));
+		await waitFor(async () => expect(alert).toHaveFocus());
 		// The dialog stays open, so the person can correct the address.
 		await expect(dialog.getByLabelText(t('people.dialog.emailLabel'))).toBeVisible();
 	},
@@ -340,6 +346,7 @@ export const CancelReset = meta.story({
 export const Deactivate = meta.story({
 	decorators: [applicationConfig(setup())],
 	async play({ canvas, canvasElement }) {
+		const result = canvas.getByRole('status');
 		await userEvent.click(
 			within(rowOf(canvasElement, 'Max Muster')).getByRole('button', {
 				name: t('people.action.deactivate'),
@@ -360,6 +367,9 @@ export const Deactivate = meta.story({
 					name: t('people.action.changeRoles'),
 				}),
 			),
+		);
+		await waitFor(async () =>
+			expect(result).toHaveTextContent(t('people.done.deactivated', { name: 'Max Muster' })),
 		);
 	},
 });
@@ -420,10 +430,10 @@ export const DeletionOnlyForDeactivated = meta.story({
 export const DeleteData = meta.story({
 	decorators: [applicationConfig(setup())],
 	async play({ canvas, canvasElement }) {
+		const done = canvas.getByRole('status');
 		await deletePaula(canvasElement);
 		// Her row goes away, so the page says that it worked and takes the focus there.
-		const done = await canvas.findByRole('status');
-		await expect(done).toHaveTextContent(t('people.anonymize.done'));
+		await waitFor(async () => expect(done).toHaveTextContent(t('people.anonymize.done')));
 		await waitFor(async () => expect(done).toHaveFocus());
 		await expect(canvas.queryByRole('dialog')).toBeNull();
 		await expect(holder.fake?.received['anonymize']).toEqual([
@@ -436,9 +446,9 @@ export const DeletionRefused = meta.story({
 	decorators: [applicationConfig(setup({ anonymize: { error: 'not_deactivated', ok: false } }))],
 	async play({ canvas, canvasElement }) {
 		await deletePaula(canvasElement);
-		await expect(await canvas.findByRole('alert')).toHaveTextContent(
-			t('people.problem.notDeactivated'),
-		);
+		const alert = await canvas.findByRole('alert');
+		await expect(alert).toHaveTextContent(t('people.problem.notDeactivated'));
+		await waitFor(async () => expect(alert).toHaveFocus());
 		// Someone reactivated her meanwhile: the list shows the real state again.
 		await expect(holder.fake?.reloads).toBeGreaterThan(0);
 	},

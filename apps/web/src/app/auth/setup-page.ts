@@ -1,3 +1,4 @@
+import type { ElementRef } from '@angular/core';
 import {
 	afterNextRender,
 	ChangeDetectionStrategy,
@@ -20,7 +21,7 @@ import { LINK_FAILED, setupProblemText } from '#/auth/problem-text';
 import { SessionStore } from '#/auth/session-store';
 import { SsoButtonsComponent } from '#/auth/sso-buttons';
 import { SsoOptions } from '#/auth/sso-options';
-import { returnedFailed } from '#/auth/sso-return';
+import { returnedFailed, returnedLinked } from '#/auth/sso-return';
 import { WEBAUTHN_SUPPORTED } from '#/auth/webauthn-support';
 import { InfoHint } from '#/help/info-hint';
 import { I18n } from '#/i18n/i18n';
@@ -74,6 +75,7 @@ export class SetupPage {
 	private readonly translator: Translator = (key, params) => this.i18n.translate(key, params);
 
 	private readonly alert = viewChild(ProblemAlertComponent);
+	private readonly doneHeading = viewChild<ElementRef<HTMLElement>>('doneHeading');
 
 	protected readonly busy = signal(false);
 	/**
@@ -99,6 +101,15 @@ export class SetupPage {
 			? null
 			: setupProblemText(failure.problem, failure.hasPassword, this.translator);
 	});
+
+	public constructor() {
+		// The return from Google or Microsoft lands on its result.
+		afterNextRender(() => {
+			const query = this.route.snapshot.queryParamMap;
+			if (returnedFailed(query)) this.alert()?.focus();
+			if (returnedLinked(query)) this.doneHeading()?.nativeElement.focus();
+		});
+	}
 
 	protected async addPasskey(): Promise<void> {
 		if (this.busy()) return;

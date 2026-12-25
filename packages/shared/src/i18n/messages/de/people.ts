@@ -41,6 +41,8 @@ export const people = {
 	'people.dialog.rolesLegend': 'Rollen',
 	'people.dialog.rolesTitle': 'Rollen von {name}',
 	'people.dialog.saveAction': 'Speichern',
+	'people.done.deactivated': '{name} ist deaktiviert.',
+	'people.done.roles': 'Die Rollen von {name} sind gespeichert.',
 	'people.heading': 'Personen',
 	'people.history': 'Verlauf der Rechte',
 	'people.invite': 'Person einladen',

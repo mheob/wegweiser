@@ -84,6 +84,65 @@ const ONLY_GOOGLE: MeResponse = {
 	methods: { passkeys: 0, password: false, sso: ['google'], totp: false },
 };
 
+/**
+ * The result of an action is announced only by a live region that was there before its text, and the
+ * focus must not fall back to the page.
+ *
+ * @param region - The live region, found before the action.
+ * @param text - The expected message.
+ */
+async function expectResult(region: HTMLElement, text: string): Promise<void> {
+	await waitFor(async () => expect(region).toHaveTextContent(text));
+	await waitFor(async () => expect(region).toHaveFocus());
+}
+
+/**
+ * Notes what the first of the dialogs holds at the moment it opens: an empty dialog is what a screen
+ * reader would read.
+ *
+ * @param dialogs - The dialogs of the page.
+ * @returns The text, filled when the dialog opens.
+ */
+function watchOpening(dialogs: readonly HTMLDialogElement[]): { text: string } {
+	const opened = { text: '' };
+	for (const dialog of dialogs.slice(0, 1)) {
+		const showModal = dialog.showModal.bind(dialog);
+		dialog.showModal = () => {
+			opened.text = dialog.textContent;
+			showModal();
+		};
+	}
+	return opened;
+}
+
+/**
+ * @param name - The name of a passkey, being looked up.
+ * @returns Its row in the list.
+ */
+async function rowOf(name: Promise<HTMLElement>): Promise<HTMLElement> {
+	const element = await name;
+	const row = element.closest('li');
+	if (row === null) throw new Error('row missing');
+	return row;
+}
+
+/**
+ * @param found - The dialog, being looked up.
+ * @param text - What it asks.
+ * @param opened - What it held when it opened.
+ * @returns The dialog, which held that text from the start.
+ */
+async function openDialog(
+	found: Promise<HTMLElement>,
+	text: string,
+	opened: { readonly text: string },
+): Promise<HTMLElement> {
+	const dialog = await found;
+	await expect(within(dialog).getByText(text)).toBeVisible();
+	await expect(opened.text).toContain(text);
+	return dialog;
+}
+
 const meta = preview.meta({
 	component: SecurityPage,
 	title: 'Settings/Security page',
@@ -121,8 +180,9 @@ export const SsoUnlink = meta.story({
 	decorators: [applicationConfig(setup(WITH_GOOGLE, [PASSKEY], { providers: ['google'] }))],
 	async play({ canvas }) {
 		const section = within(await canvas.findByRole('region', { name: t('security.sso.heading') }));
+		const result = canvas.getByRole('status');
 		await userEvent.click(section.getByRole('button', { name: t('security.sso.unlink') }));
-		await expect(await canvas.findByText(t('security.status.unlinked'))).toBeVisible();
+		await expectResult(result, t('security.status.unlinked'));
 		await expect(holder.fake.received['unlinkSocial']).toEqual(['google']);
 	},
 });
@@ -181,7 +241,9 @@ export const SsoLinkFailed = meta.story({
 		),
 	],
 	async play({ canvas }) {
-		await expect(await canvas.findByRole('alert')).toHaveTextContent(t('auth.problem.linkFailed'));
+		const alert = await canvas.findByRole('alert');
+		await expect(alert).toHaveTextContent(t('auth.problem.linkFailed'));
+		await waitFor(async () => expect(alert).toHaveFocus());
 	},
 });
 
@@ -192,7 +254,7 @@ export const SsoJustLinked = meta.story({
 		),
 	],
 	async play({ canvas }) {
-		await expect(await canvas.findByRole('status')).toHaveTextContent(t('security.status.linked'));
+		await expectResult(await canvas.findByRole('status'), t('security.status.linked'));
 	},
 });
 
@@ -247,17 +309,16 @@ export const RemovePasskey = meta.story({
 		),
 	],
 	async play({ canvas }) {
-		const name = await canvas.findByText(nameOf(SECOND_PASSKEY));
-		const row = name.closest('li');
-		if (row === null) throw new Error('row missing');
+		const row = await rowOf(canvas.findByText(nameOf(SECOND_PASSKEY)));
+		const result = canvas.getByRole('status');
+		const opened = watchOpening(canvas.getAllByRole<HTMLDialogElement>('dialog', { hidden: true }));
 		await userEvent.click(within(row).getByRole('button', { name: t('security.passkeys.remove') }));
-		const dialog = within(await canvas.findByRole('dialog'));
 		const consequence = t('security.passkeyDialog.text', { name: nameOf(SECOND_PASSKEY) });
-		await expect(dialog.getByText(consequence)).toBeVisible();
+		const dialog = within(await openDialog(canvas.findByRole('dialog'), consequence, opened));
 		await userEvent.click(
 			dialog.getByRole('button', { name: t('security.passkeyDialog.confirm') }),
 		);
-		await expect(await canvas.findByText(t('security.status.passkeyRemoved'))).toBeVisible();
+		await expectResult(result, t('security.status.passkeyRemoved'));
 		await waitFor(async () => expect(canvas.queryByText(nameOf(SECOND_PASSKEY))).toBeNull());
 	},
 });
@@ -265,8 +326,9 @@ export const RemovePasskey = meta.story({
 export const AddPasskey = meta.story({
 	decorators: [applicationConfig(setup(BOARD_ME, [PASSKEY]))],
 	async play({ canvas }) {
+		const result = canvas.getByRole('status');
 		await userEvent.click(await canvas.findByRole('button', { name: t('security.passkeys.add') }));
-		await expect(await canvas.findByText(t('security.status.passkeyAdded'))).toBeVisible();
+		await expectResult(result, t('security.status.passkeyAdded'));
 		// No name: the passkey plugin would put it into the credential (`AuthActions.addPasskey`).
 		await expect(holder.fake.received['addPasskey']).toEqual([undefined]);
 	},
@@ -284,6 +346,7 @@ export const PasswordSetUp = meta.story({
 		await expect(await canvas.findByText(t('security.password.stateOn'))).toBeVisible();
 		await expect(canvas.getByRole('button', { name: t('security.password.change') })).toBeVisible();
 
+		const result = canvas.getByRole('status');
 		await userEvent.click(canvas.getByRole('button', { name: t('security.password.change') }));
 		await userEvent.type(
 			canvas.getByLabelText(t('security.password.currentLabel')),
@@ -294,7 +357,7 @@ export const PasswordSetUp = meta.story({
 			'ein-neues-Beispielpasswort',
 		);
 		await userEvent.click(canvas.getByRole('button', { name: t('security.password.save') }));
-		await expect(await canvas.findByText(t('security.status.passwordChanged'))).toBeVisible();
+		await expectResult(result, t('security.status.passwordChanged'));
 		await expect(holder.fake.received['changePassword']).toEqual(['ein-langes-Beispielpasswort']);
 	},
 });
@@ -323,9 +386,9 @@ export const RemovePassword = meta.story({
 		await userEvent.click(
 			dialog.getByRole('button', { name: t('security.passwordDialog.confirm') }),
 		);
-		await expect(await dialog.findByRole('alert')).toHaveTextContent(
-			t('auth.problem.invalidCredentials'),
-		);
+		const alert = await dialog.findByRole('alert');
+		await expect(alert).toHaveTextContent(t('auth.problem.invalidCredentials'));
+		await waitFor(async () => expect(alert).toHaveFocus());
 		await expect(holder.fake.received['disableTotp']).toEqual(['falsches-Beispielpasswort']);
 	},
 });
@@ -372,10 +435,11 @@ export const SetUpPasswordRefused = meta.story({
 export const SignOutElsewhere = meta.story({
 	decorators: [applicationConfig(setup(BOARD_ME, [PASSKEY]))],
 	async play({ canvas }) {
+		const result = canvas.getByRole('status');
 		await userEvent.click(
 			await canvas.findByRole('button', { name: t('security.devices.revokeOthers') }),
 		);
-		await expect(await canvas.findByText(t('security.status.revokedOthers'))).toBeVisible();
+		await expectResult(result, t('security.status.revokedOthers'));
 		await expect(holder.fake.calls).toContain('revokeOtherSessions');
 	},
 });

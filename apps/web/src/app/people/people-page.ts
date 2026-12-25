@@ -51,6 +51,14 @@ interface ShownLink {
 	readonly result: InvitationLinkResponse;
 }
 
+/** The message of the last change that shows no link. */
+type Done =
+	| { readonly key: 'people.anonymize.done'; readonly params?: undefined }
+	| {
+			readonly key: 'people.done.deactivated' | 'people.done.roles';
+			readonly params: { readonly name: string };
+	  };
+
 /** The codes that say the list on screen is out of date. */
 const STALE_CODES: ReadonlySet<ApiErrorCode> = new Set([
 	'not_deactivated',
@@ -97,18 +105,17 @@ export class PeoplePage {
 
 	private readonly confirmDialog =
 		viewChild.required<ElementRef<HTMLDialogElement>>('confirmDialog');
-	private readonly deletedNotice = viewChild<ElementRef<HTMLElement>>('deletedNotice');
 	private readonly linkPanel = viewChild<LinkPanelComponent>('linkPanel');
 	private readonly pageAlert = viewChild<ProblemAlertComponent>('pageAlert');
+	private readonly statusRegion = viewChild.required<ElementRef<HTMLElement>>('statusRegion');
 	/** The refusals as codes, so the text follows a change of the language. */
 	private readonly dialogProblemCode = signal<ApiErrorCode | null>(null);
 	private readonly problemCode = signal<ApiErrorCode | null>(null);
 
 	protected readonly busy = signal(false);
 	protected readonly confirmation = signal<Confirmation | null>(null);
-	/** Whether the last change deleted a person's data. */
-	protected readonly dataDeleted = signal(false);
 	protected readonly dialog = signal<DialogState | null>(null);
+	protected readonly done = signal<Done | null>(null);
 	protected readonly link = signal<ShownLink | null>(null);
 	/** The person whose data the open dialog deletes. */
 	protected readonly toAnonymize = signal<Person | null>(null);
@@ -168,6 +175,7 @@ export class PeoplePage {
 				const result = await this.api.setRoles(state.person.id, input.roles);
 				if (result.ok) {
 					this.dialog.set(null);
+					this.done.set({ key: 'people.done.roles', params: { name: state.person.name } });
 					this.focusRolesButton(state.person.id);
 				} else this.dialogFailed(result.error);
 			}
@@ -195,8 +203,10 @@ export class PeoplePage {
 			} else {
 				const result = await this.api.deactivate(id);
 				this.confirmDialog().nativeElement.close();
-				if (result.ok) this.focusRolesButton(id);
-				else this.showProblem(result.error);
+				if (result.ok) {
+					this.done.set({ key: 'people.done.deactivated', params: { name } });
+					this.focusRolesButton(id);
+				} else this.showProblem(result.error);
 			}
 		});
 	}
@@ -222,11 +232,14 @@ export class PeoplePage {
 				return;
 			}
 			this.toAnonymize.set(null);
-			this.dataDeleted.set(true);
+			this.done.set({ key: 'people.anonymize.done' });
 			// The row of the person goes away, and the button with it.
-			afterNextRender(() => this.deletedNotice()?.nativeElement.focus(), {
-				injector: this.injector,
-			});
+			afterNextRender(
+				() => {
+					this.statusRegion().nativeElement.focus();
+				},
+				{ injector: this.injector },
+			);
 		});
 	}
 
@@ -249,7 +262,13 @@ export class PeoplePage {
 
 	private askConfirm(confirmation: Confirmation): void {
 		this.confirmation.set(confirmation);
-		this.confirmDialog().nativeElement.showModal();
+		// After the render, so a screen reader reads the text of this question.
+		afterNextRender(
+			() => {
+				this.confirmDialog().nativeElement.showModal();
+			},
+			{ injector: this.injector },
+		);
 	}
 
 	/**
@@ -305,7 +324,7 @@ export class PeoplePage {
 		this.problemCode.set(null);
 		this.dialogProblemCode.set(null);
 		this.link.set(null);
-		this.dataDeleted.set(false);
+		this.done.set(null);
 		try {
 			await action();
 		} finally {
