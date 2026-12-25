@@ -5,6 +5,7 @@ import {
 	deleteDigestClaims,
 	deleteExpiredSignInData,
 	deleteInvitations,
+	deleteJobRuns,
 	deleteNotifications,
 	peopleToAnonymize,
 } from '#/db/retention';
@@ -13,6 +14,7 @@ import type { UsersService } from '#/users/users.service';
 const DAY_MS = 86_400_000;
 const NOTIFICATION_DAYS = 90;
 const INVITATION_DAYS = 30;
+const JOB_RUN_DAYS = 90;
 const EXPIRED_SIGN_IN_DAYS = 1;
 /** How long a deactivated person keeps their data (issue #50). */
 const DEACTIVATED_YEARS = 3;
@@ -73,6 +75,10 @@ const RETENTION_RULES: readonly RetentionRule[] = [
 	{
 		name: 'expiredSignInData',
 		run: async ({ db, now }) => deleteExpiredSignInData(db, daysBefore(now, EXPIRED_SIGN_IN_DAYS)),
+	},
+	{
+		name: 'jobRuns',
+		run: async ({ db, now }) => deleteJobRuns(db, daysBefore(now, JOB_RUN_DAYS)),
 	},
 	{
 		name: 'deactivatedPeople',

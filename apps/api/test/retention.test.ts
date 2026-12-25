@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { AUTO_ANONYMIZE_REASON } from '@wegweiser/shared';
 import { desc, eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it } from 'vite-plus/test';
@@ -6,6 +8,8 @@ import { DB, type Db } from '#/db/client';
 import {
 	auditEntries,
 	invitations,
+	jobLeases,
+	jobRuns,
 	notificationDeliveries,
 	notificationDigests,
 	notifications,
@@ -24,6 +28,7 @@ const NOTHING = {
 	deactivatedPeople: 0,
 	expiredSignInData: 0,
 	invitations: 0,
+	jobRuns: 0,
 	notificationDigests: 0,
 	notifications: 0,
 };
@@ -186,6 +191,24 @@ describe('retention', () => {
 			reason: AUTO_ANONYMIZE_REASON,
 			subjectId: old,
 		});
+	});
+
+	it('deletes job runs older than 90 days and keeps leases', async () => {
+		const { db, retention } = await start();
+		const run = { job: 'retention', status: 'succeeded', trigger: 'http' } as const;
+		await db.insert(jobRuns).values([
+			{ ...run, startedAt: daysAgo(91) },
+			{ ...run, startedAt: daysAgo(89) },
+		]);
+		await db
+			.insert(jobLeases)
+			.values({ expiresAt: daysAgo(200), holder: randomUUID(), job: 'retention' });
+
+		await expect(retention.run()).resolves.toStrictEqual({ ...NOTHING, jobRuns: 1 });
+		await expect(db.select({ at: jobRuns.startedAt }).from(jobRuns)).resolves.toStrictEqual([
+			{ at: daysAgo(89) },
+		]);
+		await expect(db.$count(jobLeases)).resolves.toBe(1);
 	});
 
 	it('never touches the history, and a second run finds nothing', async () => {

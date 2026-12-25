@@ -39,6 +39,10 @@ services:
       # nothing outside this container uses. Production sets its own values.
       APP_ORIGIN: http://localhost:8080
       AUTH_SECRET: lokaler-Stack-nur-zum-Testen-kein-Geheimnis
+      # Vercel calls the jobs in production; here the app runs them itself. The secret is a local
+      # value for trying `/api/jobs/<name>` by hand.
+      SCHEDULER: internal
+      CRON_SECRET: local-cron-secret-for-the-compose-stack-only
       # Invented example values; production sets the real ones in its own environment.
       WEG_ADDRESS: Musterstraße 1, 12345 Musterstadt
       WEG_CONTACT_EMAIL: beirat@example.org

@@ -11,6 +11,7 @@ import { ContactController } from '#/contact/contact.controller';
 import { DbModule } from '#/db/db.module';
 import { HealthController } from '#/health/health.controller';
 import { IdentityController } from '#/identity/identity.controller';
+import { JobsModule } from '#/jobs/jobs.module';
 import { MailModule } from '#/mail/mail.module';
 import { NotificationsModule } from '#/notifications/notifications.module';
 import { RetentionModule } from '#/retention/retention.module';
@@ -28,6 +29,7 @@ const NOT_FOUND: ApiError = { error: 'not_found' };
 		DbModule,
 		AuthModule,
 		AuditModule,
+		JobsModule,
 		MailModule,
 		NotificationsModule,
 		RetentionModule,

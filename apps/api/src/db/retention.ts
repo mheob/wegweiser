@@ -3,6 +3,7 @@ import { and, asc, eq, isNull, lt, notExists, sql } from 'drizzle-orm';
 import type { Db } from '#/db/client';
 import {
 	invitations,
+	jobRuns,
 	notificationDeliveries,
 	notificationDigests,
 	notifications,
@@ -86,6 +87,21 @@ export async function deleteExpiredSignInData(db: Db, before: Readonly<Date>): P
 			.returning({ id: verifications.id });
 		return ended.length + unused.length;
 	});
+}
+
+/**
+ * Leases stay: there is one row per job.
+ *
+ * @param db - The database.
+ * @param before - Only runs that started before this time.
+ * @returns The number of runs.
+ */
+export async function deleteJobRuns(db: Db, before: Readonly<Date>): Promise<number> {
+	const rows = await db
+		.delete(jobRuns)
+		.where(lt(jobRuns.startedAt, new Date(before)))
+		.returning({ id: jobRuns.id });
+	return rows.length;
 }
 
 /**

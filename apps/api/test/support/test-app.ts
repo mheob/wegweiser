@@ -48,6 +48,7 @@ export const TEST_CONFIG: AppConfig = {
 	appVersion: 'test',
 	// An invented test value of 40 characters, never used outside the tests.
 	authSecret: 'q7Rk2vNwX9pLm4TzH8sYc3BdF6gJ0aEu5WiVnKoC',
+	cronSecret: null,
 	databaseUrl: 'postgres://unused',
 	identity: {
 		address: 'Musterstraße 1, 12345 Musterstadt',
@@ -55,6 +56,7 @@ export const TEST_CONFIG: AppConfig = {
 	},
 	mail: null,
 	port: 0,
+	scheduler: 'off',
 	sso: {},
 	webDistDir: undefined,
 };

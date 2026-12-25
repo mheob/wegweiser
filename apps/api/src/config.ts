@@ -6,6 +6,8 @@ const DEFAULT_PORT = 3000;
 const MAX_PORT = 65_535;
 // Better Auth needs at least 32 characters; `openssl rand -base64 32` gives 44.
 const MIN_AUTH_SECRET_LENGTH = 32;
+// `openssl rand -hex 32` gives 64.
+const MIN_CRON_SECRET_LENGTH = 32;
 
 const databaseUrlSchema = z.url({ protocol: /^postgres(?:ql)?$/u });
 
@@ -41,6 +43,7 @@ const envSchema = z
 		APP_DATABASE_URL: databaseUrlSchema,
 		APP_ORIGIN: z.string().refine(isAppOrigin),
 		AUTH_SECRET: z.string().min(MIN_AUTH_SECRET_LENGTH),
+		CRON_SECRET: z.string().min(MIN_CRON_SECRET_LENGTH).optional(),
 		GOOGLE_CLIENT_ID: optionalValue,
 		GOOGLE_CLIENT_SECRET: optionalValue,
 		MAIL_FROM: z.email().optional(),
@@ -49,6 +52,7 @@ const envSchema = z
 		PORT: z.coerce.number().int().min(1).max(MAX_PORT).default(DEFAULT_PORT),
 		SCALEWAY_PROJECT_ID: z.uuid().optional(),
 		SCALEWAY_SECRET_KEY: optionalValue,
+		SCHEDULER: z.enum(['internal', 'off']).default('off'),
 		WEB_DIST_DIR: z.string().min(1).optional(),
 		WEG_ADDRESS: z.string().min(1),
 		WEG_CONTACT_EMAIL: z.email(),
@@ -131,6 +135,8 @@ export interface MailConfig {
 }
 
 export interface AppConfig {
+	/** What the caller of `GET /api/jobs/:name` must send, or null: no job over HTTP. Never logged. */
+	readonly cronSecret: string | null;
 	/** The connection of the role `wegweiser_app`, which cannot change the history. */
 	readonly databaseUrl: string;
 	readonly identity: WegIdentityConfig;
@@ -142,6 +148,8 @@ export interface AppConfig {
 	/** Null while no mail service is set up: no mail goes out. */
 	readonly mail: MailConfig | null;
 	readonly port: number;
+	/** `internal` runs the jobs in this process, for a host without its own scheduler. */
+	readonly scheduler: 'internal' | 'off';
 	readonly sso: SsoConfig;
 	readonly webDistDir: string | undefined;
 }
@@ -189,6 +197,7 @@ export function readConfig(
 		appOrigin: data.APP_ORIGIN,
 		appVersion,
 		authSecret: data.AUTH_SECRET,
+		cronSecret: data.CRON_SECRET ?? null,
 		databaseUrl: data.APP_DATABASE_URL,
 		identity: {
 			address: data.WEG_ADDRESS,
@@ -196,6 +205,7 @@ export function readConfig(
 		},
 		mail: mailConfig(data.MAIL_FROM, data.SCALEWAY_PROJECT_ID, data.SCALEWAY_SECRET_KEY),
 		port: data.PORT,
+		scheduler: data.SCHEDULER,
 		sso: {
 			...ssoClient('google', data.GOOGLE_CLIENT_ID, data.GOOGLE_CLIENT_SECRET),
 			...ssoClient('microsoft', data.MICROSOFT_CLIENT_ID, data.MICROSOFT_CLIENT_SECRET),

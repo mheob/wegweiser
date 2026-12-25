@@ -24,6 +24,7 @@ describe(readConfig, () => {
 				appOrigin: 'https://beirat.example.org',
 				appVersion: 'abc1234',
 				authSecret: AUTH_ENV.AUTH_SECRET,
+				cronSecret: null,
 				databaseUrl: 'postgres://u:p@h:5432/d',
 				identity: {
 					address: 'Musterstraße 1, 12345 Musterstadt',
@@ -31,6 +32,7 @@ describe(readConfig, () => {
 				},
 				mail: null,
 				port: 8080,
+				scheduler: 'off',
 				sso: {},
 				webDistDir: '/app/web',
 			},
@@ -157,6 +159,27 @@ describe(readConfig, () => {
 		expect(config.sso).toStrictEqual({
 			google: { clientId: 'beispiel-client-id', clientSecret: 'beispiel-client-secret' },
 		});
+	});
+});
+
+describe('the configuration of the jobs', () => {
+	it('refuses a short cron secret without printing it', () => {
+		const env = { ...ENV, CRON_SECRET: 'kurz' };
+
+		expect(() => readConfig(env)).toThrow('CRON_SECRET');
+		expect(() => readConfig(env)).not.toThrow('kurz');
+	});
+
+	it('reads the cron secret', () => {
+		const secret = 'b'.repeat(64);
+
+		expect(readConfig({ ...ENV, CRON_SECRET: secret }).cronSecret).toBe(secret);
+	});
+
+	it('reads the scheduler switch', () => {
+		expect(readConfig({ ...ENV, SCHEDULER: 'internal' }).scheduler).toBe('internal');
+		expect(readConfig(ENV).scheduler).toBe('off');
+		expect(() => readConfig({ ...ENV, SCHEDULER: 'sometimes' })).toThrow('SCHEDULER');
 	});
 });
 

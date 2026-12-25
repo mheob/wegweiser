@@ -71,6 +71,13 @@
 			"when": 1798189900832,
 			"tag": "0009_anonymized_at",
 			"breakpoints": true
+		},
+		{
+			"idx": 10,
+			"version": "7",
+			"when": 1798190087082,
+			"tag": "0010_jobs",
+			"breakpoints": true
 		}
 	]
 }

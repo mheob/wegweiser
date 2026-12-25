@@ -39,6 +39,7 @@
 		"@nestjs/serve-static": "catalog:",
 		"@wegweiser/shared": "workspace:*",
 		"better-auth": "catalog:",
+		"croner": "catalog:",
 		"drizzle-orm": "catalog:",
 		"helmet": "catalog:",
 		"pg": "catalog:",

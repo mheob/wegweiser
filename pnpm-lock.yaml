@@ -321,6 +321,9 @@ catalogs:
     better-auth:
       specifier: 1.7.30
       version: 1.7.30
+    croner:
+      specifier: ^11.2.0
+      version: 11.2.0
     cspell:
       specifier: ^10.7.0
       version: 10.7.0
@@ -496,6 +499,9 @@ importers:
       better-auth:
         specifier: 'catalog:'
         version: 1.7.30(drizzle-orm@0.45.4(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1))(pg@8.23.1)
+      croner:
+        specifier: 'catalog:'
+        version: 11.2.0
       drizzle-orm:
         specifier: 'catalog:'
         version: 0.45.4(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1)
@@ -4851,6 +4857,10 @@ packages:
     peerDependenciesMeta:
       typescript:
         optional: true
+
+  croner@11.2.0:
+    resolution: {integrity: sha512-+Aq6/3KuXdJLKVS7sjykUMyqgfIOogCJwcaqhB/6QU/toTrOnEWNhr5EPblhms5Wx+rlOr63N9m7al6lQR0NrQ==}
+    engines: {node: '>=18.0'}
 
   cross-spawn@7.1.2:
     resolution: {integrity: sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==}
@@ -10310,6 +10320,8 @@ snapshots:
       parse-json: 5.2.0
     optionalDependencies:
       typescript: 6.0.3
+
+  croner@11.2.0: {}
 
   cross-spawn@7.1.2:
     dependencies:
