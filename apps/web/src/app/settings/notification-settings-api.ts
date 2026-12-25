@@ -1,5 +1,5 @@
 import { HttpClient, httpResource } from '@angular/common/http';
-import { inject, Injectable } from '@angular/core';
+import { computed, inject, Injectable } from '@angular/core';
 import {
 	API_PATHS,
 	type NotificationMode,
@@ -9,14 +9,18 @@ import {
 } from '@wegweiser/shared';
 
 import { type ApiResult, sendRequest } from '#/api/api-result';
+import { SessionStore } from '#/auth/session-store';
 
 /** How the signed-in person hears about changes by e-mail. */
 @Injectable({ providedIn: 'root' })
 export class NotificationSettingsApi {
 	private readonly http = inject(HttpClient);
+	private readonly session = inject(SessionStore);
+	private readonly personId = computed(() => this.session.me()?.id);
 
+	/** Loaded anew for each person: this service outlives a sign-out. */
 	public readonly settings = httpResource<NotificationSettingsResponse>(
-		() => API_PATHS.notificationSettings,
+		() => (this.personId() === undefined ? undefined : API_PATHS.notificationSettings),
 		{ parse: (body) => notificationSettingsResponseSchema.parse(body) },
 	);
 
