@@ -12,7 +12,7 @@ const AUTH_ENV = {
 	AUTH_SECRET: 'Beispiel-Geheimnis-nur-fuer-Tests-9f3c2a7e',
 };
 const ENV: Readonly<Record<string, string>> = {
-	DATABASE_URL: 'postgres://u:p@h:5432/d',
+	APP_DATABASE_URL: 'postgres://u:p@h:5432/d',
 	...AUTH_ENV,
 	...IDENTITY_ENV,
 };
@@ -44,14 +44,26 @@ describe(readConfig, () => {
 	});
 
 	it('names a missing variable', () => {
-		expect(() => readConfig({})).toThrow('DATABASE_URL');
+		expect(() => readConfig({})).toThrow('APP_DATABASE_URL');
 	});
 
 	it('never prints the value', () => {
-		const env = { ...ENV, DATABASE_URL: 'mysql://u:secret@h/d' };
+		const env = { ...ENV, APP_DATABASE_URL: 'mysql://u:secret@h/d' };
 
-		expect(() => readConfig(env)).toThrow('DATABASE_URL');
+		expect(() => readConfig(env)).toThrow('APP_DATABASE_URL');
 		expect(() => readConfig(env)).not.toThrow('secret');
+	});
+
+	it("reads the app's connection from APP_DATABASE_URL", () => {
+		const env = { ...ENV, DATABASE_URL: 'postgres://owner:p@h:5432/d' };
+
+		expect(readConfig(env).databaseUrl).toBe('postgres://u:p@h:5432/d');
+	});
+
+	it('does not fall back to DATABASE_URL', () => {
+		const { APP_DATABASE_URL: url, ...rest } = ENV;
+
+		expect(() => readConfig({ ...rest, DATABASE_URL: url })).toThrow('APP_DATABASE_URL');
 	});
 
 	it.each(Object.keys(IDENTITY_ENV))('requires %s', (name) => {

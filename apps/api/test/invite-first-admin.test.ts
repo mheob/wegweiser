@@ -208,7 +208,7 @@ describe('the first-admin command without an HTTP server', () => {
 
 	it('starts on the application context of `NestFactory`, as the command does', async () => {
 		// The configuration as the operator sets it; nothing connects to the database here.
-		vi.stubEnv('DATABASE_URL', 'postgres://beispiel@localhost:1/unused');
+		vi.stubEnv('APP_DATABASE_URL', 'postgres://beispiel@localhost:1/unused');
 		vi.stubEnv('APP_ORIGIN', TEST_CONFIG.appOrigin);
 		vi.stubEnv('AUTH_SECRET', TEST_CONFIG.authSecret);
 		vi.stubEnv('WEG_ADDRESS', TEST_CONFIG.identity.address);

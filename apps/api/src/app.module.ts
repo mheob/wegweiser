@@ -4,6 +4,7 @@ import { ServeStaticModule } from '@nestjs/serve-static';
 import type { ApiError } from '@wegweiser/shared';
 
 import { AuthModule } from '#/auth/auth.module';
+import { ClockModule } from '#/common/clock';
 import { APP_CONFIG, type AppConfig, readConfig } from '#/config';
 import { ContactController } from '#/contact/contact.controller';
 import { DbModule } from '#/db/db.module';
@@ -20,6 +21,7 @@ const NOT_FOUND: ApiError = { error: 'not_found' };
 	controllers: [ContactController, HealthController, IdentityController],
 	exports: [APP_CONFIG],
 	imports: [
+		ClockModule,
 		DbModule,
 		AuthModule,
 		MailModule,

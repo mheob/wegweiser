@@ -7,9 +7,10 @@ const MAX_PORT = 65_535;
 // Better Auth needs at least 32 characters; `openssl rand -base64 32` gives 44.
 const MIN_AUTH_SECRET_LENGTH = 32;
 
-const databaseEnvSchema = z.object({
-	DATABASE_URL: z.url({ protocol: /^postgres(?:ql)?$/u }),
-});
+const databaseUrlSchema = z.url({ protocol: /^postgres(?:ql)?$/u });
+
+// Only the migrations read it. They run as the owner of the tables, the app never does.
+const databaseEnvSchema = z.object({ DATABASE_URL: databaseUrlSchema });
 
 /**
  * Whether the value is an origin the app may run on: `https://` with any host, or `http://localhost`
@@ -34,8 +35,9 @@ const SSO_ENV_PAIRS = [
 	['MICROSOFT_CLIENT_ID', 'MICROSOFT_CLIENT_SECRET'],
 ] as const;
 
-const envSchema = databaseEnvSchema
-	.extend({
+const envSchema = z
+	.object({
+		APP_DATABASE_URL: databaseUrlSchema,
 		APP_ORIGIN: z.string().refine(isAppOrigin),
 		AUTH_SECRET: z.string().min(MIN_AUTH_SECRET_LENGTH),
 		GOOGLE_CLIENT_ID: optionalValue,
@@ -103,6 +105,7 @@ export interface SsoConfig {
 }
 
 export interface AppConfig {
+	/** The connection of the role `wegweiser_app`, which cannot change the history. */
 	readonly databaseUrl: string;
 	readonly identity: WegIdentityConfig;
 	readonly appVersion: string;
@@ -119,8 +122,8 @@ export interface AppConfig {
 export const APP_CONFIG = Symbol('APP_CONFIG');
 
 /**
- * Reads only what the database migration needs, so it does not depend on the rest of the
- * configuration (the deploy workflow sets only `DATABASE_URL`).
+ * Reads only what the database migration needs, the owner's connection, so it does not depend on the
+ * rest of the configuration (the deploy workflow sets only `DATABASE_URL`).
  *
  * @param env - The environment, usually `process.env`.
  * @returns The connection URL.
@@ -158,7 +161,7 @@ export function readConfig(
 		appOrigin: data.APP_ORIGIN,
 		appVersion,
 		authSecret: data.AUTH_SECRET,
-		databaseUrl: data.DATABASE_URL,
+		databaseUrl: data.APP_DATABASE_URL,
 		identity: {
 			address: data.WEG_ADDRESS,
 			contactEmail: data.WEG_CONTACT_EMAIL,
