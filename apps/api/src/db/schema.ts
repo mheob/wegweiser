@@ -1,4 +1,5 @@
-// The Drizzle tables of the app: Better Auth's (`auth-tables.ts`) and our own (`user-tables.ts`).
+// The Drizzle tables of the app: Better Auth's (`auth-tables.ts`) and our own.
 // oxlint-disable oxc/no-barrel-file -- drizzle-kit and the Drizzle client read every table from this one module
+export * from '#/db/audit-tables';
 export * from '#/db/auth-tables';
 export * from '#/db/user-tables';

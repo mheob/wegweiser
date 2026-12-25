@@ -12,6 +12,7 @@ import { invitations } from '#/db/schema';
 import { findUserIdByEmail, loadPrincipalData } from '#/db/sign-in-methods';
 import type { MailSender } from '#/mail/mail-sender';
 import { UsersService } from '#/users/users.service';
+import { becomeAppRole } from '#test/db-roles';
 import { captureLogs } from '#test/logs';
 import { MemoryMailSender } from '#test/memory-mail-sender';
 import { TEST_CONFIG, createTestApp, type TestApp } from '#test/test-app';
@@ -222,9 +223,11 @@ describe('the first-admin command without an HTTP server', () => {
 	it('runs on a plain application context, as `node dist/cli/invite-first-admin.js` does', async () => {
 		// What `NestFactory.createApplicationContext(AppModule)` builds: the modules without an HTTP
 		// adapter, here on a test database and the test configuration.
+		const db = await createTestDb();
+		await becomeAppRole(db);
 		const testing: TestingModule = await Test.createTestingModule({ imports: [AppModule] })
 			.overrideProvider(DB)
-			.useValue(await createTestDb())
+			.useValue(db)
 			.overrideProvider(APP_CONFIG)
 			.useValue(TEST_CONFIG)
 			.compile();

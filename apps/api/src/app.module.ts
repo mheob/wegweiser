@@ -3,6 +3,7 @@ import { HttpAdapterHost } from '@nestjs/core';
 import { ServeStaticModule } from '@nestjs/serve-static';
 import type { ApiError } from '@wegweiser/shared';
 
+import { AuditModule } from '#/audit/audit.module';
 import { AuthModule } from '#/auth/auth.module';
 import { ClockModule } from '#/common/clock';
 import { APP_CONFIG, type AppConfig, readConfig } from '#/config';
@@ -24,6 +25,7 @@ const NOT_FOUND: ApiError = { error: 'not_found' };
 		ClockModule,
 		DbModule,
 		AuthModule,
+		AuditModule,
 		MailModule,
 		UsersModule,
 		// The Docker image serves the web build itself (`WEB_DIST_DIR`): its files as they are, and

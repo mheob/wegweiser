@@ -5,6 +5,7 @@ import {
 	type Locale,
 	type Person,
 	type PersonState,
+	ROLES,
 	type Role,
 	inviteRequestSchema,
 	isSetupComplete,
@@ -16,8 +17,10 @@ import {
 	invitationLink,
 } from '#/auth/invitation-token';
 import { ApiCodeException } from '#/common/api-error';
+import { CLOCK, type Clock } from '#/common/clock';
 import { logError } from '#/common/error-log';
 import { APP_CONFIG, type AppConfig } from '#/config';
+import { type AuditSubject, appendAudit } from '#/db/audit';
 import { DB, type Db } from '#/db/client';
 import { createInvitationsRepository } from '#/db/invitations-repository';
 import type { InvitationPurpose } from '#/db/schema';
@@ -101,6 +104,22 @@ function found(person: UserRecord | null): UserRecord {
 }
 
 /**
+ * @param roles - Roles in any order.
+ * @returns Each of them once, in the order of `ROLES`.
+ */
+function inRoleOrder(roles: readonly Role[]): Role[] {
+	return ROLES.filter((role) => roles.includes(role));
+}
+
+/**
+ * @param userId - A person.
+ * @returns The person as the subject of an entry in the history.
+ */
+function personSubject(userId: string): AuditSubject {
+	return { id: userId, type: 'user' };
+}
+
+/**
  * Refuses a change that took the last active admin. Called after the change, inside the
  * transaction, so that the refusal rolls it back.
  *
@@ -115,8 +134,8 @@ async function keepAnAdmin(users: UsersRepository, before: number): Promise<void
 }
 
 /**
- * Every change of a person or their roles. Each change runs in one transaction and takes the acting
- * person's id first: this is where the audit history (stage 1c) adds its entries.
+ * Every change of a person or their roles. Each change runs in one transaction, which also writes its
+ * entry in the audit history (`appendAudit`): both commit together or not at all.
  *
  * The rule that keeps an admin (`last_admin`) counts active admins: not deactivated and with their
  * setup complete, so that someone can still sign in and manage people. Every change of an existing
@@ -130,10 +149,12 @@ export class UsersService {
 	private readonly logger = new Logger(UsersService.name);
 	private readonly users: UsersRepository;
 
+	// oxlint-disable-next-line max-params -- Nest injects them, nobody calls it
 	public constructor(
 		@Inject(DB) db: Db,
 		@Inject(APP_CONFIG) private readonly config: AppConfig,
 		@Inject(MAIL_SENDER) private readonly mail: MailSender,
+		@Inject(CLOCK) private readonly clock: Clock,
 	) {
 		this.users = createUsersRepository(db);
 	}
@@ -185,6 +206,7 @@ export class UsersService {
 
 	/**
 	 * Replaces a person's roles. Roles apply at once: the session guard reads them on each request.
+	 * The same roles again change nothing and leave no entry in the history.
 	 *
 	 * @param actorId - The admin who changes them.
 	 * @param userId - The person.
@@ -193,12 +215,21 @@ export class UsersService {
 	 *   the last active admin.
 	 */
 	public async setRoles(actorId: string, userId: string, roles: readonly Role[]): Promise<void> {
-		await this.users.transaction(async (users) => {
+		await this.users.transaction(async (users, tx) => {
 			await users.lockAdminChanges();
-			found(await users.findById(userId));
-			const before = await users.countActiveAdmins();
-			await users.replaceRoles(userId, roles);
-			await keepAnAdmin(users, before);
+			const person = found(await users.findById(userId));
+			const before = inRoleOrder(person.roles);
+			const after = inRoleOrder(roles);
+			if (before.join(',') === after.join(',')) return;
+			const admins = await users.countActiveAdmins();
+			await users.replaceRoles(userId, after);
+			await keepAnAdmin(users, admins);
+			await appendAudit(tx, {
+				action: 'user.roles_changed',
+				actorId,
+				data: { after, before },
+				subject: personSubject(userId),
+			});
 		});
 	}
 
@@ -224,8 +255,16 @@ export class UsersService {
 			// First: a link never goes to a person who still has a way to sign in.
 			await users.clearSignInMethods(userId);
 			await keepAnAdmin(users, before);
-			const link = await this.createLink(tx, { createdBy: actorId, purpose: 'reset', userId });
-			return [user, link] as const;
+			await appendAudit(tx, {
+				action: 'user.access_reset',
+				actorId,
+				data: {},
+				subject: personSubject(userId),
+			});
+			return [
+				user,
+				await this.createLink(tx, { createdBy: actorId, purpose: 'reset', userId }),
+			] as const;
 		});
 		return this.deliver(person, newLink, 'reset');
 	}
@@ -248,10 +287,16 @@ export class UsersService {
 			const person = found(await users.findById(userId));
 			if (person.deactivatedAt !== null) return;
 			const before = await users.countActiveAdmins();
-			await users.setDeactivated(userId, new Date());
+			await users.setDeactivated(userId, this.clock.now());
 			await users.deleteSessions(userId);
 			await createInvitationsRepository(tx).revokeOpen(userId);
 			await keepAnAdmin(users, before);
+			await appendAudit(tx, {
+				action: 'user.deactivated',
+				actorId,
+				data: {},
+				subject: personSubject(userId),
+			});
 		});
 	}
 
@@ -277,8 +322,16 @@ export class UsersService {
 			// Before the link: an invitation never goes to a person who still has a way to sign in.
 			await users.clearSignInMethods(userId);
 			await keepAnAdmin(users, before);
-			const link = await this.createLink(tx, { createdBy: actorId, purpose: 'invite', userId });
-			return [user, link] as const;
+			await appendAudit(tx, {
+				action: 'user.reactivated',
+				actorId,
+				data: {},
+				subject: personSubject(userId),
+			});
+			return [
+				user,
+				await this.createLink(tx, { createdBy: actorId, purpose: 'invite', userId }),
+			] as const;
 		});
 		return this.deliver(person, newLink, 'invite');
 	}
@@ -304,6 +357,12 @@ export class UsersService {
 					throw new ApiCodeException(HttpStatus.CONFLICT, 'email_taken');
 				}
 				const userId = await users.insertUser(person);
+				await appendAudit(tx, {
+					action: 'user.invited',
+					actorId,
+					data: { roles: inRoleOrder(person.roles) },
+					subject: personSubject(userId),
+				});
 				return this.createLink(tx, { createdBy: actorId, purpose: 'invite', userId });
 			});
 		} catch (error) {

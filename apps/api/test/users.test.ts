@@ -24,6 +24,7 @@ import { MemoryMailSender } from '#test/memory-mail-sender';
 import { createTestApp, type TestApp } from '#test/test-app';
 import {
 	type CreateUserOptions,
+	type Route,
 	type WriteMethod,
 	answerOf,
 	authPost,
@@ -32,6 +33,8 @@ import {
 	createUser,
 	listSessionIds,
 	signInAs,
+	signedIn,
+	write,
 	writeRequest,
 } from '#test/users';
 
@@ -53,32 +56,6 @@ const INVALID = { error: 'invalid_request' };
 
 /** A person as `GET /api/users` lists them, to read only. */
 type ListedPerson = Readonly<Omit<Person, 'roles'>> & { readonly roles: readonly Role[] };
-
-/** A write to the people api: the method and the full path. */
-type Route = readonly [WriteMethod, string];
-
-/** A signed-in person: their id and the `Cookie` header of their session. */
-interface SignedIn {
-	readonly id: string;
-	readonly cookie: string;
-}
-
-/**
- * Creates a person and signs them in.
- *
- * @param app - The app under test.
- * @param options - The person; default: Max Muster, an Admin with a passkey.
- * @returns The person's id and session.
- */
-async function signedIn(app: TestApp, options: CreateUserOptions = {}): Promise<SignedIn> {
-	const user = await createUser(app, {
-		methods: ['passkey'],
-		name: 'Max Muster',
-		roles: ['admin'],
-		...options,
-	});
-	return { cookie: await signInAs(app, user.id), id: user.id };
-}
 
 /**
  * @param app - The app under test.
@@ -115,19 +92,6 @@ async function personOf(
 ): Promise<ListedPerson | undefined> {
 	const all = await people(app, cookie);
 	return all.find((person) => person.id === userId);
-}
-
-/**
- * A write to the people api from the app's own origin.
- *
- * @param app - The app under test.
- * @param cookie - The session.
- * @param route - The method and the path.
- * @returns The supertest request, to add a body to.
- */
-function write(app: TestApp, cookie: string, route: Route): request.Test {
-	const [method, path] = route;
-	return writeRequest(app, method, path).set('Cookie', cookie);
 }
 
 /**
