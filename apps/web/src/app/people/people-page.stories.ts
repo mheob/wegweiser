@@ -11,10 +11,12 @@ import { PeoplePage } from '#/people/people-page';
 import type { FakePeopleApi, PeopleAnswers } from '#/people/testing/fake-people-api';
 import { providePeople } from '#/people/testing/fake-people-api';
 import preview from '#storybook/preview';
-import { t } from '#storybook/translate';
+import { storyLanguage, t } from '#storybook/translate';
 
-/** The last day of Max's invitation, as the people page writes it in the language of the story. */
-const MAX_EXPIRY_TEXT = __WG_LOCALE__ === 'en' ? '8 January 2027' : '08.01.2027';
+/** @returns The last day of Max's invitation, as the people page writes it in the language of the story. */
+function maxExpiryText(): string {
+	return storyLanguage() === 'en' ? '8 January 2027' : '08.01.2027';
+}
 
 const MAX_ID = '5d2f6a0c-8a3e-4b6e-8f0a-2b1c9d7e4f22';
 const PAULA_ID = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
@@ -148,7 +150,7 @@ export const StatusWithIconAndWord = meta.story({
 	async play({ canvasElement }) {
 		const states = [
 			['Erika Beispiel', t('people.status.active'), 'check-circle'],
-			['Max Muster', t('people.status.invitationOpen', { date: MAX_EXPIRY_TEXT }), 'hourglass'],
+			['Max Muster', t('people.status.invitationOpen', { date: maxExpiryText() }), 'hourglass'],
 			['Paula Probe', t('people.status.deactivated'), 'x-circle'],
 		] as const;
 		await Promise.all(

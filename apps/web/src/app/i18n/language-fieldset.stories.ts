@@ -5,7 +5,7 @@ import { LanguageFieldset } from '#/i18n/language-fieldset';
 import { OFFERED_LOCALES_TOKEN } from '#/i18n/offered-locales';
 import { SETTINGS_STORAGE } from '#/settings/settings-store';
 import preview from '#storybook/preview';
-import { t } from '#storybook/translate';
+import { storyLanguage, t } from '#storybook/translate';
 
 const meta = preview.meta({
 	// oxlint-disable-next-line typescript/strict-void-return -- Storybook binds the spy as the output handler
@@ -45,7 +45,7 @@ export const LegendInTheProjectLanguage = meta.story({
 	async play({ canvas }) {
 		// Anchored outside `t()`: the page and `t()` share the story language, so they would agree on a
 		// wrong one. The define of the project does not go through them.
-		await expect(document.documentElement.lang).toBe(__WG_LOCALE__);
+		await expect(document.documentElement.lang).toBe(storyLanguage());
 		// The page renders in the language of the running project, so the legend is its translation.
 		await expect(canvas.getByRole('group', { name: t('settings.language.legend') })).toBeVisible();
 	},

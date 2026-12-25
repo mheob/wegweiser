@@ -8,15 +8,17 @@ import { PeopleHistoryPage } from '#/people/people-history-page';
 import { ANONYMIZED, INVITED, ROLES_CHANGED } from '#/people/testing/example-history';
 import { type HistoryPageAnswer, provideHistory } from '#/people/testing/fake-audit-api';
 import preview from '#storybook/preview';
-import { t } from '#storybook/translate';
+import { storyLanguage, t } from '#storybook/translate';
 
-const ENGLISH = __WG_LOCALE__ === 'en';
-/** The times of the entries in Berlin, in the language of the story. */
-const TIMES = {
-	anonymized: ENGLISH ? '2 July 2027, 00:30' : '02.07.2027, 00:30',
-	invited: ENGLISH ? '8 January 2027, 11:05' : '08.01.2027, 11:05',
-	rolesChanged: ENGLISH ? '3 February 2027, 09:00' : '03.02.2027, 09:00',
-};
+/** @returns The times of the entries in Berlin, in the language of the story. */
+function times(): Record<'anonymized' | 'invited' | 'rolesChanged', string> {
+	const english = storyLanguage() === 'en';
+	return {
+		anonymized: english ? '2 July 2027, 00:30' : '02.07.2027, 00:30',
+		invited: english ? '8 January 2027, 11:05' : '08.01.2027, 11:05',
+		rolesChanged: english ? '3 February 2027, 09:00' : '03.02.2027, 09:00',
+	};
+}
 
 /**
  * @param pages - The pages the history hands out.
@@ -46,7 +48,7 @@ export const Entries = meta.story({
 		await expect(canvas.getByRole('heading', { level: 1, name: t('audit.heading') })).toBeVisible();
 		await expect(await canvas.findByRole('table', { name: t('audit.heading') })).toBeVisible();
 
-		const invited = within(rowAt(canvasElement, TIMES.invited));
+		const invited = within(rowAt(canvasElement, times().invited));
 		await expect(invited.getByText('Erika Beispiel')).toBeVisible();
 		await expect(invited.getByText('Max Muster')).toBeVisible();
 		await expect(invited.getByText('–')).toBeVisible();
@@ -57,12 +59,12 @@ export const DeletedPeopleAndTheAppItself = meta.story({
 	decorators: [applicationConfig(setup([ANONYMIZED, ROLES_CHANGED]))],
 	async play({ canvas, canvasElement }) {
 		await canvas.findByRole('table');
-		const anonymized = rowAt(canvasElement, TIMES.anonymized);
+		const anonymized = rowAt(canvasElement, times().anonymized);
 		await expect(anonymized).toHaveTextContent(t('audit.automatic'));
 		await expect(anonymized).toHaveTextContent(t('audit.action.user.anonymized'));
 		await expect(anonymized).toHaveTextContent(t('audit.reason.deactivated3Years'));
 
-		const changed = within(rowAt(canvasElement, TIMES.rolesChanged));
+		const changed = within(rowAt(canvasElement, times().rolesChanged));
 		const after = `${t('roles.board')}, ${t('roles.admin')}`;
 		const before = t('roles.property_management');
 		await expect(changed.getByText(t('audit.deletedPerson'))).toBeVisible();
@@ -94,7 +96,7 @@ export const LoadMore = meta.story({
 	decorators: [applicationConfig(setup([ANONYMIZED, ROLES_CHANGED], [INVITED]))],
 	async play({ canvas }) {
 		await userEvent.click(await canvas.findByRole('button', { name: t('audit.loadMore') }));
-		const added = await canvas.findByRole('rowheader', { name: TIMES.invited });
+		const added = await canvas.findByRole('rowheader', { name: times().invited });
 		await expect(added).toBeVisible();
 		// The button is gone on the last page: the focus goes to the first entry that came in.
 		await waitFor(async () => expect(added).toHaveFocus());
@@ -116,7 +118,7 @@ export const LoadMoreFails = meta.story({
 		await userEvent.click(await canvas.findByRole('button', { name: t('audit.loadMore') }));
 		await expect(await canvas.findByRole('alert')).toHaveTextContent(t('audit.problem'));
 		// What is there stays, and the person can try again.
-		await expect(canvas.getByRole('rowheader', { name: TIMES.invited })).toBeVisible();
+		await expect(canvas.getByRole('rowheader', { name: times().invited })).toBeVisible();
 		await expect(canvas.getByRole('button', { name: t('audit.loadMore') })).toBeVisible();
 	},
 });
