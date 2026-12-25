@@ -4,10 +4,12 @@ import { expect, userEvent } from 'storybook/test';
 import { LinkPanelComponent } from '#/people/link-panel';
 import { EXAMPLE_LINK } from '#/people/testing/fake-people-api';
 import preview from '#storybook/preview';
-import { t } from '#storybook/translate';
+import { storyLanguage, t } from '#storybook/translate';
 
-/** The last day of the example link, as the panel writes it in the language of the story. */
-const EXPIRY_TEXT = __WG_LOCALE__ === 'en' ? '8 January 2027' : '08.01.2027';
+/** @returns The last day of the example link, as the panel writes it in the language of the story. */
+function expiryText(): string {
+	return storyLanguage() === 'en' ? '8 January 2027' : '08.01.2027';
+}
 
 const meta = preview.meta({
 	args: { name: 'Max Muster', result: EXAMPLE_LINK },
@@ -22,9 +24,8 @@ export const WithoutMail = meta.story({
 		).toBeVisible();
 		await expect(canvas.getByRole('textbox')).toHaveValue(EXAMPLE_LINK.link);
 		await expect(canvas.getByRole('textbox')).toHaveAttribute('readonly');
-		await expect(
-			canvas.getByText(t('people.link.validUntil', { date: EXPIRY_TEXT })),
-		).toBeVisible();
+		const validUntil = t('people.link.validUntil', { date: expiryText() });
+		await expect(canvas.getByText(validUntil)).toBeVisible();
 		await expect(canvas.getByText(t('people.link.noMail'))).toBeVisible();
 	},
 });

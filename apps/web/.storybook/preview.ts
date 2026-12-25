@@ -8,18 +8,16 @@ import { DEFAULT_LOCALE, getTranslator, isLocale, type Locale } from '@wegweiser
 import { I18n } from '#/i18n/i18n';
 import { setStoryLanguage, storyLanguage } from '#storybook/translate';
 
-declare global {
-	/**
-	 * The theme of the Vitest project that runs the stories (`vitest.storybook.config.ts`). Not
-	 * defined in `storybook dev` and `storybook build`.
-	 */
-	const __WG_THEME__: 'dark' | 'light';
-	/**
-	 * The language of the Vitest project that runs the stories (`vitest.storybook.config.ts`). Not
-	 * defined in `storybook dev` and `storybook build`.
-	 */
-	const __WG_LOCALE__: Locale;
-}
+// Not global on purpose: `storybook dev` and `storybook build` do not define these two, so a story
+// that reads one breaks there. Stories ask `storyLanguage()` of `#storybook/translate`.
+/**
+ * The theme of the Vitest project that runs the stories (`vitest.storybook.config.ts`).
+ */
+declare const __WG_THEME__: 'dark' | 'light';
+/**
+ * The language of the Vitest project that runs the stories (`vitest.storybook.config.ts`).
+ */
+declare const __WG_LOCALE__: Locale;
 
 /**
  * The theme a story renders in.
@@ -29,6 +27,7 @@ declare global {
  */
 function storyTheme(picked: unknown): 'dark' | 'light' {
 	if (picked === 'dark' || picked === 'light') return picked;
+	// oxlint-disable-next-line unicorn/no-typeof-undefined -- an undeclared name: only `typeof` does not throw
 	return typeof __WG_THEME__ === 'undefined' ? 'light' : __WG_THEME__;
 }
 
@@ -42,6 +41,7 @@ function storyTheme(picked: unknown): 'dark' | 'light' {
  */
 function pickedLocale(picked: unknown): Locale {
 	if (isLocale(picked)) return picked;
+	// oxlint-disable-next-line unicorn/no-typeof-undefined -- an undeclared name: only `typeof` does not throw
 	if (typeof __WG_LOCALE__ !== 'undefined') return __WG_LOCALE__;
 	if (import.meta.env.MODE === 'test') {
 		throw new Error('__WG_LOCALE__ is not defined: check `define` in vitest.storybook.config.ts');
