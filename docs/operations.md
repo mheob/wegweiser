@@ -75,7 +75,7 @@ A missing or invalid variable stops the start; the error names the variable, nev
 
 ### Database roles and connections
 
-The app connects as `wegweiser_app`, a role that can add entries to the history but never change or delete them. Only the migrations connect as the owner of the tables. There is no fallback from one variable to the other, and the app refuses to start when its role could change the history, for example because `APP_DATABASE_URL` holds the owner's connection.
+The app connects as `wegweiser_app`, a role that can add entries to the history but never change or delete them. Only the migrations connect as the owner of the tables. There is no fallback from one variable to the other, and the app refuses to start when its role could change the history, for example because `APP_DATABASE_URL` holds the owner's connection. When the database does not answer this check within 3 seconds, the app starts and logs a warning.
 
 | Entry point | Variable | Role |
 | --- | --- | --- |
@@ -175,7 +175,8 @@ APP_DATABASE_URL='<direct URL of wegweiser_app>' APP_ORIGIN=https://beirat.weg-t
 The app sends mail through [Scaleway Transactional Email](https://www.scaleway.com/en/transactional-email-tem/) (region Paris), once `MAIL_FROM`, `SCALEWAY_PROJECT_ID` and `SCALEWAY_SECRET_KEY` are set. Until then no mail goes out, and the settings page says so.
 
 - After an invitation, a reset or a reactivation, the people page always shows the link, the date it expires and a button to copy it. It also says whether the link went out by mail; when it did not, the admin forwards it by hand. The link is valid for 7 days and works once; a reset voids the person's older links.
-- Notifications go out at once, in the daily summary at 7 a.m. (Europe/Berlin) or not at all, as each person chooses. A mail that fails stays pending, and the job `notifications-retry` tries it again.
+- Notifications go out at once, in the daily summary at 7 a.m. (Europe/Berlin) or not at all, as each person chooses. A mail that fails stays pending: the job `notifications-retry` tries an immediate one again, the job `notifications-digest` a summary. After 5 failed attempts the app gives a notification up.
+- Notifications that wait while mail is off are marked as skipped by the next job. They are not sent later, when mail is switched on.
 - Test the setup from your own machine, never in a GitHub workflow. Build shared and the API first, as for [the first admin](#the-first-admin):
 
   ```sh
