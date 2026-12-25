@@ -60,8 +60,8 @@ WEGweiser ist eine gemeinsame, geschützte Web-App für Beirat und HV, die Aufga
 Folgen (von Alex am 12.12.2026 entschieden, soweit nicht als *Annahme* markiert):
 - **Datenbank:** Postgres bei Neon in Frankfurt, angelegt über den Vercel Marketplace. Schema und Zugriff liegen hinter einer dünnen Schicht, damit dieselbe App im Docker-Betrieb mit jedem Postgres läuft. Drizzle als Werkzeug für Schema und Migrationen (*Annahme*).
 - **Dateien:** Vercel Blob in Frankfurt. Der Zugriff läuft über eine eigene Schnittstelle, damit im Docker-Betrieb ein S3-kompatibler EU-Speicher dahinter stehen kann (*Annahme*).
-- **Zeitsteuerung:** Vercel Cron Jobs rufen geschützte Endpunkte der API auf (Löschfristen, Erinnerungen, Zusammenfassungs-Mails). Im Docker-Betrieb ruft ein Scheduler dieselben Endpunkte auf (*Annahme*).
-- **E-Mail-Versand** über einen externen Versanddienst mit eigener Absenderdomain (EU-Anbieter bevorzugt, *Annahme*).
+- **Zeitsteuerung:** Vercel Cron Jobs rufen geschützte Endpunkte der API auf (Löschfristen, Erinnerungen, Zusammenfassungs-Mails). Im Docker-Betrieb startet ein Scheduler in der App dieselben Aufgaben (entschieden am 16.12.2026).
+- **E-Mail-Versand** über Scaleway Transactional Email (Region Paris) mit eigener Absenderdomain (entschieden am 16.12.2026).
 - Ob Neon und Vercel Blob Frankfurt anbieten, ist noch nicht bestätigt und wird beim Anlegen geprüft. Gibt es Frankfurt nicht, entscheidet Alex über einen EU-Anbieter.
 
 **Technik** (von Alex am 12.12.2026 entschieden): Angular als reine Single-Page-App ohne Server-Rendering, NestJS als Backend. Die Angular-App spricht die API über einen typisierten Client; wie die Typen geteilt werden, legt der Plan fest. **Tests** von Anfang an (Wunsch von Alex): Vitest für API und Logik, Storybook mit Komponententests und Barrierefreiheitsprüfung in hell und dunkel, Playwright für Abläufe im Browser. Stufe 1 wird in drei Pläne geteilt: 1a Gerüst und Tests, 1b Anmeldung, Einladung und Rollen, 1c Verlauf, Benachrichtigungen und Zeitsteuerung. Kommentare und Anhänge mit Löschfristen wandern in Stufe 2, wo sie mit den Aufgaben zum ersten Mal gebraucht werden.

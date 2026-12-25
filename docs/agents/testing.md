@@ -5,6 +5,8 @@ Read this before you add or change a route, a component, a user flow or a test s
 ## Layers
 
 - Every API route has Vitest tests in `apps/api/test/` that boot the NestJS app with the Nest testing module (`createTestApp` from `#test/test-app`) against PGlite, Postgres in process. A global setup migrates one database per run and `createTestDb` (`#test/test-db`) loads a copy for each test, so tests never share data and never run the migrations themselves; only `migrate.test.ts` migrates from scratch (`createMigratedTestDb`).
+- API tests run as the role `wegweiser_app`, like the app in production. `asOwner` (`#test/db-roles`) is only for setup that the app itself may not do.
+- Code that depends on the time gets it from the injected `CLOCK`; tests set a fixed one and never wait. Mail goes through the port `MAIL_SENDER`; tests inject a sender that records or fails, and never reach a mail service.
 - Every UI component has a Storybook story with a `play` function. Its axe check runs in light and dark.
 - Every user flow has a Playwright test in `e2e/tests/`, including axe in light and dark. It runs against the Docker image with its own Postgres.
 - Web logic has Vitest unit tests via `ng test` (`*.spec.ts` next to the code).
