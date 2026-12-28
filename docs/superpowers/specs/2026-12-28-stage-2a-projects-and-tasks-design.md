@@ -114,7 +114,7 @@ Stages 3 and 4 add their cards for dates and meetings.
 
 ## 8. Cross-cutting
 
-- **Notifications** (stage 1c): a new kind when someone else makes you responsible, directly or through a role, and a reminder to the responsible people on the due date of an open task. Both follow the person's setting (immediate, digest, off) and name the task and link only. No e-mail leaves the app until the mail provider is set up (#48).
+- **Notifications** (stage 1c): a new kind when someone else makes you responsible, directly or through a role, and a reminder to the responsible people on the due date of an open task. Both follow the person's setting (immediate, digest, off) and name the task and link only. No e-mail leaves the app until the mail provider is set up (#48). This is enough for the start; later people must be able to choose their e-mails more finely **(Alex)**, tracked in #171.
 - **Retention:** tasks are not documents and are not deleted automatically. Periods for attachments come with 2b (#50).
 - **Security:** every route checks the project level on the server, validates its input and checks `Origin`; tests cover no session, wrong role and no access to the project (`docs/agents/security.md`).
 - **Help** (`docs/agents/help.md`): guides for tasks and for projects and rights, glossary terms and info-i hints.
