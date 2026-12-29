@@ -15,6 +15,7 @@ import {
 	refine,
 	strictObject,
 	string,
+	toLowerCase,
 	trim,
 	uuid,
 	type infer as Infer,
@@ -43,8 +44,11 @@ type ProjectSummary = Infer<typeof projectSummarySchema>;
 const projectListResponseSchema = object({ projects: array(projectSummarySchema) });
 type ProjectListResponse = Infer<typeof projectListResponseSchema>;
 
-/** The id in the path of a project, section or task route. */
-const idParamSchema = object({ id: uuid() });
+/**
+ * The id in the path of a project, section or task route. Lowercased, as the database writes ids:
+ * the history keeps the id of its subject as text.
+ */
+const idParamSchema = object({ id: uuid().check(toLowerCase()) });
 type IdParam = Infer<typeof idParamSchema>;
 
 /** The id of what a request created. */

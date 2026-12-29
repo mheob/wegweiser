@@ -385,6 +385,38 @@ describe('the projects api', () => {
 		]);
 	});
 
+	it('records the id of the project in lowercase, whatever case the path has', async () => {
+		const setup = await start();
+		const res = await write(setup.app, setup.admin.cookie, [
+			'patch',
+			`${PROJECTS}/${setup.id.toUpperCase()}`,
+		]).send({ name: 'Fassade' });
+
+		expect(res.status).toBe(204);
+		await expect(history(setup.app)).resolves.toMatchObject([
+			{},
+			{ action: 'project.renamed', projectId: setup.id, subjectId: setup.id },
+		]);
+	});
+
+	it('lets a person with manage by exception see, restore and rename an archived project', async () => {
+		const setup = await start();
+		const path = `${PROJECTS}/${setup.id}`;
+		await setRights(setup, { people: [{ id: setup.staff.id, level: 'manage' }] });
+		await write(setup.app, setup.admin.cookie, ['post', `${path}/archive`]);
+
+		await expect(listOf(setup.app, setup.staff.cookie)).resolves.toMatchObject([
+			{ archived: true, level: 'manage' },
+		]);
+
+		const restored = await write(setup.app, setup.staff.cookie, ['post', `${path}/restore`]);
+		const renamed = await write(setup.app, setup.staff.cookie, ['patch', path]).send({
+			name: 'Fassade',
+		});
+
+		expect([restored.status, renamed.status]).toStrictEqual([204, 204]);
+	});
+
 	it('archives: read-only and listed only for manage, until restored', async () => {
 		const setup = await start();
 		const path = `${PROJECTS}/${setup.id}`;
@@ -546,7 +578,8 @@ describe('the projects api', () => {
 	it('refuses a request without a session and a write from another origin', async () => {
 		const setup = await start();
 		const path = `${PROJECTS}/${setup.id}`;
-		for (const tail of ['', `/${setup.id}`, `/${setup.id}/rights`, `/${setup.id}/history`]) {
+		const own = `/${setup.id}`;
+		for (const tail of ['', own, `${own}/rights`, `${own}/people`, `${own}/history`]) {
 			// oxlint-disable-next-line no-await-in-loop -- one after another
 			const res = await request(setup.app.getHttpServer()).get(`${PROJECTS}${tail}`);
 
