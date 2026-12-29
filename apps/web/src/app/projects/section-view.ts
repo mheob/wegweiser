@@ -83,6 +83,13 @@ abstract class SectionViewDirective {
 				this.focus.keep();
 			});
 		});
+		// Whichever view started the change: the one that is shown moves the focus on.
+		effect(() => {
+			const shown = this.sections().flatMap(({ rows }) => rows.map(({ task }) => task.id));
+			untracked(() => {
+				this.focus.follow(new Set(shown));
+			});
+		});
 	}
 
 	protected async tick(task: TaskSummary, box: EventTarget | null): Promise<void> {
@@ -94,8 +101,7 @@ abstract class SectionViewDirective {
 			return;
 		}
 		const done = box.checked;
-		if (await this.actions.tick(task, done)) this.settleTick(task, done);
-		else box.checked = !done;
+		if (!(await this.actions.tick(task, done))) box.checked = !done;
 	}
 
 	/**
@@ -127,18 +133,6 @@ abstract class SectionViewDirective {
 			sectionId,
 		});
 		if (to !== null) await this.actions.move(task, to);
-	}
-
-	/**
-	 * The server agreed to a tick: the task may leave the view, and the focus goes on then.
-	 *
-	 * @param task - The task.
-	 * @param done - Whether it was ticked off or reopened.
-	 */
-	private settleTick(task: TaskSummary, done: boolean): void {
-		const { show } = this.view.current();
-		// The page does not show the tick yet, so the task is still there.
-		if (show !== 'all' && done !== (show === 'done')) this.focus.leave(task.id, task.sectionId);
 	}
 
 	private section(project: ProjectDetail, { id, name }: Section, today: string): SectionRows {

@@ -40,6 +40,8 @@ export class ViewTabsComponent {
 	}
 
 	protected step(event: KeyboardEvent, from: number): void {
+		// With a modifier the keys belong to the browser, such as Alt and the left arrow for "back".
+		if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
 		const to = new Map([
 			['ArrowLeft', from - 1],
 			['ArrowRight', (from + 1) % VIEWS.length],

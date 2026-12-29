@@ -1,5 +1,17 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- DOM types are mutable */
-import { afterNextRender, ElementRef, inject, Injectable, Injector } from '@angular/core';
+import {
+	afterNextRender,
+	DestroyRef,
+	ElementRef,
+	inject,
+	Injectable,
+	Injector,
+} from '@angular/core';
+
+/** What the ids of rows and cards start with; the task follows. */
+const ROW = 'task-row-';
+/** The index of the last entry, for `at`. */
+const LAST = -1;
 
 /**
  * The keyboard focus among the tasks of one view, by the ids that list and board share:
@@ -8,6 +20,7 @@ import { afterNextRender, ElementRef, inject, Injectable, Injector } from '@angu
  */
 @Injectable()
 export class TaskFocus {
+	private readonly destroyRef = inject(DestroyRef);
 	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 	private readonly injector = inject(Injector);
 
@@ -25,41 +38,40 @@ export class TaskFocus {
 	 * @param id - What takes the focus after the next render, if nothing else has it then.
 	 */
 	public recover(id: string): void {
-		this.afterRender(() => {
-			if (document.activeElement === document.body) this.focus(id);
-		});
+		// An answer may arrive after the view is gone, for example when the other one is shown.
+		if (this.destroyRef.destroyed) return;
+		afterNextRender(
+			() => {
+				if (document.activeElement === document.body) this.element(id)?.focus();
+			},
+			{ injector: this.injector },
+		);
 	}
 
 	/**
-	 * A task is about to leave the view. If the focus is in it, it goes on to the next tick box, the
-	 * one before, or the field for a new task of the section.
+	 * Call it before the page shows other tasks than now. If the focus is in one that goes, it moves on
+	 * to the next tick box that stays, the one before, or the field for a new task of the section.
 	 *
-	 * @param taskId - The task, still shown.
-	 * @param sectionId - Its section.
+	 * @param staying - The ids of the tasks that are shown from now on.
 	 */
-	public leave(taskId: string, sectionId: string | null): void {
-		const row = this.element(`task-row-${taskId}`);
-		if (row?.contains(document.activeElement) !== true) return;
-		const boxes = [...this.host.nativeElement.querySelectorAll('[id^="task-check-"]')].map(
-			({ id }) => id,
-		);
-		const own = boxes.indexOf(`task-check-${taskId}`);
-		const near: readonly (string | undefined)[] = [boxes[own + 1], boxes[own - 1]];
-		const next = near.find((id) => id !== undefined) ?? `task-new-${String(sectionId)}`;
-		this.afterRender(() => {
-			this.focus(next);
-		});
-	}
-
-	private afterRender(action: () => void): void {
-		afterNextRender(action, { injector: this.injector });
+	public follow(staying: ReadonlySet<string>): void {
+		const row = document.activeElement?.closest(`[id^="${ROW}"]`) ?? null;
+		if (row === null || !this.host.nativeElement.contains(row)) return;
+		if (staying.has(row.id.slice(ROW.length))) return;
+		const rows = [...this.host.nativeElement.querySelectorAll(`[id^="${ROW}"]`)];
+		const own = rows.indexOf(row);
+		const near =
+			rows.slice(own).find(({ id }) => staying.has(id.slice(ROW.length))) ??
+			rows
+				.slice(0, own)
+				.filter(({ id }) => staying.has(id.slice(ROW.length)))
+				.at(LAST);
+		const field = row.closest('section')?.querySelector('[id^="task-new-"]');
+		const next = near === undefined ? field?.id : `task-check-${near.id.slice(ROW.length)}`;
+		if (next !== undefined) this.recover(next);
 	}
 
 	private element(id: string): HTMLElement | null {
 		return this.host.nativeElement.querySelector<HTMLElement>(`#${id}`);
-	}
-
-	private focus(id: string): void {
-		this.element(id)?.focus();
 	}
 }

@@ -110,6 +110,43 @@ describe('the views of a ProjectPage', () => {
 		expect(textOf(page.host.querySelector('[role="status"]'))).toContain('Dachrinne reinigen');
 	});
 
+	it.each([
+		{ next: 'board', start: 'list' },
+		{ next: 'list', start: 'board' },
+	] as const)(
+		'moves the focus on in the $next when a tick of the $start settles',
+		async ({ next, start }) => {
+			const page = await render({ answers: { hold: true }, view: start });
+			check(page.host, TASKS.gutter).click();
+			await page.fixture.whenStable();
+			await show(page, next);
+			check(page.host, TASKS.gutter).focus();
+			await answer(page, 0);
+
+			expect(page.host.querySelector(`#task-row-${TASKS.gutter}`)).toBeNull();
+			expect(document.activeElement).toBe(check(page.host, TASKS.hedge));
+		},
+	);
+
+	it('leaves keys with a modifier to the browser', async () => {
+		const page = await render();
+		byId(page.host, 'view-tab-list').focus();
+		const events = (['altKey', 'ctrlKey', 'metaKey', 'shiftKey'] as const).map(
+			(modifier) =>
+				new KeyboardEvent('keydown', {
+					bubbles: true,
+					cancelable: true,
+					key: 'ArrowRight',
+					[modifier]: true,
+				}),
+		);
+		for (const event of events) document.activeElement?.dispatchEvent(event);
+		await page.fixture.whenStable();
+
+		expect(events.map((event) => event.defaultPrevented)).not.toContain(true);
+		expect(page.host.querySelector('app-task-list')).not.toBeNull();
+	});
+
 	it('keeps a running move when the view changes', async () => {
 		const page = await render({ answers: { hold: true } });
 		press(await openMove(page, TASKS.gutter), 'Nach unten');
@@ -117,6 +154,11 @@ describe('the views of a ProjectPage', () => {
 		press(await openMove(page, TASKS.hedge), 'Nach oben');
 
 		expect(page.tasks.calls).toHaveLength(1);
+
+		// The list that sent it is gone: its answer must not fail.
+		await answer(page, 0);
+
+		expect(textOf(page.host.querySelector('[role="status"]'))).toContain('Dachrinne reinigen');
 	});
 
 	it('starts afresh when the page goes on to another project', async () => {

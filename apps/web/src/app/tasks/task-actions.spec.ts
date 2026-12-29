@@ -249,6 +249,28 @@ describe(TaskActions, () => {
 		await second;
 	});
 
+	it.each([
+		{ added: 'added', refusal: undefined },
+		{ added: 'refused', refusal: 'not_found' },
+	] as const)(
+		'does not announce a task queued before a reset that is $added after it',
+		async ({ added, refusal }) => {
+			const { actions, tasks } = setup();
+			const first = actions.add(SECTIONS.todo, 'Eins');
+			const second = actions.add(SECTIONS.todo, 'Zwei');
+			await settled();
+			actions.reset();
+			answer(tasks, 0);
+			await first;
+			await settled();
+			answer(tasks, 1, refusal);
+
+			await expect(second).resolves.toBe(added);
+			expect(actions.notice()).toBeNull();
+			expect(actions.problems()).toHaveLength(0);
+		},
+	);
+
 	it('forgets everything with a reset, and later answers of before stay quiet', async () => {
 		const { actions, projects, tasks } = setup();
 		const tick = actions.tick(TASK, true);

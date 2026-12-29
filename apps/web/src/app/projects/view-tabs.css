@@ -6,12 +6,12 @@
 	border-block-end: thin solid var(--line);
 }
 
-/* The line below the chosen tab is a real border, so it shows without color. */
+/* The line below the chosen tab is a real border, so it shows without color. The others only keep its
+   space: forced colors would draw a transparent border too. */
 [role='tab'] {
 	min-height: var(--touch-min);
-	padding: 0 var(--space-4);
+	padding: 0 var(--space-4) var(--space-1);
 	border: 0;
-	border-block-end: var(--space-1) solid transparent;
 	background: none;
 	color: var(--text-muted);
 	font: inherit;
@@ -24,6 +24,7 @@
 }
 
 [role='tab'][aria-selected='true'] {
-	border-block-end-color: var(--brand);
+	padding-block-end: 0;
+	border-block-end: var(--space-1) solid var(--brand);
 	color: var(--text-brand);
 }

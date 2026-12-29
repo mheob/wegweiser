@@ -70,10 +70,11 @@ type Added = 'added' | 'dropped' | 'refused';
 /** How a move ended: `skipped` was never sent, because another one was not loaded yet. */
 type Moved = 'moved' | 'refused' | 'skipped';
 
-/** A new task on its way: who typed it, and in which project. */
+/** A new task on its way: who typed it, in which project, and after how many resets. */
 interface Creation {
 	readonly account: string | undefined;
 	readonly projectId: string;
+	readonly resets: number;
 	readonly request: Extract<CreateTaskRequest, { sectionId: string }>;
 }
 
@@ -189,6 +190,7 @@ export class TaskActions {
 			account: this.session.me()?.id,
 			projectId,
 			request: { name, sectionId },
+			resets: this.resets,
 		});
 		this.creations = added;
 		return added;
@@ -221,8 +223,7 @@ export class TaskActions {
 		return 'dropped';
 	}
 
-	private async send({ projectId, request }: Creation): Promise<Added> {
-		const { resets } = this;
+	private async send({ projectId, request, resets }: Creation): Promise<Added> {
 		const result = await this.tasksApi.create(projectId, request);
 		this.adding -= 1;
 		if (resets !== this.resets) this.reloadAfter(result.ok);
