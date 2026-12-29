@@ -1,0 +1,42 @@
+<section class="wg-card wg-card--outlined" aria-labelledby="settings-archive-heading">
+	<h2 id="settings-archive-heading" class="wg-card__title">
+		{{ 'projects.settings.archiveHeading' | t }}
+	</h2>
+	<p>{{ 'projects.settings.archiveText' | t }}</p>
+
+	@if (problem(); as text) {
+		<app-problem-alert [text]="text" />
+	}
+
+	<button
+		id="project-archive"
+		type="button"
+		class="wg-btn wg-btn--secondary"
+		[attr.aria-disabled]="busy()"
+		(click)="press()"
+	>
+		@if (project().archived) {
+			{{ 'projects.settings.restore' | t }}
+		} @else {
+			{{ 'projects.settings.archive' | t }}
+		}
+	</button>
+
+	<div role="status">
+		@if (status() === 'archived') {
+			<p class="wg-small">{{ 'projects.settings.archivedDone' | t }}</p>
+		} @else if (status() === 'restored') {
+			<p class="wg-small">{{ 'projects.settings.restored' | t }}</p>
+		}
+	</div>
+
+	@if (asking()) {
+		<app-confirm-dialog
+			[heading]="'projects.settings.archiveTitle' | t: { name: project().name }"
+			[text]="'projects.settings.archiveText' | t"
+			[action]="'projects.settings.archiveAction' | t"
+			(confirmed)="send('archived')"
+			(dismissed)="asking.set(false)"
+		/>
+	}
+</section>

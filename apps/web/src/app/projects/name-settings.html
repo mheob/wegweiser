@@ -1,0 +1,42 @@
+<section class="wg-card wg-card--outlined" aria-labelledby="settings-name-heading">
+	<h2 id="settings-name-heading" class="wg-card__title">
+		{{ 'projects.settings.nameHeading' | t }}
+	</h2>
+
+	<form class="settings-row" novalidate (submit)="submit($event)">
+		<div class="wg-field" [class.wg-field--error]="problem() !== null">
+			<label class="wg-label" for="project-name">{{ 'projects.settings.nameLabel' | t }}</label>
+			<input
+				id="project-name"
+				class="wg-input"
+				type="text"
+				autocomplete="off"
+				maxlength="100"
+				[value]="shown()"
+				[readOnly]="project().archived"
+				[attr.aria-invalid]="invalid()"
+				[attr.aria-describedby]="problem() === null ? null : 'project-name-error'"
+				(input)="edit($event)"
+			/>
+			@if (problem(); as text) {
+				<p id="project-name-error" class="wg-error" role="alert">
+					<wg-icon name="x-circle" />
+					{{ text }}
+				</p>
+			}
+		</div>
+		<button
+			type="submit"
+			class="wg-btn wg-btn--secondary"
+			[attr.aria-disabled]="project().archived"
+		>
+			{{ 'projects.settings.save' | t }}
+		</button>
+	</form>
+
+	<p class="wg-small" role="status">
+		@if (saved()) {
+			{{ 'projects.settings.saved' | t }}
+		}
+	</p>
+</section>

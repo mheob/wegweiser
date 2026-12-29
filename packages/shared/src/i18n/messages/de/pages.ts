@@ -14,6 +14,7 @@ export const pages = {
 	'pages.title.people': 'Personen – WEGweiser',
 	'pages.title.peopleHistory': 'Verlauf der Rechte – WEGweiser',
 	'pages.title.project': 'Projekt – WEGweiser',
+	'pages.title.projectSettings': 'Projekteinstellungen – WEGweiser',
 	'pages.title.projects': 'Projekte – WEGweiser',
 	'pages.title.security': 'Sicherheit – WEGweiser',
 	'pages.title.settings': 'Einstellungen – WEGweiser',

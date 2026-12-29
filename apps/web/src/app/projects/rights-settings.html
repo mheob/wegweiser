@@ -1,0 +1,189 @@
+<section class="wg-card wg-card--outlined" aria-labelledby="settings-rights-heading">
+	<h2 id="settings-rights-heading" class="wg-card__title">
+		{{ 'projects.settings.rights' | t }}
+	</h2>
+
+	@if (rightsFailed()) {
+		<app-problem-alert [text]="'projects.settings.rightsError' | t" />
+		<button type="button" class="wg-btn wg-btn--secondary" (click)="retry()">
+			{{ 'projects.settings.retry' | t }}
+		</button>
+	}
+
+	@if (rights()) {
+		<form class="settings-rows" novalidate (submit)="save($event)">
+			<fieldset class="wg-fieldset settings-rows">
+				<legend>{{ 'projects.settings.rightsRoles' | t }}</legend>
+				<p class="wg-hint">{{ 'projects.settings.rightsAdmin' | t }}</p>
+				@for (entry of roles; track entry.role) {
+					<div class="wg-field">
+						<label class="wg-label" [for]="'rights-' + entry.role">{{ entry.labelKey | t }}</label>
+						<select
+							class="wg-select"
+							[id]="'rights-' + entry.role"
+							[disabled]="project().archived"
+							(change)="setRole(entry.role, $event)"
+						>
+							<option value="" [selected]="roleLevel(entry.role) === null">
+								{{ 'projects.settings.noAccess' | t }}
+							</option>
+							@for (option of levels; track option.level) {
+								<option [value]="option.level" [selected]="roleLevel(entry.role) === option.level">
+									{{ option.labelKey | t }}
+								</option>
+							}
+						</select>
+					</div>
+				}
+			</fieldset>
+
+			<fieldset class="wg-fieldset settings-rows">
+				<legend>{{ 'projects.settings.exceptions' | t }}</legend>
+				<p class="wg-hint">{{ 'projects.settings.exceptionsHint' | t }}</p>
+
+				@if (exceptions().length === 0) {
+					<p>{{ 'projects.settings.exceptionsNone' | t }}</p>
+				}
+				<ul class="wg-list settings-rows">
+					@for (entry of exceptions(); track entry.person.id; let index = $index) {
+						<li class="settings-row">
+							<div class="wg-field">
+								<label class="wg-label settings-text" [for]="'exception-' + entry.person.id">{{
+									'projects.settings.exceptionLevelOf' | t: { name: nameOf(entry.person) }
+								}}</label>
+								<select
+									class="wg-select"
+									[id]="'exception-' + entry.person.id"
+									[disabled]="project().archived"
+									(change)="setException(entry.person, $event)"
+								>
+									@for (option of levels; track option.level) {
+										<option [value]="option.level" [selected]="entry.level === option.level">
+											{{ option.labelKey | t }}
+										</option>
+									}
+								</select>
+							</div>
+							@if (inactive(entry.person)) {
+								<span class="wg-chip wg-chip--warning">
+									<wg-icon name="warning" />
+									{{ 'tasks.person.inactive' | t }}
+								</span>
+							}
+							<button
+								type="button"
+								class="wg-btn wg-btn--tertiary"
+								[id]="'exception-remove-' + entry.person.id"
+								[attr.aria-disabled]="project().archived"
+								[attr.aria-label]="
+									'projects.settings.exceptionRemoveLabel' | t: { name: nameOf(entry.person) }
+								"
+								(click)="removeException(entry.person, index)"
+							>
+								{{ 'projects.settings.exceptionRemove' | t }}
+							</button>
+						</li>
+					}
+				</ul>
+
+				@if (peopleFailed()) {
+					<app-problem-alert [text]="'projects.settings.peopleError' | t" />
+					<button type="button" class="wg-btn wg-btn--secondary" (click)="retry()">
+						{{ 'projects.settings.retry' | t }}
+					</button>
+				}
+
+				<div class="settings-row">
+					<div class="wg-field" [class.wg-field--error]="pickMissing()">
+						<label class="wg-label" for="exception-pick">{{
+							'projects.settings.exceptionPerson' | t
+						}}</label>
+						<select
+							id="exception-pick"
+							class="wg-select"
+							[disabled]="project().archived"
+							[attr.aria-invalid]="pickMissing()"
+							[attr.aria-describedby]="pickMissing() ? 'exception-pick-error' : null"
+							(change)="pick($event)"
+						>
+							<option value="" [selected]="chosen() === ''">
+								{{ 'projects.settings.exceptionPick' | t }}
+							</option>
+							@for (person of addable(); track person.id) {
+								<option [value]="person.id" [selected]="chosen() === person.id">
+									{{ nameOf(person) }}
+								</option>
+							}
+						</select>
+						@if (pickMissing()) {
+							<p id="exception-pick-error" class="wg-error">
+								<wg-icon name="x-circle" />
+								{{ 'projects.settings.exceptionPickError' | t }}
+							</p>
+						}
+					</div>
+					<div class="wg-field">
+						<label class="wg-label" for="exception-pick-level">{{
+							'projects.settings.exceptionLevel' | t
+						}}</label>
+						<select
+							id="exception-pick-level"
+							class="wg-select"
+							[disabled]="project().archived"
+							(change)="pickLevel($event)"
+						>
+							@for (option of levels; track option.level) {
+								<option [value]="option.level" [selected]="chosenLevel() === option.level">
+									{{ option.labelKey | t }}
+								</option>
+							}
+						</select>
+					</div>
+					<button
+						id="exception-add"
+						type="button"
+						class="wg-btn wg-btn--secondary"
+						[attr.aria-disabled]="project().archived"
+						(click)="addException()"
+					>
+						{{ 'projects.settings.exceptionAdd' | t }}
+					</button>
+				</div>
+			</fieldset>
+
+			@if (problem(); as text) {
+				<app-problem-alert [text]="text" />
+			}
+
+			<div class="settings-actions">
+				<button
+					type="submit"
+					class="wg-btn wg-btn--primary"
+					[attr.aria-disabled]="project().archived || saving()"
+				>
+					{{ 'projects.settings.rightsSave' | t }}
+				</button>
+			</div>
+		</form>
+	} @else if (!rightsFailed()) {
+		<p>{{ 'projects.settings.loading' | t }}</p>
+	}
+
+	<div role="status">
+		@if (status() === 'saved') {
+			<p class="wg-small">{{ 'projects.settings.rightsSaved' | t }}</p>
+		} @else if (status() === 'none') {
+			<p class="wg-small">{{ 'projects.settings.rightsNone' | t }}</p>
+		}
+	</div>
+
+	@if (losing(); as names) {
+		<app-confirm-dialog
+			[heading]="'projects.settings.confirmRightsTitle' | t"
+			[text]="'projects.settings.confirmRightsText' | t: { names }"
+			[action]="'projects.settings.confirmRightsAction' | t"
+			(confirmed)="send()"
+			(dismissed)="losing.set(null)"
+		/>
+	}
+</section>

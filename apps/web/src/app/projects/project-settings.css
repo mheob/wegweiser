@@ -1,0 +1,45 @@
+/* Shared by the parts of the project settings: one card each, one below the other. */
+/* Names are typed by people: they wrap, however long. */
+:host {
+	display: block;
+	overflow-wrap: anywhere;
+}
+
+.wg-card {
+	margin-block-end: var(--space-5);
+}
+
+.settings-rows {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--space-4);
+	margin: 0 0 var(--space-4);
+}
+
+.settings-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-3);
+	align-items: flex-end;
+	min-width: 0;
+}
+
+/* The field takes the room; buttons wrap below it where there is none. */
+.settings-row .wg-field {
+	flex: 1 1 14rem;
+	min-width: 0;
+}
+
+.wg-fieldset {
+	min-width: 0;
+}
+
+.settings-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-3);
+}
+
+.settings-text {
+	min-width: 0;
+}

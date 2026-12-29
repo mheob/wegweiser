@@ -6,6 +6,11 @@
 			<p class="wg-overline">{{ 'projects.page.overline' | t }}</p>
 			<h1 #title class="wg-title project-title" tabindex="-1">{{ shown.name }}</h1>
 		</div>
+		@if (configurable()) {
+			<a class="wg-btn wg-btn--secondary" [routerLink]="['/projekte', shown.id, 'einstellungen']">{{
+				'projects.settings.open' | t
+			}}</a>
+		}
 	</div>
 
 	@if (shown.archived) {

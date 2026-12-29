@@ -1,0 +1,19 @@
+:host {
+	display: contents;
+}
+
+/* A modal dialog: the design's `.wg-dialog` is a box, the browser's `<dialog>` needs its frame removed. */
+dialog.wg-dialog {
+	border: 0;
+	overflow-wrap: anywhere;
+}
+
+dialog.wg-dialog::backdrop {
+	background: var(--scrim);
+}
+
+.dialog-form {
+	display: grid;
+	gap: var(--space-4);
+	margin-block-start: var(--space-4);
+}

@@ -13,8 +13,8 @@ import {
 	viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
-import type { ProjectDetail } from '@wegweiser/shared';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { hasLevel, type ProjectDetail } from '@wegweiser/shared';
 import { map } from 'rxjs';
 
 import { ProblemAlertComponent } from '#/auth/problem-alert';
@@ -45,7 +45,14 @@ interface Loaded {
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [IconComponent, NotFoundPage, ProblemAlertComponent, TaskListComponent, TPipe],
+	imports: [
+		IconComponent,
+		NotFoundPage,
+		ProblemAlertComponent,
+		RouterLink,
+		TaskListComponent,
+		TPipe,
+	],
 	selector: 'app-project-page',
 	styleUrl: './project-page.css',
 	templateUrl: './project-page.html',
@@ -81,6 +88,10 @@ export class ProjectPage {
 			value: this.resource.hasValue() ? this.resource.value() : undefined,
 		}),
 	});
+	/** The settings are for people with `delete` (sections) and `manage`. */
+	protected readonly configurable = computed(() =>
+		hasLevel(this.project()?.level ?? null, 'delete'),
+	);
 	/** The project shown is an earlier load: the newest one failed or is on its way again. */
 	protected readonly outdated = computed(() => !this.resource.hasValue());
 	protected readonly problem = computed(() =>

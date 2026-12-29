@@ -17,6 +17,7 @@ import { NotFoundPage } from '#/pages/not-found-page';
 import { OverviewPage } from '#/pages/overview-page';
 import { PeopleHistoryPage } from '#/people/people-history-page';
 import { PeoplePage } from '#/people/people-page';
+import { ProjectSettingsPage } from '#/projects/project-settings-page';
 import { ProjectsPage } from '#/projects/projects-page';
 import { SecurityPage } from '#/settings/security-page';
 import { SettingsPage } from '#/settings/settings-page';
@@ -56,6 +57,11 @@ export const routes: Routes = [
 		children: [
 			{ component: OverviewPage, path: '', title: 'pages.title.overview' },
 			{ component: ProjectsPage, path: 'projekte', title: 'pages.title.projects' },
+			{
+				component: ProjectSettingsPage,
+				path: 'projekte/:id/einstellungen',
+				title: 'pages.title.projectSettings',
+			},
 			{
 				// One component for both, so the list stays as it is while a task opens and closes.
 				children: [

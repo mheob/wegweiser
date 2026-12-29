@@ -1,0 +1,26 @@
+<section class="wg-card wg-card--outlined" aria-labelledby="settings-history-heading">
+	<h2 id="settings-history-heading" class="wg-card__title">
+		{{ 'projects.settings.history' | t }}
+	</h2>
+
+	@if (failed()) {
+		<app-problem-alert [text]="'projects.settings.historyError' | t" />
+		<button type="button" class="wg-btn wg-btn--secondary" (click)="retry()">
+			{{ 'projects.settings.retry' | t }}
+		</button>
+	}
+
+	@if (entries(); as list) {
+		@if (list.length === 0) {
+			<p>{{ 'projects.settings.historyNone' | t }}</p>
+		} @else {
+			<ul class="wg-list">
+				@for (entry of list; track entry.id) {
+					<li class="settings-text">{{ 'projects.settings.historyEntry' | t: entry.params }}</li>
+				}
+			</ul>
+		}
+	} @else if (!failed()) {
+		<p>{{ 'projects.settings.loading' | t }}</p>
+	}
+</section>

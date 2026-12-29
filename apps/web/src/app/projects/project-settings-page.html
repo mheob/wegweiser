@@ -1,0 +1,53 @@
+@if (missing()) {
+	<app-not-found-page />
+} @else {
+	@for (entry of shown(); track entry.key) {
+		<div class="wg-pagehead">
+			<div>
+				<p class="wg-overline settings-project">{{ entry.project.name }}</p>
+				<h1 class="wg-title">{{ 'projects.settings.heading' | t }}</h1>
+			</div>
+			<a class="wg-btn wg-btn--secondary" [routerLink]="['/projekte', entry.project.id]">{{
+				'projects.settings.toProject' | t
+			}}</a>
+		</div>
+
+		@if (entry.project.archived) {
+			<div class="wg-banner wg-banner--info">
+				<wg-icon name="lock" />
+				<p>{{ 'projects.settings.archived' | t }}</p>
+			</div>
+		}
+		@if (lowered()) {
+			<div class="wg-banner wg-banner--warning" role="status">
+				<wg-icon name="warning" />
+				<p>{{ 'projects.settings.lowered' | t }}</p>
+			</div>
+		}
+		@if (outdated()) {
+			<app-problem-alert [text]="'projects.page.outdated' | t" />
+			<button type="button" class="wg-btn wg-btn--secondary settings-retry" (click)="retry()">
+				{{ 'projects.page.retry' | t }}
+			</button>
+		}
+
+		@if (entry.manages) {
+			<app-name-settings [project]="entry.project" />
+		}
+		<app-section-settings [project]="entry.project" />
+		@if (entry.manages) {
+			<app-rights-settings [project]="entry.project" />
+			<app-archive-settings [project]="entry.project" />
+		}
+		<app-project-history [project]="entry.project" />
+	} @empty {
+		@if (failed()) {
+			<app-problem-alert [text]="'projects.problem.other' | t" />
+			<button type="button" class="wg-btn wg-btn--secondary settings-retry" (click)="retry()">
+				{{ 'projects.page.retry' | t }}
+			</button>
+		} @else {
+			<p role="status">{{ 'projects.page.loading' | t }}</p>
+		}
+	}
+}

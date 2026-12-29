@@ -73,6 +73,17 @@ describe(ProjectPage, () => {
 		expect(host.querySelectorAll('tbody tr')).toHaveLength(3);
 	});
 
+	it.each([
+		{ level: 'write', links: 0 },
+		{ level: 'delete', links: 1 },
+	])('offers the settings $links times with $level', async ({ level, links }) => {
+		const host = await open();
+		http.expectOne(URL).flush({ ...EXAMPLE_PROJECT, level });
+		await settle();
+
+		expect(host.querySelectorAll(`a[href$="/einstellungen"]`)).toHaveLength(links);
+	});
+
 	it.each([404, 400])('shows the not-found page for %i', async (status) => {
 		const host = await open();
 		http.expectOne(URL).flush({ error: 'not_found' }, { status, statusText: 'No' });

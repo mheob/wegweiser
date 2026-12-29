@@ -22,8 +22,11 @@ import type {
 	CreateSectionRequest,
 	DeleteSectionRequest,
 	ProjectDetail,
+	ProjectHistoryResponse,
 	ProjectListResponse,
+	ProjectPeopleResponse,
 	RenameProjectRequest,
+	RightsResponse,
 	SetRightsRequest,
 	UpdateSectionRequest,
 } from '@wegweiser/shared';
@@ -31,7 +34,10 @@ import {
 	API_PATHS,
 	createdResponseSchema,
 	projectDetailSchema,
+	projectHistoryResponseSchema,
 	projectListResponseSchema,
+	projectPeopleResponseSchema,
+	rightsResponseSchema,
 } from '@wegweiser/shared';
 import type { Observable } from 'rxjs';
 
@@ -104,6 +110,39 @@ export class ProjectsApi {
 		return this.watch<ProjectDetail>(
 			() => (id() === '' ? undefined : `${API_PATHS.projects}/${id()}`),
 			(body) => projectDetailSchema.parse(body),
+		);
+	}
+
+	/**
+	 * @param id - The id of a project the person may manage.
+	 * @returns Its rights per role and per person; loads again as `project` does.
+	 */
+	public rights(id: Signal<string>): HttpResourceRef<RightsResponse | undefined> {
+		return this.watch<RightsResponse>(
+			() => `${API_PATHS.projects}/${id()}/rights`,
+			(body) => rightsResponseSchema.parse(body),
+		);
+	}
+
+	/**
+	 * @param id - The id of a project the person may manage.
+	 * @returns Everyone who may get an exception, with or without access to the project.
+	 */
+	public candidates(id: Signal<string>): HttpResourceRef<ProjectPeopleResponse | undefined> {
+		return this.watch<ProjectPeopleResponse>(
+			() => `${API_PATHS.projects}/${id()}/rights/candidates`,
+			(body) => projectPeopleResponseSchema.parse(body),
+		);
+	}
+
+	/**
+	 * @param id - The id of a project.
+	 * @returns Its deleted tasks, newest first.
+	 */
+	public history(id: Signal<string>): HttpResourceRef<ProjectHistoryResponse | undefined> {
+		return this.watch<ProjectHistoryResponse>(
+			() => `${API_PATHS.projects}/${id()}/history`,
+			(body) => projectHistoryResponseSchema.parse(body),
 		);
 	}
 
