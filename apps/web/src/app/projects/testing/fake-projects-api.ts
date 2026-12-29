@@ -145,6 +145,11 @@ class FakeProjectsApi {
 		return loaded(EXAMPLE_RIGHTS);
 	}
 
+	public async loadRights(): Promise<ApiResult<RightsResponse>> {
+		await Promise.resolve();
+		return { ok: true, value: EXAMPLE_RIGHTS };
+	}
+
 	public candidates(): object {
 		return loaded(EXAMPLE_CANDIDATES);
 	}

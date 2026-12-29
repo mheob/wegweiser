@@ -118,6 +118,21 @@ export class FieldDraft<T> {
 		this.draft.set({ ...draft, state: 'refused' });
 	}
 
+	/** Gives up what was typed: the field shows what is on its way or agreed, else the server's. */
+	public revert(): void {
+		this.trouble.set(null);
+		this.draft.set(this.sending ?? this.agreed);
+	}
+
+	/**
+	 * For a load that was asked after every save had its answer: it counts over what the server agreed
+	 * to before. Typed and refused values stay.
+	 */
+	public outdate(): void {
+		if (this.draft() === this.agreed) this.draft.set(null);
+		this.agreed = null;
+	}
+
 	/** @param server - The value of a new load. */
 	public loaded(server: T): void {
 		const agreed = this.agreed;

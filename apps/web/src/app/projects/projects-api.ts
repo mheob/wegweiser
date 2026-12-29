@@ -125,6 +125,19 @@ export class ProjectsApi {
 	}
 
 	/**
+	 * One load of the rights as they are now, to build a save on: `rights` may be older.
+	 *
+	 * @param id - The id of a project the person may manage.
+	 * @returns The rights, or the code of the refusal.
+	 */
+	public async loadRights(id: string): Promise<ApiResult<RightsResponse>> {
+		const sent = await sendRequest(this.http.get(`${API_PATHS.projects}/${id}/rights`));
+		if (!sent.ok) return sent;
+		const parsed = rightsResponseSchema.safeParse(sent.value);
+		return parsed.success ? { ok: true, value: parsed.data } : REQUEST_FAILED;
+	}
+
+	/**
 	 * @param id - The id of a project the person may manage.
 	 * @returns Everyone who may get an exception, with or without access to the project.
 	 */

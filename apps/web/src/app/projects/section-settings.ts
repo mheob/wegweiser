@@ -73,6 +73,8 @@ export class SectionSettingsComponent {
 	/** A refusal that has no field of its own. */
 	protected readonly notice = signal<string | null>(null);
 	protected readonly status = signal<string | null>(null);
+	/** The section the dialog was opened for, and its place then. */
+	private asked: { readonly index: number; readonly section: Section } | null = null;
 	private readonly doomedId = signal<string | null>(null);
 	protected readonly deleting = signal(false);
 	protected readonly deleteProblem = signal<string | null>(null);
@@ -100,6 +102,7 @@ export class SectionSettingsComponent {
 			untracked(() => {
 				for (const { id, name } of sections) this.drafts.get(id)?.loaded(name);
 				this.settleOrder();
+				this.closeVanished();
 			});
 		});
 	}
@@ -205,6 +208,7 @@ export class SectionSettingsComponent {
 		this.deleteProblem.set(null);
 		this.status.set(null);
 		this.notice.set(null);
+		this.asked = { index: this.rows().findIndex((row) => row.id === section.id), section };
 		this.doomedId.set(section.id);
 	}
 
@@ -301,6 +305,20 @@ export class SectionSettingsComponent {
 		this.reorderAgreed = false;
 		this.pending.set(null);
 		this.focus(target, true);
+	}
+
+	/**
+	 * Someone else deleted the section the dialog asks about: it closes, the page says so and the
+	 * focus goes to the section now in its place.
+	 */
+	private closeVanished(): void {
+		const { asked } = this;
+		if (asked === null || this.doomedId() === null || this.doomed() !== null) return;
+		if (this.deleting()) return;
+		this.doomedId.set(null);
+		this.report(asked.section.name, 'not_found');
+		const neighbor = this.rows().at(asked.index) ?? this.rows().at(LAST);
+		if (neighbor !== undefined) this.focus(`section-name-${neighbor.id}`);
 	}
 
 	/**

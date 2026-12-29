@@ -33,12 +33,11 @@ export const projects = {
 	'projects.problem.sectionNotEmpty':
 		'The section still has tasks. Please choose where to move them.',
 	'projects.settings.add': 'Add section',
-	'projects.settings.addAction': 'Add',
 	'projects.settings.archive': 'Archive project',
 	'projects.settings.archiveAction': 'Archive',
 	'projects.settings.archiveHeading': 'Archive',
 	'projects.settings.archiveText':
-		'Afterwards only people with the right “Manage” see the project. The tasks can only be viewed. You can restore it at any time.',
+		'Afterwards only people with the right “Manage” find the project in their list. The tasks can only be viewed. You can restore it at any time.',
 	'projects.settings.archiveTitle': 'Archive “{name}”?',
 	'projects.settings.archived':
 		'The project is archived. Changes are possible only after restoring it.',

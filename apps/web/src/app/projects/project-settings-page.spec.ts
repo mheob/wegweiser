@@ -1,6 +1,10 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- DOM types are mutable */
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+	HttpTestingController,
+	provideHttpClientTesting,
+	type TestRequest,
+} from '@angular/common/http/testing';
 import { ApplicationRef, Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -178,6 +182,29 @@ describe(ProjectSettingsPage, () => {
 		await turn();
 	}
 
+	/** @returns The loads of the rights that wait; they leave the queue. */
+	function takeLoads(): TestRequest[] {
+		return http.match((request) => request.method === 'GET' && request.url === RIGHTS_URL);
+	}
+
+	/** @param rights - The answer to the load before a save. */
+	async function reread(rights: RightsResponse = RIGHTS): Promise<void> {
+		http
+			.expectOne((request) => request.method === 'GET' && request.url === RIGHTS_URL)
+			.flush(rights);
+		await turn();
+	}
+
+	/**
+	 * Saves the rights: the page loads them afresh before it sends.
+	 *
+	 * @param rights - What that load answers.
+	 */
+	async function save(rights: RightsResponse = RIGHTS): Promise<void> {
+		await submit('#exception-pick');
+		await reread(rights);
+	}
+
 	async function refuse(url: string, code: string, status: number): Promise<void> {
 		http.expectOne(url).flush({ error: code }, { status, statusText: 'No' });
 		await turn();
@@ -331,7 +358,7 @@ describe(ProjectSettingsPage, () => {
 		await choose('#exception-pick', OTTO.id);
 		await choose('#exception-pick-level', 'write');
 		await click('#exception-add');
-		await submit('#exception-pick');
+		await save();
 
 		const request = http.expectOne(RIGHTS_URL);
 
@@ -355,21 +382,150 @@ describe(ProjectSettingsPage, () => {
 	it('asks before taking access away', async () => {
 		await open();
 		await click(`#exception-remove-${PAULA.id}`);
-		await submit('#exception-pick');
+		await save();
 		http.expectNone(RIGHTS_URL);
 
 		expect(element('dialog').textContent).toContain('Paula Probe');
 
 		await click('#confirm-action');
+		await reread();
 
 		expect(http.expectOne(RIGHTS_URL).request.body).toMatchObject({ people: [] });
+	});
+
+	it('takes the access of a role away, after asking', async () => {
+		await open();
+		await choose('#rights-board', '');
+
+		expect(menu('#rights-board').value).toBe('');
+
+		await save();
+		await click('#confirm-action');
+		await reread();
+
+		expect(http.expectOne(RIGHTS_URL).request.body).toMatchObject({ roles: { board: null } });
+	});
+
+	it('keeps what another manager changed meanwhile', async () => {
+		await open();
+		await choose('#rights-house_staff', 'read');
+		await save({
+			people: [...RIGHTS.people, { level: 'write', person: OTTO }],
+			roles: { ...RIGHTS.roles, board: 'read', owner: 'read' },
+		});
+
+		expect(http.expectOne(RIGHTS_URL).request.body).toMatchObject({
+			people: [
+				{ id: PAULA.id, level: 'read' },
+				{ id: OTTO.id, level: 'write' },
+			],
+			roles: { board: 'read', house_staff: 'read', owner: 'read' },
+		});
+	});
+
+	it('does not put back what was changed and changed back', async () => {
+		await open();
+		await choose('#rights-board', 'write');
+		await choose('#rights-board', 'delete');
+		await choose('#rights-house_staff', 'read');
+		await save({ ...RIGHTS, roles: { ...RIGHTS.roles, board: 'read' } });
+
+		expect(http.expectOne(RIGHTS_URL).request.body).toMatchObject({ roles: { board: 'read' } });
+	});
+
+	it('believes the fresh load over an earlier save', async () => {
+		await open();
+		await choose('#rights-board', 'write');
+		await save();
+		await agree(RIGHTS_URL);
+		await choose('#rights-house_staff', 'read');
+		const changed: RightsResponse = { ...RIGHTS, roles: { ...RIGHTS.roles, board: 'read' } };
+		// The load after the save is still on its way.
+		takeLoads();
+		await save(changed);
+
+		expect(http.expectOne((request) => request.method === 'PUT').request.body).toMatchObject({
+			roles: { board: 'read' },
+		});
+	});
+
+	it('asks again when more would be taken away than was confirmed', async () => {
+		await open();
+		await click(`#exception-remove-${PAULA.id}`);
+		await choose('#rights-board', '');
+		await save({ ...RIGHTS, roles: { admin: 'manage' } });
+		await click('#confirm-action');
+		await reread();
+
+		// The board has access again: that is one more to lose.
+		http.expectNone(RIGHTS_URL);
+
+		expect(element('dialog').textContent).toContain('Beirat');
+	});
+
+	it('sends nothing when the rights cannot be loaded, and keeps the choice', async () => {
+		await open();
+		await choose('#rights-board', 'write');
+		await submit('#exception-pick');
+		await refuse(RIGHTS_URL, 'request_failed', 500);
+
+		http.expectNone((request) => request.method === 'PUT');
+
+		expect(menu('#rights-board').value).toBe('write');
+		expect(host.querySelector('[role="alert"]')).not.toBeNull();
+
+		// Nothing to save any more: the old refusal goes.
+		await answer();
+		await choose('#rights-board', 'delete');
+		await save();
+
+		expect(host.querySelector('[role="alert"]')).toBeNull();
+		expect(host.textContent).toContain('Es gibt nichts zu speichern.');
+	});
+
+	it('sends nothing for an account that is gone by the time the rights are there', async () => {
+		await open();
+		await choose('#rights-board', 'write');
+		await submit('#exception-pick');
+		const load = http.expectOne(RIGHTS_URL);
+		session.set(BOARD_ME);
+		await turn();
+		load.flush(RIGHTS);
+		await turn();
+
+		expect(http.match((request) => request.method === 'PUT')).toHaveLength(0);
+	});
+
+	it('drops the archive status when the state changes elsewhere', async () => {
+		await open();
+		await click('#project-archive');
+		await click('#confirm-action');
+		await agree(`${URL}/archive`);
+		await answer(project('manage', { archived: true }));
+
+		expect(host.textContent).toContain('Das Projekt ist archiviert.');
+
+		TestBed.inject(ProjectsApi).reload();
+		await answer(project('manage'));
+
+		expect(element('app-archive-settings [role="status"]').textContent.trim()).toBe('');
+	});
+
+	it('closes the dialog of a section that is gone and keeps the focus on the page', async () => {
+		await open();
+		await click(`#section-delete-${SECTIONS.todo}`);
+		TestBed.inject(ProjectsApi).reload();
+		await answer(project('manage', { sections: EXAMPLE_PROJECT.sections.slice(1) }));
+
+		expect(host.querySelector('dialog')).toBeNull();
+		expect(document.activeElement).toBe(element(`#section-name-${SECTIONS.progress}`));
 	});
 
 	it('marks a chosen person who can no longer be chosen', async () => {
 		await open();
 		await choose('#exception-pick', OTTO.id);
 		await click('#exception-add');
-		await submit('#exception-pick');
+		await save();
 		await refuse(RIGHTS_URL, 'invalid_request', 400);
 		await answer(undefined, undefined, [ERIKA, PAULA]);
 
@@ -381,7 +537,7 @@ describe(ProjectSettingsPage, () => {
 	it('keeps the chosen rights after a refusal and drops them on 404', async () => {
 		await open();
 		await choose('#rights-board', 'write');
-		await submit('#exception-pick');
+		await save();
 		await refuse(RIGHTS_URL, 'request_failed', 500);
 		await answer();
 

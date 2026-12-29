@@ -4,6 +4,7 @@ import {
 	ChangeDetectionStrategy,
 	Component,
 	computed,
+	DestroyRef,
 	effect,
 	ElementRef,
 	inject,
@@ -98,6 +99,7 @@ export class RightsSettingsComponent {
 	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 	private readonly i18n = inject(I18n);
 	private readonly injector = inject(Injector);
+	private destroyed = false;
 	public readonly project = input.required<ProjectDetail>();
 
 	private readonly projectId = computed(() => this.project().id);
@@ -137,18 +139,14 @@ export class RightsSettingsComponent {
 		const rights = this.rights();
 		if (rights === undefined) return [];
 		const touched = this.personDrafts();
-		const stored = rights.people.map(({ level, person }) => ({
-			level: touched.get(person.id)?.draft.shown(level) ?? level,
-			person,
-			removed: touched.get(person.id)?.draft.shown(level) === null,
-		}));
+		const stored = rights.people.map(({ level, person }) => {
+			const draft = touched.get(person.id)?.draft;
+			return { level: draft === undefined ? level : draft.shown(level), person };
+		});
 		const added = [...touched.values()]
 			.filter(({ person }) => rights.people.every((entry) => entry.person.id !== person.id))
 			.map(({ draft, person }) => ({ level: draft.shown(null), person }));
-		return [
-			...stored.filter((entry) => !entry.removed),
-			...added.filter((entry): entry is Exception => entry.level !== null),
-		];
+		return [...stored, ...added].filter((entry): entry is Exception => entry.level !== null);
 	});
 	protected readonly addable = computed(() => {
 		const listed = new Set(this.exceptions().map(({ person }) => person.id));
@@ -169,6 +167,9 @@ export class RightsSettingsComponent {
 	protected readonly losing = signal<string | null>(null);
 
 	public constructor() {
+		inject(DestroyRef).onDestroy(() => {
+			this.destroyed = true;
+		});
 		effect(() => {
 			const rights = this.rights();
 			if (rights === undefined) return;
@@ -181,7 +182,9 @@ export class RightsSettingsComponent {
 
 	protected roleLevel(role: Role): Level {
 		const server = this.rights()?.roles[role] ?? null;
-		return this.roleDrafts.get(role)?.shown(server) ?? server;
+		const draft = this.roleDrafts.get(role);
+		// `null` is a chosen value (no access), not a missing one.
+		return draft === undefined ? server : draft.shown(server);
 	}
 
 	protected nameOf(person: PersonRef): string {
@@ -200,10 +203,10 @@ export class RightsSettingsComponent {
 	}
 
 	protected setRole(role: Role, event: Event): void {
-		if (event.target instanceof HTMLSelectElement) {
-			this.roleDrafts.get(role)?.edit(levelOf(event.target.value));
+		const draft = this.roleDrafts.get(role);
+		if (event.target instanceof HTMLSelectElement && draft !== undefined) {
+			this.change(draft, levelOf(event.target.value), this.rights()?.roles[role] ?? null);
 		}
-		this.status.set(null);
 	}
 
 	protected setException(person: PersonRef, event: Event): void {
@@ -245,32 +248,64 @@ export class RightsSettingsComponent {
 
 	protected async save(event: Event): Promise<void> {
 		event.preventDefault();
-		const rights = this.rights();
-		if (rights === undefined || this.saving() || this.project().archived) return;
-		const names = this.takenFrom(rights);
-		if (names.length === 0) await this.send();
-		else this.losing.set(names.join(', '));
+		await this.submit('');
 	}
 
-	/** Sends every role and every exception: the server takes a left out one as no access. */
-	protected async send(): Promise<void> {
-		const rights = this.rights();
-		if (rights === undefined || this.saving()) return;
+	/**
+	 * Loads the rights afresh and lays the changes over them: the save replaces every row, so an old
+	 * load would undo what was changed elsewhere. Without that load nothing is sent.
+	 *
+	 * @param confirmed - The names the person agreed to take rights from; empty before any question.
+	 */
+	protected async submit(confirmed: string): Promise<void> {
+		if (this.rights() === undefined || this.saving() || this.project().archived) return;
+		this.saving.set(true);
+		this.problem.set(null);
+		this.status.set(null);
+		const rights = await this.refresh();
+		if (rights !== null) await this.send(rights, confirmed);
+		this.saving.set(false);
+	}
+
+	/** @returns The rights as they are now, shown from here on; `null` if there is nothing to build on. */
+	private async refresh(): Promise<RightsResponse | null> {
+		const result = await this.api.loadRights(this.projectId());
+		// The page may be gone meanwhile, or belong to another account: then nothing more happens.
+		if (this.destroyed) return null;
+		if (!result.ok) {
+			this.refused(result.error);
+			return null;
+		}
+		for (const draft of this.drafts()) draft.outdate();
+		this.rights.set(result.value);
+		return result.value;
+	}
+
+	/**
+	 * Sends every role and every exception: the server takes a left out one as no access. It asks
+	 * first if that takes more away than the person has agreed to.
+	 *
+	 * @param rights - The rights as they are now.
+	 * @param confirmed - The names the person agreed to take rights from.
+	 */
+	private async send(rights: RightsResponse, confirmed: string): Promise<void> {
+		const losing = this.takenFrom(rights).join(', ');
+		if (losing !== '' && losing !== confirmed) {
+			this.losing.set(losing);
+			return;
+		}
 		const sends = this.take(rights);
 		if (sends.length === 0) {
 			this.status.set('none');
 			return;
 		}
-		await this.put(sends);
+		const result = await this.api.setRights(this.projectId(), this.request());
+		this.settle(sends, result);
 	}
 
-	private async put(sends: readonly Sent[]): Promise<void> {
-		this.saving.set(true);
-		this.problem.set(null);
-		this.status.set(null);
-		const result = await this.api.setRights(this.projectId(), this.request());
-		this.saving.set(false);
-		this.settle(sends, result);
+	private drafts(): FieldDraft<Level>[] {
+		const people = [...this.personDrafts().values()].map((entry) => entry.draft);
+		return [...this.roleDrafts.values(), ...people];
 	}
 
 	/**
@@ -313,10 +348,23 @@ export class RightsSettingsComponent {
 	private editPerson(person: PersonRef, level: Level): void {
 		const touched = this.personDrafts();
 		const draft = touched.get(person.id)?.draft ?? levelDraft();
-		draft.edit(level);
 		if (!touched.has(person.id)) {
 			this.personDrafts.set(new Map([...touched, [person.id, { draft, person }]]));
 		}
+		const rights = this.rights();
+		this.change(draft, level, rights === undefined ? null : exceptionOf(rights, person.id));
+	}
+
+	/**
+	 * A choice of the loaded level is no change: kept, it would later undo a change from elsewhere.
+	 *
+	 * @param draft - The row.
+	 * @param level - What was chosen.
+	 * @param server - The loaded level.
+	 */
+	private change(draft: FieldDraft<Level>, level: Level, server: Level): void {
+		if (level === server && !this.saving()) draft.revert();
+		else draft.edit(level);
 		this.status.set(null);
 	}
 

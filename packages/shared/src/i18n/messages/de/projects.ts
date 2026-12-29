@@ -34,12 +34,11 @@ export const projects = {
 	'projects.problem.sectionNotEmpty':
 		'Im Abschnitt sind noch Aufgaben. Bitte wähle, wohin sie verschoben werden.',
 	'projects.settings.add': 'Abschnitt hinzufügen',
-	'projects.settings.addAction': 'Hinzufügen',
 	'projects.settings.archive': 'Projekt archivieren',
 	'projects.settings.archiveAction': 'Archivieren',
 	'projects.settings.archiveHeading': 'Archiv',
 	'projects.settings.archiveText':
-		'Danach sehen nur noch Personen mit dem Recht „Verwalten“ das Projekt. Die Aufgaben lassen sich nur ansehen. Du kannst es jederzeit wiederherstellen.',
+		'Danach steht das Projekt nur noch bei Personen mit dem Recht „Verwalten“ in der Liste. Die Aufgaben lassen sich nur ansehen. Du kannst es jederzeit wiederherstellen.',
 	'projects.settings.archiveTitle': '„{name}“ archivieren?',
 	'projects.settings.archived':
 		'Das Projekt ist archiviert. Änderungen gehen erst nach dem Wiederherstellen.',

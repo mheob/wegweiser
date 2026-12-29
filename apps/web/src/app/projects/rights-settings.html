@@ -182,7 +182,7 @@
 			[heading]="'projects.settings.confirmRightsTitle' | t"
 			[text]="'projects.settings.confirmRightsText' | t: { names }"
 			[action]="'projects.settings.confirmRightsAction' | t"
-			(confirmed)="send()"
+			(confirmed)="submit(names)"
 			(dismissed)="losing.set(null)"
 		/>
 	}

@@ -40,12 +40,15 @@ export class ArchiveSettingsComponent {
 	protected readonly status = signal<'archived' | 'restored' | null>(null);
 
 	public constructor() {
-		// A status about one state does not stay in the other.
+		// A message about one state does not stay once the project is in the other.
 		let archived: boolean | null = null;
 		effect(() => {
 			const next = this.project().archived;
 			untracked(() => {
-				if (archived !== null && archived !== next) this.problem.set(null);
+				if (archived !== null && archived !== next) {
+					this.problem.set(null);
+					if (this.status() !== (next ? 'archived' : 'restored')) this.status.set(null);
+				}
 				archived = next;
 			});
 		});
