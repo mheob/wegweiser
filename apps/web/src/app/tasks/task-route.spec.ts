@@ -154,6 +154,10 @@ describe(TaskRoute, () => {
 		return field;
 	}
 
+	function deletion(url: string): ReturnType<HttpTestingController['expectOne']> {
+		return http.expectOne({ method: 'DELETE', url });
+	}
+
 	function patch(url = URL): ReturnType<HttpTestingController['expectOne']> {
 		return http.expectOne((request) => request.method === 'PATCH' && request.url === url);
 	}
@@ -634,4 +638,51 @@ describe(TaskRoute, () => {
 		expect(priority.querySelector('wg-icon')).not.toBeNull();
 		expect(priority.textContent).toContain('Hoch');
 	});
+
+	it('keeps refused text when switching straight to another task', async () => {
+		await open();
+		type('#task-name', 'Rinne').blur();
+		await turn();
+		patch().flush(...refusal('request_failed', 500));
+		await answer();
+		await harness.navigateByUrl(`/aufgaben/${TASKS.hedge}`);
+		await answer();
+
+		expect(control('#task-name').value).toBe('Hecke schneiden');
+		expect(alerts()).toContain('Dachrinne reinigen');
+		expect(host.textContent).toContain('Deine Eingabe: Rinne');
+	});
+
+	it.each([
+		{ answered: 'agreed', body: null, options: NO_CONTENT },
+		{
+			answered: 'refused',
+			body: { error: 'forbidden' },
+			options: { status: 403, statusText: 'No' },
+		},
+	])(
+		'keeps another deletion in mind when an earlier one is $answered',
+		async ({ body, options }) => {
+			await open();
+			find('#task-delete', HTMLButtonElement).click();
+			find('#task-delete-confirm', HTMLButtonElement).click();
+			await turn();
+			const earlier = deletion(URL);
+			await harness.navigateByUrl(`/aufgaben/${TASKS.hedge}`);
+			await answer();
+			find('#task-delete', HTMLButtonElement).click();
+			find('#task-delete-confirm', HTMLButtonElement).click();
+			await turn();
+			deletion(OTHER_URL);
+			earlier.flush(body, options);
+			await turn();
+			// The task is gone on the server before the answer of its deletion is here.
+			TestBed.inject(ProjectsApi).reload();
+			await turn();
+			for (const read of http.match(OTHER_URL)) read.flush(...refusal('not_found', 404));
+			await answer();
+
+			expect(host.textContent).not.toContain('Die Aufgabe ist nicht mehr da');
+		},
+	);
 });

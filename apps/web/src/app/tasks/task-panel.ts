@@ -477,7 +477,7 @@ export class TaskPanelComponent {
 		await this.saves;
 		const result = await this.api.delete(id);
 		if (!result.ok) {
-			this.deletionRefused(result.error);
+			this.deletionRefused(id, result.error);
 			return;
 		}
 		await this.leaveDeleted(parentId, projectId);
@@ -501,14 +501,19 @@ export class TaskPanelComponent {
 				{ replaceUrl: true },
 			);
 		}
-		this.state.deleting.set(null);
+		this.endDeletion(id);
 	}
 
-	private deletionRefused(code: ApiErrorCode): void {
-		this.state.deleting.set(null);
+	private deletionRefused(id: string, code: ApiErrorCode): void {
+		this.endDeletion(id);
 		this.dialog()?.nativeElement.close();
 		this.deleteProblem.set(projectsProblemText(code, this.translator));
 		this.projects.reload();
+	}
+
+	/** @param id - The task whose deletion is over; a later one of another task stays noted. */
+	private endDeletion(id: string): void {
+		this.state.deleting.update((current) => (current === id ? null : current));
 	}
 
 	public async close(): Promise<void> {
