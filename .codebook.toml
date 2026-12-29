@@ -75,6 +75,7 @@ words = [
 	"networkidle",
 	"nodenext",
 	"nologin",
+	"nonnulls",
 	"nosniff",
 	"nullable",
 	"nutzerbezogen",

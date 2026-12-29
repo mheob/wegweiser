@@ -4,4 +4,6 @@ export * from '#/db/audit-tables';
 export * from '#/db/auth-tables';
 export * from '#/db/job-tables';
 export * from '#/db/notification-tables';
+export * from '#/db/project-tables';
+export * from '#/db/task-tables';
 export * from '#/db/user-tables';

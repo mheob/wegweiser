@@ -191,6 +191,7 @@ export {
 	personRefSchema,
 	positionSchema,
 	PRIORITIES,
+	TASK_EVENT_KINDS,
 	taskDetailSchema,
 	taskEventSchema,
 	taskSummarySchema,
