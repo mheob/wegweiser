@@ -8,6 +8,7 @@ interface RouteNode {
 	readonly canMatch?: readonly unknown[];
 	readonly children?: readonly RouteNode[];
 	readonly component?: unknown;
+	readonly loadComponent?: unknown;
 	readonly path?: string;
 	readonly title?: unknown;
 }
@@ -24,7 +25,7 @@ const all = walk(routes);
 const titled = all.filter((route) => route.title !== undefined);
 // The shell frames the pages, and the task route holds two addresses; their children carry the titles.
 const untitledPages = all.filter(
-	(route) => route.component !== undefined && route.title === undefined,
+	(route) => (route.component ?? route.loadComponent) !== undefined && route.title === undefined,
 );
 
 describe('the route table', () => {
