@@ -1,0 +1,674 @@
+/* oxlint-disable typescript/prefer-readonly-parameter-types -- DOM and router types are mutable */
+import type { ElementRef } from '@angular/core';
+import {
+	afterNextRender,
+	ChangeDetectionStrategy,
+	Component,
+	computed,
+	DestroyRef,
+	effect,
+	inject,
+	input,
+	signal,
+	untracked,
+	viewChild,
+} from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import type {
+	ApiErrorCode,
+	Assignee,
+	CreateTaskRequest,
+	MessageKey,
+	PersonRef,
+	Priority,
+	TaskDetail,
+	TaskEvent,
+	TaskSummary,
+	Translator,
+	UpdateTaskRequest,
+} from '@wegweiser/shared';
+import {
+	ASSIGNEE_ROLES,
+	createTaskSchema,
+	formatBerlinDate,
+	hasLevel,
+	PRIORITIES,
+	roleLabelKey,
+	updateTaskSchema,
+} from '@wegweiser/shared';
+
+import type { ApiResult } from '#/api/api-result';
+import { ProblemAlertComponent } from '#/auth/problem-alert';
+import { SessionStore } from '#/auth/session-store';
+import { I18n } from '#/i18n/i18n';
+import { TPipe } from '#/i18n/t-pipe';
+import { ProjectsApi } from '#/projects/projects-api';
+import { projectsProblemText } from '#/projects/projects-problem-text';
+import { type Draft, FieldDraft } from '#/tasks/field-draft';
+import { linkedText } from '#/tasks/linked-text';
+import { type PickerChange, type PickerOption, PersonPickerComponent } from '#/tasks/person-picker';
+import { TaskRouteState } from '#/tasks/task-route-state';
+import { TasksApi } from '#/tasks/tasks-api';
+import { IconComponent } from '#/ui/icon';
+
+type FieldName = 'description' | 'done' | 'due' | 'involved' | 'name' | 'priority' | 'responsible';
+
+const LABELS = {
+	description: 'tasks.panel.description',
+	done: 'tasks.panel.done',
+	due: 'tasks.column.due',
+	involved: 'tasks.panel.involved',
+	name: 'tasks.panel.name',
+	priority: 'tasks.column.priority',
+	responsible: 'tasks.column.responsible',
+} as const satisfies Record<FieldName, MessageKey>;
+
+/** Every field, in the order the panel shows them. */
+const FIELDS: readonly FieldName[] = [
+	'done',
+	'name',
+	'due',
+	'priority',
+	'responsible',
+	'involved',
+	'description',
+];
+
+/** The text for what a field refused before sending. */
+const INVALID: Readonly<Partial<Record<FieldName, MessageKey>>> = {
+	due: 'tasks.panel.dateError',
+	name: 'tasks.list.nameError',
+};
+
+const sameText = (first: string, second: string): boolean => first === second;
+const sameSet = (first: readonly string[], second: readonly string[]): boolean =>
+	first.length === second.length && first.every((value) => second.includes(value));
+
+/**
+ * @param entry - A person or role on a task.
+ * @returns It as one string, `person:<id>` or `role:<role>`.
+ */
+const keyOf = (entry: TaskDetail['responsible'][number]): string =>
+	entry.kind === 'role' ? `role:${entry.role}` : `person:${entry.person.id}`;
+
+/**
+ * @param keys - Keys of `keyOf`.
+ * @returns The list as the API takes it.
+ */
+function assigneesOf(keys: readonly string[]): Assignee[] {
+	return keys.map((key) => {
+		const role = ASSIGNEE_ROLES.find((candidate) => key === `role:${candidate}`);
+		return role === undefined
+			? { id: key.slice('person:'.length), kind: 'person' }
+			: { kind: 'role', role };
+	});
+}
+
+/** A sub-task as the panel shows it. */
+interface SubtaskRow {
+	readonly task: TaskSummary;
+	readonly done: boolean;
+	readonly due: string | null;
+}
+
+/**
+ * One task with its fields, sub-tasks and history. Every field saves on its own when it is left or
+ * changed; the saves go one after the other. It is made anew for each task, so what was typed can
+ * only go to the task it was typed in.
+ */
+@Component({
+	changeDetection: ChangeDetectionStrategy.OnPush,
+	host: { '(keydown.escape)': 'escape($event)' },
+	imports: [IconComponent, PersonPickerComponent, ProblemAlertComponent, RouterLink, TPipe],
+	selector: 'app-task-panel',
+	styleUrl: './task-panel.css',
+	templateUrl: './task-panel.html',
+})
+export class TaskPanelComponent {
+	public readonly task = input.required<TaskDetail>();
+
+	private readonly api = inject(TasksApi);
+	private readonly i18n = inject(I18n);
+	private readonly projects = inject(ProjectsApi);
+	private readonly router = inject(Router);
+	private readonly session = inject(SessionStore);
+	private readonly state = inject(TaskRouteState);
+	/** What was typed belongs to this account. */
+	private readonly account = this.session.me()?.id;
+	private readonly translator: Translator = (key, params) => this.i18n.translate(key, params);
+	private readonly title = viewChild.required<ElementRef<HTMLElement>>('title');
+	private readonly dialog = viewChild<ElementRef<HTMLDialogElement>>('dialog');
+	private destroyed = false;
+	private saves: Promise<void> = Promise.resolve();
+
+	protected readonly fields = {
+		description: new FieldDraft<string>(sameText),
+		done: new FieldDraft<boolean>((first, second) => first === second, { keepsRefused: false }),
+		due: new FieldDraft<string>(sameText),
+		involved: new FieldDraft<readonly string[]>(sameSet, { keepsRefused: false }),
+		name: new FieldDraft<string>(sameText),
+		priority: new FieldDraft<Priority>((first, second) => first === second, {
+			keepsRefused: false,
+		}),
+		responsible: new FieldDraft<readonly string[]>(sameSet, { keepsRefused: false }),
+	};
+	private readonly subtaskTicks = new Map<string, FieldDraft<boolean>>();
+	/** Changes with every new sub-task tick field, so the rows are computed again. */
+	private readonly ticked = signal(0);
+
+	protected readonly people;
+	protected readonly priorities = PRIORITIES.map((value) => ({
+		key: `tasks.priority.${value}` as const,
+		value,
+	}));
+	protected readonly deleteProblem = signal<string | null>(null);
+	protected readonly subtaskProblem = signal<string | null>(null);
+	protected readonly subtaskInvalid = signal(false);
+
+	protected readonly canWrite = computed(
+		() => !this.task().archived && hasLevel(this.task().level, 'write'),
+	);
+	protected readonly canDelete = computed(
+		() => !this.task().archived && hasLevel(this.task().level, 'delete'),
+	);
+
+	protected readonly done = computed(() =>
+		this.fields.done.shown(this.task().completedAt !== null),
+	);
+	protected readonly name = computed(() => this.fields.name.shown(this.task().name));
+	protected readonly due = computed(() => this.fields.due.shown(this.task().due ?? ''));
+	protected readonly priority = computed(() => this.fields.priority.shown(this.task().priority));
+	protected readonly description = computed(() =>
+		this.fields.description.shown(this.task().description),
+	);
+	protected readonly parts = computed(() => linkedText(this.task().description));
+	protected readonly links = computed(() =>
+		linkedText(this.description()).filter((part) => part.link),
+	);
+	protected readonly priorityKey = computed(
+		() => `tasks.priority.${this.task().priority}` as const,
+	);
+	protected readonly dueText = computed(() => this.date(this.task().due));
+
+	protected readonly responsibleOptions = computed<PickerOption[]>(() => {
+		const chosen = this.fields.responsible.shown(this.task().responsible.map(keyOf));
+		const roles = ASSIGNEE_ROLES.map((role) => ({
+			checked: chosen.includes(`role:${role}`),
+			id: role,
+			inactive: false,
+			kind: 'role' as const,
+			name: this.i18n.translate(roleLabelKey(role)),
+		}));
+		const present = this.task().responsible.flatMap((entry) =>
+			entry.kind === 'person' ? [entry.person] : [],
+		);
+		return [...this.personOptions(present, (id) => chosen.includes(`person:${id}`)), ...roles];
+	});
+	protected readonly involvedOptions = computed<PickerOption[]>(() => {
+		const { involved } = this.task();
+		const chosen = this.fields.involved.shown(involved.map(({ id }) => id));
+		return this.personOptions(involved, (id) => chosen.includes(id));
+	});
+
+	protected readonly readPeople = computed(() => ({
+		involved: this.task().involved.map((person) => ({
+			inactive: !person.active,
+			name: this.personName(person),
+		})),
+		responsible: this.task().responsible.map((entry) =>
+			entry.kind === 'role'
+				? { inactive: false, name: this.i18n.translate(roleLabelKey(entry.role)) }
+				: { inactive: !entry.person.active, name: this.personName(entry.person) },
+		),
+	}));
+
+	protected readonly subtasks = computed<SubtaskRow[]>(() => {
+		this.ticked();
+		return this.task().children.map((task) => ({
+			done:
+				this.subtaskTicks.get(task.id)?.shown(task.completedAt !== null) ??
+				task.completedAt !== null,
+			due: this.date(task.due),
+			task,
+		}));
+	});
+
+	protected readonly history = computed(() =>
+		this.task().history.map((event) => ({ id: event.id, text: this.eventText(event) })),
+	);
+
+	/** What could not be saved, for when the fields are gone because the rights are. */
+	protected readonly unsaved = computed(() =>
+		FIELDS.flatMap((field) => {
+			const typed = field === 'name' || field === 'description' || field === 'due';
+			// Typed and never sent: the rights, or the archive, took the field away.
+			const left = typed && !this.canWrite() && this.fields[field].unsent() !== null;
+			const reason =
+				this.problemText(field) ??
+				(left
+					? projectsProblemText(
+							this.task().archived ? 'project_archived' : 'forbidden',
+							this.translator,
+						)
+					: null);
+			if (reason === null) return [];
+			return [
+				{
+					field,
+					text: this.i18n.translate('tasks.panel.unsaved', {
+						field: this.i18n.translate(LABELS[field]),
+						reason,
+					}),
+					typed: typed ? this.fields[field].shown('') : '',
+				},
+			];
+		}),
+	);
+
+	public constructor() {
+		const writableProject = computed(() => (this.canWrite() ? this.task().projectId : null));
+		this.people = this.api.people(writableProject);
+		effect(() => {
+			const task = this.task();
+			untracked(() => {
+				this.see(task);
+			});
+		});
+		afterNextRender(() => {
+			// Only where the person is not in another field: a load must not take the focus.
+			const focused = document.activeElement;
+			if (focused === document.body || focused?.id.startsWith('task-link-') === true) {
+				this.title().nativeElement.focus();
+			}
+		});
+		inject(DestroyRef).onDestroy(() => {
+			this.destroyed = true;
+			this.flush();
+		});
+	}
+
+	protected problemText(field: FieldName): string | null {
+		const code = this.fields[field].problem();
+		if (code === null) return null;
+		if (code !== 'invalid') return projectsProblemText(code, this.translator);
+		return this.i18n.translate(INVALID[field] ?? 'projects.problem.other');
+	}
+
+	protected typeText(field: 'description' | 'name', control: EventTarget | null): void {
+		if (control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement) {
+			this.fields[field].edit(control.value);
+		}
+	}
+
+	protected saveName(): void {
+		const field = this.fields.name;
+		const typed = field.unsent();
+		// A name the server would trim is shown as it will be.
+		if (typed !== null && typed.value.trim() !== '') field.edit(typed.value.trim());
+		this.save('name', field, this.task().name, (name) => ({ name }));
+	}
+
+	protected saveDescription(): void {
+		this.save('description', this.fields.description, this.task().description, (description) => ({
+			description,
+		}));
+	}
+
+	/**
+	 * A date is taken when the field is left: while it is typed, its year passes through others.
+	 *
+	 * @param control - The date field.
+	 */
+	protected typeDue(control: EventTarget | null): void {
+		// An unfinished date reads as empty and would otherwise write itself back into the field.
+		if (control instanceof HTMLInputElement && control.value !== '') {
+			this.fields.due.edit(control.value);
+		}
+	}
+
+	protected saveDue(control: EventTarget | null): void {
+		if (!(control instanceof HTMLInputElement)) return;
+		const field = this.fields.due;
+		const server = this.task().due ?? '';
+		if (control.validity.badInput) {
+			field.edit(field.shown(server));
+			field.invalid();
+			return;
+		}
+		if (control.value !== field.shown(server)) field.edit(control.value);
+		this.save('due', field, server, (due) => ({ due: due === '' ? null : due }));
+	}
+
+	protected choosePriority(control: EventTarget | null): void {
+		if (!(control instanceof HTMLSelectElement)) return;
+		const priority = PRIORITIES.find((value) => value === control.value);
+		if (priority === undefined) return;
+		this.fields.priority.edit(priority);
+		this.save('priority', this.fields.priority, this.task().priority, (value) => ({
+			priority: value,
+		}));
+	}
+
+	protected chooseResponsible({ checked, option }: PickerChange): void {
+		const server = this.task().responsible.map(keyOf);
+		const key = `${option.kind}:${option.id}`;
+		const others = this.fields.responsible.shown(server).filter((entry) => entry !== key);
+		this.fields.responsible.edit(checked ? [...others, key] : others);
+		this.save('responsible', this.fields.responsible, server, (keys) => ({
+			responsible: assigneesOf(keys),
+		}));
+	}
+
+	protected chooseInvolved({ checked, option }: PickerChange): void {
+		const server = this.task().involved.map(({ id }) => id);
+		const others = this.fields.involved.shown(server).filter((id) => id !== option.id);
+		this.fields.involved.edit(checked ? [...others, option.id] : others);
+		this.save('involved', this.fields.involved, server, (involved) => ({
+			involved: [...involved],
+		}));
+	}
+
+	protected tickDone(box: EventTarget | null): void {
+		if (!(box instanceof HTMLInputElement)) return;
+		const { completedAt, id, name } = this.task();
+		this.tick({ box, field: this.fields.done, id, name, server: completedAt !== null });
+	}
+
+	protected tickSubtask(task: TaskSummary, box: EventTarget | null): void {
+		if (!(box instanceof HTMLInputElement)) return;
+		let field = this.subtaskTicks.get(task.id);
+		if (field === undefined) {
+			field = new FieldDraft<boolean>((first, second) => first === second, {
+				keepsRefused: false,
+			});
+			this.subtaskTicks.set(task.id, field);
+			this.ticked.update((count) => count + 1);
+		}
+		this.subtaskProblem.set(null);
+		this.tick({ box, field, id: task.id, name: task.name, server: task.completedAt !== null });
+	}
+
+	protected addSubtask(event: Event, field: HTMLInputElement): void {
+		event.preventDefault();
+		const { id: parentId, projectId } = this.task();
+		const parsed = createTaskSchema.safeParse({ name: field.value, parentId });
+		this.subtaskInvalid.set(!parsed.success);
+		if (!parsed.success) {
+			field.focus();
+			return;
+		}
+		this.createSubtask(projectId, parsed.data, field);
+	}
+
+	/**
+	 * Empties the field for the next name and sends this one; a refusal gives the name back.
+	 *
+	 * @param projectId - The project.
+	 * @param request - The new sub-task.
+	 * @param field - Where the name was typed.
+	 */
+	private createSubtask(
+		projectId: string,
+		request: CreateTaskRequest,
+		field: HTMLInputElement,
+	): void {
+		const typed = field.value;
+		field.value = '';
+		this.subtaskProblem.set(null);
+		this.queue(async () => {
+			const result = await this.api.create(projectId, request);
+			if (result.ok) return;
+			if (field.value === '') field.value = typed;
+			this.projects.reload();
+			this.subtaskProblem.set(projectsProblemText(result.error, this.translator));
+			this.report('name', result.error, typed);
+		});
+	}
+
+	protected askDelete(): void {
+		this.deleteProblem.set(null);
+		this.dialog()?.nativeElement.showModal();
+	}
+
+	protected cancelDelete(): void {
+		this.dialog()?.nativeElement.close();
+	}
+
+	protected async confirmDelete(): Promise<void> {
+		const { id, parentId, projectId } = this.task();
+		if (this.state.deleting() === id) return;
+		this.state.deleting.set(id);
+		// What is still on its way is for a task that exists.
+		await this.saves;
+		const result = await this.api.delete(id);
+		if (!result.ok) {
+			this.deletionRefused(result.error);
+			return;
+		}
+		await this.leaveDeleted(parentId, projectId);
+	}
+
+	/**
+	 * After a deletion: back to the parent or the project, unless the person has left already.
+	 *
+	 * @param parentId - The parent of a deleted sub-task.
+	 * @param projectId - The project.
+	 */
+	private async leaveDeleted(parentId: string | null, projectId: string): Promise<void> {
+		if (this.destroyed) return;
+		this.dialog()?.nativeElement.close();
+		await this.router.navigate(
+			parentId === null ? ['/projekte', projectId] : ['/aufgaben', parentId],
+		);
+	}
+
+	private deletionRefused(code: ApiErrorCode): void {
+		this.state.deleting.set(null);
+		this.dialog()?.nativeElement.close();
+		this.deleteProblem.set(projectsProblemText(code, this.translator));
+		this.projects.reload();
+	}
+
+	public async close(): Promise<void> {
+		await this.router.navigate(['/projekte', this.task().projectId]);
+	}
+
+	/**
+	 * Escape closes an open choice first, then the panel. The dialog handles its own.
+	 *
+	 * @param event - The key press.
+	 */
+	protected escape(event: Event): void {
+		if (this.dialog()?.nativeElement.open === true) return;
+		const target = event.target instanceof Element ? event.target : null;
+		const picker = target?.closest('details[open]');
+		if (picker instanceof HTMLDetailsElement) {
+			picker.open = false;
+			picker.querySelector('summary')?.focus();
+			return;
+		}
+		// oxlint-disable-next-line eslint/no-void -- the router reports its own failures
+		void this.close();
+	}
+
+	/** Sends what was typed and not left yet, as when the address changes by keyboard. */
+	private flush(): void {
+		if (this.state.deleting() === this.task().id) return;
+		if (this.session.me()?.id !== this.account || !this.canWrite()) return;
+		if (this.fields.name.unsent() !== null) this.saveName();
+		if (this.fields.description.unsent() !== null) this.saveDescription();
+		if (this.fields.due.unsent() !== null) {
+			this.save('due', this.fields.due, this.task().due ?? '', (due) => ({ due }));
+		}
+	}
+
+	private queue(send: () => Promise<void>): void {
+		const previous = this.saves;
+		this.saves = (async () => {
+			await previous;
+			// Another account meanwhile: what this one typed is not sent in its name.
+			if (this.session.me()?.id === this.account) await send();
+		})();
+	}
+
+	/**
+	 * Sends a field, if it differs from what the server has.
+	 *
+	 * @param name - The field.
+	 * @param field - Its state.
+	 * @param server - The loaded value.
+	 * @param changes - The request for a value.
+	 */
+	// oxlint-disable-next-line max-params -- the field, its state, what is there and how to send it
+	private save<T>(
+		name: FieldName,
+		field: FieldDraft<T>,
+		server: T,
+		changes: (value: T) => Record<string, unknown>,
+	): void {
+		const sent: Draft<T> | null = field.take(server);
+		if (sent === null) return;
+		const parsed = updateTaskSchema.safeParse(changes(sent.value));
+		if (!parsed.success) {
+			field.invalid();
+			return;
+		}
+		this.send(name, field, sent, this.task().id, parsed.data);
+	}
+
+	// oxlint-disable-next-line max-params -- the field, what goes and where
+	private send<T>(
+		name: FieldName,
+		field: FieldDraft<T>,
+		sent: Draft<T>,
+		taskId: string,
+		changes: UpdateTaskRequest,
+	): void {
+		const typed = typeof sent.value === 'string' ? sent.value : null;
+		this.queue(async () => {
+			this.settle(name, field, sent, await this.api.update(taskId, changes), typed);
+		});
+	}
+
+	// oxlint-disable-next-line max-params -- the field, what went, the answer and the typed text
+	private settle<T>(
+		name: FieldName,
+		field: FieldDraft<T>,
+		sent: Draft<T>,
+		result: ApiResult,
+		typed: string | null,
+	): void {
+		if (result.ok) {
+			field.succeeded(sent);
+			return;
+		}
+		field.refused(sent, result.error);
+		// What is shown is out of date, or the rights changed.
+		this.projects.reload();
+		this.report(name, result.error, typed);
+	}
+
+	private report(field: FieldName, code: ApiErrorCode, text: string | null): void {
+		const account = this.session.me()?.id;
+		// Only the one who typed it learns of it.
+		if (!this.destroyed || account === undefined || account !== this.account) return;
+		const lost = { account, code, field: LABELS[field], name: this.task().name, text };
+		this.state.lost.update((all) => [...all, lost]);
+	}
+
+	private tick({
+		box,
+		field,
+		id,
+		name,
+		server,
+	}: {
+		readonly box: HTMLInputElement;
+		readonly field: FieldDraft<boolean>;
+		readonly id: string;
+		readonly name: string;
+		readonly server: boolean;
+	}): void {
+		field.edit(box.checked);
+		const sent = field.take(server);
+		if (sent === null) return;
+		this.queue(async () => {
+			const result = await (sent.value ? this.api.complete(id) : this.api.reopen(id));
+			if (result.ok) {
+				field.succeeded(sent);
+				return;
+			}
+			box.checked = !sent.value;
+			this.settle('done', field, sent, result, null);
+			if (id !== this.task().id) {
+				this.subtaskProblem.set(
+					this.i18n.translate('tasks.list.refused', {
+						name,
+						reason: projectsProblemText(result.error, this.translator),
+					}),
+				);
+			}
+		});
+	}
+
+	private see(task: TaskDetail): void {
+		this.fields.done.loaded(task.completedAt !== null);
+		this.fields.name.loaded(task.name);
+		this.fields.description.loaded(task.description);
+		this.fields.due.loaded(task.due ?? '');
+		this.fields.priority.loaded(task.priority);
+		this.fields.responsible.loaded(task.responsible.map(keyOf));
+		this.fields.involved.loaded(task.involved.map(({ id }) => id));
+		for (const child of task.children) {
+			this.subtaskTicks.get(child.id)?.loaded(child.completedAt !== null);
+		}
+	}
+
+	/**
+	 * @param present - Who is on the task already, also those who cannot be chosen anew.
+	 * @param checked - Whether an id is chosen.
+	 * @returns Everyone who can be ticked.
+	 */
+	private personOptions(
+		present: readonly PersonRef[],
+		checked: (id: string) => boolean,
+	): PickerOption[] {
+		const offered = this.people.hasValue() ? this.people.value().people : [];
+		const known = new Set(offered.map(({ id }) => id));
+		return [...offered, ...present.filter(({ id }) => !known.has(id))].map((person) => ({
+			checked: checked(person.id),
+			id: person.id,
+			inactive: !person.active,
+			kind: 'person',
+			name: this.personName(person),
+		}));
+	}
+
+	private personName(person: PersonRef): string {
+		return person.name ?? this.i18n.translate('audit.deletedPerson');
+	}
+
+	private date(due: string | null): string | null {
+		return due === null ? null : formatBerlinDate(new Date(`${due}T12:00:00Z`), this.i18n.locale());
+	}
+
+	private eventText(event: TaskEvent): string {
+		const params = {
+			actor: this.personName(event.actor),
+			date: formatBerlinDate(new Date(event.at), this.i18n.locale()),
+		};
+		if (event.kind === 'due') {
+			const due = this.date(event.due ?? null);
+			return due === null
+				? this.i18n.translate('tasks.history.dueRemoved', params)
+				: this.i18n.translate('tasks.history.dueSet', { ...params, due });
+		}
+		if (event.kind === 'section') {
+			return this.i18n.translate('tasks.history.section', {
+				...params,
+				section: event.section ?? '',
+			});
+		}
+		return this.i18n.translate(`tasks.history.${event.kind}`, params);
+	}
+}

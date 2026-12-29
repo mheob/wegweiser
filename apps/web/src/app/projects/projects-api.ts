@@ -101,10 +101,25 @@ export class ProjectsApi {
 	 * @returns The resource; it loads again when the id changes and after every change.
 	 */
 	public project(id: Signal<string>): HttpResourceRef<ProjectDetail | undefined> {
-		const resource = this.resource<ProjectDetail>(
-			() => `${API_PATHS.projects}/${id()}`,
+		return this.watch<ProjectDetail>(
+			() => (id() === '' ? undefined : `${API_PATHS.projects}/${id()}`),
 			(body) => projectDetailSchema.parse(body),
 		);
+	}
+
+	/**
+	 * A read that belongs to the projects, such as one task: it loads again after every change, as
+	 * the list does. Call it in an injection context.
+	 *
+	 * @param url - The address; it may read signals. `undefined` asks nothing.
+	 * @param parse - The check of the answer.
+	 * @returns The resource.
+	 */
+	public watch<T>(
+		url: () => string | undefined,
+		parse: (body: unknown) => T,
+	): HttpResourceRef<T | undefined> {
+		const resource = this.resource<T>(url, parse);
 		const reload = reloader(resource);
 		this.open.add(reload);
 		inject(DestroyRef).onDestroy(() => {
@@ -178,10 +193,13 @@ export class ProjectsApi {
 	 * @returns The resource.
 	 */
 	private resource<T>(
-		url: () => string,
+		url: () => string | undefined,
 		parse: (body: unknown) => T,
 	): HttpResourceRef<T | undefined> {
-		const request = computed(() => (this.account() === null ? undefined : { url: url() }));
+		const request = computed(() => {
+			const address = this.account() === null ? undefined : url();
+			return address === undefined ? undefined : { url: address };
+		});
 		return httpResource<T>(() => request(), { parse });
 	}
 

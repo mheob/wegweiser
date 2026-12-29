@@ -3,6 +3,7 @@ import type { ApiErrorCode, MessageKey, Translator } from '@wegweiser/shared';
 const KEYS: Readonly<Partial<Record<ApiErrorCode, MessageKey>>> = {
 	forbidden: 'projects.problem.forbidden',
 	last_section: 'projects.problem.lastSection',
+	not_assignable: 'tasks.problem.notAssignable',
 	not_found: 'projects.problem.notFound',
 	project_archived: 'projects.problem.archived',
 	section_not_empty: 'projects.problem.sectionNotEmpty',

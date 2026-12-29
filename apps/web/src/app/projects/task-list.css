@@ -31,6 +31,8 @@ app-problem-alert {
 /* Positioned, so the visually hidden header of the action column stays inside the wrapper. */
 .wg-table-wrap {
 	position: relative;
+	/* The design system stacks the rows in a narrow container of this name, as beside an open task. */
+	container: wg-flush / inline-size;
 }
 
 /* The sections are tables of their own: the same shares keep their columns in line. Only the header

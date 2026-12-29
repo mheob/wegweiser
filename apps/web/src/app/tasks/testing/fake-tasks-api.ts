@@ -4,12 +4,13 @@ import type { ApiErrorCode, CreatedResponse } from '@wegweiser/shared';
 
 import type { ApiResult } from '#/api/api-result';
 import { TasksApi } from '#/tasks/tasks-api';
+import { ERIKA } from '#/tasks/testing/example-task';
 import { deferred } from '#/tasks/testing/settled';
 
 /** One call of the fake. */
 interface TaskCall {
 	readonly args: readonly unknown[];
-	readonly method: 'complete' | 'create' | 'move' | 'reopen';
+	readonly method: 'complete' | 'create' | 'delete' | 'move' | 'reopen' | 'update';
 	/** Answers a held call. */
 	readonly answer: (refusal: ApiErrorCode | undefined) => void;
 }
@@ -31,6 +32,15 @@ class FakeTasksApi {
 
 	public constructor(private readonly answers: TasksAnswers) {}
 
+	/** @returns Everyone who can be chosen; loaded from the start. */
+	public people(): object {
+		return {
+			error: (): undefined => undefined,
+			hasValue: (): boolean => true,
+			value: () => ({ people: [ERIKA] }),
+		};
+	}
+
 	public async create(...args: readonly unknown[]): Promise<ApiResult<CreatedResponse>> {
 		const result = await this.call('create', args);
 		return result.ok ? { ok: true, value: { id: CREATED_ID } } : result;
@@ -46,6 +56,14 @@ class FakeTasksApi {
 
 	public async move(...args: readonly unknown[]): Promise<ApiResult> {
 		return this.call('move', args);
+	}
+
+	public async update(...args: readonly unknown[]): Promise<ApiResult> {
+		return this.call('update', args);
+	}
+
+	public async delete(...args: readonly unknown[]): Promise<ApiResult> {
+		return this.call('delete', args);
 	}
 
 	private async call(method: TaskCall['method'], args: readonly unknown[]): Promise<ApiResult> {

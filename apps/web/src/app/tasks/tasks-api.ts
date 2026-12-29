@@ -1,8 +1,20 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- RxJS observables are mutable */
-import { HttpClient } from '@angular/common/http';
-import { inject, Injectable } from '@angular/core';
-import type { CreatedResponse, CreateTaskRequest, MoveTaskRequest } from '@wegweiser/shared';
-import { API_PATHS, createdResponseSchema } from '@wegweiser/shared';
+import { HttpClient, type HttpResourceRef } from '@angular/common/http';
+import { inject, Injectable, type Signal } from '@angular/core';
+import type {
+	CreatedResponse,
+	CreateTaskRequest,
+	MoveTaskRequest,
+	ProjectPeopleResponse,
+	TaskDetail,
+	UpdateTaskRequest,
+} from '@wegweiser/shared';
+import {
+	API_PATHS,
+	createdResponseSchema,
+	projectPeopleResponseSchema,
+	taskDetailSchema,
+} from '@wegweiser/shared';
 import type { Observable } from 'rxjs';
 
 import { type ApiResult, REQUEST_FAILED, sendRequest } from '#/api/api-result';
@@ -16,6 +28,53 @@ import { ProjectsApi } from '#/projects/projects-api';
 export class TasksApi {
 	private readonly http = inject(HttpClient);
 	private readonly projects = inject(ProjectsApi);
+
+	/**
+	 * One task with its sub-tasks and history. Call it in an injection context.
+	 *
+	 * @param id - The id of the task, `null` for none.
+	 * @returns The resource; it loads again when the id changes and after every change.
+	 */
+	public task(id: Signal<string | null>): HttpResourceRef<TaskDetail | undefined> {
+		return this.projects.watch<TaskDetail>(
+			() => {
+				const taskId = id();
+				return taskId === null ? undefined : `${API_PATHS.tasks}/${taskId}`;
+			},
+			(body) => taskDetailSchema.parse(body),
+		);
+	}
+
+	/**
+	 * The people who can be chosen on tasks of a project. Call it in an injection context.
+	 *
+	 * @param projectId - The project, `null` to ask nothing.
+	 * @returns The resource.
+	 */
+	public people(
+		projectId: Signal<string | null>,
+	): HttpResourceRef<ProjectPeopleResponse | undefined> {
+		return this.projects.watch<ProjectPeopleResponse>(
+			() => {
+				const id = projectId();
+				return id === null ? undefined : `${API_PATHS.projects}/${id}/people`;
+			},
+			(body) => projectPeopleResponseSchema.parse(body),
+		);
+	}
+
+	/**
+	 * @param taskId - The task.
+	 * @param changes - The fields that change; the others stay.
+	 * @returns Success, or the code of the refusal.
+	 */
+	public async update(taskId: string, changes: Readonly<UpdateTaskRequest>): Promise<ApiResult> {
+		return this.change(this.http.patch(`${API_PATHS.tasks}/${taskId}`, changes));
+	}
+
+	public async delete(taskId: string): Promise<ApiResult> {
+		return this.change(this.http.delete(`${API_PATHS.tasks}/${taskId}`));
+	}
 
 	/**
 	 * @param projectId - The project.

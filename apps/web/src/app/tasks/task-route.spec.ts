@@ -1,0 +1,465 @@
+/* oxlint-disable typescript/prefer-readonly-parameter-types -- DOM types are mutable */
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ApplicationRef } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { API_PATHS, type TaskDetail } from '@wegweiser/shared';
+import { afterEach, assert, beforeEach, describe, expect, it } from 'vite-plus/test';
+
+import { SessionStore } from '#/auth/session-store';
+import { ADMIN_ME, BOARD_ME } from '#/auth/testing/example-people';
+import { FakeSession } from '#/auth/testing/fake-session-store';
+import { ProjectsApi } from '#/projects/projects-api';
+import { EXAMPLE_PROJECT, TASKS } from '#/projects/testing/example-project';
+import { SETTINGS_STORAGE } from '#/settings/settings-store';
+import { TaskRoute } from '#/tasks/task-route';
+import { CHILD_ID, ERIKA, exampleDetail } from '#/tasks/testing/example-task';
+import { settled } from '#/tasks/testing/settled';
+
+const PROJECT_URL = `${API_PATHS.projects}/${EXAMPLE_PROJECT.id}`;
+const PEOPLE_URL = `${PROJECT_URL}/people`;
+const URL = `${API_PATHS.tasks}/${TASKS.gutter}`;
+const OTHER_URL = `${API_PATHS.tasks}/${TASKS.hedge}`;
+const NO_CONTENT = { status: 204, statusText: 'No Content' };
+const NOT_FOUND = { status: 404, statusText: 'Not Found' };
+
+const other = (): TaskDetail =>
+	exampleDetail({ children: [], description: '', id: TASKS.hedge, name: 'Hecke schneiden' });
+
+/* The test DOM has no modal dialogs. */
+function showModal(this: HTMLDialogElement): void {
+	this.open = true;
+}
+
+function close(this: HTMLDialogElement): void {
+	this.open = false;
+}
+
+/** Lets changes reach the page and the requests leave. */
+async function turn(): Promise<void> {
+	await settled();
+	TestBed.tick();
+	await settled();
+	TestBed.tick();
+}
+
+describe(TaskRoute, () => {
+	let http: HttpTestingController;
+	let session: FakeSession;
+	let harness: RouterTestingHarness;
+	let host: HTMLElement;
+
+	beforeEach(() => {
+		session = new FakeSession(BOARD_ME);
+		HTMLDialogElement.prototype.showModal = showModal;
+		HTMLDialogElement.prototype.close = close;
+		TestBed.configureTestingModule({
+			providers: [
+				provideHttpClient(),
+				provideHttpClientTesting(),
+				provideRouter([
+					{
+						children: [
+							{ children: [], path: 'projekte/:id' },
+							{ children: [], path: 'aufgaben/:id' },
+						],
+						component: TaskRoute,
+						path: '',
+					},
+				]),
+				{ provide: SessionStore, useValue: session },
+				{ provide: SETTINGS_STORAGE, useValue: null },
+			],
+		});
+		http = TestBed.inject(HttpTestingController);
+	});
+
+	afterEach(() => {
+		document.body.replaceChildren();
+	});
+
+	function flush(url: string, body: object): void {
+		for (const request of http.match(url)) if (!request.cancelled) request.flush(body);
+	}
+
+	/**
+	 * Answers every read that waits.
+	 *
+	 * @param task - The answer for the first task.
+	 */
+	async function answer(task: TaskDetail = exampleDetail()): Promise<void> {
+		// A read may cause the next one: the task, then its project and people.
+		for (let round = 0; round < 3; round += 1) {
+			// oxlint-disable-next-line eslint/no-await-in-loop -- one round after the other
+			await turn();
+			flush(URL, task);
+			flush(OTHER_URL, other());
+			flush(PROJECT_URL, EXAMPLE_PROJECT);
+			flush(PEOPLE_URL, { people: [ERIKA] });
+			flush(API_PATHS.projects, { projects: [] });
+		}
+		await TestBed.inject(ApplicationRef).whenStable();
+	}
+
+	async function open(address = `/aufgaben/${TASKS.gutter}`, task?: TaskDetail): Promise<void> {
+		harness = await RouterTestingHarness.create();
+		await harness.navigateByUrl(address, TaskRoute);
+		const page = harness.routeNativeElement;
+		assert(page);
+		host = page;
+		const root: unknown = harness.fixture.nativeElement;
+		assert(root instanceof Node);
+		document.body.append(root);
+		await answer(task);
+	}
+
+	/**
+	 * @param selector - What to look for on the page.
+	 * @param kind - The kind of element it is.
+	 * @returns The element.
+	 */
+	function find<T extends Element>(selector: string, kind: new () => T): T {
+		const found = host.querySelector(selector);
+		assert(found instanceof kind, selector);
+		return found;
+	}
+
+	const input = (selector: string): HTMLInputElement => find(selector, HTMLInputElement);
+	const element = (selector: string): HTMLElement => find(selector, HTMLElement);
+
+	/**
+	 * @param selector - A field for text: one line or several.
+	 * @returns The field.
+	 */
+	function control(selector: string): HTMLInputElement | HTMLTextAreaElement {
+		const found = element(selector);
+		assert(found instanceof HTMLInputElement || found instanceof HTMLTextAreaElement, selector);
+		return found;
+	}
+
+	function type(selector: string, value: string): HTMLInputElement | HTMLTextAreaElement {
+		const field = control(selector);
+		field.focus();
+		field.value = value;
+		field.dispatchEvent(new Event('input'));
+		return field;
+	}
+
+	function patch(url = URL): ReturnType<HttpTestingController['expectOne']> {
+		return http.expectOne((request) => request.method === 'PATCH' && request.url === url);
+	}
+
+	it('shows the task beside the list of its project', async () => {
+		await open();
+
+		expect(host.querySelector('app-task-list')).not.toBeNull();
+		expect(control('#task-name').value).toBe('Dachrinne reinigen');
+		expect(control('#task-due').value).toBe('2027-01-15');
+		expect(find('#task-description', HTMLTextAreaElement).value).toContain('\n');
+		expect(find('.task-links a', HTMLAnchorElement).href).toBe('https://example.org/angebot');
+	});
+
+	it('shows the links and the history in words and takes the focus', async () => {
+		await open();
+
+		expect(host.querySelector('.task-history')?.textContent).toContain('Gelöschte Person');
+		expect(host.querySelector('.task-history')?.textContent).toContain('Abschnitt Zu erledigen');
+		expect(document.activeElement?.id).toBe('task-panel-title');
+	});
+
+	it.each([
+		{ body: { name: 'Rinne' }, field: '#task-name', value: '  Rinne  ' },
+		{ body: { description: 'a\nb' }, field: '#task-description', value: 'a\nb' },
+		{ body: { due: '2027-02-01' }, field: '#task-due', value: '2027-02-01' },
+		{ body: { due: null }, field: '#task-due', value: '' },
+	])('saves $body when the field is left', async ({ body, field, value }) => {
+		await open();
+		type(field, value).blur();
+		await turn();
+		const request = patch();
+
+		expect(request.request.body).toStrictEqual(body);
+
+		request.flush(null, NO_CONTENT);
+		await answer(exampleDetail(body));
+		element(field).focus();
+		element(field).blur();
+		await turn();
+		http.expectNone(URL);
+	});
+
+	it('saves the priority and a new responsible role when changed', async () => {
+		await open();
+		const priority = find('#task-priority', HTMLSelectElement);
+		priority.value = 'low';
+		priority.dispatchEvent(new Event('change'));
+		await turn();
+		const first = patch();
+
+		expect(first.request.body).toStrictEqual({ priority: 'low' });
+
+		element('#task-responsible-role-house_staff').click();
+		await turn();
+		// One after the other, so they arrive in the order they were made.
+		http.expectNone(URL);
+		first.flush(null, NO_CONTENT);
+		await turn();
+
+		expect(patch().request.body).toStrictEqual({
+			responsible: [
+				{ id: 'bbbbbbbb-0000-4000-8000-000000000001', kind: 'person' },
+				{ kind: 'role', role: 'board' },
+				{ kind: 'role', role: 'house_staff' },
+			],
+		});
+	});
+
+	it('offers people and the three roles, and marks who can no longer be chosen', async () => {
+		await open();
+		const picker = find('#task-responsible', HTMLElement);
+
+		expect(picker.textContent).toContain('Erika Beispiel');
+		expect(picker.querySelectorAll('input[id^="task-responsible-role-"]')).toHaveLength(3);
+		expect(picker.textContent).toContain('Nicht mehr wählbar');
+		expect(input('#task-responsible-person-bbbbbbbb-0000-4000-8000-000000000001').checked).toBe(
+			true,
+		);
+	});
+
+	it('shows a refusal next to the field, keeps the text and does not take the focus', async () => {
+		await open();
+		type('#task-name', 'Rinne').blur();
+		element('#task-due').focus();
+		await turn();
+		patch().flush({ error: 'request_failed' }, { status: 500, statusText: 'Error' });
+		await answer();
+
+		expect(control('#task-name').value).toBe('Rinne');
+		expect(find('#task-name-error', HTMLElement).textContent).toContain('nicht geklappt');
+		expect(document.activeElement?.id).toBe('task-due');
+	});
+
+	it('refuses an empty name without sending it', async () => {
+		await open();
+		type('#task-name', '  ').blur();
+		await turn();
+
+		http.expectNone(URL);
+
+		expect(control('#task-name').value).toBe('  ');
+		expect(host.querySelector('#task-name-error')).not.toBeNull();
+	});
+
+	it('does not replace typed text with a load', async () => {
+		await open();
+		type('#task-name', 'Rinne');
+		TestBed.inject(ProjectsApi).reload();
+		await answer(exampleDetail({ name: 'Anderer Name' }));
+
+		expect(control('#task-name').value).toBe('Rinne');
+	});
+
+	it('saves what was typed to the task it was typed in, when the task changes', async () => {
+		await open();
+		type('#task-name', 'Rinne');
+		await harness.navigateByUrl(`/aufgaben/${TASKS.hedge}`);
+		await turn();
+		const request = patch();
+
+		expect(request.request.body).toStrictEqual({ name: 'Rinne' });
+
+		await answer();
+
+		expect(control('#task-name').value).toBe('Hecke schneiden');
+
+		http.expectNone((sent) => sent.method === 'PATCH');
+	});
+
+	it('says so when a save is refused after the task was closed', async () => {
+		await open();
+		type('#task-name', 'Rinne');
+		await harness.navigateByUrl(`/projekte/${EXAMPLE_PROJECT.id}`);
+		await turn();
+		patch().flush({ error: 'forbidden' }, { status: 403, statusText: 'No' });
+		await answer();
+
+		expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+			'Dafür fehlt dir das Recht',
+		);
+		expect(host.textContent).toContain('Deine Eingabe: Rinne');
+	});
+
+	it('keeps what was typed visible when the right to write is taken away', async () => {
+		await open();
+		type('#task-name', 'Rinne');
+		TestBed.inject(ProjectsApi).reload();
+		await answer(exampleDetail({ level: 'read' }));
+
+		const panel = find('app-task-panel', HTMLElement);
+
+		expect(panel.querySelector('#task-name')).toBeNull();
+		expect(panel.textContent).toContain('Deine Eingabe: Rinne');
+
+		for (const request of http.match((sent) => sent.method === 'PATCH')) {
+			request.flush({ error: 'forbidden' }, { status: 403, statusText: 'No' });
+		}
+	});
+
+	it('does not show one account what another one could not save', async () => {
+		await open();
+		type('#task-name', 'Rinne');
+		await harness.navigateByUrl(`/projekte/${EXAMPLE_PROJECT.id}`);
+		await turn();
+		const request = patch();
+		session.set(ADMIN_ME);
+		request.flush({ error: 'forbidden' }, { status: 403, statusText: 'No' });
+		await answer();
+
+		expect(host.textContent).not.toContain('Rinne');
+	});
+
+	it('deletes only after the saves on their way', async () => {
+		await open();
+		type('#task-name', 'Rinne').blur();
+		find('#task-delete', HTMLButtonElement).click();
+		find('#task-delete-confirm', HTMLButtonElement).click();
+		await turn();
+		const save = patch();
+		http.expectNone((sent) => sent.method === 'DELETE');
+		save.flush(null, NO_CONTENT);
+		await turn();
+
+		expect(http.expectOne((sent) => sent.method === 'DELETE').request.url).toBe(URL);
+	});
+
+	it('does not send for another account what was typed', async () => {
+		await open();
+		type('#task-name', 'Rinne');
+		session.set(ADMIN_ME);
+		await answer();
+
+		http.expectNone((sent) => sent.method === 'PATCH');
+
+		expect(control('#task-name').value).toBe('Dachrinne reinigen');
+	});
+
+	it('returns to the project with a message when the task was deleted elsewhere', async () => {
+		await open();
+		TestBed.inject(ProjectsApi).reload();
+		await turn();
+		http.expectOne(URL).flush({ error: 'not_found' }, NOT_FOUND);
+		await answer();
+
+		expect(TestBed.inject(Router).url).toBe(`/projekte/${EXAMPLE_PROJECT.id}`);
+		expect(host.querySelector('app-task-panel')).toBeNull();
+		expect(host.textContent).toContain('Die Aufgabe ist nicht mehr da');
+	});
+
+	it('shows the not-found page for a task that does not exist', async () => {
+		harness = await RouterTestingHarness.create();
+		await harness.navigateByUrl(`/aufgaben/${TASKS.gutter}`, TaskRoute);
+		const page = harness.routeNativeElement;
+		assert(page);
+		await turn();
+		http.expectOne(URL).flush({ error: 'not_found' }, NOT_FOUND);
+		http.expectOne(API_PATHS.projects).flush({ projects: [] });
+		await turn();
+
+		expect(page.querySelector('app-not-found-page')).not.toBeNull();
+	});
+
+	it('keeps the task through a failed load', async () => {
+		await open();
+		TestBed.inject(ProjectsApi).reload();
+		await turn();
+		http.expectOne(URL).error(new ProgressEvent('error'));
+		await answer();
+
+		expect(control('#task-name').value).toBe('Dachrinne reinigen');
+		expect(host.textContent).toContain('konnte nicht neu geladen werden');
+	});
+
+	it('closes and returns the focus to the row', async () => {
+		await open();
+		find('#task-panel-close', HTMLButtonElement).click();
+		await answer();
+
+		expect(TestBed.inject(Router).url).toBe(`/projekte/${EXAMPLE_PROJECT.id}`);
+		expect(document.activeElement?.id).toBe(`task-link-${TASKS.gutter}`);
+	});
+
+	it('asks before deleting and says that it cannot be undone', async () => {
+		await open();
+		find('#task-delete', HTMLButtonElement).click();
+		const dialog = find('dialog', HTMLDialogElement);
+
+		expect(dialog.open).toBe(true);
+		expect(dialog.textContent).toContain('Das kann nicht rückgängig gemacht werden');
+
+		find('#task-delete-confirm', HTMLButtonElement).click();
+		await turn();
+		const request = http.expectOne(URL);
+
+		expect(request.request.method).toBe('DELETE');
+
+		request.flush(null, NO_CONTENT);
+		await turn();
+		for (const read of http.match(URL)) read.flush({ error: 'not_found' }, NOT_FOUND);
+		await answer();
+
+		expect(TestBed.inject(Router).url).toBe(`/projekte/${EXAMPLE_PROJECT.id}`);
+		expect(host.textContent).not.toContain('Die Aufgabe ist nicht mehr da');
+	});
+
+	it.each([
+		{ archived: false, level: 'write' as const },
+		{ archived: true, level: 'delete' as const },
+	])('offers no deletion with $level, archived: $archived', async (changes) => {
+		await open(undefined, exampleDetail(changes));
+
+		expect(host.querySelector('#task-delete')).toBeNull();
+	});
+
+	it('shows everything without inputs with read', async () => {
+		await open(undefined, exampleDetail({ level: 'read' }));
+		const panel = find('app-task-panel', HTMLElement);
+
+		expect(panel.querySelectorAll('input, select, textarea')).toHaveLength(0);
+		expect(panel.textContent).toContain('Vor dem Winter.');
+		expect(panel.textContent).toContain('Max Muster');
+		expect(panel.textContent).toContain('Laub entfernen');
+		expect(panel.querySelector<HTMLAnchorElement>('.task-description a')?.href).toBe(
+			'https://example.org/angebot',
+		);
+	});
+
+	it('adds, completes and opens sub-tasks', async () => {
+		await open();
+		element(`#subtask-check-${CHILD_ID}`).click();
+		await turn();
+		http.expectOne(`${API_PATHS.tasks}/${CHILD_ID}/complete`).flush(null, NO_CONTENT);
+		await answer();
+		const field = type('#subtask-new', 'Sieb reinigen');
+		assert(field instanceof HTMLInputElement);
+		field.form?.requestSubmit();
+		await turn();
+		const created = http.expectOne(`${PROJECT_URL}/tasks`);
+
+		expect(created.request.body).toStrictEqual({ name: 'Sieb reinigen', parentId: TASKS.gutter });
+		expect(field.value).toBe('');
+
+		expect(find(`#subtask-link-${CHILD_ID}`, HTMLAnchorElement).getAttribute('href')).toBe(
+			`/aufgaben/${CHILD_ID}`,
+		);
+	});
+
+	it('completes the task itself', async () => {
+		await open();
+		element('#task-done').click();
+		await turn();
+
+		expect(http.expectOne(`${URL}/complete`).request.method).toBe('POST');
+	});
+});

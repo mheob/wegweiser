@@ -8,6 +8,7 @@ import {
 	type ElementRef,
 	inject,
 	Injector,
+	input,
 	linkedSignal,
 	viewChild,
 } from '@angular/core';
@@ -55,14 +56,17 @@ export class ProjectPage {
 	private readonly injector = inject(Injector);
 	private readonly route = inject(ActivatedRoute);
 	private readonly session = inject(SessionStore);
-	private readonly id = toSignal(
+	/** The project to show, where the address does not name it, as beside an open task. */
+	public readonly projectId = input<string>();
+	private readonly routeId = toSignal(
 		this.route.paramMap.pipe(map((params) => params.get('id') ?? '')),
 		{ requireSync: true },
 	);
+	private readonly id = computed(() => this.projectId() ?? this.routeId());
 	private readonly resource = this.api.project(this.id);
 	private readonly title = viewChild<ElementRef<HTMLElement>>('title');
 
-	protected readonly missing = computed(() => {
+	public readonly missing = computed(() => {
 		const error: unknown = this.resource.error();
 		return error instanceof HttpErrorResponse && MISSING.has(error.status);
 	});

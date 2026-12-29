@@ -19,4 +19,5 @@ export const pages = {
 	'pages.title.settings': 'Einstellungen – WEGweiser',
 	'pages.title.setup': 'Zugang einrichten – WEGweiser',
 	'pages.title.signIn': 'Anmelden – WEGweiser',
+	'pages.title.task': 'Aufgabe – WEGweiser',
 } as const;

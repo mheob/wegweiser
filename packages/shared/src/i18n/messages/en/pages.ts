@@ -20,4 +20,5 @@ export const pages = {
 	'pages.title.settings': 'Settings – WEGweiser',
 	'pages.title.setup': 'Set up access – WEGweiser',
 	'pages.title.signIn': 'Sign in – WEGweiser',
+	'pages.title.task': 'Task – WEGweiser',
 } satisfies Partial<Messages>;
