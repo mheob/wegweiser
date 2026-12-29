@@ -587,6 +587,21 @@ describe('the projects api', () => {
 		}
 	});
 
+	it('refuses a name with a null character, new or changed', async () => {
+		const setup = await start();
+		const id = await createProject(setup.app, setup.admin.cookie, 'Dachsanierung');
+
+		for (const route of [
+			['post', PROJECTS],
+			['patch', `${PROJECTS}/${id}`],
+		] as const) {
+			// oxlint-disable-next-line no-await-in-loop -- one after another
+			const res = await write(setup.app, setup.admin.cookie, [...route]).send({ name: 'a\u0000b' });
+
+			expect(answerOf(res)).toStrictEqual(INVALID);
+		}
+	});
+
 	it('hides every route from a person without access', async () => {
 		const setup = await start();
 		const path = `${PROJECTS}/${setup.id}`;

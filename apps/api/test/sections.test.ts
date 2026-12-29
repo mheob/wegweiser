@@ -223,6 +223,18 @@ describe('the sections api', () => {
 		}
 	});
 
+	it('refuses a name with a null character, new or changed', async () => {
+		const setup = await start();
+		const name = 'a\u0000b';
+		const created = await write(setup.app, setup.board.cookie, [
+			'post',
+			`${API_PATHS.projects}/${setup.id}/sections`,
+		]).send({ name });
+
+		expect(answerOf(created)).toStrictEqual(INVALID);
+		expect(answerOf(await update(setup, setup.first, { name }))).toStrictEqual(INVALID);
+	});
+
 	it('deletes an empty section and closes the gap', async () => {
 		const setup = await start();
 

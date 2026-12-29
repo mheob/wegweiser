@@ -29,12 +29,18 @@ import {
 	positionSchema,
 	somethingToChange,
 	taskSummarySchema,
+	withoutNull,
 } from '#/tasks';
 
 const MAX_PROJECT_NAME_LENGTH = 100;
 
 /** The name of a project or a section. */
-const nameSchema = string().check(trim(), minLength(1), maxLength(MAX_PROJECT_NAME_LENGTH));
+const nameSchema = string().check(
+	trim(),
+	minLength(1),
+	maxLength(MAX_PROJECT_NAME_LENGTH),
+	withoutNull,
+);
 
 const openTasksSchema = number().check(int(), gte(0));
 

@@ -216,4 +216,5 @@ export {
 	taskEventSchema,
 	taskSummarySchema,
 	updateTaskSchema,
+	withoutNull,
 };

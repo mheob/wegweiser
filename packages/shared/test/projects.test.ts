@@ -26,7 +26,7 @@ describe.each([
 		expect(schema.parse({ name: 'a'.repeat(100) })).toStrictEqual({ name: 'a'.repeat(100) });
 	});
 
-	it.each(['', '  ', 'a'.repeat(101)])('rejects the name %j', (name) => {
+	it.each(['', '  ', 'a'.repeat(101), 'a\u0000b'])('rejects the name %j', (name) => {
 		expect(schema.safeParse({ name }).success).toBe(false);
 	});
 });
