@@ -46,6 +46,7 @@
 					type="text"
 					autocomplete="off"
 					maxlength="200"
+					(input)="typeName(subtaskName.value)"
 					[attr.aria-invalid]="invalid()"
 					[attr.aria-describedby]="invalid() ? 'subtask-new-error' : null"
 				/>

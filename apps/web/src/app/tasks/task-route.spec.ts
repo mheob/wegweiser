@@ -705,6 +705,15 @@ describe(TaskRoute, () => {
 		await answer(task);
 	}
 
+	async function addRefusedSubtask(): Promise<void> {
+		type('#subtask-new', 'Moos entfernen');
+		element('.panel-add button').click();
+		await turn();
+		http
+			.expectOne({ method: 'POST', url: `${PROJECT_URL}/tasks` })
+			.flush(...refusal('request_failed', 500));
+	}
+
 	describe('duplicating', () => {
 		const CREATED = { status: 201, statusText: 'Created' };
 
@@ -837,6 +846,119 @@ describe(TaskRoute, () => {
 			await answer();
 
 			expect(alerts()).toContain('Duplizieren');
+		});
+
+		it.each([
+			{ changed: { level: 'read' as const }, code: 'forbidden', text: 'fehlt dir das Recht' },
+			{ changed: { archived: true }, code: 'project_archived', text: 'archiviert' },
+		])(
+			'still says why after the reload took the right to write: $code',
+			async ({ changed, code, text }) => {
+				await openDialog();
+				confirm().click();
+				await turn();
+				copyRequest().flush(...refusal(code, 403));
+				await answer(exampleDetail(changed));
+
+				expect(host.querySelector('#task-duplicate')).toBeNull();
+				expect(find('dialog[open]', HTMLDialogElement).textContent).toContain(text);
+			},
+		);
+
+		it('still says why a sub-task was not copied after the right to write is gone', async () => {
+			const subtask = { parentId: TASKS.hedge, sectionId: null };
+			await open(undefined, exampleDetail(subtask));
+			button().click();
+			await turn();
+			copyRequest().flush(...refusal('forbidden', 403));
+			await answer(exampleDetail({ ...subtask, level: 'read' }));
+
+			expect(host.querySelector('#task-duplicate')).toBeNull();
+			expect(alerts()).toContain('fehlt dir das Recht');
+		});
+
+		it('does not copy while a sub-task could not be added', async () => {
+			await openDialog();
+			await addRefusedSubtask();
+			confirm().click();
+			await answer();
+
+			expect(copyRequests()).toHaveLength(0);
+			expect(find('dialog[open]', HTMLDialogElement).textContent).toContain(
+				'Nicht kopiert: Unteraufgabe ist noch nicht gespeichert.',
+			);
+		});
+
+		it('copies again once the refused sub-task is cleared from its field', async () => {
+			await openDialog();
+			await addRefusedSubtask();
+			await answer();
+			type('#subtask-new', '');
+			confirm().click();
+			await turn();
+
+			expect(copyRequests()).toHaveLength(1);
+		});
+
+		async function copyAndOpen(): Promise<void> {
+			await openDialog();
+			confirm().click();
+			await turn();
+			copyRequest().flush({ id: COPY_ID }, CREATED);
+			await answer();
+		}
+
+		it('says it once, not again when the copy is opened later', async () => {
+			await copyAndOpen();
+			await harness.navigateByUrl(`/projekte/${EXAMPLE_PROJECT.id}`);
+			await answer();
+			await harness.navigateByUrl(`/aufgaben/${COPY_ID}`);
+			await answer();
+
+			expect(host.textContent).not.toContain('ist kopiert');
+		});
+
+		it('does not tell another account of the copy', async () => {
+			await copyAndOpen();
+			session.set(ADMIN_ME);
+			await answer();
+
+			expect(host.textContent).not.toContain('ist kopiert');
+		});
+
+		it('forgets a refusal when the dialog is cancelled', async () => {
+			await openDialog();
+			confirm().click();
+			await turn();
+			copyRequest().flush(...refusal('request_failed', 500));
+			await answer();
+			const dialog = find('dialog[open]', HTMLDialogElement);
+			dialog.querySelector<HTMLButtonElement>('button[type="button"]')?.click();
+			// The test DOM does not send it.
+			dialog.dispatchEvent(new Event('close'));
+			await turn();
+
+			expect(host.querySelector('app-duplicate-dialog')).toBeNull();
+			expect(alerts()).not.toContain('nicht geklappt');
+		});
+
+		it('does not open the copy of a sub-task that is being deleted', async () => {
+			await open(undefined, exampleDetail({ parentId: TASKS.hedge, sectionId: null }));
+			button().click();
+			await turn();
+			find('#task-delete', HTMLButtonElement).click();
+			find('#task-delete-confirm', HTMLButtonElement).click();
+			await turn();
+			copyRequest().flush({ id: COPY_ID }, CREATED);
+			await turn();
+
+			expect(TestBed.inject(Router).url).toBe(`/aufgaben/${TASKS.gutter}`);
+
+			deletion(URL).flush(null, NO_CONTENT);
+			await answer();
+
+			expect(TestBed.inject(Router).url).toBe(`/aufgaben/${TASKS.hedge}`);
+			expect(host.textContent).not.toContain('ist kopiert');
 		});
 	});
 });

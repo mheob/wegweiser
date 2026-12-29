@@ -19,7 +19,12 @@ export class TaskRouteState {
 	public readonly deleting = signal<string | null>(null);
 	public readonly lost = signal<readonly LostSave[]>([]);
 	/** The copy that was just made and opened, with the name it has. */
-	public readonly copied = signal<{ readonly id: string; readonly name: string } | null>(null);
+	public readonly copied = signal<{
+		/** Who made it. */
+		readonly account: string;
+		readonly id: string;
+		readonly name: string;
+	} | null>(null);
 }
 
 export type { LostSave };

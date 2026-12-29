@@ -259,11 +259,12 @@
 		</ol>
 	</section>
 
+	<!-- Outside the check of the right: a refusal stays when the reload takes the right away. -->
+	@if (!askingWhere() && duplicateProblem(); as text) {
+		<app-problem-alert [text]="text" />
+	}
 	@if (canWrite()) {
 		<div class="panel-duplicate">
-			@if (!askingWhere() && duplicateProblem(); as text) {
-				<app-problem-alert [text]="text" />
-			}
 			<button
 				id="task-duplicate"
 				type="button"
@@ -274,17 +275,17 @@
 				{{ 'tasks.duplicate.action' | t }}
 			</button>
 		</div>
-		@if (askingWhere()) {
-			<app-duplicate-dialog
-				[name]="task().name"
-				[sections]="sections()"
-				[selected]="task().sectionId"
-				[busy]="duplicating()"
-				[problem]="duplicateProblem() ?? sectionsProblem()"
-				(submitted)="duplicate($event)"
-				(dismissed)="askingWhere.set(false)"
-			/>
-		}
+	}
+	@if (askingWhere()) {
+		<app-duplicate-dialog
+			[name]="task().name"
+			[sections]="sections()"
+			[selected]="task().sectionId"
+			[busy]="duplicating()"
+			[problem]="duplicateProblem() ?? sectionsProblem()"
+			(submitted)="duplicate($event)"
+			(dismissed)="closeDuplicate()"
+		/>
 	}
 
 	@if (canDelete()) {

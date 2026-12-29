@@ -132,6 +132,15 @@ export class TaskSubtasksComponent {
 		});
 	}
 
+	/**
+	 * An emptied field gives a refused name up: it is not kept for later.
+	 *
+	 * @param value - What is in the field.
+	 */
+	protected typeName(value: string): void {
+		if (value.trim() === '') this.saves.refusedSubtask = null;
+	}
+
 	protected add(event: Event, field: HTMLInputElement): void {
 		event.preventDefault();
 		const { id: parentId, projectId } = this.task();

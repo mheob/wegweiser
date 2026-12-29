@@ -39,6 +39,17 @@ export class TaskSaves {
 	}
 
 	/**
+	 * Tells the page around the panel of the copy it is about to show.
+	 *
+	 * @param copy - The id of the copy and its name.
+	 */
+	public copied(copy: { readonly id: string; readonly name: string }): void {
+		const account = this.session.me()?.id;
+		if (account === undefined || account !== this.account) return;
+		this.state.copied.set({ account, ...copy });
+	}
+
+	/**
 	 * Tells the page around the panel of a change that the panel cannot show any more.
 	 *
 	 * @param lost - The field, why, the name of the task and the typed text.

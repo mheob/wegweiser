@@ -445,20 +445,35 @@ export class TaskPanelComponent {
 			FIELDS.filter((field) => !isTyped(field) && this.fields[field].problem() !== null),
 		);
 		this.saves.queue(async () => {
-			const unsaved = FIELDS.find(
-				(field) =>
-					field !== 'done' && this.fields[field].problem() !== null && !reverted.has(field),
-			);
-			if (unsaved === undefined) await this.sendDuplicate(sectionId);
+			const unsaved = this.notSaved(reverted);
+			if (unsaved === null) await this.sendDuplicate(sectionId);
 			else {
 				this.duplicateProblem.set(
 					this.i18n.translate('tasks.duplicate.unsaved', {
-						field: this.i18n.translate(LABELS[unsaved]),
+						field: this.i18n.translate(unsaved),
 					}),
 				);
 			}
 			this.duplicating.set(false);
 		});
+	}
+
+	/**
+	 * @param reverted - Choices that were refused before and show what the server has.
+	 * @returns What the panel shows that the server does not have, or `null`.
+	 */
+	private notSaved(reverted: ReadonlySet<FieldName>): MessageKey | null {
+		const field = FIELDS.find(
+			(name) => name !== 'done' && this.fields[name].problem() !== null && !reverted.has(name),
+		);
+		if (field !== undefined) return LABELS[field];
+		return this.saves.refusedSubtask === null ? null : 'tasks.panel.overlineSubtask';
+	}
+
+	protected closeDuplicate(): void {
+		this.askingWhere.set(false);
+		// Read in the dialog: not said again in the panel.
+		this.duplicateProblem.set(null);
 	}
 
 	private async sendDuplicate(sectionId: string | null): Promise<void> {
@@ -468,10 +483,11 @@ export class TaskPanelComponent {
 			this.duplicateRefused(result.error);
 			return;
 		}
-		// The person has gone elsewhere: they are not taken away from there.
-		if (this.destroyed || this.router.url !== `/aufgaben/${id}`) return;
+		// The person has gone elsewhere, or deletes this task: they are not taken to the copy.
+		const gone = this.destroyed || this.state.deleting() === id;
+		if (gone || this.router.url !== `/aufgaben/${id}`) return;
 		this.askingWhere.set(false);
-		this.state.copied.set({ id: result.value.id, name });
+		this.saves.copied({ id: result.value.id, name });
 		// Not waited for: the saves that follow need not wait for the page.
 		// oxlint-disable-next-line eslint/no-void -- the router reports its own failures
 		void this.router.navigate(['/aufgaben', result.value.id]);
