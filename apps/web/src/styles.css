@@ -49,7 +49,7 @@ html:has(.wg-app) {
 }
 
 [data-drop-over] {
-	outline: 2px dashed var(--brand);
+	outline: var(--space-1) dashed var(--brand);
 	outline-offset: var(--space-1);
 }
 

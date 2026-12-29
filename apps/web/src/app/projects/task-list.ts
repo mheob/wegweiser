@@ -66,8 +66,9 @@ const isDone = (task: TaskSummary): boolean => task.completedAt !== null;
 
 /**
  * The tasks of a project as a list, section by section, with the order and filter of the person.
- * Whoever may write adds, ticks off and moves tasks here, by menu or by dragging. Changes do not block each other: each tick
- * is sent on its own, and a row shows what the person did until a load of the project shows it too.
+ * Whoever may write adds, ticks off and moves tasks here, by menu or by dragging. Changes do not
+ * block each other: each tick is sent on its own, and a row shows what the person did until a load
+ * of the project shows it too.
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
