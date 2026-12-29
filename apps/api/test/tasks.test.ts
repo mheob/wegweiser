@@ -558,6 +558,7 @@ describe('the tasks api', () => {
 			completedBy: { id: setup.management.id },
 			sectionId: setup.first,
 		});
+		expect(done.history.map((event: Event) => event.kind)).toStrictEqual(['created', 'completed']);
 		await expect(detail(setup, child)).resolves.toMatchObject({ completedAt: null });
 	});
 
@@ -613,6 +614,36 @@ describe('the tasks api', () => {
 		await expect(order(setup, second)).resolves.toStrictEqual([
 			['D', 0],
 			['A', 1],
+		]);
+	});
+
+	it('records no event for a move within its section', async () => {
+		const setup = await start();
+		await add(setup, 'A');
+		const b = await add(setup, 'B');
+
+		await act(setup, b, 'move', { index: 0 });
+		await act(setup, b, 'move', { index: 1, sectionId: setup.first });
+
+		const { history } = await detail(setup, b);
+
+		expect(history.map((event: Event) => event.kind)).toStrictEqual(['created']);
+	});
+
+	it('moves into the middle of another section', async () => {
+		const setup = await start();
+		const a = await add(setup, 'A');
+		await add(setup, 'B', { sectionId: setup.second });
+		await add(setup, 'C', { sectionId: setup.second });
+
+		await expect(
+			act(setup, a, 'move', { index: 1, sectionId: setup.second }),
+		).resolves.toMatchObject({ status: 204 });
+
+		await expect(order(setup, setup.second)).resolves.toStrictEqual([
+			['B', 0],
+			['A', 1],
+			['C', 2],
 		]);
 	});
 
