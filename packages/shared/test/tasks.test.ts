@@ -81,6 +81,32 @@ describe('update task schema', () => {
 	});
 });
 
+describe('person ids of a task', () => {
+	const upper = ID.toUpperCase();
+
+	it('are lowercased', () => {
+		const body = { involved: [upper], responsible: [{ id: upper, kind: 'person' }] };
+
+		expect(updateTaskSchema.parse(body)).toStrictEqual({
+			involved: [ID],
+			responsible: [{ id: ID, kind: 'person' }],
+		});
+	});
+
+	it('refuses a person responsible twice in different case', () => {
+		const responsible = [
+			{ id: upper, kind: 'person' },
+			{ id: ID, kind: 'person' },
+		];
+
+		expect(updateTaskSchema.safeParse({ responsible }).success).toBe(false);
+	});
+
+	it('refuses a person involved twice in different case', () => {
+		expect(updateTaskSchema.safeParse({ involved: [upper, ID] }).success).toBe(false);
+	});
+});
+
 describe('move task schema', () => {
 	it('takes an index, with or without a section', () => {
 		expect(moveTaskSchema.parse({ index: 0 })).toStrictEqual({ index: 0 });

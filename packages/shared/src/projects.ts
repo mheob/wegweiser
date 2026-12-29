@@ -22,7 +22,7 @@ import {
 
 import { type AccessLevel, accessLevelSchema } from '#/access';
 import { type Role, roleSchema } from '#/roles';
-import { personRefSchema, positionSchema, taskSummarySchema } from '#/tasks';
+import { personIdSchema, personRefSchema, positionSchema, taskSummarySchema } from '#/tasks';
 
 const MAX_PROJECT_NAME_LENGTH = 100;
 
@@ -73,7 +73,7 @@ const rightsResponseSchema = object({
 });
 type RightsResponse = Infer<typeof rightsResponseSchema>;
 
-const personLevelSchema = strictObject({ id: uuid(), level: accessLevelSchema });
+const personLevelSchema = strictObject({ id: personIdSchema, level: accessLevelSchema });
 const personLevelsSchema = array(personLevelSchema);
 
 /** The rights of a project as the audit history keeps them: people only as ids. */

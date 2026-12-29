@@ -70,6 +70,16 @@ describe('set rights schema', () => {
 		expect(setRightsSchema.safeParse({ ...rights, people }).success).toBe(false);
 	});
 
+	it('lowercases person ids, so a different case is the same person', () => {
+		const upper = ID.toUpperCase();
+		const people = [{ id: upper, level: 'write' }];
+
+		expect(setRightsSchema.parse({ ...rights, people }).people).toStrictEqual(rights.people);
+		expect(
+			setRightsSchema.safeParse({ ...rights, people: [...people, ...rights.people] }).success,
+		).toBe(false);
+	});
+
 	it('rejects an unknown role', () => {
 		const body = { ...rights, roles: { mayor: 'read' } };
 

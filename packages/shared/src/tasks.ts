@@ -18,6 +18,7 @@ import {
 	refine,
 	strictObject,
 	string,
+	toLowerCase,
 	trim,
 	union,
 	uuid,
@@ -49,8 +50,14 @@ type AssigneeRole = (typeof ASSIGNEE_ROLES)[number];
 const prioritySchema = zodEnum(PRIORITIES);
 const roleAssigneeSchema = object({ kind: literal('role'), role: zodEnum(ASSIGNEE_ROLES) });
 
+/**
+ * The id of a chosen person. Lowercased, so that the same person in another case counts as
+ * repeated, here as in the database.
+ */
+const personIdSchema = uuid().check(toLowerCase());
+
 const assigneeSchema = discriminatedUnion('kind', [
-	object({ id: uuid(), kind: literal('person') }),
+	object({ id: personIdSchema, kind: literal('person') }),
 	roleAssigneeSchema,
 ]);
 type Assignee = Infer<typeof assigneeSchema>;
@@ -139,7 +146,7 @@ const distinctAssignees = refine<Assignee[]>(
 const distinctIds = refine<string[]>(areDistinct, 'involved must not repeat');
 
 const responsibleChangeSchema = array(assigneeSchema).check(distinctAssignees);
-const involvedChangeSchema = array(uuid()).check(distinctIds);
+const involvedChangeSchema = array(personIdSchema).check(distinctIds);
 const descriptionSchema = string().check(maxLength(MAX_DESCRIPTION_LENGTH));
 /** Null removes the date. */
 const dueChangeSchema = nullable(dateSchema);
@@ -180,6 +187,7 @@ export {
 	assigneeSchema,
 	createTaskSchema,
 	moveTaskSchema,
+	personIdSchema,
 	personRefSchema,
 	positionSchema,
 	PRIORITIES,
