@@ -65,7 +65,7 @@
 
 **Interfaces (produces):** `TaskActions`, provided per component: `tick(task: {id, name}, done: boolean)`, `move(task, to: {sectionId?: string; index: number})`, `add(sectionId, name)`, and signals `ticks`, `moving`, `problems`, `notice`; `see(tasks: readonly TaskSummary[])` ends what a load shows. `<app-task-subtasks [task] [editable] />` takes the sub-task block out of the panel.
 
-This task changes no behaviour: the existing list and panel specs stay as they are and pass.
+This task changes no behavior: the existing list and panel specs stay as they are and pass.
 
 - [ ] Write specs for `TaskActions` (tick stays until a load shows it; one move at a time; new tasks sent in order), see them fail, move the code over, see all web tests pass.
 - [ ] Commit `refactor(web): share the task actions`.
