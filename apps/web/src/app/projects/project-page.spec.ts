@@ -12,6 +12,7 @@ import { SessionStore } from '#/auth/session-store';
 import { BOARD_ME } from '#/auth/testing/example-people';
 import { FakeSession } from '#/auth/testing/fake-session-store';
 import { ProjectPage } from '#/projects/project-page';
+import { ProjectsApi } from '#/projects/projects-api';
 import { EXAMPLE_PROJECT, TASKS } from '#/projects/testing/example-project';
 import { SETTINGS_STORAGE } from '#/settings/settings-store';
 import { settled } from '#/tasks/testing/settled';
@@ -21,6 +22,20 @@ const URL = `${API_PATHS.projects}/${EXAMPLE_PROJECT.id}`;
 /** Waits until the resources have taken their answers. */
 async function settle(): Promise<void> {
 	await TestBed.inject(ApplicationRef).whenStable();
+}
+
+function reloadTimes(api: ProjectsApi, times: number): void {
+	for (let done = 0; done < times; done += 1) api.reload();
+}
+
+/**
+ * Whatever is still asked for the project fails; the list answers.
+ *
+ * @param http - The requests of the spec.
+ */
+function goOffline(http: HttpTestingController): void {
+	for (const request of http.match(URL)) request.error(new ProgressEvent('error'));
+	for (const request of http.match(API_PATHS.projects)) request.flush({ projects: [] });
 }
 
 describe(ProjectPage, () => {
@@ -125,4 +140,31 @@ describe(ProjectPage, () => {
 		expect(host.querySelector('.project-retry')).toBeNull();
 		expect(host.querySelectorAll('[role="alert"]')).toHaveLength(1);
 	});
+
+	it.each([
+		{ early: 1, late: 0, moment: 'while the load that answers 404 is still on its way' },
+		{ early: 0, late: 1, moment: 'after the 404 is shown' },
+	])(
+		'never brings a removed project back, with another reload $moment',
+		async ({ early, late }) => {
+			const host = await open();
+			http.expectOne(URL).flush(EXAMPLE_PROJECT);
+			await settle();
+			const api = TestBed.inject(ProjectsApi);
+			api.reload();
+			TestBed.tick();
+			const gone = http.expectOne(URL);
+			http.expectOne(API_PATHS.projects).flush({ projects: [] });
+			reloadTimes(api, early);
+			gone.flush({ error: 'not_found' }, { status: 404, statusText: 'Not Found' });
+			await settled();
+			reloadTimes(api, late);
+			TestBed.tick();
+			goOffline(http);
+			await settle();
+
+			expect(host.textContent).not.toContain('Dachrinne');
+			expect(host.querySelector('app-not-found-page')).not.toBeNull();
+		},
+	);
 });

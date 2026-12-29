@@ -1,5 +1,11 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- RxJS observables are mutable */
-import { HttpClient, httpResource, type HttpResourceRef } from '@angular/common/http';
+import {
+	HttpClient,
+	HttpErrorResponse,
+	httpResource,
+	type HttpResourceRef,
+	HttpStatusCode,
+} from '@angular/common/http';
 import {
 	computed,
 	DestroyRef,
@@ -33,9 +39,21 @@ import { type ApiResult, REQUEST_FAILED, sendRequest } from '#/api/api-result';
 import { SessionStore } from '#/auth/session-store';
 
 /**
+ * @param error - What a resource failed with.
+ * @returns Whether the API answered that there is no such thing for this person.
+ */
+function isGone(error: unknown): boolean {
+	const notFound: number = HttpStatusCode.NotFound;
+	return error instanceof HttpErrorResponse && error.status === notFound;
+}
+
+/**
  * Asks a resource to load again. `reload()` does nothing while the resource loads, and the answer on
  * its way may be older than a change: the wish is kept until the resource has settled. Call it in an
  * injection context; it ends with that context.
+ *
+ * A resource that answered 404 is gone for good: it is not asked again, so a later failure, such as
+ * offline, cannot take the place of that answer and bring back what was loaded before it.
  *
  * @param resource - The resource.
  * @returns The function that asks.
@@ -45,7 +63,9 @@ function reloader(resource: HttpResourceRef<unknown>): () => void {
 	effect(() => {
 		if (!stale() || resource.isLoading()) return;
 		stale.set(false);
-		untracked(() => resource.reload());
+		untracked(() => {
+			if (!isGone(resource.error())) resource.reload();
+		});
 	});
 	return () => {
 		stale.set(true);
