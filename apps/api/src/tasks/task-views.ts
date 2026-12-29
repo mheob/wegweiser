@@ -7,7 +7,11 @@ import {
 
 import { byName } from '#/common/by-name';
 import type { Db } from '#/db/client';
-import { createProjectsRepository } from '#/db/projects-repository';
+import {
+	type CandidateRecord,
+	type RoleLevels,
+	createProjectsRepository,
+} from '#/db/projects-repository';
 import {
 	type AssigneeRecord,
 	type TaskEventRecord,
@@ -29,6 +33,22 @@ interface Shown {
 }
 
 /**
+ * @param candidates - Everyone who may still be chosen somewhere, with their level in one project.
+ * @param roleLevels - That project's level per role.
+ * @returns The ids of those who may be chosen there: with any level.
+ */
+function withAccess(
+	candidates: readonly Readonly<CandidateRecord>[],
+	roleLevels: RoleLevels,
+): Set<string> {
+	return new Set(
+		candidates
+			.filter((entry) => projectLevel(entry.roles, roleLevels, entry.personLevel) !== null)
+			.map((entry) => entry.person.id),
+	);
+}
+
+/**
  * @param db - The database, or a transaction.
  * @param projectId - A project.
  * @returns The ids of the people who may be chosen: with any level, neither deactivated nor
@@ -37,11 +57,20 @@ interface Shown {
 async function assignablePeople(db: Db, projectId: string): Promise<Set<string>> {
 	const repository = createProjectsRepository(db);
 	const roleLevels = await repository.roleLevels(projectId);
-	const candidates = await repository.candidates(projectId);
-	return new Set(
-		candidates
-			.filter((entry) => projectLevel(entry.roles, roleLevels, entry.personLevel) !== null)
-			.map((entry) => entry.person.id),
+	return withAccess(await repository.candidates(projectId), roleLevels);
+}
+
+/**
+ * @param found - The people on the shown tasks.
+ * @param assignable - Who may be chosen in the project.
+ * @returns The people by id, marked as the project sees them.
+ */
+function asSeen(found: readonly PersonRef[], assignable: ReadonlySet<string>): Shown['people'] {
+	return new Map(
+		found.map(({ id, name }: Readonly<PersonRef>) => [
+			id,
+			{ active: assignable.has(id), id, name },
+		]),
 	);
 }
 
@@ -112,13 +141,7 @@ async function load(
 		entry.userId === null ? [] : [entry.userId],
 	);
 	const found = await repository.people([...new Set([...assigned, ...others])]);
-	const assignable = await assignablePeople(db, projectId);
-	const people = new Map(
-		found.map(({ id, name }: Readonly<PersonRef>) => [
-			id,
-			{ active: assignable.has(id), id, name },
-		]),
-	);
+	const people = asSeen(found, await assignablePeople(db, projectId));
 	return { all, assignees, people };
 }
 
@@ -204,4 +227,5 @@ async function taskDetail(db: Db, task: TaskRecord, access: Access): Promise<Tas
 	};
 }
 
-export { assignablePeople, listProjectTasks, taskDetail };
+export type { Shown };
+export { asSeen, assignablePeople, listProjectTasks, summaryOf, taskDetail, withAccess };

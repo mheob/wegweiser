@@ -125,6 +125,27 @@ const taskDetailSchema = extend(taskSummarySchema, {
 });
 type TaskDetail = Infer<typeof taskDetailSchema>;
 
+/** A task in "my tasks", which lists tasks of all projects. */
+const myTaskSchema = extend(taskSummarySchema, {
+	/** What the person may do in the task's project. */
+	level: accessLevelSchema,
+	/** The name of the parent of a sub-task, else null. */
+	parentName: nullable(string()),
+	projectId: uuid(),
+	projectName: string(),
+});
+type MyTask = Infer<typeof myTaskSchema>;
+
+const myTasksResponseSchema = object({ tasks: array(myTaskSchema) });
+type MyTasksResponse = Infer<typeof myTasksResponseSchema>;
+
+/** Which further tasks "my tasks" shows. Only `true` switches one on. */
+const myTasksQuerySchema = object({
+	done: optional(literal('true')),
+	involved: optional(literal('true')),
+});
+type MyTasksQuery = Infer<typeof myTasksQuerySchema>;
+
 // Postgres text cannot hold the null character.
 const withoutNull = refine<string>(
 	(value: string) => !value.includes('\u0000'),
@@ -199,6 +220,9 @@ export type {
 	CreateTaskRequest,
 	DuplicateTaskRequest,
 	MoveTaskRequest,
+	MyTask,
+	MyTasksQuery,
+	MyTasksResponse,
 	PersonRef,
 	Priority,
 	TaskDetail,
@@ -212,6 +236,9 @@ export {
 	createTaskSchema,
 	duplicateTaskSchema,
 	moveTaskSchema,
+	myTaskSchema,
+	myTasksQuerySchema,
+	myTasksResponseSchema,
 	personIdSchema,
 	personRefSchema,
 	positionSchema,

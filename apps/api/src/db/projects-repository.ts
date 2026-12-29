@@ -5,7 +5,7 @@ import {
 	ROLES,
 	type Role,
 } from '@wegweiser/shared';
-import { and, count, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 
 import type { Db } from '#/db/client';
 import {
@@ -124,6 +124,10 @@ interface ProjectsRepository {
 	readonly deleteSection: (sectionId: string) => Promise<void>;
 	/** @returns Everyone who is neither deactivated nor anonymized, unsorted. */
 	readonly candidates: (projectId: string) => Promise<CandidateRecord[]>;
+	/** @returns For each of these projects, what `candidates` answers. */
+	readonly candidatesOf: (
+		projectIds: readonly string[],
+	) => Promise<ReadonlyMap<string, readonly CandidateRecord[]>>;
 	/** @returns The deleted tasks, newest first. */
 	readonly deletedTasks: (projectId: string) => Promise<DeletedTaskRecord[]>;
 }
@@ -203,10 +207,13 @@ async function listProjects(db: Db, userId: string): Promise<ProjectListRecord[]
 
 /**
  * @param db - The database, or a transaction: the queries run one after another.
- * @param projectId - The project.
- * @returns Everyone who may still be chosen.
+ * @param projectIds - The projects.
+ * @returns For each project, everyone who may still be chosen.
  */
-async function listCandidates(db: Db, projectId: string): Promise<CandidateRecord[]> {
+async function listCandidates(
+	db: Db,
+	projectIds: readonly string[],
+): Promise<Map<string, CandidateRecord[]>> {
 	const people = await db
 		.select(PERSON_COLUMNS)
 		.from(users)
@@ -215,12 +222,16 @@ async function listCandidates(db: Db, projectId: string): Promise<CandidateRecor
 	const exceptions = await db
 		.select()
 		.from(projectPersonLevels)
-		.where(eq(projectPersonLevels.projectId, projectId));
-	return people.map((row: PersonRow) => ({
-		person: personRef(row),
-		personLevel: exceptions.find((entry) => entry.userId === row.id)?.level ?? null,
-		roles: roles.filter((entry) => entry.userId === row.id).map((entry) => entry.role),
-	}));
+		.where(inArray(projectPersonLevels.projectId, [...projectIds]));
+	const candidatesIn = (projectId: string): CandidateRecord[] =>
+		people.map((row: PersonRow) => ({
+			person: personRef(row),
+			personLevel:
+				exceptions.find((entry) => entry.projectId === projectId && entry.userId === row.id)
+					?.level ?? null,
+			roles: roles.filter((entry) => entry.userId === row.id).map((entry) => entry.role),
+		}));
+	return new Map(projectIds.map((projectId) => [projectId, candidatesIn(projectId)]));
 }
 
 /**
@@ -237,7 +248,12 @@ function createProjectsRepository(db: Db): ProjectsRepository {
 		},
 
 		async candidates(projectId) {
-			return listCandidates(db, projectId);
+			const found = await listCandidates(db, [projectId]);
+			return found.get(projectId) ?? [];
+		},
+
+		async candidatesOf(projectIds) {
+			return listCandidates(db, projectIds);
 		},
 
 		async create(input) {
@@ -394,5 +410,5 @@ function createProjectsRepository(db: Db): ProjectsRepository {
 	};
 }
 
-export type { PersonRow, ProjectsRepository, RoleLevels };
+export type { CandidateRecord, PersonRow, ProjectListRecord, ProjectsRepository, RoleLevels };
 export { createProjectsRepository, PERSON_COLUMNS, personRef };

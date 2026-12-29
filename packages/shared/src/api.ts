@@ -67,6 +67,7 @@ export const API_PATHS = {
 	me: '/api/me',
 	meIntroduction: '/api/me/introduction',
 	meLocale: '/api/me/locale',
+	myTasks: '/api/my-tasks',
 	notificationSettings: '/api/me/notification-settings',
 	projects: '/api/projects',
 	sections: '/api/sections',

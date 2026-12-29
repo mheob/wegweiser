@@ -70,6 +70,10 @@ interface TasksRepository {
 	readonly findById: (taskId: string) => Promise<TaskRecord | null>;
 	/** @returns Every task and sub-task of the project, by position. */
 	readonly ofProject: (projectId: string) => Promise<TaskRecord[]>;
+	/** @returns Every task and sub-task of these projects. */
+	readonly ofProjects: (projectIds: readonly string[]) => Promise<TaskRecord[]>;
+	/** @returns The ids of the tasks the person is involved in. */
+	readonly involving: (userId: string) => Promise<string[]>;
 	/** @returns The project's tasks in the section or under the parent, in their order. */
 	readonly siblings: (projectId: string, place: TaskPlace) => Promise<TaskRecord[]>;
 	/** @returns The tasks of the section in their order, each with its project. */
@@ -190,6 +194,21 @@ function createTasksRepository(db: Db): TasksRepository {
 				.from(tasks)
 				.where(eq(tasks.projectId, projectId))
 				.orderBy(asc(tasks.position), asc(tasks.createdAt));
+		},
+
+		async ofProjects(projectIds) {
+			return db
+				.select()
+				.from(tasks)
+				.where(inArray(tasks.projectId, [...projectIds]));
+		},
+
+		async involving(userId) {
+			const rows = await db
+				.select({ taskId: taskParticipants.taskId })
+				.from(taskParticipants)
+				.where(eq(taskParticipants.userId, userId));
+			return rows.map((row: Readonly<{ taskId: string }>) => row.taskId);
 		},
 
 		async order(taskIds) {
