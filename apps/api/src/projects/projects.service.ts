@@ -16,6 +16,7 @@ import {
 
 import type { Principal } from '#/auth/principal';
 import { ApiCodeException } from '#/common/api-error';
+import { BY_NAME, byName } from '#/common/by-name';
 import { CLOCK, type Clock } from '#/common/clock';
 import { appendAudit } from '#/db/audit';
 import { DB, type Db } from '#/db/client';
@@ -27,9 +28,7 @@ import {
 import { type TasksRepository, createTasksRepository } from '#/db/tasks-repository';
 import { createUsersRepository } from '#/db/users-repository';
 import { ProjectAccess, projectLevel } from '#/projects/project-access';
-
-// German order, so that "Ä" sorts with "A" and case does not matter.
-const BY_NAME = new Intl.Collator('de-DE');
+import { listProjectTasks } from '#/tasks/task-views';
 
 /** The levels of a project, to compare and to record. */
 interface Rights {
@@ -39,16 +38,6 @@ interface Rights {
 
 /** A change of one project, in its transaction. */
 type Change = (repository: ProjectsRepository, tx: Db) => Promise<void>;
-
-/**
- * @param people - People as projects show them.
- * @param personOf - The person of an entry.
- * @returns Them by name in German order; anonymized ones first.
- */
-function byName<T>(people: readonly T[], personOf: (entry: T) => Readonly<PersonRef>): T[] {
-	// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- `T` is the caller's
-	return people.toSorted((a, b) => BY_NAME.compare(personOf(a).name ?? '', personOf(b).name ?? ''));
-}
 
 /**
  * @param rights - The levels of a project.
@@ -187,7 +176,7 @@ export class ProjectsService {
 	private readonly projects: ProjectsRepository;
 
 	public constructor(
-		@Inject(DB) db: Db,
+		@Inject(DB) private readonly db: Db,
 		@Inject(CLOCK) private readonly clock: Clock,
 		@Inject(ProjectAccess) private readonly access: ProjectAccess,
 	) {
@@ -246,14 +235,15 @@ export class ProjectsService {
 	/**
 	 * @param principal - The signed-in person.
 	 * @param projectId - The project.
-	 * @returns The project with its sections.
+	 * @returns The project with its sections and tasks.
 	 */
 	public async detail(principal: Principal, projectId: string): Promise<ProjectDetail> {
 		const access = await this.access.require(principal, projectId, 'read');
 		const project = await this.projects.findById(projectId);
 		if (project === null) throw new ApiCodeException(HttpStatus.NOT_FOUND, 'not_found');
 		const sections = await this.projects.sections(projectId);
-		return { ...access, id: project.id, name: project.name, sections, tasks: [] };
+		const tasks = await listProjectTasks(this.db, projectId);
+		return { ...access, id: project.id, name: project.name, sections, tasks };
 	}
 
 	/**

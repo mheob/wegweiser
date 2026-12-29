@@ -125,12 +125,26 @@ const taskDetailSchema = extend(taskSummarySchema, {
 });
 type TaskDetail = Infer<typeof taskDetailSchema>;
 
-const taskNameSchema = string().check(trim(), minLength(1), maxLength(MAX_TASK_NAME_LENGTH));
+// Postgres text cannot hold the null character.
+const withoutNull = refine<string>(
+	(value: string) => !value.includes('\u0000'),
+	'must not contain a null character',
+);
+
+const taskNameSchema = string().check(
+	trim(),
+	minLength(1),
+	maxLength(MAX_TASK_NAME_LENGTH),
+	withoutNull,
+);
+
+/** The id of a section or a task in a body. Lowercased, as the database writes ids. */
+const bodyIdSchema = uuid().check(toLowerCase());
 
 /** A task goes into a section, a sub-task under its parent: exactly one of the two. */
 const createTaskSchema = union([
-	strictObject({ name: taskNameSchema, sectionId: uuid() }),
-	strictObject({ name: taskNameSchema, parentId: uuid() }),
+	strictObject({ name: taskNameSchema, sectionId: bodyIdSchema }),
+	strictObject({ name: taskNameSchema, parentId: bodyIdSchema }),
 ]);
 type CreateTaskRequest = Infer<typeof createTaskSchema>;
 
@@ -147,9 +161,14 @@ const distinctIds = refine<string[]>(areDistinct, 'involved must not repeat');
 
 const responsibleChangeSchema = array(assigneeSchema).check(distinctAssignees);
 const involvedChangeSchema = array(personIdSchema).check(distinctIds);
-const descriptionSchema = string().check(maxLength(MAX_DESCRIPTION_LENGTH));
+const descriptionSchema = string().check(maxLength(MAX_DESCRIPTION_LENGTH), withoutNull);
+// Postgres has no year 0, which ISO 8601 allows.
+const afterYearZero = refine<string>(
+	(date: string) => !date.startsWith('0000'),
+	'year out of range',
+);
 /** Null removes the date. */
-const dueChangeSchema = nullable(dateSchema);
+const dueChangeSchema = nullable(dateSchema.check(afterYearZero));
 
 const somethingToChange = refine<object>(
 	(changes: Readonly<object>) => Object.keys(changes).length > 0,
@@ -167,7 +186,7 @@ const updateTaskSchema = object({
 }).check(somethingToChange);
 type UpdateTaskRequest = Infer<typeof updateTaskSchema>;
 
-const moveTaskSchema = object({ index: positionSchema, sectionId: optional(uuid()) });
+const moveTaskSchema = object({ index: positionSchema, sectionId: optional(bodyIdSchema) });
 type MoveTaskRequest = Infer<typeof moveTaskSchema>;
 
 export type {

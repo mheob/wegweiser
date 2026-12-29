@@ -33,6 +33,37 @@ describe('create task schema', () => {
 	});
 });
 
+describe('ids and texts the database takes', () => {
+	const upper = ID.toUpperCase();
+
+	it('lowercases the section, the parent and the target section', () => {
+		expect(createTaskSchema.parse({ name: 'A', sectionId: upper })).toStrictEqual({
+			name: 'A',
+			sectionId: ID,
+		});
+		expect(createTaskSchema.parse({ name: 'A', parentId: upper })).toStrictEqual({
+			name: 'A',
+			parentId: ID,
+		});
+		expect(moveTaskSchema.parse({ index: 0, sectionId: upper })).toStrictEqual({
+			index: 0,
+			sectionId: ID,
+		});
+	});
+
+	it.each([
+		['the year 0000', { due: '0000-01-01' }],
+		['a null character in the name', { name: 'a\u0000b' }],
+		['a null character in the description', { description: 'a\u0000b' }],
+	])('rejects %s', (_case, body) => {
+		expect(updateTaskSchema.safeParse(body).success).toBe(false);
+	});
+
+	it('rejects a null character in the name of a new task', () => {
+		expect(createTaskSchema.safeParse({ name: 'a\u0000b', sectionId: ID }).success).toBe(false);
+	});
+});
+
 describe('update task schema', () => {
 	it('trims the name and keeps only the fields sent', () => {
 		expect(updateTaskSchema.parse({ name: '  Dach prüfen  ' })).toStrictEqual({

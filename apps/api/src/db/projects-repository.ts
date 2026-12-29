@@ -394,5 +394,5 @@ function createProjectsRepository(db: Db): ProjectsRepository {
 	};
 }
 
-export type { ProjectsRepository, RoleLevels };
-export { createProjectsRepository };
+export type { PersonRow, ProjectsRepository, RoleLevels };
+export { createProjectsRepository, PERSON_COLUMNS, personRef };

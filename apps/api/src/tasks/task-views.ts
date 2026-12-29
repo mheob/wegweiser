@@ -1,0 +1,207 @@
+import {
+	ASSIGNEE_ROLES,
+	type PersonRef,
+	type TaskDetail,
+	type TaskSummary,
+} from '@wegweiser/shared';
+
+import { byName } from '#/common/by-name';
+import type { Db } from '#/db/client';
+import { createProjectsRepository } from '#/db/projects-repository';
+import {
+	type AssigneeRecord,
+	type TaskEventRecord,
+	type TaskRecord,
+	type TasksRepository,
+	createTasksRepository,
+} from '#/db/tasks-repository';
+import { type Access, projectLevel } from '#/projects/project-access';
+
+// How the api shows tasks: what `GET /tasks/:id` and `GET /projects/:id` answer.
+
+/** What showing tasks of one project needs to know about them. */
+interface Shown {
+	/** Every task that is shown or counted. */
+	readonly all: readonly TaskRecord[];
+	readonly assignees: readonly AssigneeRecord[];
+	/** The people by id; `active` says whether they may still be chosen in this project. */
+	readonly people: ReadonlyMap<string, Readonly<PersonRef>>;
+}
+
+/**
+ * @param db - The database, or a transaction.
+ * @param projectId - A project.
+ * @returns The ids of the people who may be chosen: with any level, neither deactivated nor
+ *   anonymized.
+ */
+async function assignablePeople(db: Db, projectId: string): Promise<Set<string>> {
+	const repository = createProjectsRepository(db);
+	const roleLevels = await repository.roleLevels(projectId);
+	const candidates = await repository.candidates(projectId);
+	return new Set(
+		candidates
+			.filter((entry) => projectLevel(entry.roles, roleLevels, entry.personLevel) !== null)
+			.map((entry) => entry.person.id),
+	);
+}
+
+/**
+ * @param ids - People on a task.
+ * @param people - Everyone on the shown tasks.
+ * @returns Those people by name.
+ */
+function peopleOf(ids: readonly string[], people: Shown['people']): PersonRef[] {
+	const found = ids.flatMap((id) => {
+		const person = people.get(id);
+		return person === undefined ? [] : [person];
+	});
+	return byName(found, (person: Readonly<PersonRef>) => person);
+}
+
+/**
+ * @param task - The task.
+ * @param shown - What is known about the tasks.
+ * @returns The task as lists show it: people by name, then roles.
+ */
+function summaryOf(task: TaskRecord, shown: Shown): TaskSummary {
+	const own = shown.assignees.filter((entry: AssigneeRecord) => entry.taskId === task.id);
+	const persons = peopleOf(
+		own.flatMap((entry: AssigneeRecord) => (entry.userId === null ? [] : [entry.userId])),
+		shown.people,
+	);
+	const roles = ASSIGNEE_ROLES.filter((role) =>
+		own.some((entry: AssigneeRecord) => entry.role === role),
+	);
+	const children = shown.all.filter((child: TaskRecord) => child.parentId === task.id);
+	return {
+		completedAt: task.completedAt?.toISOString() ?? null,
+		due: task.due,
+		id: task.id,
+		name: task.name,
+		parentId: task.parentId,
+		priority: task.priority,
+		responsible: [
+			...persons.map((person: Readonly<PersonRef>) => ({ kind: 'person' as const, person })),
+			...roles.map((role) => ({ kind: 'role' as const, role })),
+		],
+		sectionId: task.sectionId,
+		subtasks: {
+			done: children.filter((child: TaskRecord) => child.completedAt !== null).length,
+			total: children.length,
+		},
+	};
+}
+
+/**
+ * @param db - The database, or a transaction.
+ * @param projectId - The project.
+ * @param all - The tasks to show or count.
+ * @param others - Further people to load, marked as the project sees them.
+ * @returns What showing the tasks needs.
+ */
+// oxlint-disable-next-line max-params -- the database, the project, its tasks and more people
+async function load(
+	db: Db,
+	projectId: string,
+	all: readonly TaskRecord[],
+	others: readonly string[] = [],
+): Promise<Shown> {
+	const repository = createTasksRepository(db);
+	const assignees = await repository.assignees(all.map((task: TaskRecord) => task.id));
+	const assigned = assignees.flatMap((entry: AssigneeRecord) =>
+		entry.userId === null ? [] : [entry.userId],
+	);
+	const found = await repository.people([...new Set([...assigned, ...others])]);
+	const assignable = await assignablePeople(db, projectId);
+	const people = new Map(
+		found.map(({ id, name }: Readonly<PersonRef>) => [
+			id,
+			{ active: assignable.has(id), id, name },
+		]),
+	);
+	return { all, assignees, people };
+}
+
+/**
+ * @param db - The database.
+ * @param projectId - The project.
+ * @returns Its tasks without sub-tasks, by section and position.
+ */
+async function listProjectTasks(db: Db, projectId: string): Promise<TaskSummary[]> {
+	const all = await createTasksRepository(db).ofProject(projectId);
+	const sections = await createProjectsRepository(db).sections(projectId);
+	const shown = await load(db, projectId, all);
+	// The tasks come by position, so filtering by section keeps their order.
+	return sections.flatMap((section: Readonly<{ id: string }>) =>
+		all
+			.filter((task: TaskRecord) => task.sectionId === section.id)
+			.map((task: TaskRecord) => summaryOf(task, shown)),
+	);
+}
+
+/**
+ * @param repository - The data access of tasks.
+ * @param task - The task.
+ * @returns Who created and completed it. Whoever did something is shown as they are, not by what
+ *   they may be chosen for.
+ */
+async function actorsOf(
+	repository: TasksRepository,
+	task: TaskRecord,
+): Promise<Pick<TaskDetail, 'completedBy' | 'createdBy'>> {
+	const { completedBy, createdBy } = task;
+	const actors = await repository.people([createdBy, completedBy].filter((id) => id !== null));
+	const actor = (id: string | null): PersonRef | null =>
+		actors.find((person: Readonly<PersonRef>) => person.id === id) ?? null;
+	const creator = actor(createdBy);
+	// The column references the person, who is never deleted.
+	if (creator === null) throw new Error('A task without its creator');
+	return { completedBy: actor(completedBy), createdBy: creator };
+}
+
+/**
+ * @param repository - The data access of tasks.
+ * @param taskId - The task.
+ * @returns Its history, oldest first.
+ */
+async function historyOf(
+	repository: TasksRepository,
+	taskId: string,
+): Promise<TaskDetail['history']> {
+	const events = await repository.events(taskId);
+	return events.map(({ actor, at, data, id, kind }: TaskEventRecord) => ({
+		actor,
+		at: at.toISOString(),
+		due: data.due,
+		id,
+		kind,
+		section: data.section,
+	}));
+}
+
+/**
+ * @param db - The database.
+ * @param task - The task.
+ * @param access - What the person may do in its project.
+ * @returns The task with its sub-tasks and history.
+ */
+async function taskDetail(db: Db, task: TaskRecord, access: Access): Promise<TaskDetail> {
+	const repository = createTasksRepository(db);
+	const { description, projectId } = task;
+	const children = await repository.siblings(projectId, { parentId: task.id });
+	const involved = await repository.participants(task.id);
+	const shown = await load(db, projectId, [task, ...children], involved);
+	return {
+		...summaryOf(task, shown),
+		...access,
+		...(await actorsOf(repository, task)),
+		children: children.map((child: TaskRecord) => summaryOf(child, shown)),
+		createdAt: task.createdAt.toISOString(),
+		description,
+		history: await historyOf(repository, task.id),
+		involved: peopleOf(involved, shown.people),
+		projectId,
+	};
+}
+
+export { assignablePeople, listProjectTasks, taskDetail };
