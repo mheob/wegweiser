@@ -132,9 +132,9 @@ export const help = {
 	'help.guide.projectsTasks.step7.text':
 		'Tick the task in the list, on its card or tick "Done" in the task. "Show" with "Done" or "All" lists finished tasks. Remove the tick to open it again.',
 	'help.guide.projectsTasks.step8.text':
-		'"Move" takes a task to another section. With "Manual order" it also offers "Move up" and "Move down". With a mouse you can drag the task too: grab it by the three lines before its name and let go at the new place.',
+		'"Move" takes a task to another section. With "Manual order" it also offers "Move up" and "Move down". With a mouse you can drag the task too: grab it by the three lines before its name and let go at the new place. Within a section this works only with "Manual order", otherwise only the section changes.',
 	'help.guide.projectsTasks.step9.text':
-		'For a copy, choose "Duplicate" in the task, then the section and "Duplicate" again. The copy takes over description, priority, people and sub-tasks, is open and has no date. A sub-task is copied at once.',
+		'For a copy you need the right "Edit". Choose "Duplicate" in the task, then the section and "Duplicate" again. The copy takes over description, priority, people and sub-tasks, is open and has no date. A sub-task is copied at once.',
 	'help.guide.projectsTasks.step10.text':
 		'With the right "Delete" you find "Delete" in the task. Its sub-tasks are deleted too. This cannot be undone.',
 	'help.guide.projectsTasks.title': 'Tasks',
@@ -225,7 +225,7 @@ export const help = {
 		'The history should still show later on who changed what. That is why nobody can change or delete it, not even an admin.',
 	'help.hint.notifications.label': 'What does WEGweiser notify me about?',
 	'help.hint.notifications.text':
-		'You get a notification when someone makes you responsible for a task, also through one of your roles, when such a task is due today and when someone changes your roles.',
+		'You get a notification when someone makes you responsible for a task, also through one of your roles, when an open task you are responsible for is due today and when someone changes your roles.',
 	'help.hint.passkey.label': 'What is a passkey?',
 	'help.hint.passkey.text':
 		'A passkey replaces the password. You confirm the sign-in on your device with your fingerprint, your face or the device PIN.',

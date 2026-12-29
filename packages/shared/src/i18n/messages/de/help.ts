@@ -140,9 +140,9 @@ export const help = {
 	'help.guide.projectsTasks.step7.text':
 		'Setze den Haken in der Liste, auf der Karte oder bei »Erledigt« in der Aufgabe. Erledigte Aufgaben siehst du mit »Anzeigen« und »Erledigte« oder »Alle«. Ohne Haken ist die Aufgabe wieder offen.',
 	'help.guide.projectsTasks.step8.text':
-		'Mit »Verschieben« bringst du eine Aufgabe in einen anderen Abschnitt. Bei »Manuelle Reihenfolge« geht auch »Nach oben« und »Nach unten«. Mit der Maus kannst du die Aufgabe auch ziehen: Fasse sie an den drei Strichen vor dem Namen an und lass sie an der neuen Stelle los.',
+		'Mit »Verschieben« bringst du eine Aufgabe in einen anderen Abschnitt. Bei »Manuelle Reihenfolge« geht auch »Nach oben« und »Nach unten«. Mit der Maus kannst du die Aufgabe auch ziehen: Fasse sie an den drei Strichen vor dem Namen an und lass sie an der neuen Stelle los. Innerhalb eines Abschnitts geht das nur bei »Manuelle Reihenfolge«, sonst wechselt nur der Abschnitt.',
 	'help.guide.projectsTasks.step9.text':
-		'Für eine Kopie wählst du in der Aufgabe »Duplizieren«, dann den Abschnitt und noch einmal »Duplizieren«. Die Kopie übernimmt Beschreibung, Priorität, Personen und Unteraufgaben, ist offen und hat kein Datum. Eine Unteraufgabe wird sofort kopiert.',
+		'Für eine Kopie brauchst du das Recht »Bearbeiten«. Wähle in der Aufgabe »Duplizieren«, dann den Abschnitt und noch einmal »Duplizieren«. Die Kopie übernimmt Beschreibung, Priorität, Personen und Unteraufgaben, ist offen und hat kein Datum. Eine Unteraufgabe wird sofort kopiert.',
 	'help.guide.projectsTasks.step10.text':
 		'Mit dem Recht »Löschen« findest du in der Aufgabe »Löschen«. Unteraufgaben werden mitgelöscht. Das lässt sich nicht rückgängig machen.',
 	'help.guide.projectsTasks.title': 'Aufgaben',
@@ -233,7 +233,7 @@ export const help = {
 		'Der Verlauf soll auch später noch zeigen, wer was geändert hat. Deshalb kann ihn niemand ändern oder löschen, auch kein Admin.',
 	'help.hint.notifications.label': 'Worüber benachrichtigt mich WEGweiser?',
 	'help.hint.notifications.text':
-		'Du bekommst eine Benachrichtigung, wenn dich jemand für eine Aufgabe verantwortlich macht, auch über eine deiner Rollen, wenn eine solche Aufgabe heute fällig ist und wenn jemand deine Rollen ändert.',
+		'Du bekommst eine Benachrichtigung, wenn dich jemand für eine Aufgabe verantwortlich macht, auch über eine deiner Rollen, wenn eine offene Aufgabe, für die du verantwortlich bist, heute fällig ist und wenn jemand deine Rollen ändert.',
 	'help.hint.passkey.label': 'Was ist ein Passkey?',
 	'help.hint.passkey.text':
 		'Ein Passkey ersetzt das Passwort. Du bestätigst die Anmeldung auf deinem Gerät mit Fingerabdruck, Gesicht oder der PIN des Geräts.',
