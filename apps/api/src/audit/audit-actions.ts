@@ -5,6 +5,11 @@ import type { AuditAction } from '@wegweiser/shared';
  * them. An action that gets such a field declares it optional in `AUDIT_DATA_SCHEMAS`.
  */
 export const AUDIT_AMOUNT_FIELDS: Readonly<Record<AuditAction, readonly string[]>> = {
+	'project.archived': [],
+	'project.created': [],
+	'project.renamed': [],
+	'project.restored': [],
+	'project.rights_changed': [],
 	'user.access_reset': [],
 	'user.anonymized': [],
 	'user.deactivated': [],

@@ -1,0 +1,190 @@
+// zod/mini with named imports, as in `#/api`.
+import {
+	array,
+	boolean,
+	discriminatedUnion,
+	enum as zodEnum,
+	extend,
+	gte,
+	int,
+	iso,
+	literal,
+	maxLength,
+	minLength,
+	nullable,
+	number,
+	object,
+	optional,
+	refine,
+	strictObject,
+	string,
+	trim,
+	union,
+	uuid,
+	type infer as Infer,
+} from 'zod/mini';
+
+import { accessLevelSchema } from '#/access';
+
+const MAX_TASK_NAME_LENGTH = 200;
+const MAX_DESCRIPTION_LENGTH = 10_000;
+
+/** A person as tasks and projects show them. */
+const personRefSchema = object({
+	/** Whether the person may still be chosen. */
+	active: boolean(),
+	id: uuid(),
+	/** Null for an anonymized person. */
+	name: nullable(string()),
+});
+type PersonRef = Infer<typeof personRefSchema>;
+
+const PRIORITIES = ['none', 'low', 'medium', 'high'] as const;
+type Priority = (typeof PRIORITIES)[number];
+
+/** The roles a task can be given to. */
+const ASSIGNEE_ROLES = ['board', 'property_management', 'house_staff'] as const;
+type AssigneeRole = (typeof ASSIGNEE_ROLES)[number];
+
+const prioritySchema = zodEnum(PRIORITIES);
+const roleAssigneeSchema = object({ kind: literal('role'), role: zodEnum(ASSIGNEE_ROLES) });
+
+const assigneeSchema = discriminatedUnion('kind', [
+	object({ id: uuid(), kind: literal('person') }),
+	roleAssigneeSchema,
+]);
+type Assignee = Infer<typeof assigneeSchema>;
+
+const responsibleSchema = discriminatedUnion('kind', [
+	object({ kind: literal('person'), person: personRefSchema }),
+	roleAssigneeSchema,
+]);
+
+const countSchema = number().check(int(), gte(0));
+/** A place in a list, counted from 0. */
+const positionSchema = number().check(int(), gte(0));
+const dateSchema = iso.date();
+const timestampSchema = iso.datetime();
+
+const taskSummarySchema = object({
+	completedAt: nullable(timestampSchema),
+	due: nullable(dateSchema),
+	id: uuid(),
+	name: string(),
+	/** Null for a task of a section. */
+	parentId: nullable(uuid()),
+	priority: prioritySchema,
+	responsible: array(responsibleSchema),
+	/** Null for a sub-task. */
+	sectionId: nullable(uuid()),
+	subtasks: object({ done: countSchema, total: countSchema }),
+});
+type TaskSummary = Infer<typeof taskSummarySchema>;
+
+const TASK_EVENT_KINDS = [
+	'created',
+	'responsible',
+	'due',
+	'section',
+	'completed',
+	'reopened',
+] as const;
+
+/** The new due date of a `due` event, null when it was removed. */
+const eventDueSchema = nullable(dateSchema);
+
+const taskEventSchema = object({
+	actor: personRefSchema,
+	at: timestampSchema,
+	due: optional(eventDueSchema),
+	id: string(),
+	kind: zodEnum(TASK_EVENT_KINDS),
+	/** The name of the new section of a `section` event. */
+	section: optional(string()),
+});
+type TaskEvent = Infer<typeof taskEventSchema>;
+
+const taskDetailSchema = extend(taskSummarySchema, {
+	archived: boolean(),
+	children: array(taskSummarySchema),
+	completedBy: nullable(personRefSchema),
+	createdAt: timestampSchema,
+	createdBy: personRefSchema,
+	description: string(),
+	history: array(taskEventSchema),
+	involved: array(personRefSchema),
+	level: accessLevelSchema,
+	projectId: uuid(),
+});
+type TaskDetail = Infer<typeof taskDetailSchema>;
+
+const taskNameSchema = string().check(trim(), minLength(1), maxLength(MAX_TASK_NAME_LENGTH));
+
+/** A task goes into a section, a sub-task under its parent: exactly one of the two. */
+const createTaskSchema = union([
+	strictObject({ name: taskNameSchema, sectionId: uuid() }),
+	strictObject({ name: taskNameSchema, parentId: uuid() }),
+]);
+type CreateTaskRequest = Infer<typeof createTaskSchema>;
+
+function areDistinct(values: readonly string[]): boolean {
+	return new Set(values).size === values.length;
+}
+
+const distinctAssignees = refine<Assignee[]>(
+	(list: readonly Readonly<Assignee>[]) =>
+		areDistinct(list.map((entry) => (entry.kind === 'person' ? entry.id : entry.role))),
+	'responsible must not repeat',
+);
+const distinctIds = refine<string[]>(areDistinct, 'involved must not repeat');
+
+const responsibleChangeSchema = array(assigneeSchema).check(distinctAssignees);
+const involvedChangeSchema = array(uuid()).check(distinctIds);
+const descriptionSchema = string().check(maxLength(MAX_DESCRIPTION_LENGTH));
+/** Null removes the date. */
+const dueChangeSchema = nullable(dateSchema);
+
+const somethingToChange = refine<object>(
+	(changes: Readonly<object>) => Object.keys(changes).length > 0,
+	'nothing to change',
+);
+
+/** Only the fields sent change; at least one. */
+const updateTaskSchema = object({
+	description: optional(descriptionSchema),
+	due: optional(dueChangeSchema),
+	involved: optional(involvedChangeSchema),
+	name: optional(taskNameSchema),
+	priority: optional(prioritySchema),
+	responsible: optional(responsibleChangeSchema),
+}).check(somethingToChange);
+type UpdateTaskRequest = Infer<typeof updateTaskSchema>;
+
+const moveTaskSchema = object({ index: positionSchema, sectionId: optional(uuid()) });
+type MoveTaskRequest = Infer<typeof moveTaskSchema>;
+
+export type {
+	Assignee,
+	AssigneeRole,
+	CreateTaskRequest,
+	MoveTaskRequest,
+	PersonRef,
+	Priority,
+	TaskDetail,
+	TaskEvent,
+	TaskSummary,
+	UpdateTaskRequest,
+};
+export {
+	ASSIGNEE_ROLES,
+	assigneeSchema,
+	createTaskSchema,
+	moveTaskSchema,
+	personRefSchema,
+	positionSchema,
+	PRIORITIES,
+	taskDetailSchema,
+	taskEventSchema,
+	taskSummarySchema,
+	updateTaskSchema,
+};

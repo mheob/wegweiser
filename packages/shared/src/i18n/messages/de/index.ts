@@ -7,11 +7,13 @@ import { mail } from '#/i18n/messages/de/mail';
 import { notification } from '#/i18n/messages/de/notification';
 import { pages } from '#/i18n/messages/de/pages';
 import { people } from '#/i18n/messages/de/people';
+import { projects } from '#/i18n/messages/de/projects';
 import { roles } from '#/i18n/messages/de/roles';
 import { security } from '#/i18n/messages/de/security';
 import { settings } from '#/i18n/messages/de/settings';
 import { shell } from '#/i18n/messages/de/shell';
 import { status } from '#/i18n/messages/de/status';
+import { tasks } from '#/i18n/messages/de/tasks';
 import { tour } from '#/i18n/messages/de/tour';
 
 /**
@@ -28,10 +30,12 @@ export const de = {
 	...notification,
 	...pages,
 	...people,
+	...projects,
 	...roles,
 	...security,
 	...settings,
 	...shell,
 	...status,
+	...tasks,
 	...tour,
 } as const;

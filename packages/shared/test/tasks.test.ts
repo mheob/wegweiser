@@ -1,0 +1,137 @@
+/* oxlint-disable typescript/prefer-readonly-parameter-types -- schemas and table rows are mutable types */
+import { describe, expect, it } from 'vite-plus/test';
+
+import { createTaskSchema, moveTaskSchema, taskDetailSchema, updateTaskSchema } from '#/index';
+
+const ID = '0b1f6c1e-3f3a-4f43-9a58-6f2f1d0a1a11';
+const OTHER_ID = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
+
+describe('create task schema', () => {
+	it('takes a section for a task and a parent for a sub-task', () => {
+		expect(createTaskSchema.parse({ name: ' Dach prüfen ', sectionId: ID })).toStrictEqual({
+			name: 'Dach prüfen',
+			sectionId: ID,
+		});
+		expect(createTaskSchema.parse({ name: 'Angebot holen', parentId: ID })).toStrictEqual({
+			name: 'Angebot holen',
+			parentId: ID,
+		});
+	});
+
+	it('rejects both a section and a parent', () => {
+		const body = { name: 'Dach prüfen', parentId: OTHER_ID, sectionId: ID };
+
+		expect(createTaskSchema.safeParse(body).success).toBe(false);
+	});
+
+	it('rejects neither a section nor a parent', () => {
+		expect(createTaskSchema.safeParse({ name: 'Dach prüfen' }).success).toBe(false);
+	});
+
+	it.each(['', '   ', 'a'.repeat(201)])('rejects the name %j', (name) => {
+		expect(createTaskSchema.safeParse({ name, sectionId: ID }).success).toBe(false);
+	});
+});
+
+describe('update task schema', () => {
+	it('trims the name and keeps only the fields sent', () => {
+		expect(updateTaskSchema.parse({ name: '  Dach prüfen  ' })).toStrictEqual({
+			name: 'Dach prüfen',
+		});
+		expect(updateTaskSchema.parse({ due: null })).toStrictEqual({ due: null });
+	});
+
+	it('takes every field', () => {
+		const body = {
+			description: 'Zeile 1\nZeile 2',
+			due: '2028-02-29',
+			involved: [ID],
+			name: 'a'.repeat(200),
+			priority: 'high',
+			responsible: [
+				{ id: ID, kind: 'person' },
+				{ kind: 'role', role: 'house_staff' },
+			],
+		};
+
+		expect(updateTaskSchema.parse(body)).toStrictEqual(body);
+	});
+
+	it.each([
+		['nothing', {}],
+		['an unknown field only', { color: 'red' }],
+		['a day that does not exist', { due: '2027-02-30' }],
+		['a 201-character name', { name: 'a'.repeat(201) }],
+		['an empty name', { name: ' ' }],
+		['a too long description', { description: 'a'.repeat(10_001) }],
+		['an unknown priority', { priority: 'urgent' }],
+		['a role that cannot be assigned', { responsible: [{ kind: 'role', role: 'admin' }] }],
+		[
+			'a person responsible twice',
+			{
+				responsible: [
+					{ id: ID, kind: 'person' },
+					{ id: ID, kind: 'person' },
+				],
+			},
+		],
+		['a person involved twice', { involved: [ID, ID] }],
+	])('rejects %s', (_case, body) => {
+		expect(updateTaskSchema.safeParse(body).success).toBe(false);
+	});
+});
+
+describe('move task schema', () => {
+	it('takes an index, with or without a section', () => {
+		expect(moveTaskSchema.parse({ index: 0 })).toStrictEqual({ index: 0 });
+		expect(moveTaskSchema.parse({ index: 3, sectionId: ID })).toStrictEqual({
+			index: 3,
+			sectionId: ID,
+		});
+	});
+
+	it.each([-1, 1.5])('rejects the index %j', (index) => {
+		expect(moveTaskSchema.safeParse({ index }).success).toBe(false);
+	});
+});
+
+describe('task detail schema', () => {
+	const person = { active: false, id: ID, name: null };
+	const summary = {
+		completedAt: null,
+		due: '2027-03-01',
+		id: OTHER_ID,
+		name: 'Dach prüfen',
+		parentId: null,
+		priority: 'none',
+		responsible: [
+			{ kind: 'person', person },
+			{ kind: 'role', role: 'board' },
+		],
+		sectionId: ID,
+		subtasks: { done: 0, total: 0 },
+	};
+	const detail = {
+		...summary,
+		archived: false,
+		children: [summary],
+		completedBy: null,
+		createdAt: '2027-02-03T10:00:00.000Z',
+		createdBy: person,
+		description: '',
+		history: [{ actor: person, at: '2027-02-03T10:00:00.000Z', id: '1', kind: 'created' }],
+		involved: [person],
+		level: 'write',
+		projectId: ID,
+	};
+
+	it('accepts a task with its sub-tasks and history', () => {
+		expect(taskDetailSchema.parse(detail)).toStrictEqual(detail);
+	});
+
+	it('knows no deletion in the history of a task', () => {
+		const history = [{ ...detail.history[0], kind: 'deleted' }];
+
+		expect(taskDetailSchema.safeParse({ ...detail, history }).success).toBe(false);
+	});
+});

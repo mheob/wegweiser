@@ -14,6 +14,7 @@ import {
 	type infer as Infer,
 } from 'zod/mini';
 
+import { rightsSnapshotSchema } from '#/projects';
 import { roleSchema } from '#/roles';
 
 /** Everything the audit history records. Later stages add their actions here. */
@@ -24,6 +25,11 @@ const AUDIT_ACTIONS = [
 	'user.deactivated',
 	'user.reactivated',
 	'user.anonymized',
+	'project.created',
+	'project.renamed',
+	'project.rights_changed',
+	'project.archived',
+	'project.restored',
 ] as const;
 type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -34,6 +40,14 @@ const noDataSchema = strictObject({});
  * name, an address) may slip in. People appear only as ids, in the actor and the subject.
  */
 const AUDIT_DATA_SCHEMAS = {
+	'project.archived': noDataSchema,
+	'project.created': noDataSchema,
+	'project.renamed': noDataSchema,
+	'project.restored': noDataSchema,
+	'project.rights_changed': strictObject({
+		after: rightsSnapshotSchema,
+		before: rightsSnapshotSchema,
+	}),
 	'user.access_reset': noDataSchema,
 	'user.anonymized': noDataSchema,
 	'user.deactivated': noDataSchema,
@@ -61,6 +75,7 @@ const entryFields = {
 	subject: object({ id: string(), name: nameSchema, type: string() }),
 };
 
+/** An entry of the history of people, the only one the app lists so far. */
 const auditEntrySchema = discriminatedUnion('action', [
 	object({
 		...entryFields,
