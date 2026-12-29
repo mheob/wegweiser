@@ -18,6 +18,8 @@ export class TaskRouteState {
 	/** The task that is being deleted here: that it is gone is no news. */
 	public readonly deleting = signal<string | null>(null);
 	public readonly lost = signal<readonly LostSave[]>([]);
+	/** The copy that was just made and opened, with the name it has. */
+	public readonly copied = signal<{ readonly id: string; readonly name: string } | null>(null);
 }
 
 export type { LostSave };

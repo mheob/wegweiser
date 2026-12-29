@@ -4,6 +4,7 @@ import { inject, Injectable, type Signal } from '@angular/core';
 import type {
 	CreatedResponse,
 	CreateTaskRequest,
+	DuplicateTaskRequest,
 	MoveTaskRequest,
 	ProjectPeopleResponse,
 	TaskDetail,
@@ -85,14 +86,21 @@ export class TasksApi {
 		projectId: string,
 		input: Readonly<CreateTaskRequest>,
 	): Promise<ApiResult<CreatedResponse>> {
-		const sent = await sendRequest(
-			this.http.post(`${API_PATHS.projects}/${projectId}/tasks`, input),
-		);
-		if (!sent.ok) return sent;
-		// The task exists even when the answer is unreadable: show the real state.
-		this.projects.reload();
-		const parsed = createdResponseSchema.safeParse(sent.value);
-		return parsed.success ? { ok: true, value: parsed.data } : REQUEST_FAILED;
+		return this.created(this.http.post(`${API_PATHS.projects}/${projectId}/tasks`, input));
+	}
+
+	/**
+	 * @param taskId - The task or sub-task.
+	 * @param sectionId - Where the copy of a task goes; `null` for a sub-task, which stays under its
+	 *   parent.
+	 * @returns The id of the copy, or the code of the refusal.
+	 */
+	public async duplicate(
+		taskId: string,
+		sectionId: string | null,
+	): Promise<ApiResult<CreatedResponse>> {
+		const body: DuplicateTaskRequest = sectionId === null ? {} : { sectionId };
+		return this.created(this.http.post(`${API_PATHS.tasks}/${taskId}/duplicate`, body));
 	}
 
 	public async complete(taskId: string): Promise<ApiResult> {
@@ -105,6 +113,15 @@ export class TasksApi {
 
 	public async move(taskId: string, move: Readonly<MoveTaskRequest>): Promise<ApiResult> {
 		return this.change(this.http.post(`${API_PATHS.tasks}/${taskId}/move`, move));
+	}
+
+	private async created(request: Observable<unknown>): Promise<ApiResult<CreatedResponse>> {
+		const sent = await sendRequest(request);
+		if (!sent.ok) return sent;
+		// The task exists even when the answer is unreadable: show the real state.
+		this.projects.reload();
+		const parsed = createdResponseSchema.safeParse(sent.value);
+		return parsed.success ? { ok: true, value: parsed.data } : REQUEST_FAILED;
 	}
 
 	private async change(request: Observable<unknown>): Promise<ApiResult> {

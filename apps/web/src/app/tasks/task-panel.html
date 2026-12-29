@@ -259,6 +259,34 @@
 		</ol>
 	</section>
 
+	@if (canWrite()) {
+		<div class="panel-duplicate">
+			@if (!askingWhere() && duplicateProblem(); as text) {
+				<app-problem-alert [text]="text" />
+			}
+			<button
+				id="task-duplicate"
+				type="button"
+				class="wg-btn wg-btn--secondary"
+				[attr.aria-disabled]="duplicating()"
+				(click)="askDuplicate()"
+			>
+				{{ 'tasks.duplicate.action' | t }}
+			</button>
+		</div>
+		@if (askingWhere()) {
+			<app-duplicate-dialog
+				[name]="task().name"
+				[sections]="sections()"
+				[selected]="task().sectionId"
+				[busy]="duplicating()"
+				[problem]="duplicateProblem() ?? sectionsProblem()"
+				(submitted)="duplicate($event)"
+				(dismissed)="askingWhere.set(false)"
+			/>
+		}
+	}
+
 	@if (canDelete()) {
 		@if (deleteProblem(); as text) {
 			<app-problem-alert [text]="text" />

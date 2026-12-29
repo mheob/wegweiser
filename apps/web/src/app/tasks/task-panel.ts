@@ -40,6 +40,7 @@ import { I18n } from '#/i18n/i18n';
 import { TPipe } from '#/i18n/t-pipe';
 import { ProjectsApi } from '#/projects/projects-api';
 import { projectsProblemText } from '#/projects/projects-problem-text';
+import { DuplicateDialogComponent } from '#/tasks/duplicate-dialog';
 import { type Draft, FieldDraft } from '#/tasks/field-draft';
 import { linkedText } from '#/tasks/linked-text';
 import { type PickerChange, type PickerOption, PersonPickerComponent } from '#/tasks/person-picker';
@@ -108,6 +109,13 @@ interface Said {
 	readonly text?: string;
 }
 
+/**
+ * @param field - A field of the panel.
+ * @returns Whether a person types in it, so that a refused value stays.
+ */
+const isTyped = (field: FieldName): boolean =>
+	field === 'name' || field === 'description' || field === 'due';
+
 /** As in `task-route.css` and `bundle.css`. */
 const NARROW = '(max-width: 960px)';
 
@@ -132,6 +140,7 @@ const isUnfinished = ({ validity, value }: HTMLInputElement): boolean =>
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { '(keydown.escape)': 'escape($event)' },
 	imports: [
+		DuplicateDialogComponent,
 		IconComponent,
 		PersonPickerComponent,
 		ProblemAlertComponent,
@@ -181,6 +190,21 @@ export class TaskPanelComponent {
 		value,
 	}));
 	protected readonly deleteProblem = signal<string | null>(null);
+
+	/** Whether the dialog that asks where the copy goes is open. */
+	protected readonly askingWhere = signal(false);
+	protected readonly duplicating = signal(false);
+	protected readonly duplicateProblem = signal<string | null>(null);
+	/** The project of the task, loaded only while the dialog needs its sections. */
+	private readonly project;
+	protected readonly sections = computed(() =>
+		this.project.hasValue() ? this.project.value().sections : null,
+	);
+	protected readonly sectionsProblem = computed(() =>
+		this.project.error() === undefined
+			? null
+			: this.i18n.translate('tasks.duplicate.sectionsError'),
+	);
 
 	protected readonly canWrite = computed(
 		() => !this.task().archived && hasLevel(this.task().level, 'write'),
@@ -274,6 +298,9 @@ export class TaskPanelComponent {
 	public constructor() {
 		const writableProject = computed(() => (this.canWrite() ? this.task().projectId : null));
 		this.people = this.api.people(writableProject);
+		this.project = this.projects.project(
+			computed(() => (this.askingWhere() ? this.task().projectId : '')),
+		);
 		effect(() => {
 			const task = this.task();
 			untracked(() => {
@@ -396,6 +423,70 @@ export class TaskPanelComponent {
 		});
 	}
 
+	/** A sub-task stays under its parent; for a task the section is asked first. */
+	protected askDuplicate(): void {
+		this.duplicateProblem.set(null);
+		if (this.task().parentId === null) this.askingWhere.set(true);
+		else this.duplicate(null);
+	}
+
+	/**
+	 * Copies the task after everything set in it is saved, so that the copy holds what is shown.
+	 *
+	 * @param sectionId - Where the copy of a task goes; `null` for a sub-task.
+	 */
+	protected duplicate(sectionId: string | null): void {
+		if (this.duplicating()) return;
+		this.duplicating.set(true);
+		this.duplicateProblem.set(null);
+		this.flush();
+		// A choice that was refused long ago shows what the server has again: it does not count.
+		const reverted = new Set(
+			FIELDS.filter((field) => !isTyped(field) && this.fields[field].problem() !== null),
+		);
+		this.saves.queue(async () => {
+			const unsaved = FIELDS.find(
+				(field) =>
+					field !== 'done' && this.fields[field].problem() !== null && !reverted.has(field),
+			);
+			if (unsaved === undefined) await this.sendDuplicate(sectionId);
+			else {
+				this.duplicateProblem.set(
+					this.i18n.translate('tasks.duplicate.unsaved', {
+						field: this.i18n.translate(LABELS[unsaved]),
+					}),
+				);
+			}
+			this.duplicating.set(false);
+		});
+	}
+
+	private async sendDuplicate(sectionId: string | null): Promise<void> {
+		const { id, name } = this.task();
+		const result = await this.api.duplicate(id, sectionId);
+		if (!result.ok) {
+			this.duplicateRefused(result.error);
+			return;
+		}
+		// The person has gone elsewhere: they are not taken away from there.
+		if (this.destroyed || this.router.url !== `/aufgaben/${id}`) return;
+		this.askingWhere.set(false);
+		this.state.copied.set({ id: result.value.id, name });
+		// Not waited for: the saves that follow need not wait for the page.
+		// oxlint-disable-next-line eslint/no-void -- the router reports its own failures
+		void this.router.navigate(['/aufgaben', result.value.id]);
+	}
+
+	private duplicateRefused(code: ApiErrorCode): void {
+		this.duplicateProblem.set(projectsProblemText(code, this.translator));
+		// What is shown is out of date, or the rights changed.
+		this.projects.reload();
+		if (this.destroyed) {
+			const { name } = this.task();
+			this.saves.report({ code, field: 'tasks.duplicate.action', name, text: '' });
+		}
+	}
+
 	protected askDelete(): void {
 		this.deleteProblem.set(null);
 		this.dialog()?.nativeElement.showModal();
@@ -464,7 +555,7 @@ export class TaskPanelComponent {
 	 * @param event - The key press.
 	 */
 	protected escape(event: Event): void {
-		if (this.dialog()?.nativeElement.open === true) return;
+		if (this.askingWhere() || this.dialog()?.nativeElement.open === true) return;
 		const target = event.target instanceof Element ? event.target : null;
 		const picker = target?.closest('details[open]');
 		if (picker instanceof HTMLDetailsElement) {

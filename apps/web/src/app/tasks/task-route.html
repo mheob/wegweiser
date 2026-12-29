@@ -6,6 +6,12 @@
 			<p>{{ 'tasks.panel.gone' | t }}</p>
 		</div>
 	}
+	@if (copied(); as name) {
+		<div class="wg-banner wg-banner--info">
+			<wg-icon name="info" />
+			<p>{{ 'tasks.duplicate.done' | t: { name } }}</p>
+		</div>
+	}
 </div>
 @for (entry of lost(); track $index) {
 	<app-problem-alert [text]="entry.text" />

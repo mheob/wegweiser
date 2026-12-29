@@ -10,7 +10,7 @@ import { deferred } from '#/tasks/testing/settled';
 /** One call of the fake. */
 interface TaskCall {
 	readonly args: readonly unknown[];
-	readonly method: 'complete' | 'create' | 'delete' | 'move' | 'reopen' | 'update';
+	readonly method: 'complete' | 'create' | 'delete' | 'duplicate' | 'move' | 'reopen' | 'update';
 	/** Answers a held call. */
 	readonly answer: (refusal: ApiErrorCode | undefined) => void;
 }
@@ -43,6 +43,11 @@ class FakeTasksApi {
 
 	public async create(...args: readonly unknown[]): Promise<ApiResult<CreatedResponse>> {
 		const result = await this.call('create', args);
+		return result.ok ? { ok: true, value: { id: CREATED_ID } } : result;
+	}
+
+	public async duplicate(...args: readonly unknown[]): Promise<ApiResult<CreatedResponse>> {
+		const result = await this.call('duplicate', args);
 		return result.ok ? { ok: true, value: { id: CREATED_ID } } : result;
 	}
 

@@ -137,6 +137,11 @@ export class TaskRoute {
 			this.goneIn() === this.projectId() &&
 			this.projectPage()?.missing() !== true,
 	);
+	/** The name of the open task, if it is a copy that was just made. */
+	protected readonly copied = computed(() => {
+		const copy = this.state.copied();
+		return copy !== null && copy.id === this.taskId() ? copy.name : null;
+	});
 	protected readonly lost = computed(() => {
 		const account = this.session.me()?.id;
 		const own = this.state.lost().filter((entry) => entry.account === account);
@@ -181,6 +186,8 @@ export class TaskRoute {
 					if (taskId !== open) {
 						this.goneIn.set(null);
 						this.state.lost.set([]);
+						// Said once: not again when the copy is opened later.
+						if (this.state.copied()?.id !== taskId) this.state.copied.set(null);
 					}
 					if (task?.id === taskId) row = task.parentId ?? task.id;
 					else if (taskId !== open) row ??= taskId;

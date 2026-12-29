@@ -58,6 +58,10 @@
 	margin-block-end: var(--space-2);
 }
 
+.panel-duplicate {
+	margin-block-start: var(--space-5);
+}
+
 #task-delete {
 	margin-block-start: var(--space-5);
 }
