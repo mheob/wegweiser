@@ -1,9 +1,9 @@
 import type { AssigneeRole, PersonRef, Priority, TaskEvent } from '@wegweiser/shared';
-import { and, asc, eq, inArray, ne } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, ne } from 'drizzle-orm';
 
 import type { Db } from '#/db/client';
 import { PERSON_COLUMNS, type PersonRow, personRef } from '#/db/projects-repository';
-import { taskAssignees, taskEvents, taskParticipants, tasks, users } from '#/db/schema';
+import { projects, taskAssignees, taskEvents, taskParticipants, tasks, users } from '#/db/schema';
 
 interface TaskRecord extends Readonly<
 	Omit<typeof tasks.$inferSelect, 'completedAt' | 'createdAt'>
@@ -74,6 +74,8 @@ interface TasksRepository {
 	readonly ofProject: (projectId: string) => Promise<TaskRecord[]>;
 	/** @returns Every task and sub-task of these projects. */
 	readonly ofProjects: (projectIds: readonly string[]) => Promise<TaskRecord[]>;
+	/** @returns The open tasks and sub-tasks due on this day, in projects that are not archived. */
+	readonly openDueOn: (due: string) => Promise<{ id: string; name: string; projectId: string }[]>;
 	/** @returns The ids of the tasks the person is involved in. */
 	readonly involving: (userId: string) => Promise<string[]>;
 	/** @returns The project's tasks in the section or under the parent, in their order. */
@@ -218,6 +220,14 @@ function createTasksRepository(db: Db): TasksRepository {
 				.from(taskParticipants)
 				.where(eq(taskParticipants.userId, userId));
 			return rows.map((row: Readonly<{ taskId: string }>) => row.taskId);
+		},
+
+		async openDueOn(due) {
+			return db
+				.select({ id: tasks.id, name: tasks.name, projectId: tasks.projectId })
+				.from(tasks)
+				.innerJoin(projects, eq(projects.id, tasks.projectId))
+				.where(and(eq(tasks.due, due), isNull(tasks.completedAt), isNull(projects.archivedAt)));
 		},
 
 		async order(taskIds) {

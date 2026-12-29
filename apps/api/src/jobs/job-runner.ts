@@ -9,6 +9,7 @@ import { type JobTrigger, recordEnd, recordStart, releaseLease, tryTakeLease } f
 import type { JobName } from '#/jobs/job-registry';
 import { NotificationDispatcher } from '#/notifications/notification-dispatcher';
 import { RetentionService } from '#/retention/retention.service';
+import { TaskReminders } from '#/tasks/task-reminders';
 
 /** What a job did, by name. */
 type JobCounts = Record<string, number>;
@@ -25,7 +26,7 @@ interface JobResult {
 class JobRunner {
 	private readonly logger = new Logger(JobRunner.name);
 	private readonly handlers: Readonly<Record<JobName, () => Promise<JobCounts>>> = {
-		'notifications-digest': async () => ({ ...(await this.dispatcher.digest()) }),
+		'notifications-digest': async () => this.morning(),
 		'notifications-retry': async () => ({ ...(await this.dispatcher.retry()) }),
 		retention: async () => this.retention.run(),
 	};
@@ -36,6 +37,7 @@ class JobRunner {
 		@Inject(CLOCK) private readonly clock: Clock,
 		@Inject(NotificationDispatcher) private readonly dispatcher: NotificationDispatcher,
 		@Inject(RetentionService) private readonly retention: RetentionService,
+		@Inject(TaskReminders) private readonly reminders: TaskReminders,
 	) {}
 
 	/**
@@ -58,6 +60,26 @@ class JobRunner {
 		} finally {
 			await releaseLease(this.db, name, holder, this.clock.now());
 		}
+	}
+
+	/**
+	 * The morning run: the reminders of the day first, so that its digest holds them.
+	 *
+	 * @returns What happened to the digest's deliveries, and how many reminders were created.
+	 * @throws {Error} When the reminders could not be created, after the digest went out.
+	 */
+	private async morning(): Promise<JobCounts> {
+		let ids: string[] = [];
+		let failure: { readonly error: unknown } | null = null;
+		try {
+			ids = await this.reminders.create(this.clock.now());
+		} catch (error) {
+			failure = { error };
+		}
+		await this.dispatcher.sendNow(ids);
+		const counts = await this.dispatcher.digest();
+		if (failure !== null) throw failure.error;
+		return { ...counts, reminders: ids.length };
 	}
 
 	private async handle(
