@@ -81,6 +81,22 @@ describe(TasksApi, () => {
 		expect(reloads).toBe(1);
 	});
 
+	it.each([
+		{ body: { sectionId: SECTION_ID }, sectionId: SECTION_ID },
+		{ body: {}, sectionId: null },
+	])('duplicates a task with $body and answers the id of the copy', async ({ body, sectionId }) => {
+		const result = api.duplicate(TASK_ID, sectionId);
+		const request = http.expectOne(`${URL}/duplicate`);
+
+		expect(request.request.method).toBe('POST');
+		expect(request.request.body).toStrictEqual(body);
+
+		request.flush({ id: PROJECT_ID }, { status: 201, statusText: 'Created' });
+
+		await expect(result).resolves.toStrictEqual({ ok: true, value: { id: PROJECT_ID } });
+		expect(reloads).toBe(1);
+	});
+
 	it('returns the code of a refusal and does not reload', async () => {
 		const result = api.complete(TASK_ID);
 		http

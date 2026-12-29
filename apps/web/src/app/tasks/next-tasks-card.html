@@ -1,0 +1,49 @@
+<div class="wg-card__head">
+	<h2 id="next-tasks-title" class="wg-card__heading" tabindex="-1">
+		{{ 'tasks.mine.next' | t }}
+	</h2>
+	<a
+		class="wg-card__more"
+		routerLink="/meine-aufgaben"
+		[attr.aria-label]="'pages.overview.showAllOf' | t: { title: 'tasks.mine.next' | t }"
+	>
+		{{ 'pages.overview.showAll' | t }}
+		<wg-icon name="arrow-right" />
+	</a>
+</div>
+
+@if (failed()) {
+	<app-load-problem
+		returnTo="next-tasks-title"
+		[text]="(loaded() ? 'tasks.mine.outdated' : 'tasks.mine.loadError') | t"
+	/>
+}
+
+@if (rows().length > 0) {
+	<ul class="wg-list" aria-labelledby="next-tasks-title">
+		@for (row of rows(); track row.task.id) {
+			<li class="wg-row" [id]="'task-row-' + row.task.id">
+				<app-task-name
+					from="/"
+					[task]="row.task"
+					[done]="false"
+					[writable]="false"
+					[movable]="false"
+				/>
+				<div class="wg-row__meta">
+					<span>{{ row.task.projectName }}</span>
+					@if (row.task.parentName; as name) {
+						&ngsp;
+						<span>{{ 'tasks.mine.parent' | t: { name } }}</span>
+					}
+					&ngsp;
+					<app-task-due [due]="row.task.due" [overdue]="row.overdue" />
+				</div>
+			</li>
+		}
+	</ul>
+} @else if (loaded()) {
+	<p>{{ 'tasks.mine.empty' | t }}</p>
+} @else if (!failed()) {
+	<p role="status">{{ 'tasks.mine.loading' | t }}</p>
+}

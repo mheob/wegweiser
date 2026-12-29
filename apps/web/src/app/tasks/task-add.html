@@ -1,0 +1,25 @@
+<form novalidate (submit)="add($event, field)">
+	<div class="wg-field" [class.wg-field--error]="invalid()">
+		<label class="wg-label" [for]="'task-new-' + sectionId()">{{ 'tasks.list.add' | t }}</label>
+		<input
+			#field
+			class="wg-input"
+			type="text"
+			autocomplete="off"
+			maxlength="200"
+			[id]="'task-new-' + sectionId()"
+			[attr.aria-describedby]="(invalid() ? 'task-new-error-' : 'section-') + sectionId()"
+			[attr.aria-invalid]="invalid()"
+		/>
+		@if (invalid()) {
+			<p class="wg-error" [id]="'task-new-error-' + sectionId()">
+				<wg-icon name="x-circle" />
+				{{ 'tasks.list.nameError' | t }}
+			</p>
+		}
+	</div>
+	<button type="submit" class="wg-btn wg-btn--secondary">
+		<wg-icon name="plus" />
+		{{ 'tasks.list.addAction' | t }}
+	</button>
+</form>

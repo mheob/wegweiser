@@ -1,0 +1,25 @@
+@if (movable()) {
+	<!-- For the pointer only: the keyboard moves with the menu. -->
+	<span class="task-grip" data-drag-grip draggable="true" aria-hidden="true">
+		<wg-icon name="menu" />
+	</span>
+}
+@if (writable()) {
+	<label class="wg-check">
+		<input
+			type="checkbox"
+			[id]="'task-check-' + task().id"
+			[checked]="done()"
+			[attr.aria-label]="'tasks.list.done' | t: { name: task().name }"
+			(change)="ticked.emit($event.target)"
+		/>
+	</label>
+}
+<div class="task-title">
+	<a [id]="'task-link-' + task().id" [routerLink]="['/aufgaben', task().id]" [state]="state()">{{
+		task().name
+	}}</a>
+	@if (task().subtasks.total > 0) {
+		<span class="wg-small">{{ 'tasks.list.subtasks' | t: task().subtasks }}</span>
+	}
+</div>

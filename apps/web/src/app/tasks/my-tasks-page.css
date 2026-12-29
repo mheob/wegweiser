@@ -1,0 +1,33 @@
+.mine-filters {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-2) var(--space-5);
+}
+
+/* Positioned and a container of this name, as the list of a project: narrow rows are stacked. */
+.wg-table-wrap {
+	position: relative;
+	container: wg-flush / inline-size;
+}
+
+/* The groups are tables of their own: the same shares keep their columns in line. Only the header
+   cells carry them, which the stacked layout hides. */
+thead th:nth-child(1) {
+	width: 40%;
+}
+
+thead th:nth-child(2) {
+	width: 26%;
+}
+
+thead th:nth-child(3) {
+	width: 20%;
+}
+
+.mine-project {
+	overflow-wrap: anywhere;
+}
+
+.mine-project p {
+	margin: 0;
+}

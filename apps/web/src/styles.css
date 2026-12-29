@@ -32,3 +32,42 @@ html:has(.wg-app) {
 .wg-heading-row > .wg-card__title {
 	margin: 0;
 }
+
+/* Dragging tasks (`tasks/drag-move.ts`), in the list and on the board. The grip is the only part that
+   drags, so text stays selectable. A drop shows as shapes, not as color alone: a dashed outline around
+   the zone and a line where the task goes. Real borders, so forced colors keep them. */
+.task-grip {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	min-width: var(--touch-min);
+	min-height: var(--touch-min);
+	color: var(--text-muted);
+	cursor: grab;
+	user-select: none;
+}
+
+/* A finger cannot drag: there the grip would be a dead control. The move menu does the same. */
+@media (hover: none) and (pointer: coarse) {
+	.task-grip {
+		display: none;
+	}
+}
+
+[data-drop-over] {
+	outline: var(--space-1) dashed var(--brand);
+	outline-offset: var(--space-1);
+}
+
+.drop-line {
+	position: absolute;
+	inset-inline: 0;
+	border-block-start: var(--space-1) solid var(--brand);
+	transform: translateY(-50%);
+	pointer-events: none;
+}
+
+.drop-line[hidden] {
+	display: none;
+}

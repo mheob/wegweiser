@@ -1,5 +1,5 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the shared types are mutable */
-import type { MeResponse, Priority, TaskSummary } from '@wegweiser/shared';
+import type { MeResponse, MoveTaskRequest, Priority, TaskSummary } from '@wegweiser/shared';
 import { PRIORITIES } from '@wegweiser/shared';
 
 import type { TaskSort } from '#/tasks/view-settings';
@@ -68,4 +68,52 @@ function indexAfterMove({ all, direction, id, visible }: Step): number | null {
 	return others.indexOf(neighbor) + (down ? 1 : 0);
 }
 
-export { indexAfterMove, isMine, sortTasks };
+interface Place {
+	readonly id: string;
+	/** The task it goes before; `null` means the end. */
+	readonly before: string | null;
+	/** Every task of the section, in the order of the project. */
+	readonly all: readonly string[];
+}
+
+/**
+ * The `index` of a move to the place a task was dropped on, counted like that of `indexAfterMove`.
+ *
+ * @param place - The task and where it goes.
+ * @param place.id - The task.
+ * @param place.before - The task it goes before, or `null`.
+ * @param place.all - Every task of the section.
+ * @returns The index; the end when `before` is not in the section.
+ */
+function indexBeforeDrop({ all, before, id }: Place): number {
+	// Before itself: where it is now.
+	if (before === id) return all.indexOf(id);
+	const others = all.filter((other) => other !== id);
+	return before !== null && others.includes(before) ? others.indexOf(before) : others.length;
+}
+
+interface Drop extends Place {
+	/** The section dropped on. */
+	readonly sectionId: string;
+	/** Whether the order of the project is shown; otherwise a drop only changes the section. */
+	readonly manual: boolean;
+}
+
+/**
+ * @param drop - A task dropped on a section.
+ * @param drop.id - The task.
+ * @param drop.before - The task it was dropped before, or `null`.
+ * @param drop.all - Every task of the section.
+ * @param drop.sectionId - The section.
+ * @param drop.manual - Whether the place within the section counts.
+ * @returns The move to send, or `null` when the task stays where it is.
+ */
+function moveForDrop({ all, before, id, manual, sectionId }: Drop): MoveTaskRequest | null {
+	const same = all.includes(id);
+	if (!manual && same) return null;
+	const index = indexBeforeDrop({ all, before: manual ? before : null, id });
+	if (!same) return { index, sectionId };
+	return index === all.indexOf(id) ? null : { index };
+}
+
+export { indexAfterMove, indexBeforeDrop, isMine, moveForDrop, sortTasks };

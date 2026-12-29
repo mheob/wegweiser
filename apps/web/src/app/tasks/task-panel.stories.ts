@@ -72,6 +72,18 @@ export const Delete = meta.story({
 	},
 });
 
+export const DuplicateRefused = meta.story({
+	decorators: [setup({ refuse: 'forbidden' })],
+	async play({ canvas }) {
+		await userEvent.click(canvas.getByRole('button', { name: t('tasks.duplicate.action') }));
+		const dialog = within(canvas.getByRole('dialog'));
+		await userEvent.click(dialog.getByRole('button', { name: t('tasks.duplicate.confirm') }));
+		await expect(await dialog.findByRole('alert')).toHaveTextContent(
+			t('projects.problem.forbidden'),
+		);
+	},
+});
+
 export const Reader = meta.story({
 	args: { task: exampleDetail({ level: 'read' }) },
 	decorators: [setup()],

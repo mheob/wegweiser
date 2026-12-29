@@ -1,112 +1,34 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- DOM types are mutable */
-import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import type { MeResponse, ProjectDetail, TaskSummary } from '@wegweiser/shared';
+import { TestBed } from '@angular/core/testing';
+import type { ProjectDetail, TaskSummary } from '@wegweiser/shared';
 import { afterEach, assert, describe, expect, it, vi } from 'vite-plus/test';
 
 import { SessionStore } from '#/auth/session-store';
-import { ADMIN_ME, BOARD_ME } from '#/auth/testing/example-people';
-import { FakeSession, provideFakeSession } from '#/auth/testing/fake-session-store';
+import { ADMIN_ME } from '#/auth/testing/example-people';
+import { FakeSession } from '#/auth/testing/fake-session-store';
 import { TaskListComponent } from '#/projects/task-list';
 import { EXAMPLE_PROJECT, SECTIONS, TASKS } from '#/projects/testing/example-project';
-import { type FakeProjectsApi, provideProjects } from '#/projects/testing/fake-projects-api';
-import { SETTINGS_STORAGE } from '#/settings/settings-store';
-import { type FakeTasksApi, provideTasks, type TasksAnswers } from '#/tasks/testing/fake-tasks-api';
-import { memoryStorage } from '#/tasks/testing/memory-storage';
+import {
+	answer,
+	arrive,
+	byId,
+	change,
+	check,
+	dragTask,
+	field,
+	menuButtons,
+	moves,
+	openMove,
+	press,
+	render,
+	row,
+	textOf,
+} from '#/projects/testing/project-page-harness';
 import { settled } from '#/tasks/testing/settled';
 import { ViewSettings } from '#/tasks/view-settings';
 
-interface Page {
-	readonly fixture: ComponentFixture<TaskListComponent>;
-	readonly host: HTMLElement;
-	readonly tasks: FakeTasksApi;
-	readonly projects: FakeProjectsApi;
-}
-
-interface Options {
-	readonly project?: ProjectDetail;
-	readonly me?: MeResponse;
-	readonly answers?: TasksAnswers;
-	readonly storage?: Storage | null;
-}
-
-async function render(options: Options = {}): Promise<Page> {
-	const fakes: { tasks?: FakeTasksApi; projects?: FakeProjectsApi } = {};
-	TestBed.configureTestingModule({
-		providers: [
-			provideProjects(undefined, {}, (fake) => {
-				fakes.projects = fake;
-			}),
-			provideTasks(options.answers, (fake) => {
-				fakes.tasks = fake;
-			}),
-			provideFakeSession(options.me ?? BOARD_ME),
-			provideRouter([]),
-			{
-				provide: SETTINGS_STORAGE,
-				useValue: options.storage === undefined ? memoryStorage() : options.storage,
-			},
-		],
-	});
-	const fixture = TestBed.createComponent(TaskListComponent);
-	fixture.componentRef.setInput('project', options.project ?? EXAMPLE_PROJECT);
-	const host: unknown = fixture.nativeElement;
-	assert(host instanceof HTMLElement);
-	// In the document, so elements can have the focus.
-	document.body.append(host);
-	await fixture.whenStable();
-	assert(fakes.tasks && fakes.projects);
-	return {
-		fixture,
-		host,
-		projects: fakes.projects,
-		tasks: fakes.tasks,
-	};
-}
-
-const textOf = (element: Element | null | undefined): string =>
-	element?.textContent.replaceAll(/\s+/gu, ' ').trim() ?? '';
-
 const names = (host: HTMLElement): string[] =>
 	[...host.querySelectorAll('tbody th a')].map((link) => textOf(link));
-
-function byId(host: HTMLElement, id: string): HTMLElement {
-	const element = host.querySelector<HTMLElement>(`#${id}`);
-	assert(element, `no element ${id}`);
-	return element;
-}
-
-function field(host: HTMLElement, id: string): HTMLInputElement {
-	const element = byId(host, id);
-	assert(element instanceof HTMLInputElement);
-	return element;
-}
-
-const check = (host: HTMLElement, id: string): HTMLInputElement => field(host, `task-check-${id}`);
-
-const row = (host: HTMLElement, id: string): HTMLElement => byId(host, `task-row-${id}`);
-
-async function change(page: Page, settings: Parameters<ViewSettings['change']>[0]): Promise<void> {
-	TestBed.inject(ViewSettings).change(settings);
-	await page.fixture.whenStable();
-}
-
-async function answer(page: Page, call: number, refusal?: 'not_found'): Promise<void> {
-	page.tasks.calls[call]?.answer(refusal);
-	await settled();
-	await page.fixture.whenStable();
-}
-
-/**
- * The answer of a reload: the same project with other tasks.
- *
- * @param page - The rendered list.
- * @param tasks - The tasks the load answers.
- */
-async function arrive(page: Page, tasks: ProjectDetail['tasks']): Promise<void> {
-	page.fixture.componentRef.setInput('project', { ...EXAMPLE_PROJECT, tasks });
-	await page.fixture.whenStable();
-}
 
 /**
  * @returns The tasks of the example, taken apart for the loads of a spec.
@@ -120,21 +42,6 @@ const completed = (...ids: string[]): ProjectDetail['tasks'] =>
 	EXAMPLE_PROJECT.tasks.map((task) =>
 		ids.includes(task.id) ? { ...task, completedAt: '2027-01-05T10:00:00.000Z' } : task,
 	);
-
-async function openMove(page: Page, id: string): Promise<HTMLElement> {
-	byId(page.host, `task-move-${id}`).click();
-	await page.fixture.whenStable();
-	return byId(page.host, `task-move-menu-${id}`);
-}
-
-const menuButtons = (menu: HTMLElement): string[] =>
-	[...menu.querySelectorAll('button')].map((button) => textOf(button));
-
-function press(menu: HTMLElement, label: string): void {
-	const button = [...menu.querySelectorAll('button')].find((entry) => textOf(entry) === label);
-	assert(button, `no button ${label}`);
-	button.click();
-}
 
 describe(TaskListComponent, () => {
 	afterEach(() => {
@@ -536,6 +443,52 @@ describe(TaskListComponent, () => {
 		]);
 	});
 
+	it('moves a task dragged before another one to that place', async () => {
+		const page = await render();
+		await dragTask(page, TASKS.hedge, { clientY: 10, target: `task-row-${TASKS.gutter}` });
+
+		expect(moves(page)).toStrictEqual([[TASKS.hedge, { index: 0 }]]);
+	});
+
+	it('moves a task dragged into another section', async () => {
+		const page = await render();
+		await dragTask(page, TASKS.gutter, { clientY: 210, target: `task-row-${TASKS.contractor}` });
+
+		expect(moves(page)).toStrictEqual([[TASKS.gutter, { index: 0, sectionId: SECTIONS.progress }]]);
+	});
+
+	it('changes only the section by dragging when sorted', async () => {
+		const page = await render();
+		await change(page, { sort: 'name' });
+		await dragTask(page, TASKS.hedge, { clientY: 110, target: `section-${SECTIONS.todo}` });
+
+		expect(moves(page)).toStrictEqual([]);
+
+		await dragTask(page, TASKS.hedge, { clientY: 210, target: `section-${SECTIONS.progress}` });
+
+		// The end, after the done task that is not shown.
+		expect(moves(page)).toStrictEqual([[TASKS.hedge, { index: 2, sectionId: SECTIONS.progress }]]);
+	});
+
+	it('does nothing for a drop while a move is running', async () => {
+		const page = await render({ answers: { hold: true } });
+		await dragTask(page, TASKS.hedge, { clientY: 10, target: `task-row-${TASKS.gutter}` });
+		await dragTask(page, TASKS.gutter, { clientY: 210, target: `task-row-${TASKS.contractor}` });
+
+		expect(page.tasks.calls).toHaveLength(1);
+	});
+
+	it('says that a dragged task is gone and loads again', async () => {
+		const page = await render({ answers: { hold: true } });
+		await dragTask(page, TASKS.hedge, { clientY: 10, target: `task-row-${TASKS.gutter}` });
+		await answer(page, 0, 'not_found');
+
+		expect(textOf(page.host.querySelector('[role="alert"]'))).toMatch(
+			/Hecke schneiden.*Das gibt es nicht mehr\./u,
+		);
+		expect(page.projects.reloads).toBe(1);
+	});
+
 	it.each([
 		{ name: 'read', project: { ...EXAMPLE_PROJECT, level: 'read' as const } },
 		{ name: 'archived', project: { ...EXAMPLE_PROJECT, archived: true, level: 'manage' as const } },
@@ -546,5 +499,6 @@ describe(TaskListComponent, () => {
 		expect(host.querySelector('input[type="checkbox"][id^="task-check"]')).toBeNull();
 		expect(host.querySelector('[id^="task-new-"]')).toBeNull();
 		expect(host.querySelector('[id^="task-move-"]')).toBeNull();
+		expect(host.querySelector('[draggable="true"], [data-task]')).toBeNull();
 	});
 });

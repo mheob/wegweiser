@@ -1,45 +1,36 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the router and map types are mutable */
-import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import {
-	afterEveryRender,
 	ChangeDetectionStrategy,
 	Component,
 	computed,
-	type ElementRef,
+	effect,
 	inject,
-	Injector,
 	input,
-	linkedSignal,
-	viewChild,
+	untracked,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { hasLevel, type ProjectDetail } from '@wegweiser/shared';
+import { hasLevel } from '@wegweiser/shared';
 import { map } from 'rxjs';
 
-import { ProblemAlertComponent } from '#/auth/problem-alert';
+import { isMissing, lastLoaded } from '#/api/last-loaded';
 import { SessionStore } from '#/auth/session-store';
-import { I18n } from '#/i18n/i18n';
 import { TPipe } from '#/i18n/t-pipe';
 import { NotFoundPage } from '#/pages/not-found-page';
+import { LoadProblemComponent } from '#/projects/load-problem';
 import { ProjectsApi } from '#/projects/projects-api';
-import { projectsProblemText } from '#/projects/projects-problem-text';
+import { TaskBoardComponent } from '#/projects/task-board';
 import { TaskListComponent } from '#/projects/task-list';
+import { ViewTabsComponent } from '#/projects/view-tabs';
+import { TaskActions } from '#/tasks/task-actions';
+import { TaskMessagesComponent } from '#/tasks/task-messages';
+import { TaskToolbarComponent } from '#/tasks/task-toolbar';
+import { ViewSettings } from '#/tasks/view-settings';
 import { IconComponent } from '#/ui/icon';
 
-/** What the API answers for an id that is no project of this person, or no id at all. */
-const MISSING: ReadonlySet<number> = new Set([HttpStatusCode.BadRequest, HttpStatusCode.NotFound]);
-
-/** What decides which project the page may show. */
-interface Loaded {
-	/** The id and the account: what was loaded belongs to both. */
-	readonly key: string;
-	readonly missing: boolean;
-	readonly value: ProjectDetail | undefined;
-}
-
 /**
- * One project with its tasks. Without access, or once it is gone, it shows the not-found page and
+ * One project with its tasks, as a list or a board. The changes to them live here, so they outlast a
+ * change of the view. Without access, or once it is gone, it shows the not-found page and
  * nothing of what was there before. When a load fails otherwise, such as offline, the last loaded
  * state stays, with the problem above it and a way to try again.
  */
@@ -47,20 +38,24 @@ interface Loaded {
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	imports: [
 		IconComponent,
+		LoadProblemComponent,
 		NotFoundPage,
-		ProblemAlertComponent,
 		RouterLink,
+		TaskBoardComponent,
 		TaskListComponent,
+		TaskMessagesComponent,
+		TaskToolbarComponent,
 		TPipe,
+		ViewTabsComponent,
 	],
+	providers: [TaskActions],
 	selector: 'app-project-page',
 	styleUrl: './project-page.css',
 	templateUrl: './project-page.html',
 })
 export class ProjectPage {
+	private readonly actions = inject(TaskActions);
 	private readonly api = inject(ProjectsApi);
-	private readonly i18n = inject(I18n);
-	private readonly injector = inject(Injector);
 	private readonly route = inject(ActivatedRoute);
 	private readonly session = inject(SessionStore);
 	/** The project to show, where the address does not name it, as beside an open task. */
@@ -70,50 +65,37 @@ export class ProjectPage {
 		{ requireSync: true },
 	);
 	private readonly id = computed(() => this.projectId() ?? this.routeId());
+	/** What is shown belongs to the account and the project. */
+	private readonly key = computed(() => `${this.session.me()?.id ?? ''}/${this.id()}`);
 	private readonly resource = this.api.project(this.id);
-	private readonly title = viewChild<ElementRef<HTMLElement>>('title');
 
-	public readonly missing = computed(() => {
-		const error: unknown = this.resource.error();
-		return error instanceof HttpErrorResponse && MISSING.has(error.status);
-	});
-	protected readonly project = linkedSignal<Loaded, ProjectDetail | undefined>({
-		computation: ({ key, missing, value }, previous) => {
-			const earlier = previous?.source.key === key ? previous.value : undefined;
-			return missing ? undefined : (value ?? earlier);
-		},
-		source: () => ({
-			key: `${this.session.me()?.id ?? ''}/${this.id()}`,
-			missing: this.missing(),
-			value: this.resource.hasValue() ? this.resource.value() : undefined,
-		}),
-	});
+	public readonly missing = computed(() => isMissing(this.resource.error()));
+	protected readonly project = lastLoaded(this.resource, this.key, this.missing);
 	/** The settings are for people with `delete` (sections) and `manage`. */
 	protected readonly configurable = computed(() =>
 		hasLevel(this.project()?.level ?? null, 'delete'),
 	);
 	/** The project shown is an earlier load: the newest one failed or is on its way again. */
 	protected readonly outdated = computed(() => !this.resource.hasValue());
-	protected readonly problem = computed(() =>
-		this.resource.error() === undefined
-			? null
-			: projectsProblemText('request_failed', (key, params) => this.i18n.translate(key, params)),
-	);
+	protected readonly failed = computed(() => this.resource.error() !== undefined);
 
-	/**
-	 * Loads again. The button goes away with a success, so the title takes its focus then.
-	 *
-	 * @param button - The pressed button.
-	 */
-	protected retry(button: HTMLButtonElement): void {
-		this.api.reload();
-		const watch = afterEveryRender(
-			() => {
-				if (button.isConnected) return;
-				watch.destroy();
-				if (document.activeElement === document.body) this.title()?.nativeElement.focus();
-			},
-			{ injector: this.injector },
-		);
+	protected readonly view = inject(ViewSettings);
+
+	public constructor() {
+		this.actions.attach({
+			projectId: () => this.id(),
+			// Not while the person types a new task: the alert is announced all the same.
+			takesFocus: () => document.activeElement?.id.startsWith('task-new-') !== true,
+		});
+		effect(() => {
+			this.key();
+			untracked(() => {
+				this.actions.reset();
+			});
+		});
+		effect(() => {
+			const project = this.project();
+			if (project !== undefined) this.actions.see(project.tasks);
+		});
 	}
 }

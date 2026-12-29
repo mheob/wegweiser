@@ -1,0 +1,20 @@
+/* In line with the heading of the card, whose padding is enough at its end. */
+.wg-row {
+	flex-wrap: wrap;
+	gap: var(--space-1) var(--space-4);
+	justify-content: space-between;
+	padding-inline: 0;
+	overflow-wrap: anywhere;
+}
+
+.wg-row:last-child {
+	border-block-end: 0;
+}
+
+/* As high as every control. */
+a:not(.wg-card__more) {
+	display: inline-flex;
+	align-items: center;
+	min-width: 0;
+	min-height: var(--touch-min);
+}

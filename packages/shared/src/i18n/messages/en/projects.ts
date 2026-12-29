@@ -3,6 +3,9 @@ import type { Messages } from '#/i18n/translator';
 export const projects = {
 	'projects.archived': 'Archived',
 	'projects.cancel': 'Cancel',
+	'projects.card.empty': 'You have no active projects.',
+	'projects.card.loadError': 'The projects could not be loaded.',
+	'projects.card.outdated': 'The projects could not be loaded again. You see the last state.',
 	'projects.create': 'Create project',
 	'projects.created': 'The project {name} has been created.',
 	'projects.defaultSection.done': 'Done',

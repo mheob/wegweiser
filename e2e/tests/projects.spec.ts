@@ -1,100 +1,19 @@
-import type { APIRequestContext, Browser, BrowserContext, Locator, Page } from '@playwright/test';
-import {
-	API_PATHS,
-	createdResponseSchema,
-	projectDetailSchema,
-	type Role,
-} from '@wegweiser/shared';
+import { API_PATHS } from '@wegweiser/shared';
 
 import { expectNoViolations } from '#support/axe';
-import { exampleEmail, expect, newPersonContext, test } from '#support/fixtures';
-import { acceptInvitation, invitePerson, setUpPasskey, writeHeaders } from '#support/people';
-import { addVirtualAuthenticator } from '#support/virtual-authenticator';
+import { exampleEmail, expect, test } from '#support/fixtures';
+import { expectFitsNarrow, useNarrowLargeText } from '#support/narrow';
+import { writeHeaders } from '#support/people';
+import { dragTask, member, region, seedProject, seedTask, taskItem } from '#support/projects';
 
 // Signed in as the admin of the setup project, except where a person of their own is set up. Every
 // test makes its own project and people: the projects and the workers share one database.
 
 const schemes = ['light', 'dark'] as const;
-/** The narrowest phone the app supports, in CSS pixels. */
-const NARROW = 320;
-
-/** A person the test invited and set up, signed in in a context of their own. */
-interface Member {
-	readonly context: BrowserContext;
-	readonly page: Page;
-}
-
-/** What a member needs. */
-interface Invite {
-	readonly baseURL: string | undefined;
-	readonly browser: Browser;
-	readonly email: string;
-	readonly name: string;
-	readonly request: APIRequestContext;
-	readonly role: Role;
-}
-
-/**
- * Invites a person through the API, lets them accept and sets up a passkey.
- *
- * @param invite - Who to invite, and with what.
- * @returns Their context and page, on the overview.
- */
-async function member(invite: Invite): Promise<Member> {
-	const link = await invitePerson(invite.request, invite.baseURL, {
-		email: invite.email,
-		name: invite.name,
-		roles: [invite.role],
-	});
-	const context = await newPersonContext(invite.browser);
-	const page = await context.newPage();
-	await addVirtualAuthenticator(page);
-	await acceptInvitation(page, link);
-	await setUpPasskey(page);
-	return { context, page };
-}
-
-/**
- * Creates a project with one task through the API, as the admin.
- *
- * @param request - The API client of the admin.
- * @param baseURL - The `baseURL` fixture.
- * @param names - The names of both.
- * @returns The ids of the project and the task.
- */
-async function seedProject(
-	request: APIRequestContext,
-	baseURL: string | undefined,
-	names: { readonly project: string; readonly task: string },
-): Promise<{ readonly projectId: string; readonly taskId: string }> {
-	const headers = writeHeaders(baseURL);
-	const created = await request.post(API_PATHS.projects, {
-		data: { name: names.project },
-		headers,
-	});
-
-	expect(created.status()).toBe(201);
-
-	const { id: projectId } = createdResponseSchema.parse(await created.json());
-	const detail = await request.get(`${API_PATHS.projects}/${projectId}`);
-	const [section] = projectDetailSchema.parse(await detail.json()).sections;
-	const task = await request.post(`${API_PATHS.projects}/${projectId}/tasks`, {
-		data: { name: names.task, sectionId: section?.id },
-		headers,
-	});
-
-	expect(task.status()).toBe(201);
-
-	return { projectId, taskId: createdResponseSchema.parse(await task.json()).id };
-}
-
-/**
- * @param page - The page.
- * @param name - The heading.
- * @returns The list section or the task panel that is named by its heading.
- */
-const region = (page: Page, name: string): Locator =>
-	page.getByRole('region', { exact: true, name });
+/** The width of the `desktop` project, in CSS pixels. */
+const DESKTOP = 1280;
+/** A point at the upper edge of a row or card: above its middle, so a task goes before it. */
+const UPPER_EDGE = { x: 24, y: 4 } as const;
 
 test('a board member works on a task in a project the admin created', async ({
 	baseURL,
@@ -258,6 +177,39 @@ test('no axe violations on the list, the task panel and the settings in light an
 	}
 });
 
+test('no axe violations on the board in light and dark', async ({
+	baseURL,
+	page,
+	request,
+}, testInfo) => {
+	const run = `${testInfo.project.name}-${testInfo.repeatEachIndex}-${testInfo.retry}`;
+	const names = { project: `Kellerausbau ${run}`, task: `Lüftung prüfen ${run}` };
+	const { projectId, taskId } = await seedProject(request, baseURL, names);
+	await page.goto(`/projekte/${projectId}`);
+	await page.getByRole('tab', { name: 'Board' }).click();
+
+	await expect(page.getByRole('group', { exact: true, name: 'Board' })).toBeVisible();
+
+	// The choice is kept. Above 960 px the second page shows the board beside the task.
+	const targets = [
+		{ path: `/projekte/${projectId}`, ready: names.task },
+		{ path: `/aufgaben/${taskId}`, ready: 'Unteraufgaben' },
+	];
+
+	for (const colorScheme of schemes) {
+		await page.emulateMedia({ colorScheme });
+		for (const { path, ready } of targets) {
+			await page.goto(path);
+
+			await expect(page.locator(`html[data-theme="${colorScheme}"]`)).toHaveCount(1);
+			await expect(page.getByText(ready).first()).toBeVisible();
+
+			await page.waitForLoadState('networkidle');
+			await expectNoViolations(page, `${path}, board (${colorScheme})`);
+		}
+	}
+});
+
 test('projects and tasks fit a narrow screen with large text', async ({
 	baseURL,
 	page,
@@ -276,10 +228,7 @@ test('projects and tasks fit a narrow screen with large text', async ({
 	};
 	// cspell:enable
 	const { projectId, taskId } = await seedProject(request, baseURL, names);
-	await page.addInitScript(() => {
-		globalThis.localStorage.setItem('wg.settings', '{"textSize":"large"}');
-	});
-	await page.setViewportSize({ height: 568, width: NARROW });
+	await useNarrowLargeText(page);
 	const targets = [
 		{ path: '/projekte', ready: names.project },
 		{ path: `/projekte/${projectId}`, ready: names.task },
@@ -290,13 +239,206 @@ test('projects and tasks fit a narrow screen with large text', async ({
 	for (const { path, ready } of targets) {
 		await page.goto(path);
 
-		await expect(page.locator('html[data-textsize="large"]')).toHaveCount(1);
 		await expect(page.getByText(ready).first()).toBeVisible();
 
-		await page.waitForLoadState('networkidle');
-		// Against the fixed width: a mobile browser widens `window.innerWidth` to what overflows.
-		const width = await page.evaluate(() => document.documentElement.scrollWidth);
-
-		expect(width, path).toBeLessThanOrEqual(NARROW);
+		await expectFitsNarrow(page, path);
 	}
+
+	await page.goto(`/projekte/${projectId}`);
+	await page.getByRole('tab', { name: 'Board' }).click();
+
+	await expect(taskItem(page, names.task)).toBeVisible();
+
+	await expectFitsNarrow(page, 'board');
+});
+
+test('a board member moves a card by the menu and duplicates its task', async ({
+	baseURL,
+	browser,
+	request,
+}, testInfo) => {
+	const run = `${testInfo.project.name}-${testInfo.repeatEachIndex}-${testInfo.retry}`;
+	const task = `Handwerker beauftragen ${run}`;
+	const { projectId } = await seedProject(request, baseURL, {
+		project: `Treppenhaus ${run}`,
+		task,
+	});
+	const { context, page } = await member({
+		baseURL,
+		browser,
+		email: exampleEmail(testInfo, 'max.probe', 'board-view'),
+		name: `Max Probe ${run}`,
+		request,
+		role: 'board',
+	});
+	await page.goto(`/projekte/${projectId}`);
+	await page.getByRole('tab', { name: 'Board' }).click();
+	const todo = region(page, 'Zu erledigen');
+	const progress = region(page, 'In Arbeit');
+
+	await expect(page.getByRole('group', { exact: true, name: 'Board' })).toBeVisible();
+	await expect(todo.getByText('1 Aufgabe', { exact: true })).toBeVisible();
+
+	const card = taskItem(page, task);
+	await card.getByRole('button', { name: 'Verschieben' }).click();
+	await card.getByRole('button', { name: 'In den Abschnitt In Arbeit' }).click();
+
+	await expect(progress.getByRole('link', { name: task })).toBeVisible();
+	await expect(todo.getByRole('link', { name: task })).toHaveCount(0);
+
+	await page.reload();
+
+	await expect(page.getByRole('tab', { name: 'Board' })).toHaveAttribute('aria-selected', 'true');
+
+	await progress.getByRole('link', { name: task }).click();
+	const panel = region(page, task);
+
+	await expect(panel).toBeVisible();
+
+	const original = page.url();
+	await panel.getByRole('button', { name: 'Duplizieren' }).click();
+	const dialog = page.getByRole('dialog', { name: `„${task}“ duplizieren` });
+	const section = dialog.getByLabel('Abschnitt für die Kopie');
+
+	await expect(section.locator('option:checked')).toHaveText('In Arbeit');
+
+	await section.selectOption({ label: 'Zu erledigen' });
+	await dialog.getByRole('button', { name: 'Duplizieren' }).click();
+
+	await expect(
+		page.getByText(`„${task}“ ist kopiert. Du siehst jetzt die Kopie.`, { exact: true }),
+	).toBeVisible();
+	await expect(dialog).toHaveCount(0);
+	await expect(page).toHaveURL(/\/aufgaben\//u);
+	await expect(page).not.toHaveURL(original);
+
+	await panel.getByRole('button', { name: 'Schließen' }).click();
+
+	await expect(page).toHaveURL(new RegExp(`/projekte/${projectId}$`, 'u'));
+	await expect(todo.getByRole('link', { name: task })).toBeVisible();
+	await expect(progress.getByRole('link', { name: task })).toBeVisible();
+
+	await context.close();
+});
+
+test('tasks are dragged with the mouse in the list and on the board', async ({
+	baseURL,
+	page,
+	request,
+}, testInfo) => {
+	test.skip(testInfo.project.name !== 'desktop', 'Dragging is for a mouse; a phone has the menu.');
+
+	const run = `${testInfo.repeatEachIndex}-${testInfo.retry}`;
+	const first = `Plan zeichnen ${run}`;
+	const second = `Material bestellen ${run}`;
+	const { projectId, sectionId } = await seedProject(request, baseURL, {
+		project: `Spielplatz ${run}`,
+		task: first,
+	});
+	await seedTask(request, baseURL, { name: second, projectId, sectionId });
+	await page.goto(`/projekte/${projectId}`);
+	const todo = region(page, 'Zu erledigen');
+	const progress = region(page, 'In Arbeit');
+	const done = region(page, 'Erledigt');
+
+	await expect(todo.getByRole('link')).toHaveText([first, second]);
+
+	// Within a section: the second task before the first.
+	await dragTask(page, taskItem(page, second), {
+		position: UPPER_EDGE,
+		target: taskItem(page, first),
+	});
+
+	await expect(todo.getByRole('link')).toHaveText([second, first]);
+
+	// Into another, empty section.
+	await dragTask(page, taskItem(page, second), { target: progress.getByRole('heading') });
+
+	await expect(progress.getByRole('link')).toHaveText([second]);
+	await expect(todo.getByRole('link')).toHaveText([first]);
+
+	await page.getByRole('tab', { name: 'Board' }).click();
+
+	await expect(page.getByRole('group', { exact: true, name: 'Board' })).toBeVisible();
+	await expect(progress.getByRole('link')).toHaveText([second]);
+
+	// Into another column, before the card that is there.
+	await dragTask(page, taskItem(page, first), {
+		position: UPPER_EDGE,
+		target: taskItem(page, second),
+	});
+
+	await expect(progress.getByRole('link')).toHaveText([first, second]);
+
+	// Within a column, then into an empty one.
+	await dragTask(page, taskItem(page, second), {
+		position: UPPER_EDGE,
+		target: taskItem(page, first),
+	});
+
+	await expect(progress.getByRole('link')).toHaveText([second, first]);
+
+	await dragTask(page, taskItem(page, first), { target: done.getByRole('heading') });
+
+	await expect(done.getByRole('link')).toHaveText([first]);
+
+	// The server has it, not just the page.
+	await page.reload();
+
+	await expect(progress.getByRole('link')).toHaveText([second]);
+	await expect(done.getByRole('link')).toHaveText([first]);
+	await expect(todo.getByRole('link')).toHaveCount(0);
+});
+
+test('the board stays usable beside an open task', async ({ baseURL, page, request }, testInfo) => {
+	test.skip(testInfo.project.name !== 'desktop', 'On a phone an open task is a page of its own.');
+
+	const run = `${testInfo.repeatEachIndex}-${testInfo.retry}`;
+	const task = `Angebot prüfen ${run}`;
+	const { projectId } = await seedProject(request, baseURL, { project: `Aufzug ${run}`, task });
+	await page.goto(`/projekte/${projectId}`);
+	await page.getByRole('tab', { name: 'Board' }).click();
+	const board = page.getByRole('group', { exact: true, name: 'Board' });
+	const card = taskItem(page, task);
+	await card.getByRole('link', { name: task }).click();
+	const panel = region(page, task);
+
+	await expect(panel).toBeVisible();
+	await expect(board).toBeVisible();
+
+	// Side by side, and only the board scrolls sideways.
+	const boardBox = await board.boundingBox();
+	const panelBox = await panel.boundingBox();
+	if (boardBox === null || panelBox === null) throw new Error('The board or the task has no box');
+
+	expect(boardBox.x + boardBox.width).toBeLessThanOrEqual(panelBox.x);
+
+	const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+
+	expect(pageWidth).toBeLessThanOrEqual(DESKTOP);
+
+	const hidden = await board.evaluate((element) => element.scrollWidth - element.clientWidth);
+
+	expect(hidden).toBeGreaterThan(0);
+
+	const last = region(page, 'Erledigt').getByRole('heading');
+	await last.scrollIntoViewIfNeeded();
+
+	await expect(last).toBeInViewport();
+
+	// Each side shows what the other one changes.
+	await panel.getByLabel('Priorität').selectOption({ label: 'Hoch' });
+
+	await expect(card).toContainText('Hoch');
+
+	await card.getByRole('button', { name: 'Verschieben' }).click();
+	await card.getByRole('button', { name: 'In den Abschnitt In Arbeit' }).click();
+
+	await expect(region(page, 'In Arbeit').getByRole('link', { name: task })).toBeVisible();
+	await expect(panel.getByText('in den Abschnitt In Arbeit verschoben')).toBeVisible();
+
+	await panel.getByRole('button', { name: 'Schließen' }).click();
+
+	await expect(panel).toHaveCount(0);
+	await expect(card.getByRole('link', { name: task })).toBeFocused();
 });

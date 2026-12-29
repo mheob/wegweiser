@@ -1,0 +1,17 @@
+<div role="tablist" [attr.aria-label]="'tasks.view.label' | t">
+	@for (entry of tabs; track entry.value) {
+		<button
+			#tab
+			type="button"
+			role="tab"
+			[id]="'view-tab-' + entry.value"
+			[attr.aria-controls]="panelId()"
+			[attr.aria-selected]="settings.current().view === entry.value"
+			[attr.tabindex]="settings.current().view === entry.value ? 0 : -1"
+			(click)="choose(entry.value)"
+			(keydown)="step($event, $index)"
+		>
+			{{ entry.key | t }}
+		</button>
+	}
+</div>

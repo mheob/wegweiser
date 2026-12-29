@@ -1,3 +1,5 @@
+import { formatBerlinDate, type Locale } from '@wegweiser/shared';
+
 const BERLIN_DAY = new Intl.DateTimeFormat('en-CA', {
 	day: '2-digit',
 	month: '2-digit',
@@ -25,4 +27,14 @@ function isOverdue(due: string | null, today: string): boolean {
 	return due !== null && due < today;
 }
 
-export { isOverdue, todayInBerlin };
+/**
+ * @param due - A due date as `YYYY-MM-DD`.
+ * @param locale - The language.
+ * @returns The date as people read it, such as `08.01.2027`.
+ */
+function formatDue(due: string, locale: Locale): string {
+	// At noon it is the same day in Berlin.
+	return formatBerlinDate(new Date(`${due}T12:00:00Z`), locale);
+}
+
+export { formatDue, isOverdue, todayInBerlin };

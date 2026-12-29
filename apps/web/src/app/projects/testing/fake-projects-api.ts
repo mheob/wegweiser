@@ -118,6 +118,7 @@ class FakeProjectsApi {
 		this.projects = {
 			error: (): Error | undefined => (answers.list === 'error' ? new Error('list') : undefined),
 			hasValue: (): boolean => answers.list === undefined,
+			isLoading: (): boolean => answers.list === 'loading',
 			reload: (): boolean => {
 				this.reloads += 1;
 				return true;

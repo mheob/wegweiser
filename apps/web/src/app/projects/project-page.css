@@ -9,10 +9,3 @@
 .wg-banner--info {
 	margin-block-end: var(--space-4);
 }
-
-.project-outdated {
-	display: grid;
-	gap: var(--space-3);
-	justify-items: start;
-	margin-block-end: var(--space-4);
-}

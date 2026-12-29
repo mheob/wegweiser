@@ -1,0 +1,20 @@
+:host {
+	display: flex;
+	gap: var(--space-2);
+	align-items: flex-start;
+}
+
+.wg-check {
+	justify-content: center;
+	min-width: var(--touch-min);
+}
+
+/* Long names without spaces wrap instead of widening the page. */
+.task-title {
+	display: grid;
+	gap: var(--space-1);
+	align-content: center;
+	min-width: 0;
+	min-height: var(--touch-min);
+	overflow-wrap: anywhere;
+}

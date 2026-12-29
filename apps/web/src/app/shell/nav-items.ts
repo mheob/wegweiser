@@ -11,6 +11,8 @@ export interface NavItem {
 	readonly tourAnchor?: string;
 	/** The app permission the item needs; without one, every signed-in person sees it. */
 	readonly permission?: AppPermission;
+	/** `false` keeps it out of the tab bar, which holds four entries; a page links to it instead. */
+	readonly tabBar?: false;
 }
 
 export interface NavGroup {
@@ -25,6 +27,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
 		id: 'board',
 		items: [
 			{ icon: 'home', labelKey: 'shell.nav.overview', path: '' },
+			{ icon: 'tasks', labelKey: 'shell.nav.myTasks', path: 'meine-aufgaben', tabBar: false },
 			{ icon: 'folder', labelKey: 'shell.nav.projects', path: 'projekte', tourAnchor: 'projects' },
 		],
 		labelKey: 'shell.group.board',
@@ -70,10 +73,12 @@ export function visibleGroups(
 }
 
 /**
- * The entries of the tab bar: all entries of the groups in order, then the settings.
+ * The entries of the tab bar: the entries of the groups in order, without those that stay out of it,
+ * then the settings.
  * @param groups - The groups to show.
  * @returns The tabs.
  */
 export function tabItems(groups: readonly NavGroup[]): readonly NavItem[] {
-	return [...groups.flatMap((group) => group.items), SETTINGS_ITEM];
+	const items = groups.flatMap((group) => group.items);
+	return [...items.filter((item) => item.tabBar !== false), SETTINGS_ITEM];
 }

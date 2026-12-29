@@ -9,6 +9,7 @@ export const shell = {
 	'shell.largeText': 'Große Schrift',
 	'shell.largeTextGlyph': 'Aa',
 	'shell.logoAlt': 'Logo der WEG {address}',
+	'shell.nav.myTasks': 'Meine Aufgaben',
 	'shell.nav.overview': 'Übersicht',
 	'shell.nav.people': 'Personen',
 	'shell.nav.projects': 'Projekte',

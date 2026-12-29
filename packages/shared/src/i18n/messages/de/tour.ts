@@ -14,13 +14,13 @@ export const tour = {
 		'Mit „Hilfe“ öffnest du Anleitungen Schritt für Schritt und findest die Adresse, an die du dich wendest, wenn du nicht weiterkommst.',
 	'tour.step.help.title': 'Hilfe und Kontakt',
 	'tour.step.navigation.text':
-		'Hier erreichst du alle Seiten. Auf dem Handy sind dieselben Seiten in der Leiste am unteren Rand.',
+		'Hier erreichst du die Seiten. Auf dem Handy ist die Leiste am unteren Rand; „Meine Aufgaben“ öffnest du dort über die Übersicht.',
 	'tour.step.navigation.title': 'So findest du dich zurecht',
 	'tour.step.people.text':
 		'Unter „Personen“ lädst du neue Leute ein. Den Link, den du dort bekommst, gibst du nur der Person, für die er bestimmt ist.',
 	'tour.step.people.title': 'Personen einladen',
 	'tour.step.projects.text':
-		'Unter „Projekte“ findest du die Vorhaben und wie viele Aufgaben darin offen sind. Du siehst die Projekte, auf die du Zugriff hast.',
+		'Unter „Projekte“ findest du die Vorhaben und wie viele Aufgaben darin offen sind. Was du selbst zu tun hast, steht für alle Projekte zusammen unter „Meine Aufgaben“.',
 	'tour.step.projects.title': 'Projekte und Aufgaben',
 	'tour.step.purpose.text':
 		'WEGweiser ist der gemeinsame Arbeitsplatz des Verwaltungsbeirats und der Hausverwaltung. Die Tour zeigt dir in wenigen Schritten, wo du was findest.',

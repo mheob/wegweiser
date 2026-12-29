@@ -17,19 +17,16 @@ import { Router, RouterLink } from '@angular/router';
 import type {
 	ApiErrorCode,
 	Assignee,
-	CreateTaskRequest,
 	MessageKey,
 	PersonRef,
 	Priority,
 	TaskDetail,
 	TaskEvent,
-	TaskSummary,
 	Translator,
 	UpdateTaskRequest,
 } from '@wegweiser/shared';
 import {
 	ASSIGNEE_ROLES,
-	createTaskSchema,
 	formatBerlinDate,
 	hasLevel,
 	PRIORITIES,
@@ -39,15 +36,18 @@ import {
 
 import type { ApiResult } from '#/api/api-result';
 import { ProblemAlertComponent } from '#/auth/problem-alert';
-import { SessionStore } from '#/auth/session-store';
 import { I18n } from '#/i18n/i18n';
 import { TPipe } from '#/i18n/t-pipe';
 import { ProjectsApi } from '#/projects/projects-api';
 import { projectsProblemText } from '#/projects/projects-problem-text';
+import { formatDue } from '#/tasks/due-date';
+import { DuplicateDialogComponent } from '#/tasks/duplicate-dialog';
 import { type Draft, FieldDraft } from '#/tasks/field-draft';
 import { linkedText } from '#/tasks/linked-text';
 import { type PickerChange, type PickerOption, PersonPickerComponent } from '#/tasks/person-picker';
 import { TaskRouteState } from '#/tasks/task-route-state';
+import { TaskSaves } from '#/tasks/task-saves';
+import { TaskSubtasksComponent } from '#/tasks/task-subtasks';
 import { TasksApi } from '#/tasks/tasks-api';
 import { IconComponent } from '#/ui/icon';
 
@@ -110,6 +110,13 @@ interface Said {
 	readonly text?: string;
 }
 
+/**
+ * @param field - A field of the panel.
+ * @returns Whether a person types in it, so that a refused value stays.
+ */
+const isTyped = (field: FieldName): boolean =>
+	field === 'name' || field === 'description' || field === 'due';
+
 /** As in `task-route.css` and `bundle.css`. */
 const NARROW = '(max-width: 960px)';
 
@@ -125,13 +132,6 @@ const TYPED = ['name', 'description', 'due'] as const;
 const isUnfinished = ({ validity, value }: HTMLInputElement): boolean =>
 	validity.badInput || (value !== '' && value < '1000');
 
-/** A sub-task as the panel shows it. */
-interface SubtaskRow {
-	readonly task: TaskSummary;
-	readonly done: boolean;
-	readonly due: string | null;
-}
-
 /**
  * One task with its fields, sub-tasks and history. Every field saves on its own when it is left or
  * changed; the saves go one after the other. It is made anew for each task, so what was typed can
@@ -140,7 +140,16 @@ interface SubtaskRow {
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: { '(keydown.escape)': 'escape($event)' },
-	imports: [IconComponent, PersonPickerComponent, ProblemAlertComponent, RouterLink, TPipe],
+	imports: [
+		DuplicateDialogComponent,
+		IconComponent,
+		PersonPickerComponent,
+		ProblemAlertComponent,
+		RouterLink,
+		TaskSubtasksComponent,
+		TPipe,
+	],
+	providers: [TaskSaves],
 	selector: 'app-task-panel',
 	styleUrl: './task-panel.css',
 	templateUrl: './task-panel.html',
@@ -152,10 +161,8 @@ export class TaskPanelComponent {
 	private readonly i18n = inject(I18n);
 	private readonly projects = inject(ProjectsApi);
 	private readonly router = inject(Router);
-	private readonly session = inject(SessionStore);
-	private readonly state = inject(TaskRouteState);
-	/** What was typed belongs to this account. */
-	private readonly account = this.session.me()?.id;
+	protected readonly state = inject(TaskRouteState);
+	private readonly saves = inject(TaskSaves);
 	private readonly translator: Translator = (key, params) => this.i18n.translate(key, params);
 	private readonly title = viewChild.required<ElementRef<HTMLElement>>('title');
 	private readonly dialog = viewChild<ElementRef<HTMLDialogElement>>('dialog');
@@ -164,11 +171,8 @@ export class TaskPanelComponent {
 	private removed = false;
 	/** The date field, from a keystroke in it until its value is taken. */
 	private dueControl: HTMLInputElement | null = null;
-	/** A new sub-task that was refused; its name is in the field again. */
-	private refusedSubtask: { readonly name: string; readonly code: ApiErrorCode } | null = null;
 	/** Below 960 px the list is hidden, and the task is the page. */
 	protected readonly narrow = signal(false);
-	private saves: Promise<void> = Promise.resolve();
 
 	protected readonly fields = {
 		description: new FieldDraft<string>(sameText),
@@ -181,18 +185,27 @@ export class TaskPanelComponent {
 		}),
 		responsible: new FieldDraft<readonly string[]>(sameSet, { keepsRefused: false }),
 	};
-	private readonly subtaskTicks = new Map<string, FieldDraft<boolean>>();
-	/** Changes with every new sub-task tick field, so the rows are computed again. */
-	private readonly ticked = signal(0);
-
 	protected readonly people;
 	protected readonly priorities = PRIORITIES.map((value) => ({
 		key: `tasks.priority.${value}` as const,
 		value,
 	}));
 	protected readonly deleteProblem = signal<string | null>(null);
-	protected readonly subtaskProblem = signal<string | null>(null);
-	protected readonly subtaskInvalid = signal(false);
+
+	/** Whether the dialog that asks where the copy goes is open. */
+	protected readonly askingWhere = signal(false);
+	protected readonly duplicating = signal(false);
+	protected readonly duplicateProblem = signal<string | null>(null);
+	/** The project of the task, loaded only while the dialog needs its sections. */
+	private readonly project;
+	protected readonly sections = computed(() =>
+		this.project.hasValue() ? this.project.value().sections : null,
+	);
+	protected readonly sectionsProblem = computed(() =>
+		this.project.error() === undefined
+			? null
+			: this.i18n.translate('tasks.duplicate.sectionsError'),
+	);
 
 	protected readonly canWrite = computed(
 		() => !this.task().archived && hasLevel(this.task().level, 'write'),
@@ -251,17 +264,6 @@ export class TaskPanelComponent {
 		),
 	}));
 
-	protected readonly subtasks = computed<SubtaskRow[]>(() => {
-		this.ticked();
-		return this.task().children.map((task) => ({
-			done:
-				this.subtaskTicks.get(task.id)?.shown(task.completedAt !== null) ??
-				task.completedAt !== null,
-			due: this.date(task.due),
-			task,
-		}));
-	});
-
 	protected readonly history = computed(() =>
 		this.task().history.map((event) => ({ id: event.id, text: this.eventText(event) })),
 	);
@@ -297,6 +299,9 @@ export class TaskPanelComponent {
 	public constructor() {
 		const writableProject = computed(() => (this.canWrite() ? this.task().projectId : null));
 		this.people = this.api.people(writableProject);
+		this.project = this.projects.project(
+			computed(() => (this.askingWhere() ? this.task().projectId : '')),
+		);
 		effect(() => {
 			const task = this.task();
 			untracked(() => {
@@ -404,60 +409,99 @@ export class TaskPanelComponent {
 	protected tickDone(box: EventTarget | null): void {
 		if (!(box instanceof HTMLInputElement)) return;
 		const { completedAt, id, name } = this.task();
-		this.tick({ box, field: this.fields.done, id, name, server: completedAt !== null });
+		const field = this.fields.done;
+		field.edit(box.checked);
+		const sent = field.take(completedAt !== null);
+		if (sent === null) return;
+		this.saves.queue(async () => {
+			const result = await (sent.value ? this.api.complete(id) : this.api.reopen(id));
+			if (result.ok) {
+				field.succeeded(sent);
+				return;
+			}
+			box.checked = !sent.value;
+			this.settle('done', field, sent, result, { name });
+		});
 	}
 
-	protected tickSubtask(task: TaskSummary, box: EventTarget | null): void {
-		if (!(box instanceof HTMLInputElement)) return;
-		let field = this.subtaskTicks.get(task.id);
-		if (field === undefined) {
-			field = new FieldDraft<boolean>((first, second) => first === second, {
-				keepsRefused: false,
-			});
-			this.subtaskTicks.set(task.id, field);
-			this.ticked.update((count) => count + 1);
-		}
-		this.subtaskProblem.set(null);
-		this.tick({ box, field, id: task.id, name: task.name, server: task.completedAt !== null });
-	}
-
-	protected addSubtask(event: Event, field: HTMLInputElement): void {
-		event.preventDefault();
-		const { id: parentId, projectId } = this.task();
-		const parsed = createTaskSchema.safeParse({ name: field.value, parentId });
-		this.subtaskInvalid.set(!parsed.success);
-		if (!parsed.success) {
-			field.focus();
-			return;
-		}
-		this.createSubtask(projectId, parsed.data, field);
+	/** A sub-task stays under its parent; for a task the section is asked first. */
+	protected askDuplicate(): void {
+		this.duplicateProblem.set(null);
+		if (this.task().parentId === null) this.askingWhere.set(true);
+		else this.duplicate(null);
 	}
 
 	/**
-	 * Empties the field for the next name and sends this one; a refusal gives the name back.
+	 * Copies the task after everything set in it is saved, so that the copy holds what is shown.
 	 *
-	 * @param projectId - The project.
-	 * @param request - The new sub-task.
-	 * @param field - Where the name was typed.
+	 * @param sectionId - Where the copy of a task goes; `null` for a sub-task.
 	 */
-	private createSubtask(
-		projectId: string,
-		request: CreateTaskRequest,
-		field: HTMLInputElement,
-	): void {
-		const typed = field.value;
-		field.value = '';
-		this.subtaskProblem.set(null);
-		this.refusedSubtask = null;
-		this.queue(async () => {
-			const result = await this.api.create(projectId, request);
-			if (result.ok) return;
-			if (field.value === '') field.value = typed;
-			this.refusedSubtask = { code: result.error, name: typed };
-			this.projects.reload();
-			this.subtaskProblem.set(projectsProblemText(result.error, this.translator));
-			if (this.destroyed) this.report('name', result.error, { name: typed, text: typed });
+	protected duplicate(sectionId: string | null): void {
+		if (this.duplicating()) return;
+		this.duplicating.set(true);
+		this.duplicateProblem.set(null);
+		this.flush();
+		// A choice that was refused long ago shows what the server has again: it does not count.
+		const reverted = new Set(
+			FIELDS.filter((field) => !isTyped(field) && this.fields[field].problem() !== null),
+		);
+		this.saves.queue(async () => {
+			const unsaved = this.notSaved(reverted);
+			if (unsaved === null) await this.sendDuplicate(sectionId);
+			else {
+				this.duplicateProblem.set(
+					this.i18n.translate('tasks.duplicate.unsaved', {
+						field: this.i18n.translate(unsaved),
+					}),
+				);
+			}
+			this.duplicating.set(false);
 		});
+	}
+
+	/**
+	 * @param reverted - Choices that were refused before and show what the server has.
+	 * @returns What the panel shows that the server does not have, or `null`.
+	 */
+	private notSaved(reverted: ReadonlySet<FieldName>): MessageKey | null {
+		const field = FIELDS.find(
+			(name) => name !== 'done' && this.fields[name].problem() !== null && !reverted.has(name),
+		);
+		if (field !== undefined) return LABELS[field];
+		return this.saves.refusedSubtask === null ? null : 'tasks.panel.overlineSubtask';
+	}
+
+	protected closeDuplicate(): void {
+		this.askingWhere.set(false);
+		// Read in the dialog: not said again in the panel.
+		this.duplicateProblem.set(null);
+	}
+
+	private async sendDuplicate(sectionId: string | null): Promise<void> {
+		const { id, name } = this.task();
+		const result = await this.api.duplicate(id, sectionId);
+		if (!result.ok) {
+			this.duplicateRefused(result.error);
+			return;
+		}
+		// The person has gone elsewhere, or deletes this task: they are not taken to the copy.
+		const gone = this.destroyed || this.state.deleting() === id;
+		if (gone || this.router.url !== `/aufgaben/${id}`) return;
+		this.askingWhere.set(false);
+		this.saves.copied({ id: result.value.id, name });
+		// Not waited for: the saves that follow need not wait for the page.
+		// oxlint-disable-next-line eslint/no-void -- the router reports its own failures
+		void this.router.navigate(['/aufgaben', result.value.id], { state: this.state.linkState() });
+	}
+
+	private duplicateRefused(code: ApiErrorCode): void {
+		this.duplicateProblem.set(projectsProblemText(code, this.translator));
+		// What is shown is out of date, or the rights changed.
+		this.projects.reload();
+		if (this.destroyed) {
+			const { name } = this.task();
+			this.saves.report({ code, field: 'tasks.duplicate.action', name, text: '' });
+		}
 	}
 
 	protected askDelete(): void {
@@ -474,7 +518,7 @@ export class TaskPanelComponent {
 		if (this.state.deleting() === id) return;
 		this.state.deleting.set(id);
 		// What is still on its way is for a task that exists.
-		await this.saves;
+		await this.saves.sent();
 		const result = await this.api.delete(id);
 		if (!result.ok) {
 			this.deletionRefused(id, result.error);
@@ -484,7 +528,7 @@ export class TaskPanelComponent {
 	}
 
 	/**
-	 * After a deletion: back to the parent or the project, unless the person has left already.
+	 * After a deletion: back to the parent, or to where closing leads, unless the person has left already.
 	 *
 	 * @param parentId - The parent of a deleted sub-task.
 	 * @param projectId - The project.
@@ -496,10 +540,10 @@ export class TaskPanelComponent {
 		// Not the address of this panel any more: the person has gone elsewhere.
 		if (this.router.url === `/aufgaben/${id}`) {
 			// In place of the deleted task, so "back" does not lead to it.
-			await this.router.navigate(
-				parentId === null ? ['/projekte', projectId] : ['/aufgaben', parentId],
-				{ replaceUrl: true },
-			);
+			const extras = { replaceUrl: true, state: this.state.linkState() };
+			await (parentId === null
+				? this.leave(projectId, { replaceUrl: true })
+				: this.router.navigate(['/aufgaben', parentId], extras));
 		}
 		this.endDeletion(id);
 	}
@@ -519,7 +563,18 @@ export class TaskPanelComponent {
 	public async close(): Promise<void> {
 		// The date field is not left when Escape closes the panel.
 		if (this.dueControl !== null) this.saveDue(this.dueControl);
-		await this.router.navigate(['/projekte', this.task().projectId]);
+		await this.leave(this.task().projectId);
+	}
+
+	/**
+	 * To the page the task was opened from, or to its project.
+	 *
+	 * @param projectId - The project.
+	 * @param extras - Options of the navigation.
+	 */
+	private async leave(projectId: string, extras?: { readonly replaceUrl: true }): Promise<void> {
+		const from = this.state.from();
+		await this.router.navigate(from === null ? ['/projekte', projectId] : [from], extras);
 	}
 
 	/**
@@ -528,7 +583,7 @@ export class TaskPanelComponent {
 	 * @param event - The key press.
 	 */
 	protected escape(event: Event): void {
-		if (this.dialog()?.nativeElement.open === true) return;
+		if (this.askingWhere() || this.dialog()?.nativeElement.open === true) return;
 		const target = event.target instanceof Element ? event.target : null;
 		const picker = target?.closest('details[open]');
 		if (picker instanceof HTMLDetailsElement) {
@@ -543,7 +598,7 @@ export class TaskPanelComponent {
 	/** Sends what was typed and not left yet, as when the address changes by keyboard. */
 	private flush(): void {
 		if (this.removed || this.state.deleting() === this.task().id) return;
-		if (this.session.me()?.id !== this.account || !this.canWrite()) return;
+		if (!this.saves.isSameAccount() || !this.canWrite()) return;
 		if (this.fields.name.unsent() !== null) this.saveName();
 		if (this.fields.description.unsent() !== null) this.saveDescription();
 		if (this.dueControl !== null) this.saveDue(this.dueControl);
@@ -558,7 +613,7 @@ export class TaskPanelComponent {
 				this.report(field, refused.code, { text: this.typedText(field, refused.value) });
 			}
 		}
-		const subtask = this.refusedSubtask;
+		const subtask = this.saves.refusedSubtask;
 		if (subtask !== null) {
 			this.report('name', subtask.code, { name: subtask.name, text: subtask.name });
 		}
@@ -566,15 +621,6 @@ export class TaskPanelComponent {
 
 	private typedText(field: FieldName, value: string): string {
 		return field === 'due' && value !== '' ? (this.date(value) ?? '') : value;
-	}
-
-	private queue(send: () => Promise<void>): void {
-		const previous = this.saves;
-		this.saves = (async () => {
-			await previous;
-			// Another account meanwhile: what this one typed is not sent in its name.
-			if (this.session.me()?.id === this.account) await send();
-		})();
 	}
 
 	/**
@@ -611,7 +657,7 @@ export class TaskPanelComponent {
 		changes: UpdateTaskRequest,
 	): void {
 		const typed = typeof sent.value === 'string' ? this.typedText(name, sent.value) : '';
-		this.queue(async () => {
+		this.saves.queue(async () => {
 			this.settle(name, field, sent, await this.api.update(taskId, changes), { text: typed });
 		});
 	}
@@ -645,46 +691,7 @@ export class TaskPanelComponent {
 	 * @param said.text - The typed text.
 	 */
 	private report(field: FieldName, code: ApiErrorCode, { name, text = '' }: Said): void {
-		const account = this.session.me()?.id;
-		// Only the one who typed it learns of it.
-		if (account === undefined || account !== this.account) return;
-		const lost = { account, code, field: LABELS[field], name: name ?? this.task().name, text };
-		this.state.lost.update((all) => [...all, lost]);
-	}
-
-	private tick({
-		box,
-		field,
-		id,
-		name,
-		server,
-	}: {
-		readonly box: HTMLInputElement;
-		readonly field: FieldDraft<boolean>;
-		readonly id: string;
-		readonly name: string;
-		readonly server: boolean;
-	}): void {
-		field.edit(box.checked);
-		const sent = field.take(server);
-		if (sent === null) return;
-		this.queue(async () => {
-			const result = await (sent.value ? this.api.complete(id) : this.api.reopen(id));
-			if (result.ok) {
-				field.succeeded(sent);
-				return;
-			}
-			box.checked = !sent.value;
-			this.settle('done', field, sent, result, { name });
-			if (id !== this.task().id) {
-				this.subtaskProblem.set(
-					this.i18n.translate('tasks.list.refused', {
-						name,
-						reason: projectsProblemText(result.error, this.translator),
-					}),
-				);
-			}
-		});
+		this.saves.report({ code, field: LABELS[field], name: name ?? this.task().name, text });
 	}
 
 	private watchWidth(destroyRef: DestroyRef): void {
@@ -709,9 +716,6 @@ export class TaskPanelComponent {
 		this.fields.priority.loaded(task.priority);
 		this.fields.responsible.loaded(task.responsible.map(keyOf));
 		this.fields.involved.loaded(task.involved.map(({ id }) => id));
-		for (const child of task.children) {
-			this.subtaskTicks.get(child.id)?.loaded(child.completedAt !== null);
-		}
 	}
 
 	/**
@@ -739,7 +743,7 @@ export class TaskPanelComponent {
 	}
 
 	private date(due: string | null): string | null {
-		return due === null ? null : formatBerlinDate(new Date(`${due}T12:00:00Z`), this.i18n.locale());
+		return due === null ? null : formatDue(due, this.i18n.locale());
 	}
 
 	private eventText(event: TaskEvent): string {

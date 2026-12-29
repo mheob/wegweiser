@@ -141,14 +141,14 @@ describe(ProjectPage, () => {
 		expect(input.value).toBe('Laub rechen');
 		expect(host.querySelectorAll('[role="alert"]')).toHaveLength(2);
 
-		host.querySelector<HTMLButtonElement>('.project-retry')?.click();
+		host.querySelector<HTMLButtonElement>('.load-retry')?.click();
 		await settled();
 		TestBed.tick();
 		http.expectOne(URL).flush(EXAMPLE_PROJECT);
 		http.expectOne(API_PATHS.projects).flush({ projects: [] });
 		await settle();
 
-		expect(host.querySelector('.project-retry')).toBeNull();
+		expect(host.querySelector('.load-retry')).toBeNull();
 		expect(host.querySelectorAll('[role="alert"]')).toHaveLength(1);
 	});
 

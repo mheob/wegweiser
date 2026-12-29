@@ -19,7 +19,11 @@
 	</div>
 
 	@if (task().parentId; as parent) {
-		<p><a [routerLink]="['/aufgaben', parent]">{{ 'tasks.panel.back' | t }}</a></p>
+		<p>
+			<a [routerLink]="['/aufgaben', parent]" [state]="state.linkState()">{{
+				'tasks.panel.back' | t
+			}}</a>
+		</p>
 	}
 
 	@if (canWrite()) {
@@ -241,71 +245,11 @@
 	}
 
 	@if (task().parentId === null) {
-		<section aria-labelledby="task-subtasks-title">
-			<h3 id="task-subtasks-title" [attr.aria-level]="narrow() ? 2 : null">
-				{{ 'tasks.panel.subtasks' | t }}
-			</h3>
-			@if (subtaskProblem(); as text) {
-				<app-problem-alert [text]="text" />
-			}
-			@if (subtasks().length === 0) {
-				<p class="wg-small">{{ 'tasks.panel.noSubtasks' | t }}</p>
-			} @else {
-				<ul class="panel-subtasks">
-					@for (row of subtasks(); track row.task.id) {
-						<li>
-							@if (canWrite()) {
-								<label class="wg-check">
-									<input
-										type="checkbox"
-										[id]="'subtask-check-' + row.task.id"
-										[checked]="row.done"
-										[attr.aria-label]="'tasks.list.done' | t: { name: row.task.name }"
-										(change)="tickSubtask(row.task, $event.target)"
-									/>
-								</label>
-							} @else {
-								<wg-icon [name]="row.done ? 'check-circle' : 'circle-dashed'" />
-								<span class="wg-sr">{{ (row.done ? 'status.done' : 'tasks.panel.open') | t }}</span>
-							}
-							<a [id]="'subtask-link-' + row.task.id" [routerLink]="['/aufgaben', row.task.id]">{{
-								row.task.name
-							}}</a>
-							@if (row.due) {
-								<span class="wg-small">{{ row.due }}</span>
-							}
-						</li>
-					}
-				</ul>
-			}
-			@if (canWrite()) {
-				<form class="panel-add" novalidate (submit)="addSubtask($event, subtaskName)">
-					<div class="wg-field" [class.wg-field--error]="subtaskInvalid()">
-						<label class="wg-label" for="subtask-new">{{ 'tasks.panel.addSubtask' | t }}</label>
-						<input
-							#subtaskName
-							id="subtask-new"
-							class="wg-input"
-							type="text"
-							autocomplete="off"
-							maxlength="200"
-							[attr.aria-invalid]="subtaskInvalid()"
-							[attr.aria-describedby]="subtaskInvalid() ? 'subtask-new-error' : null"
-						/>
-						@if (subtaskInvalid()) {
-							<p id="subtask-new-error" class="wg-error">
-								<wg-icon name="x-circle" />
-								{{ 'tasks.list.nameError' | t }}
-							</p>
-						}
-					</div>
-					<button type="submit" class="wg-btn wg-btn--secondary">
-						<wg-icon name="plus" />
-						{{ 'tasks.list.addAction' | t }}
-					</button>
-				</form>
-			}
-		</section>
+		<app-task-subtasks
+			[task]="task()"
+			[editable]="canWrite()"
+			[headingLevel]="narrow() ? 2 : null"
+		/>
 	}
 
 	<section aria-labelledby="task-history-title">
@@ -318,6 +262,35 @@
 			}
 		</ol>
 	</section>
+
+	<!-- Outside the check of the right: a refusal stays when the reload takes the right away. -->
+	@if (!askingWhere() && duplicateProblem(); as text) {
+		<app-problem-alert [text]="text" />
+	}
+	@if (canWrite()) {
+		<div class="panel-duplicate">
+			<button
+				id="task-duplicate"
+				type="button"
+				class="wg-btn wg-btn--secondary"
+				[attr.aria-disabled]="duplicating()"
+				(click)="askDuplicate()"
+			>
+				{{ 'tasks.duplicate.action' | t }}
+			</button>
+		</div>
+	}
+	@if (askingWhere()) {
+		<app-duplicate-dialog
+			[name]="task().name"
+			[sections]="sections()"
+			[selected]="task().sectionId"
+			[busy]="duplicating()"
+			[problem]="duplicateProblem() ?? sectionsProblem()"
+			(submitted)="duplicate($event)"
+			(dismissed)="closeDuplicate()"
+		/>
+	}
 
 	@if (canDelete()) {
 		@if (deleteProblem(); as text) {

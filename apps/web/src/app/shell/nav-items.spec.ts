@@ -32,6 +32,17 @@ describe('navigation groups', () => {
 		expect(paths).toStrictEqual(['', 'projekte', 'einstellungen']);
 	});
 
+	it('shows "Meine Aufgaben" above the projects in the sidebar, not in the tab bar', () => {
+		const groups = visibleGroups(NAV_GROUPS, () => true);
+
+		expect(groups[0]?.items.map((item) => item.path)).toStrictEqual([
+			'',
+			'meine-aufgaben',
+			'projekte',
+		]);
+		expect(tabItems(groups)).toHaveLength(MAX_TABS);
+	});
+
 	it('never needs "Mehr" with the entries of today', () => {
 		for (const can of [() => true, () => false]) {
 			expect(tabItems(visibleGroups(NAV_GROUPS, can)).length).toBeLessThanOrEqual(MAX_TABS);

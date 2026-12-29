@@ -1,0 +1,63 @@
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { beforeEach, describe, expect, it } from 'vite-plus/test';
+
+import { SessionStore } from '#/auth/session-store';
+import { ADMIN_ME, BOARD_ME } from '#/auth/testing/example-people';
+import { FakeSession } from '#/auth/testing/fake-session-store';
+import { type LostSave, LostSaves } from '#/tasks/lost-saves';
+import { LostSavesComponent } from '#/tasks/lost-saves-list';
+import { textOf } from '#/tasks/testing/my-pages-harness';
+
+const entry = (account: string, name: string): LostSave => ({
+	account,
+	code: 'forbidden',
+	field: 'tasks.panel.done',
+	name,
+	text: '',
+});
+
+const text = (fixture: Readonly<{ nativeElement: unknown }>): string =>
+	fixture.nativeElement instanceof Element ? textOf(fixture.nativeElement) : '';
+
+async function show(): Promise<ComponentFixture<LostSavesComponent>> {
+	const fixture = TestBed.createComponent(LostSavesComponent);
+	await fixture.whenStable();
+	return fixture;
+}
+
+describe(LostSavesComponent, () => {
+	let session: FakeSession;
+
+	beforeEach(() => {
+		session = new FakeSession(BOARD_ME);
+		TestBed.configureTestingModule({
+			providers: [{ provide: SessionStore, useValue: session }],
+		});
+	});
+
+	it('does not show again what was seen before the person signed out', async () => {
+		TestBed.inject(LostSaves).add(entry(BOARD_ME.id, 'Rinne'));
+		const before = await show();
+
+		expect(text(before)).toContain('Rinne');
+
+		session.set(null);
+		await before.whenStable();
+		before.destroy();
+		session.set(BOARD_ME);
+
+		expect(text(await show())).toBe('');
+	});
+
+	it('keeps what its owner has not seen', async () => {
+		TestBed.inject(LostSaves).add(entry(ADMIN_ME.id, 'Hecke'));
+		const before = await show();
+
+		expect(text(before)).toBe('');
+
+		before.destroy();
+		session.set(ADMIN_ME);
+
+		expect(text(await show())).toContain('Hecke');
+	});
+});

@@ -1,0 +1,30 @@
+[role='tablist'] {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-2);
+	margin-block-end: var(--space-4);
+	border-block-end: thin solid var(--line);
+}
+
+/* The line below the chosen tab is a real border, so it shows without color. The others only keep its
+   space: forced colors would draw a transparent border too. */
+[role='tab'] {
+	min-height: var(--touch-min);
+	padding: 0 var(--space-4) var(--space-1);
+	border: 0;
+	background: none;
+	color: var(--text-muted);
+	font: inherit;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+[role='tab']:hover {
+	color: var(--text-brand);
+}
+
+[role='tab'][aria-selected='true'] {
+	padding-block-end: 0;
+	border-block-end: var(--space-1) solid var(--brand);
+	color: var(--text-brand);
+}

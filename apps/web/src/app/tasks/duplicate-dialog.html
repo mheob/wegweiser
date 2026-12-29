@@ -1,0 +1,50 @@
+<dialog
+	#dialog
+	class="wg-dialog"
+	aria-labelledby="task-duplicate-title"
+	(close)="dismissed.emit()"
+	(cancel)="keepOpenWhileBusy($event)"
+>
+	<h2 id="task-duplicate-title">{{ 'tasks.duplicate.title' | t: { name: name() } }}</h2>
+	<p>{{ 'tasks.duplicate.text' | t }}</p>
+
+	@if (problem(); as text) {
+		<app-problem-alert [text]="text" [takesFocus]="true" />
+	}
+
+	<form class="dialog-form" novalidate (submit)="submit($event)">
+		@if (sections(); as list) {
+			<div class="wg-field">
+				<label class="wg-label" for="duplicate-section">{{ 'tasks.duplicate.section' | t }}</label>
+				<select #field id="duplicate-section" class="wg-select">
+					@for (section of list; track section.id) {
+						<option [value]="section.id" [selected]="section.id === selected()">
+							{{ section.name }}
+						</option>
+					}
+				</select>
+			</div>
+		} @else if (problem() === null) {
+			<p role="status">{{ 'tasks.duplicate.loading' | t }}</p>
+		}
+
+		<div class="wg-dialog__actions">
+			<button
+				type="button"
+				class="wg-btn wg-btn--secondary"
+				[attr.aria-disabled]="busy()"
+				(click)="cancel()"
+			>
+				{{ 'projects.cancel' | t }}
+			</button>
+			<button
+				id="task-duplicate-confirm"
+				type="submit"
+				class="wg-btn wg-btn--primary"
+				[attr.aria-disabled]="busy() || sections() === null"
+			>
+				{{ 'tasks.duplicate.confirm' | t }}
+			</button>
+		</div>
+	</form>
+</dialog>

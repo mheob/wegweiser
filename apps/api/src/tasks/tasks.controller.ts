@@ -15,11 +15,13 @@ import {
 	type Assignee,
 	type CreateTaskRequest,
 	type CreatedResponse,
+	type DuplicateTaskRequest,
 	type IdParam,
 	type MoveTaskRequest,
 	type Priority,
 	type TaskDetail,
 	createTaskSchema,
+	duplicateTaskSchema,
 	idParamSchema,
 	moveTaskSchema,
 	updateTaskSchema,
@@ -104,6 +106,15 @@ export class TasksController {
 		@Body({ schema: moveTaskSchema }) body: MoveTaskRequest,
 	): Promise<void> {
 		await this.tasks.move(principal, params.id, body);
+	}
+
+	@Post(`${TASKS}/:id/duplicate`)
+	public async duplicate(
+		@CurrentPrincipal() principal: Principal,
+		@Param({ schema: idParamSchema }) params: IdParam,
+		@Body({ schema: duplicateTaskSchema }) body: DuplicateTaskRequest,
+	): Promise<CreatedResponse> {
+		return { id: await this.tasks.duplicate(principal, params.id, body) };
 	}
 
 	@Delete(`${TASKS}/:id`)

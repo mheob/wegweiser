@@ -10,13 +10,29 @@ type TaskSort = (typeof SORTS)[number];
 const SHOWS = ['open', 'done', 'all'] as const;
 type TaskShow = (typeof SHOWS)[number];
 
+const VIEWS = ['list', 'board'] as const;
+type TaskView = (typeof VIEWS)[number];
+
 interface TaskViewSettings {
+	/** How a project shows its tasks. */
+	readonly view: TaskView;
 	readonly sort: TaskSort;
 	readonly show: TaskShow;
 	readonly onlyMine: boolean;
+	/** Whether "my tasks" adds the done ones. */
+	readonly mineDone: boolean;
+	/** Whether "my tasks" adds those the person is involved in. */
+	readonly mineInvolved: boolean;
 }
 
-const DEFAULTS: TaskViewSettings = { onlyMine: false, show: 'open', sort: 'manual' };
+const DEFAULTS: TaskViewSettings = {
+	mineDone: false,
+	mineInvolved: false,
+	onlyMine: false,
+	show: 'open',
+	sort: 'manual',
+	view: 'list',
+};
 
 const KEY_PREFIX = 'wg.taskView.';
 
@@ -28,16 +44,23 @@ function settingsOf(stored: unknown): TaskViewSettings {
 	if (typeof stored !== 'object' || stored === null) return DEFAULTS;
 	const sort: unknown = Reflect.get(stored, 'sort');
 	const show: unknown = Reflect.get(stored, 'show');
-	const onlyMine: unknown = Reflect.get(stored, 'onlyMine');
+	const view: unknown = Reflect.get(stored, 'view');
+	const flag = (name: 'mineDone' | 'mineInvolved' | 'onlyMine'): boolean => {
+		const value: unknown = Reflect.get(stored, name);
+		return typeof value === 'boolean' ? value : DEFAULTS[name];
+	};
 	return {
-		onlyMine: typeof onlyMine === 'boolean' ? onlyMine : DEFAULTS.onlyMine,
+		mineDone: flag('mineDone'),
+		mineInvolved: flag('mineInvolved'),
+		onlyMine: flag('onlyMine'),
 		show: SHOWS.find((value) => value === show) ?? DEFAULTS.show,
 		sort: SORTS.find((value) => value === sort) ?? DEFAULTS.sort,
+		view: VIEWS.find((value) => value === view) ?? DEFAULTS.view,
 	};
 }
 
 /**
- * How the signed-in person looks at task lists: order and filter. Kept on the device for each person
+ * How the signed-in person looks at tasks: list or board, order and filter. Kept on the device for each person
  * on their own; without a storage it lasts until the page closes.
  */
 @Injectable({ providedIn: 'root' })
@@ -79,5 +102,5 @@ class ViewSettings {
 	}
 }
 
-export { SHOWS, SORTS, ViewSettings };
-export type { TaskShow, TaskSort, TaskViewSettings };
+export { SHOWS, SORTS, VIEWS, ViewSettings };
+export type { TaskShow, TaskSort, TaskView, TaskViewSettings };

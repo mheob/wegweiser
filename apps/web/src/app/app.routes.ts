@@ -11,19 +11,13 @@ import { InvitationPage } from '#/auth/invitation-page';
 import { SetupPage } from '#/auth/setup-page';
 import { SignInPage } from '#/auth/sign-in-page';
 import { helpInShellMatch } from '#/help/help-guards';
-import { HelpLayout } from '#/help/help-layout';
 import { HELP_CHILDREN } from '#/help/help-routes';
-import { NotFoundPage } from '#/pages/not-found-page';
-import { OverviewPage } from '#/pages/overview-page';
-import { PeopleHistoryPage } from '#/people/people-history-page';
-import { PeoplePage } from '#/people/people-page';
-import { ProjectSettingsPage } from '#/projects/project-settings-page';
-import { ProjectsPage } from '#/projects/projects-page';
-import { SecurityPage } from '#/settings/security-page';
-import { SettingsPage } from '#/settings/settings-page';
 import { Shell } from '#/shell/shell';
-import { TaskRoute } from '#/tasks/task-route';
 
+/**
+ * The sign-in pages and the shell are part of the first load; every other page loads when it is
+ * opened, which keeps that load small.
+ */
 export const routes: Routes = [
 	{
 		canActivate: [signedOutGuard],
@@ -50,15 +44,47 @@ export const routes: Routes = [
 		component: Shell,
 		path: 'hilfe',
 	},
-	{ children: HELP_CHILDREN, component: HelpLayout, path: 'hilfe' },
+	{
+		children: HELP_CHILDREN,
+		loadComponent: async () => {
+			const { HelpLayout } = await import('#/help/help-layout');
+			return HelpLayout;
+		},
+		path: 'hilfe',
+	},
 	{
 		// The shell frames every page after the sign-in; no route outside it may load the WEG identity.
 		canMatch: [signedInGuard, setupDoneGuard],
 		children: [
-			{ component: OverviewPage, path: '', title: 'pages.title.overview' },
-			{ component: ProjectsPage, path: 'projekte', title: 'pages.title.projects' },
 			{
-				component: ProjectSettingsPage,
+				loadComponent: async () => {
+					const { OverviewPage } = await import('#/pages/overview-page');
+					return OverviewPage;
+				},
+				path: '',
+				title: 'pages.title.overview',
+			},
+			{
+				loadComponent: async () => {
+					const { MyTasksPage } = await import('#/tasks/my-tasks-page');
+					return MyTasksPage;
+				},
+				path: 'meine-aufgaben',
+				title: 'pages.title.myTasks',
+			},
+			{
+				loadComponent: async () => {
+					const { ProjectsPage } = await import('#/projects/projects-page');
+					return ProjectsPage;
+				},
+				path: 'projekte',
+				title: 'pages.title.projects',
+			},
+			{
+				loadComponent: async () => {
+					const { ProjectSettingsPage } = await import('#/projects/project-settings-page');
+					return ProjectSettingsPage;
+				},
 				path: 'projekte/:id/einstellungen',
 				title: 'pages.title.projectSettings',
 			},
@@ -68,24 +94,43 @@ export const routes: Routes = [
 					{ children: [], path: 'projekte/:id', title: 'pages.title.project' },
 					{ children: [], path: 'aufgaben/:id', title: 'pages.title.task' },
 				],
-				component: TaskRoute,
+				loadComponent: async () => {
+					const { TaskRoute } = await import('#/tasks/task-route');
+					return TaskRoute;
+				},
 				path: '',
 			},
-			{ component: SettingsPage, path: 'einstellungen', title: 'pages.title.settings' },
 			{
-				component: SecurityPage,
+				loadComponent: async () => {
+					const { SettingsPage } = await import('#/settings/settings-page');
+					return SettingsPage;
+				},
+				path: 'einstellungen',
+				title: 'pages.title.settings',
+			},
+			{
+				loadComponent: async () => {
+					const { SecurityPage } = await import('#/settings/security-page');
+					return SecurityPage;
+				},
 				path: 'einstellungen/sicherheit',
 				title: 'pages.title.security',
 			},
 			{
 				canActivate: [permissionGuard('users.manage')],
-				component: PeoplePage,
+				loadComponent: async () => {
+					const { PeoplePage } = await import('#/people/people-page');
+					return PeoplePage;
+				},
 				path: 'personen',
 				title: 'pages.title.people',
 			},
 			{
 				canActivate: [permissionGuard('users.manage')],
-				component: PeopleHistoryPage,
+				loadComponent: async () => {
+					const { PeopleHistoryPage } = await import('#/people/people-history-page');
+					return PeopleHistoryPage;
+				},
 				path: 'personen/verlauf',
 				title: 'pages.title.peopleHistory',
 			},
@@ -93,5 +138,12 @@ export const routes: Routes = [
 		component: Shell,
 		path: '',
 	},
-	{ component: NotFoundPage, path: '**', title: 'pages.title.notFound' },
+	{
+		loadComponent: async () => {
+			const { NotFoundPage } = await import('#/pages/not-found-page');
+			return NotFoundPage;
+		},
+		path: '**',
+		title: 'pages.title.notFound',
+	},
 ];

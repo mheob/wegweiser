@@ -2,6 +2,10 @@
 export const projects = {
 	'projects.archived': 'Archiviert',
 	'projects.cancel': 'Abbrechen',
+	'projects.card.empty': 'Du hast keine laufenden Projekte.',
+	'projects.card.loadError': 'Die Projekte konnten nicht geladen werden.',
+	'projects.card.outdated':
+		'Die Projekte konnten nicht neu geladen werden. Du siehst den letzten Stand.',
 	'projects.create': 'Projekt anlegen',
 	'projects.created': 'Das Projekt {name} ist angelegt.',
 	'projects.defaultSection.done': 'Erledigt',

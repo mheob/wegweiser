@@ -16,24 +16,54 @@ import {
 } from '#/notifications/notification-kinds';
 
 /**
- * @param tx - The transaction of the change.
- * @param input - The change and whom to tell.
- * @param input.actorId - Who acted.
- * @param input.recipients - Whom to tell.
- * @returns The people who get a notification, each once: not the acting person, nobody deactivated.
+ * @param tx - The database, or a transaction.
+ * @param userIds - People, with repeats.
+ * @returns Those of them who are not deactivated.
  */
-async function recipientsOf(
-	tx: Db,
-	input: { readonly actorId: string | null; readonly recipients: readonly string[] },
-): Promise<string[]> {
-	const wanted = new Set(input.recipients);
-	if (input.actorId !== null) wanted.delete(input.actorId);
-	if (wanted.size === 0) return [];
+async function activeAmong(tx: Db, userIds: readonly string[]): Promise<Set<string>> {
+	if (userIds.length === 0) return new Set();
+	const wanted = [...new Set(userIds)];
 	const active = await tx
 		.select({ id: users.id })
 		.from(users)
-		.where(and(inArray(users.id, [...wanted]), isNull(users.deactivatedAt)));
-	return active.map((user: Readonly<{ id: string }>) => user.id);
+		.where(and(inArray(users.id, wanted), isNull(users.deactivatedAt)));
+	return new Set(active.map((user: Readonly<{ id: string }>) => user.id));
+}
+
+/**
+ * @param inputs - The changes and whom to tell.
+ * @param active - Who of them is not deactivated.
+ * @returns The notifications to store, one per change and person, never for the acting one.
+ * @throws {Error} For data that does not match its kind.
+ */
+function rowsOf<K extends NotificationKind>(
+	inputs: readonly NewNotification<K>[],
+	active: ReadonlySet<string>,
+): (typeof notifications.$inferInsert)[] {
+	const values = [];
+	for (const input of inputs) {
+		const { actorId, dueAt = input.now, kind, now, recipients, subject } = input;
+		const notification = {
+			actorId,
+			createdAt: new Date(now),
+			data: NOTIFICATION_KINDS[kind].dataSchema.parse(input.data),
+			dueAt: new Date(dueAt),
+			kind,
+			subjectId: subject.id,
+			subjectType: subject.type,
+		};
+		for (const recipientId of new Set(recipients)) {
+			if (recipientId !== actorId && active.has(recipientId)) {
+				values.push({ ...notification, recipientId });
+			}
+		}
+	}
+	return values;
+}
+
+/** Whom a change is told to. */
+interface Addressed {
+	readonly recipients: readonly string[];
 }
 
 /** A change that people hear about. */
@@ -95,6 +125,32 @@ export async function setNotificationMode(
 }
 
 /**
+ * `notify` for several changes, with three queries however many there are.
+ *
+ * @param tx - The transaction of the changes.
+ * @param inputs - The changes and whom to tell.
+ * @returns The ids of the notifications.
+ * @throws {Error} For data that does not match its kind.
+ */
+export async function notifyAll<K extends NotificationKind>(
+	tx: Db,
+	inputs: readonly NewNotification<K>[],
+): Promise<string[]> {
+	const active = await activeAmong(
+		tx,
+		inputs.flatMap(({ recipients }: Addressed) => recipients),
+	);
+	const values = rowsOf(inputs, active);
+	if (values.length === 0) return [];
+	const rows = await tx.insert(notifications).values(values).returning({ id: notifications.id });
+	const ids = rows.map((row: Readonly<{ id: string }>) => row.id);
+	await tx
+		.insert(notificationDeliveries)
+		.values(ids.map((notificationId) => ({ channel: 'email' as const, notificationId })));
+	return ids;
+}
+
+/**
  * Tells people about a change: one notification with one pending e-mail delivery per person. Called
  * with the transaction of the change. The acting person and deactivated people get none.
  *
@@ -107,24 +163,28 @@ export async function notify<K extends NotificationKind>(
 	tx: Db,
 	input: NewNotification<K>,
 ): Promise<string[]> {
-	const { actorId, dueAt = input.now, kind, now, subject } = input;
-	const notification = {
-		actorId,
-		createdAt: new Date(now),
-		data: NOTIFICATION_KINDS[kind].dataSchema.parse(input.data),
-		dueAt: new Date(dueAt),
-		kind,
-		subjectId: subject.id,
-		subjectType: subject.type,
-	};
-	const recipients = await recipientsOf(tx, input);
-	if (recipients.length === 0) return [];
-	const values = [];
-	for (const recipientId of recipients) values.push({ ...notification, recipientId });
-	const rows = await tx.insert(notifications).values(values).returning({ id: notifications.id });
-	const ids = rows.map((row: Readonly<{ id: string }>) => row.id);
-	await tx
-		.insert(notificationDeliveries)
-		.values(ids.map((notificationId) => ({ channel: 'email' as const, notificationId })));
-	return ids;
+	return notifyAll(tx, [input]);
+}
+
+/**
+ * @param db - The database.
+ * @param taskIds - Tasks.
+ * @param due - A due date, `yyyy-MM-dd`.
+ * @returns Who has had a reminder of which of these tasks for this date.
+ */
+export async function remindersOf(
+	db: Db,
+	taskIds: readonly string[],
+	due: string,
+): Promise<{ taskId: string; recipientId: string }[]> {
+	return db
+		.select({ recipientId: notifications.recipientId, taskId: notifications.subjectId })
+		.from(notifications)
+		.where(
+			and(
+				eq(notifications.kind, 'task.due'),
+				inArray(notifications.subjectId, [...taskIds]),
+				sql`${notifications.data} ->> 'due' = ${due}`,
+			),
+		);
 }

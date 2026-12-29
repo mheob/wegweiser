@@ -1,0 +1,51 @@
+import { computed, inject, Injectable, signal } from '@angular/core';
+import type { ApiErrorCode, MessageKey } from '@wegweiser/shared';
+
+import { SessionStore } from '#/auth/session-store';
+
+/** A change that was refused after its page or panel had gone. */
+interface LostSave {
+	/** Whose change it was. */
+	readonly account: string;
+	readonly name: string;
+	readonly field: MessageKey;
+	readonly code: ApiErrorCode;
+	/** What was typed, so it is not gone; empty for a choice. */
+	readonly text: string;
+}
+
+/**
+ * The changes that were refused after their page or task panel had gone. They wait here for the next
+ * page that shows them.
+ */
+@Injectable({ providedIn: 'root' })
+class LostSaves {
+	private readonly all = signal<readonly LostSave[]>([]);
+	private readonly session = inject(SessionStore);
+	/** What was shown to its owner. */
+	private readonly seen = new Set<LostSave>();
+
+	/** Those of the signed-in person. */
+	public readonly own = computed(() => {
+		const account = this.session.me()?.id;
+		return this.all().filter((entry) => entry.account === account);
+	});
+
+	public add(entry: LostSave): void {
+		this.all.update((all) => [...all, entry]);
+	}
+
+	/** @param entries - What the page shows now. */
+	public see(entries: readonly LostSave[]): void {
+		for (const entry of entries) this.seen.add(entry);
+	}
+
+	/** Forgets what was shown. The others wait for the page, or the person, that comes next. */
+	public removeSeen(): void {
+		this.all.update((all) => all.filter((entry) => !this.seen.has(entry)));
+		this.seen.clear();
+	}
+}
+
+export type { LostSave };
+export { LostSaves };

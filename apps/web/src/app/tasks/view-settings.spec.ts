@@ -9,7 +9,14 @@ import { SETTINGS_STORAGE } from '#/settings/settings-store';
 import { memoryStorage } from '#/tasks/testing/memory-storage';
 import { ViewSettings } from '#/tasks/view-settings';
 
-const DEFAULTS = { onlyMine: false, show: 'open', sort: 'manual' };
+const DEFAULTS = {
+	mineDone: false,
+	mineInvolved: false,
+	onlyMine: false,
+	show: 'open',
+	sort: 'manual',
+	view: 'list',
+};
 
 function setup(storage: Storage | null, session = new FakeSession(BOARD_ME)): ViewSettings {
 	TestBed.resetTestingModule();
@@ -23,7 +30,7 @@ function setup(storage: Storage | null, session = new FakeSession(BOARD_ME)): Vi
 }
 
 describe(ViewSettings, () => {
-	it('starts with manual order, open tasks, everyone', () => {
+	it('starts with the list in manual order, open tasks, everyone', () => {
 		expect(setup(memoryStorage()).current()).toStrictEqual(DEFAULTS);
 	});
 
@@ -33,8 +40,17 @@ describe(ViewSettings, () => {
 		const settings = setup(storage, session);
 		settings.change({ sort: 'due' });
 		settings.change({ onlyMine: true });
+		settings.change({ view: 'board' });
+		settings.change({ mineInvolved: true });
 
-		expect(setup(storage).current()).toStrictEqual({ ...DEFAULTS, onlyMine: true, sort: 'due' });
+		expect(setup(storage).current()).toStrictEqual({
+			mineDone: false,
+			mineInvolved: true,
+			onlyMine: true,
+			show: 'open',
+			sort: 'due',
+			view: 'board',
+		});
 
 		session.set(ADMIN_ME);
 		const other = setup(storage, session);
@@ -59,7 +75,7 @@ describe(ViewSettings, () => {
 		const storage = memoryStorage();
 		storage.setItem(
 			`wg.taskView.${BOARD_ME.id}`,
-			JSON.stringify({ onlyMine: 'yes', show: 'all', sort: 'size' }),
+			JSON.stringify({ mineDone: 1, onlyMine: 'yes', show: 'all', sort: 'size', view: 'wall' }),
 		);
 
 		expect(setup(storage).current()).toStrictEqual({ ...DEFAULTS, show: 'all' });

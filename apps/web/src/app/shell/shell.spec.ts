@@ -221,7 +221,11 @@ describe(Shell, () => {
 		const host = await render();
 
 		expect(texts(host, '.wg-sidebar__label')).toStrictEqual(['Beirat']);
-		expect(texts(host, '#sidebar-nav a')).toStrictEqual(['Übersicht', 'Projekte']);
+		expect(texts(host, '#sidebar-nav a')).toStrictEqual([
+			'Übersicht',
+			'Meine Aufgaben',
+			'Projekte',
+		]);
 		expect(texts(host, '.wg-tabbar a')).toStrictEqual(['Übersicht', 'Projekte', 'Einstellungen']);
 	});
 

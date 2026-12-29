@@ -4,6 +4,7 @@ import {
 	ASSIGNEE_ROLES,
 	type AssigneeRole,
 	type CreateTaskRequest,
+	type DuplicateTaskRequest,
 	type MoveTaskRequest,
 	type TaskDetail,
 	type UpdateTaskRequest,
@@ -20,7 +21,10 @@ import {
 	type TasksRepository,
 	createTasksRepository,
 } from '#/db/tasks-repository';
+import { NotificationDispatcher } from '#/notifications/notification-dispatcher';
 import { ProjectAccess } from '#/projects/project-access';
+import { duplicateTask } from '#/tasks/task-duplicate';
+import { notifyAssigned, notifyCopies, responsiblePeople } from '#/tasks/task-notifications';
 import { assignablePeople, taskDetail } from '#/tasks/task-views';
 
 /** The changes of a task as their schema parses them, to read only. */
@@ -33,7 +37,7 @@ interface TaskUpdate extends Readonly<Omit<UpdateTaskRequest, 'involved' | 'resp
 type Entry = NonNullable<TaskUpdate['responsible']>[number];
 
 /** A change of one task, in its transaction. */
-type Change = (task: TaskRecord, repository: TasksRepository, tx: Db) => Promise<void>;
+type Change<T> = (task: TaskRecord, repository: TasksRepository, tx: Db) => Promise<T>;
 
 /**
  * @returns The answer for what does not exist, and for what the person must not learn of.
@@ -83,6 +87,40 @@ interface PeopleChange {
 }
 
 /**
+ * @param repository - The repository of the change's transaction.
+ * @param taskId - A task.
+ * @returns The people and roles that are responsible for it.
+ */
+async function assigneesOf(
+	repository: TasksRepository,
+	taskId: string,
+): Promise<{ userIds: string[]; roles: AssigneeRole[] }> {
+	const present = await repository.assignees([taskId]);
+	return {
+		roles: present.flatMap((entry: AssigneeRecord) => (entry.role === null ? [] : [entry.role])),
+		userIds: present.flatMap((entry: AssigneeRecord) =>
+			entry.userId === null ? [] : [entry.userId],
+		),
+	};
+}
+
+/**
+ * @param responsible - The people and roles as a change names them.
+ * @returns The people's ids, and the roles in their order without repeats.
+ */
+function namedIn(responsible: NonNullable<TaskUpdate['responsible']>): {
+	userIds: string[];
+	roles: AssigneeRole[];
+} {
+	return {
+		roles: ASSIGNEE_ROLES.filter((role) =>
+			responsible.some((entry: Entry) => entry.kind === 'role' && entry.role === role),
+		),
+		userIds: responsible.flatMap((entry: Entry) => (entry.kind === 'person' ? [entry.id] : [])),
+	};
+}
+
+/**
  * Replaces who is responsible, if that changes anything, and records it.
  *
  * @param change - The task and who changes it.
@@ -90,27 +128,18 @@ interface PeopleChange {
  * @param change.task - The task.
  * @param change.tx - The transaction.
  * @param responsible - The new list.
+ * @returns The people who are responsible now and were not before, in person or through a role.
  */
 async function setResponsible(
 	{ actorId, task, tx }: PeopleChange,
 	responsible: NonNullable<TaskUpdate['responsible']>,
-): Promise<void> {
+): Promise<string[]> {
 	const repository = createTasksRepository(tx);
-	const userIds = responsible.flatMap((entry: Entry) =>
-		entry.kind === 'person' ? [entry.id] : [],
-	);
-	const roles: AssigneeRole[] = ASSIGNEE_ROLES.filter((role) =>
-		responsible.some((entry: Entry) => entry.kind === 'role' && entry.role === role),
-	);
-	const present = await repository.assignees([task.id]);
-	const presentIds = present.flatMap((entry: AssigneeRecord) =>
-		entry.userId === null ? [] : [entry.userId],
-	);
-	const presentRoles = present.flatMap((entry: AssigneeRecord) =>
-		entry.role === null ? [] : [entry.role],
-	);
-	if (sameSet(userIds, presentIds) && sameSet(roles, presentRoles)) return;
-	await requireAssignable(tx, task.projectId, userIds, presentIds);
+	const { roles, userIds } = namedIn(responsible);
+	const present = await assigneesOf(repository, task.id);
+	if (sameSet(userIds, present.userIds) && sameSet(roles, present.roles)) return [];
+	await requireAssignable(tx, task.projectId, userIds, present.userIds);
+	const before = new Set(await responsiblePeople(tx, task));
 	await repository.replaceAssignees(task.id, { roles, userIds });
 	await repository.recordEvent({
 		actorId,
@@ -118,6 +147,8 @@ async function setResponsible(
 		projectId: task.projectId,
 		taskId: task.id,
 	});
+	const after = await responsiblePeople(tx, task);
+	return after.filter((id) => !before.has(id));
 }
 
 /**
@@ -134,6 +165,26 @@ async function setInvolved({ task, tx }: PeopleChange, involved: readonly string
 	if (sameSet(involved, present)) return;
 	await requireAssignable(tx, task.projectId, involved, present);
 	await repository.replaceParticipants(task.id, involved);
+}
+
+/**
+ * Records a changed due date.
+ *
+ * @param change - The task as it was and who changes it.
+ * @param change.actorId - Who.
+ * @param change.task - The task.
+ * @param change.tx - The transaction.
+ * @param due - The new date.
+ */
+async function recordDue({ actorId, task, tx }: PeopleChange, due: string | null): Promise<void> {
+	if (due === task.due) return;
+	await createTasksRepository(tx).recordEvent({
+		actorId,
+		data: { due },
+		kind: 'due',
+		projectId: task.projectId,
+		taskId: task.id,
+	});
 }
 
 /** Where a new task goes and what it is called. */
@@ -168,6 +219,22 @@ async function placeOf(
 		throw new ApiCodeException(HttpStatus.BAD_REQUEST, 'invalid_request');
 	}
 	return { parentId: request.parentId };
+}
+
+/**
+ * @param task - The task to duplicate.
+ * @param sectionId - The chosen section.
+ * @returns Where the copy goes: a task's into the section, a sub-task's under its parent.
+ * @throws {ApiCodeException} 400 `invalid_request` for a task without a section and a sub-task
+ *   with one.
+ */
+function copyPlace(
+	task: TaskRecord,
+	sectionId: string | undefined,
+): { sectionId: string } | { parentId: string } {
+	if (task.parentId === null && sectionId !== undefined) return { sectionId };
+	if (task.parentId !== null && sectionId === undefined) return { parentId: task.parentId };
+	throw new ApiCodeException(HttpStatus.BAD_REQUEST, 'invalid_request');
 }
 
 /**
@@ -240,10 +307,12 @@ async function moveToSection(
 export class TasksService {
 	private readonly tasks: TasksRepository;
 
+	// oxlint-disable-next-line max-params -- Nest injects them, nobody calls it
 	public constructor(
 		@Inject(DB) private readonly db: Db,
 		@Inject(CLOCK) private readonly clock: Clock,
 		@Inject(ProjectAccess) private readonly access: ProjectAccess,
+		@Inject(NotificationDispatcher) private readonly dispatcher: NotificationDispatcher,
 	) {
 		this.tasks = createTasksRepository(db);
 	}
@@ -294,7 +363,8 @@ export class TasksService {
 	}
 
 	/**
-	 * Changes the fields sent. A changed due date and changed responsible are recorded.
+	 * Changes the fields sent. A changed due date and changed responsible are recorded; people who
+	 * become responsible hear about it.
 	 *
 	 * @param principal - Someone with `write`.
 	 * @param taskId - The task.
@@ -302,25 +372,24 @@ export class TasksService {
 	 * @throws {ApiCodeException} 409 `not_assignable` for a newly chosen person without access.
 	 */
 	public async update(principal: Principal, taskId: string, changes: TaskUpdate): Promise<void> {
-		await this.change(principal, taskId, 'write', async (task, repository, tx) => {
+		const ids = await this.change(principal, taskId, 'write', async (task, repository, tx) => {
 			const { description, due, involved, name, priority, responsible } = changes;
 			const people = { actorId: principal.userId, task, tx };
-			if (responsible !== undefined) await setResponsible(people, responsible);
+			const added = responsible === undefined ? [] : await setResponsible(people, responsible);
 			if (involved !== undefined) await setInvolved(people, involved);
 			const columns = { description, due, name, priority };
 			if (Object.values(columns).some((value) => value !== undefined)) {
 				await repository.update(taskId, columns);
 			}
-			if (due !== undefined && due !== task.due) {
-				await repository.recordEvent({
-					actorId: principal.userId,
-					data: { due },
-					kind: 'due',
-					projectId: task.projectId,
-					taskId,
-				});
-			}
+			if (due !== undefined) await recordDue(people, due);
+			return notifyAssigned(tx, {
+				actorId: principal.userId,
+				now: this.clock.now(),
+				recipients: added,
+				task: { id: taskId, name: name ?? task.name },
+			});
 		});
+		await this.dispatcher.sendNow(ids);
 	}
 
 	/**
@@ -392,6 +461,39 @@ export class TasksService {
 	}
 
 	/**
+	 * Copies a task with its sub-tasks within its project. The people of the copies hear about it.
+	 *
+	 * @param principal - Someone with `write`.
+	 * @param taskId - The task.
+	 * @param target - The section of the copy of a task; nothing for a sub-task.
+	 * @returns The copy's id.
+	 * @throws {ApiCodeException} 400 `invalid_request` for a task without a section and a sub-task
+	 *   with one, 404 `not_found` for a section that is not in the project.
+	 */
+	public async duplicate(
+		principal: Principal,
+		taskId: string,
+		target: Readonly<DuplicateTaskRequest>,
+	): Promise<string> {
+		const { copyId, ids } = await this.change(
+			principal,
+			taskId,
+			'write',
+			async (task, _repository, tx) => {
+				const { name, projectId } = task;
+				const place = copyPlace(task, target.sectionId);
+				await placeOf(tx, { projectId, request: { name, ...place } });
+				const duplication = { actorId: principal.userId, task, tx };
+				const copies = await duplicateTask(duplication, place);
+				const notificationIds = await notifyCopies(duplication, copies, this.clock.now());
+				return { copyId: copies[0].id, ids: notificationIds };
+			},
+		);
+		await this.dispatcher.sendNow(ids);
+		return copyId;
+	}
+
+	/**
 	 * Deletes a task with its sub-tasks. The project's history keeps its name.
 	 *
 	 * @param principal - Someone with `delete`.
@@ -420,15 +522,16 @@ export class TasksService {
 	 * @param taskId - The task.
 	 * @param needed - The level the change needs.
 	 * @param change - The change.
+	 * @returns What the change returns, after the commit.
 	 */
 	// oxlint-disable-next-line max-params -- who, what, how much and the change itself
-	private async change(
+	private async change<T>(
 		principal: Principal,
 		taskId: string,
 		needed: AccessLevel,
-		change: Change,
-	): Promise<void> {
-		await this.tasks.transaction(async (repository, tx) => {
+		change: Change<T>,
+	): Promise<T> {
+		return this.tasks.transaction(async (repository, tx) => {
 			const found = await repository.findById(taskId);
 			if (found === null) throw notFound();
 			await createProjectsRepository(tx).lock(found.projectId);
@@ -436,7 +539,7 @@ export class TasksService {
 			// Read after the lock: another change may have changed or deleted the task meanwhile.
 			const task = await repository.findById(taskId);
 			if (task === null) throw notFound();
-			await change(task, repository, tx);
+			return change(task, repository, tx);
 		});
 	}
 }

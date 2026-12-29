@@ -1,9 +1,9 @@
 import type { AssigneeRole, PersonRef, Priority, TaskEvent } from '@wegweiser/shared';
-import { and, asc, eq, inArray, ne } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, ne } from 'drizzle-orm';
 
 import type { Db } from '#/db/client';
 import { PERSON_COLUMNS, type PersonRow, personRef } from '#/db/projects-repository';
-import { taskAssignees, taskEvents, taskParticipants, tasks, users } from '#/db/schema';
+import { projects, taskAssignees, taskEvents, taskParticipants, tasks, users } from '#/db/schema';
 
 interface TaskRecord extends Readonly<
 	Omit<typeof tasks.$inferSelect, 'completedAt' | 'createdAt'>
@@ -25,6 +25,8 @@ type NewTask = TaskPlace & {
 	readonly name: string;
 	readonly position: number;
 	readonly createdBy: string;
+	readonly description?: string;
+	readonly priority?: Priority;
 };
 
 /** The columns of a task that change; only those given do. */
@@ -66,8 +68,16 @@ interface TasksRepository {
 	readonly transaction: <T>(fn: (repository: TasksRepository, tx: Db) => Promise<T>) => Promise<T>;
 	/** @returns The task, or `null`. The id must be a UUID. */
 	readonly findById: (taskId: string) => Promise<TaskRecord | null>;
+	/** @returns Those of these tasks that exist, in any order. The ids must be UUIDs. */
+	readonly findByIds: (taskIds: readonly string[]) => Promise<TaskRecord[]>;
 	/** @returns Every task and sub-task of the project, by position. */
 	readonly ofProject: (projectId: string) => Promise<TaskRecord[]>;
+	/** @returns Every task and sub-task of these projects. */
+	readonly ofProjects: (projectIds: readonly string[]) => Promise<TaskRecord[]>;
+	/** @returns The open tasks and sub-tasks due on this day, in projects that are not archived. */
+	readonly openDueOn: (due: string) => Promise<{ id: string; name: string; projectId: string }[]>;
+	/** @returns The ids of the tasks the person is involved in. */
+	readonly involving: (userId: string) => Promise<string[]>;
 	/** @returns The project's tasks in the section or under the parent, in their order. */
 	readonly siblings: (projectId: string, place: TaskPlace) => Promise<TaskRecord[]>;
 	/** @returns The tasks of the section in their order, each with its project. */
@@ -174,6 +184,13 @@ function createTasksRepository(db: Db): TasksRepository {
 			return rows.at(0) ?? null;
 		},
 
+		async findByIds(taskIds) {
+			return db
+				.select()
+				.from(tasks)
+				.where(inArray(tasks.id, [...taskIds]));
+		},
+
 		async inSection(sectionId) {
 			return db
 				.select({ id: tasks.id, projectId: tasks.projectId })
@@ -188,6 +205,29 @@ function createTasksRepository(db: Db): TasksRepository {
 				.from(tasks)
 				.where(eq(tasks.projectId, projectId))
 				.orderBy(asc(tasks.position), asc(tasks.createdAt));
+		},
+
+		async ofProjects(projectIds) {
+			return db
+				.select()
+				.from(tasks)
+				.where(inArray(tasks.projectId, [...projectIds]));
+		},
+
+		async involving(userId) {
+			const rows = await db
+				.select({ taskId: taskParticipants.taskId })
+				.from(taskParticipants)
+				.where(eq(taskParticipants.userId, userId));
+			return rows.map((row: Readonly<{ taskId: string }>) => row.taskId);
+		},
+
+		async openDueOn(due) {
+			return db
+				.select({ id: tasks.id, name: tasks.name, projectId: tasks.projectId })
+				.from(tasks)
+				.innerJoin(projects, eq(projects.id, tasks.projectId))
+				.where(and(eq(tasks.due, due), isNull(tasks.completedAt), isNull(projects.archivedAt)));
 		},
 
 		async order(taskIds) {
@@ -268,6 +308,7 @@ export type {
 	NewTaskEvent,
 	TaskChanges,
 	TaskEventRecord,
+	TaskPlace,
 	TaskRecord,
 	TasksRepository,
 };

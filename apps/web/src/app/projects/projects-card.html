@@ -1,0 +1,38 @@
+<div class="wg-card__head">
+	<h2 id="projects-card-title" class="wg-card__heading" tabindex="-1">
+		{{ 'projects.heading' | t }}
+	</h2>
+	<a
+		class="wg-card__more"
+		routerLink="/projekte"
+		[attr.aria-label]="'pages.overview.showAllOf' | t: { title: 'projects.heading' | t }"
+	>
+		{{ 'pages.overview.showAll' | t }}
+		<wg-icon name="arrow-right" />
+	</a>
+</div>
+
+@if (failed()) {
+	<app-load-problem
+		returnTo="projects-card-title"
+		[text]="(loaded() ? 'projects.card.outdated' : 'projects.card.loadError') | t"
+	/>
+}
+
+@if (projects().length > 0) {
+	<ul class="wg-list" aria-labelledby="projects-card-title">
+		@for (project of projects(); track project.id) {
+			<li class="wg-row">
+				<a [routerLink]="['/projekte', project.id]">{{ project.name }}</a>
+				&ngsp;
+				<span class="wg-row__meta">{{
+					'projects.openTasks' | t: { count: project.openTasks }
+				}}</span>
+			</li>
+		}
+	</ul>
+} @else if (loaded()) {
+	<p>{{ 'projects.card.empty' | t }}</p>
+} @else if (!failed()) {
+	<p role="status">{{ 'projects.loading' | t }}</p>
+}
