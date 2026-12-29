@@ -38,7 +38,7 @@ export const help = {
 		'Die Firma, die das Haus für die Eigentümergemeinschaft verwaltet, zum Beispiel Rechnungen bezahlt und Versammlungen vorbereitet.',
 	'help.glossary.responsible.term': 'Verantwortlich',
 	'help.glossary.responsible.text':
-		'Die Person oder Rolle, die sich um eine Aufgabe kümmert. Mit »Nur meine« siehst du die Aufgaben, für die du selbst oder eine deiner Rollen verantwortlich ist.',
+		'Die Person oder Rolle, die sich um eine Aufgabe kümmert. Mit »Nur meine« und unter »Meine Aufgaben« siehst du die Aufgaben, für die du selbst oder eine deiner Rollen verantwortlich ist.',
 	'help.glossary.section.term': 'Abschnitt',
 	'help.glossary.section.text':
 		'Eine Gruppe von Aufgaben in einem Projekt, zum Beispiel »Zu erledigen« oder »In Arbeit«. Ein neues Projekt hat drei Abschnitte.',
@@ -88,6 +88,23 @@ export const help = {
 	'help.guide.adminResetAccess.step3.text':
 		'Gib der Person den neuen Link, wie bei einer Einladung nur ihr selbst. Er gilt 7 Tage und funktioniert nur einmal.',
 	'help.guide.adminResetAccess.title': 'Einen Zugang zurücksetzen',
+	'help.guide.projectsMyTasks.lead':
+		'Hier siehst du auf einen Blick, was du zu tun hast, über alle Projekte hinweg.',
+	'help.guide.projectsMyTasks.step1.alt':
+		'Die Seite »Meine Aufgaben« mit den Filtern »Auch beteiligt« und »Auch erledigte«.',
+	'help.guide.projectsMyTasks.step1.text':
+		'Wähle in der Navigation »Meine Aufgaben«. Auf dem Handy öffnest du »Übersicht« und wählst bei »Meine nächsten Aufgaben« den Link »Alle ansehen«.',
+	'help.guide.projectsMyTasks.step2.text':
+		'Du siehst die offenen Aufgaben und Unteraufgaben, für die du selbst oder eine deiner Rollen verantwortlich ist, geordnet nach »Überfällig«, »Anstehend« und »Ohne Datum«. Aufgaben aus archivierten Projekten fehlen.',
+	'help.guide.projectsMyTasks.step3.text':
+		'Mit »Auch beteiligt« kommen Aufgaben dazu, an denen du beteiligt bist. Mit »Auch erledigte« siehst du auch, was zuletzt erledigt wurde.',
+	'help.guide.projectsMyTasks.step4.text':
+		'Setze den Haken vor einer Aufgabe, wenn sie erledigt ist. Dafür brauchst du in ihrem Projekt das Recht »Bearbeiten«.',
+	'help.guide.projectsMyTasks.step5.text':
+		'Wähle den Namen einer Aufgabe, um sie zu öffnen. Mit »Schließen« kommst du wieder zu »Meine Aufgaben«.',
+	'help.guide.projectsMyTasks.step6.text':
+		'Die Seite »Übersicht« zeigt dir die nächsten fünf Aufgaben und deine Projekte mit der Zahl der offenen Aufgaben.',
+	'help.guide.projectsMyTasks.title': 'Meine Aufgaben',
 	'help.guide.projectsRights.lead':
 		'Admins legen Projekte an. Wer ein Projekt verwalten darf, bestimmt, wer es sehen und ändern kann.',
 	'help.guide.projectsRights.step1.alt':
@@ -111,18 +128,22 @@ export const help = {
 	'help.guide.projectsTasks.step1.text':
 		'Öffne »Projekte« und wähle ein Projekt. Die Aufgaben stehen nach Abschnitten geordnet. Mit »Sortieren nach«, »Anzeigen« und »Nur meine« passt du die Ansicht an.',
 	'help.guide.projectsTasks.step2.text':
-		'Trage unter einem Abschnitt bei »Aufgabe hinzufügen« den Namen ein und wähle »Hinzufügen«. Dafür brauchst du das Recht »Bearbeiten«.',
+		'Mit »Liste« und »Board« wechselst du die Ansicht. Im Board ist jeder Abschnitt eine Spalte und jede Aufgabe eine Karte. Auf schmalen Bildschirmen stehen die Spalten untereinander. Deine Wahl bleibt auf diesem Gerät erhalten.',
 	'help.guide.projectsTasks.step3.text':
-		'Wähle den Namen einer Aufgabe, um sie zu öffnen. Dort änderst du Name, Fälligkeit, Priorität und Beschreibung. Gespeichert wird ohne Schaltfläche, sobald du etwas auswählst oder das Feld verlässt.',
+		'Trage in einem Abschnitt bei »Aufgabe hinzufügen« den Namen ein und wähle »Hinzufügen«. Dafür brauchst du das Recht »Bearbeiten«.',
 	'help.guide.projectsTasks.step4.text':
-		'Öffne »Verantwortlich« und setze Haken bei Personen oder Rollen. Unter »Beteiligt« wählst du, wer sonst noch mitmacht.',
+		'Wähle den Namen einer Aufgabe, um sie zu öffnen. Dort änderst du Name, Fälligkeit, Priorität und Beschreibung. Gespeichert wird ohne Schaltfläche, sobald du etwas auswählst oder das Feld verlässt.',
 	'help.guide.projectsTasks.step5.text':
-		'Unter »Unteraufgaben« teilst du die Aufgabe mit »Unteraufgabe hinzufügen« in Schritte. Unteraufgaben haben keine eigenen Unteraufgaben.',
+		'Öffne »Verantwortlich« und setze Haken bei Personen oder Rollen. Unter »Beteiligt« wählst du, wer sonst noch mitmacht.',
 	'help.guide.projectsTasks.step6.text':
-		'Setze den Haken in der Liste oder bei »Erledigt« in der Aufgabe. Erledigte Aufgaben siehst du mit »Anzeigen« und »Erledigte« oder »Alle«. Ohne Haken ist die Aufgabe wieder offen.',
+		'Unter »Unteraufgaben« teilst du die Aufgabe mit »Unteraufgabe hinzufügen« in Schritte. Unteraufgaben haben keine eigenen Unteraufgaben.',
 	'help.guide.projectsTasks.step7.text':
-		'Mit »Verschieben« bringst du eine Aufgabe in einen anderen Abschnitt. Bei »Manuelle Reihenfolge« geht auch »Nach oben« und »Nach unten«.',
+		'Setze den Haken in der Liste, auf der Karte oder bei »Erledigt« in der Aufgabe. Erledigte Aufgaben siehst du mit »Anzeigen« und »Erledigte« oder »Alle«. Ohne Haken ist die Aufgabe wieder offen.',
 	'help.guide.projectsTasks.step8.text':
+		'Mit »Verschieben« bringst du eine Aufgabe in einen anderen Abschnitt. Bei »Manuelle Reihenfolge« geht auch »Nach oben« und »Nach unten«. Mit der Maus kannst du die Aufgabe auch ziehen: Fasse sie an den drei Strichen vor dem Namen an und lass sie an der neuen Stelle los.',
+	'help.guide.projectsTasks.step9.text':
+		'Für eine Kopie wählst du in der Aufgabe »Duplizieren«, dann den Abschnitt und noch einmal »Duplizieren«. Die Kopie übernimmt Beschreibung, Priorität, Personen und Unteraufgaben, ist offen und hat kein Datum. Eine Unteraufgabe wird sofort kopiert.',
+	'help.guide.projectsTasks.step10.text':
 		'Mit dem Recht »Löschen« findest du in der Aufgabe »Löschen«. Unteraufgaben werden mitgelöscht. Das lässt sich nicht rückgängig machen.',
 	'help.guide.projectsTasks.title': 'Aufgaben',
 	'help.guide.settingsAppearance.lead': 'Darstellung und Schriftgröße passt du für dein Gerät an.',
@@ -146,8 +167,10 @@ export const help = {
 	'help.guide.settingsNotifications.step1.text':
 		'Öffne »Einstellungen« und gehe zu »Benachrichtigungen per E-Mail«.',
 	'help.guide.settingsNotifications.step2.text':
-		'Wähle »Sofort«, »Einmal täglich um 7 Uhr« oder »Aus«. Die Zusammenfassung kommt nur, wenn es etwas Neues gibt.',
+		'WEGweiser schreibt dir, wenn dich jemand für eine Aufgabe verantwortlich macht und wenn eine deiner offenen Aufgaben heute fällig ist. Das gilt auch, wenn eine deiner Rollen verantwortlich ist. Außerdem erfährst du, wenn jemand deine Rollen ändert.',
 	'help.guide.settingsNotifications.step3.text':
+		'Wähle »Sofort«, »Einmal täglich um 7 Uhr« oder »Aus«. Die Zusammenfassung kommt nur, wenn es etwas Neues gibt.',
+	'help.guide.settingsNotifications.step4.text':
 		'Steht dort »Gespeichert.«, gilt die Einstellung auf allen deinen Geräten. Einladungen und neue Zugangslinks bekommst du immer per E-Mail.',
 	'help.guide.settingsNotifications.title': 'Benachrichtigungen per E-Mail einstellen',
 	'help.guide.settingsSecurity.lead':
@@ -210,7 +233,7 @@ export const help = {
 		'Der Verlauf soll auch später noch zeigen, wer was geändert hat. Deshalb kann ihn niemand ändern oder löschen, auch kein Admin.',
 	'help.hint.notifications.label': 'Worüber benachrichtigt mich WEGweiser?',
 	'help.hint.notifications.text':
-		'Zurzeit bekommst du eine Benachrichtigung, wenn jemand deine Rollen ändert.',
+		'Du bekommst eine Benachrichtigung, wenn dich jemand für eine Aufgabe verantwortlich macht, auch über eine deiner Rollen, wenn eine solche Aufgabe heute fällig ist und wenn jemand deine Rollen ändert.',
 	'help.hint.passkey.label': 'Was ist ein Passkey?',
 	'help.hint.passkey.text':
 		'Ein Passkey ersetzt das Passwort. Du bestätigst die Anmeldung auf deinem Gerät mit Fingerabdruck, Gesicht oder der PIN des Geräts.',

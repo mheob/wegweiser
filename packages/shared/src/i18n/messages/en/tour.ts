@@ -13,13 +13,13 @@ export const tour = {
 		'“Help” opens step-by-step guides and gives the address to write to when you get stuck.',
 	'tour.step.help.title': 'Help and contact',
 	'tour.step.navigation.text':
-		'Here you reach every page. On a phone, the same pages are in the bar at the bottom.',
+		'Here you reach the pages. On a phone, the bar is at the bottom; there you open “My tasks” from the overview.',
 	'tour.step.navigation.title': 'Finding your way around',
 	'tour.step.people.text':
 		'Under “People” you invite new people. Give the link you get there only to the person it is meant for.',
 	'tour.step.people.title': 'Inviting people',
 	'tour.step.projects.text':
-		'Under “Projects” you find the undertakings and how many tasks are open in each. You see the projects you have access to.',
+		'Under “Projects” you find the undertakings and how many tasks are open in each. What you have to do yourself, across all projects, is under “My tasks”.',
 	'tour.step.projects.title': 'Projects and tasks',
 	'tour.step.purpose.text':
 		'WEGweiser is the shared workplace of the advisory board and the property management. This tour shows you in a few steps where to find what.',

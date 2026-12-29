@@ -34,7 +34,7 @@ export const help = {
 		'The company that manages the building for the owners, for example pays invoices and prepares meetings.',
 	'help.glossary.responsible.term': 'Responsible',
 	'help.glossary.responsible.text':
-		'The person or role that takes care of a task. With "Only mine" you see the tasks that you or one of your roles are responsible for.',
+		'The person or role that takes care of a task. With "Only mine" and under "My tasks" you see the tasks that you or one of your roles are responsible for.',
 	'help.glossary.section.term': 'Section',
 	'help.glossary.section.text':
 		'A group of tasks in a project, for example "To do" or "In progress". A new project has three sections.',
@@ -82,6 +82,23 @@ export const help = {
 	'help.guide.adminResetAccess.step3.text':
 		'Give the person the new link, as with an invitation only to them. It is valid for 7 days and works only once.',
 	'help.guide.adminResetAccess.title': 'Reset an access',
+	'help.guide.projectsMyTasks.lead':
+		'Here you see at a glance what you have to do, across all projects.',
+	'help.guide.projectsMyTasks.step1.alt':
+		'The page "My tasks" with the filters "Also involved" and "Also done".',
+	'help.guide.projectsMyTasks.step1.text':
+		'Choose "My tasks" in the navigation. On a phone, open "Overview" and choose the link "Show all" at "My next tasks".',
+	'help.guide.projectsMyTasks.step2.text':
+		'You see the open tasks and sub-tasks that you or one of your roles are responsible for, grouped into "Overdue", "Upcoming" and "No date". Tasks of archived projects are left out.',
+	'help.guide.projectsMyTasks.step3.text':
+		'"Also involved" adds tasks you are involved in. "Also done" adds what was done most recently.',
+	'help.guide.projectsMyTasks.step4.text':
+		'Tick a task when it is done. You need the right "Edit" in its project for this.',
+	'help.guide.projectsMyTasks.step5.text':
+		'Choose the name of a task to open it. "Close" takes you back to "My tasks".',
+	'help.guide.projectsMyTasks.step6.text':
+		'The page "Overview" shows your next five tasks and your projects with the number of open tasks.',
+	'help.guide.projectsMyTasks.title': 'My tasks',
 	'help.guide.projectsRights.lead':
 		'Admins create projects. Whoever may manage a project decides who can see and change it.',
 	'help.guide.projectsRights.step1.alt': 'The page "Projects" with the button "Create project".',
@@ -103,18 +120,22 @@ export const help = {
 	'help.guide.projectsTasks.step1.text':
 		'Open "Projects" and choose a project. Its tasks are grouped by section. "Sort by", "Show" and "Only mine" change the view.',
 	'help.guide.projectsTasks.step2.text':
-		'Enter a name under "Add task" below a section and choose "Add". You need the right "Edit" for this.',
+		'"List" and "Board" switch the view. On the board every section is a column and every task a card. On narrow screens the columns are below each other. Your choice is kept on this device.',
 	'help.guide.projectsTasks.step3.text':
-		'Choose the name of a task to open it. There you change name, due date, priority and description. There is no save button: a change is saved when you pick it or leave the field.',
+		'Enter a name under "Add task" in a section and choose "Add". You need the right "Edit" for this.',
 	'help.guide.projectsTasks.step4.text':
-		'Open "Responsible" and tick people or roles. Under "Involved" you choose who else takes part.',
+		'Choose the name of a task to open it. There you change name, due date, priority and description. There is no save button: a change is saved when you pick it or leave the field.',
 	'help.guide.projectsTasks.step5.text':
-		'Under "Sub-tasks", "Add sub-task" splits the task into steps. Sub-tasks have no sub-tasks of their own.',
+		'Open "Responsible" and tick people or roles. Under "Involved" you choose who else takes part.',
 	'help.guide.projectsTasks.step6.text':
-		'Tick the task in the list or tick "Done" in the task. "Show" with "Done" or "All" lists finished tasks. Remove the tick to open it again.',
+		'Under "Sub-tasks", "Add sub-task" splits the task into steps. Sub-tasks have no sub-tasks of their own.',
 	'help.guide.projectsTasks.step7.text':
-		'"Move" takes a task to another section. With "Manual order" it also offers "Move up" and "Move down".',
+		'Tick the task in the list, on its card or tick "Done" in the task. "Show" with "Done" or "All" lists finished tasks. Remove the tick to open it again.',
 	'help.guide.projectsTasks.step8.text':
+		'"Move" takes a task to another section. With "Manual order" it also offers "Move up" and "Move down". With a mouse you can drag the task too: grab it by the three lines before its name and let go at the new place.',
+	'help.guide.projectsTasks.step9.text':
+		'For a copy, choose "Duplicate" in the task, then the section and "Duplicate" again. The copy takes over description, priority, people and sub-tasks, is open and has no date. A sub-task is copied at once.',
+	'help.guide.projectsTasks.step10.text':
 		'With the right "Delete" you find "Delete" in the task. Its sub-tasks are deleted too. This cannot be undone.',
 	'help.guide.projectsTasks.title': 'Tasks',
 	'help.guide.settingsAppearance.lead':
@@ -139,8 +160,10 @@ export const help = {
 	'help.guide.settingsNotifications.step1.text':
 		'Open "Settings" and go to "Notifications by e-mail".',
 	'help.guide.settingsNotifications.step2.text':
-		'Choose "At once", "Once a day at 7 a.m." or "Off". The summary only comes when there is something new.',
+		'WEGweiser writes to you when someone makes you responsible for a task and when one of your open tasks is due today. This also applies when one of your roles is responsible. You are also told when someone changes your roles.',
 	'help.guide.settingsNotifications.step3.text':
+		'Choose "At once", "Once a day at 7 a.m." or "Off". The summary only comes when there is something new.',
+	'help.guide.settingsNotifications.step4.text':
 		'When it says "Saved.", the setting applies on all your devices. Invitations and new access links always come by e-mail.',
 	'help.guide.settingsNotifications.title': 'Set up notifications by e-mail',
 	'help.guide.settingsSecurity.lead':
@@ -202,7 +225,7 @@ export const help = {
 		'The history should still show later on who changed what. That is why nobody can change or delete it, not even an admin.',
 	'help.hint.notifications.label': 'What does WEGweiser notify me about?',
 	'help.hint.notifications.text':
-		'At the moment you get a notification when someone changes your roles.',
+		'You get a notification when someone makes you responsible for a task, also through one of your roles, when such a task is due today and when someone changes your roles.',
 	'help.hint.passkey.label': 'What is a passkey?',
 	'help.hint.passkey.text':
 		'A passkey replaces the password. You confirm the sign-in on your device with your fingerprint, your face or the device PIN.',
