@@ -19,10 +19,14 @@ export const projects = {
 	'projects.loading': 'Loading the projects.',
 	'projects.openTasks': '{count, plural, =0 {No open task} one {# open task} other {# open tasks}}',
 	'projects.overline': 'Advisory board',
+	'projects.page.archived': 'This project is archived. You can only view the tasks.',
+	'projects.page.loading': 'Loading the project.',
+	'projects.page.overline': 'Project',
 	'projects.problem.archived':
 		'The project is archived. Changes are possible only after restoring it.',
 	'projects.problem.forbidden': 'You do not have the right to do that.',
 	'projects.problem.lastSection': 'A project needs at least one section.',
+	'projects.problem.notFound': 'This no longer exists. The view is loaded again.',
 	'projects.problem.other': 'That did not work. Please try again.',
 	'projects.problem.sectionNotEmpty':
 		'The section still has tasks. Please choose where to move them.',

@@ -19,10 +19,14 @@ export const projects = {
 	'projects.openTasks':
 		'{count, plural, =0 {Keine offene Aufgabe} one {# offene Aufgabe} other {# offene Aufgaben}}',
 	'projects.overline': 'Verwaltungsbeirat',
+	'projects.page.archived': 'Dieses Projekt ist archiviert. Du kannst die Aufgaben nur ansehen.',
+	'projects.page.loading': 'Das Projekt wird geladen.',
+	'projects.page.overline': 'Projekt',
 	'projects.problem.archived':
 		'Das Projekt ist archiviert. Änderungen gehen erst nach dem Wiederherstellen.',
 	'projects.problem.forbidden': 'Dafür fehlt dir das Recht.',
 	'projects.problem.lastSection': 'Ein Projekt braucht mindestens einen Abschnitt.',
+	'projects.problem.notFound': 'Das gibt es nicht mehr. Die Ansicht wird neu geladen.',
 	'projects.problem.other': 'Das hat nicht geklappt. Bitte noch einmal versuchen.',
 	'projects.problem.sectionNotEmpty':
 		'Im Abschnitt sind noch Aufgaben. Bitte wähle, wohin sie verschoben werden.',

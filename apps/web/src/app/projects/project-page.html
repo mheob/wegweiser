@@ -1,0 +1,23 @@
+@if (missing()) {
+	<app-not-found-page />
+} @else if (project(); as shown) {
+	<div class="wg-pagehead">
+		<div>
+			<p class="wg-overline">{{ 'projects.page.overline' | t }}</p>
+			<h1 class="wg-title project-title">{{ shown.name }}</h1>
+		</div>
+	</div>
+
+	@if (shown.archived) {
+		<div class="wg-banner wg-banner--info">
+			<wg-icon name="lock" />
+			<p>{{ 'projects.page.archived' | t }}</p>
+		</div>
+	}
+
+	<app-task-list [project]="shown" />
+} @else if (problem(); as text) {
+	<app-problem-alert [text]="text" />
+} @else {
+	<p role="status">{{ 'projects.page.loading' | t }}</p>
+}

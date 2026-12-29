@@ -1,0 +1,97 @@
+/* oxlint-disable typescript/prefer-readonly-parameter-types -- DOM types are mutable */
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ApplicationRef } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { API_PATHS } from '@wegweiser/shared';
+import { assert, beforeEach, describe, expect, it } from 'vite-plus/test';
+
+import { SessionStore } from '#/auth/session-store';
+import { BOARD_ME } from '#/auth/testing/example-people';
+import { FakeSession } from '#/auth/testing/fake-session-store';
+import { ProjectPage } from '#/projects/project-page';
+import { EXAMPLE_PROJECT, TASKS } from '#/projects/testing/example-project';
+import { SETTINGS_STORAGE } from '#/settings/settings-store';
+import { settled } from '#/tasks/testing/settled';
+
+const URL = `${API_PATHS.projects}/${EXAMPLE_PROJECT.id}`;
+
+/** Waits until the resources have taken their answers. */
+async function settle(): Promise<void> {
+	await TestBed.inject(ApplicationRef).whenStable();
+}
+
+describe(ProjectPage, () => {
+	let http: HttpTestingController;
+
+	beforeEach(() => {
+		TestBed.configureTestingModule({
+			providers: [
+				provideHttpClient(),
+				provideHttpClientTesting(),
+				provideRouter([{ component: ProjectPage, path: 'projekte/:id' }]),
+				{ provide: SessionStore, useValue: new FakeSession(BOARD_ME) },
+				{ provide: SETTINGS_STORAGE, useValue: null },
+			],
+		});
+		http = TestBed.inject(HttpTestingController);
+	});
+
+	async function open(): Promise<HTMLElement> {
+		const harness = await RouterTestingHarness.create();
+		await harness.navigateByUrl(`/projekte/${EXAMPLE_PROJECT.id}`, ProjectPage);
+		TestBed.tick();
+		http.expectOne(API_PATHS.projects).flush({ projects: [] });
+		const host = harness.routeNativeElement;
+		assert(host);
+		return host;
+	}
+
+	it('shows the project of the address with its tasks', async () => {
+		const host = await open();
+		http.expectOne(URL).flush(EXAMPLE_PROJECT);
+		await settle();
+
+		expect(host.querySelector('h1')?.textContent).toContain('Gartenpflege');
+		expect(host.querySelectorAll('tbody tr')).toHaveLength(3);
+	});
+
+	it.each([404, 400])('shows the not-found page for %i', async (status) => {
+		const host = await open();
+		http.expectOne(URL).flush({ error: 'not_found' }, { status, statusText: 'No' });
+		await settle();
+
+		expect(host.querySelector('app-not-found-page')).not.toBeNull();
+		expect(host.querySelector('app-task-list')).toBeNull();
+	});
+
+	it('shows a problem, not "not found", for any other failure', async () => {
+		const host = await open();
+		http.expectOne(URL).flush(null, { status: 500, statusText: 'Error' });
+		await settle();
+
+		expect(host.querySelector('[role="alert"]')).not.toBeNull();
+		expect(host.querySelector('app-not-found-page')).toBeNull();
+	});
+
+	it('shows "not found" and no old data when the access is gone at the next load', async () => {
+		const host = await open();
+		http.expectOne(URL).flush(EXAMPLE_PROJECT);
+		await settle();
+
+		host.querySelector<HTMLInputElement>(`#task-check-${TASKS.gutter}`)?.click();
+		http
+			.expectOne(`${API_PATHS.tasks}/${TASKS.gutter}/complete`)
+			.flush({ error: 'not_found' }, { status: 404, statusText: 'Not Found' });
+		await settled();
+		TestBed.tick();
+		http.expectOne(URL).flush({ error: 'not_found' }, { status: 404, statusText: 'Not Found' });
+		http.expectOne(API_PATHS.projects).flush({ projects: [] });
+		await settle();
+
+		expect(host.querySelector('app-not-found-page')).not.toBeNull();
+		expect(host.textContent).not.toContain('Dachrinne');
+	});
+});

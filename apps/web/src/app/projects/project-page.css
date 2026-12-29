@@ -1,0 +1,11 @@
+.wg-pagehead > div {
+	min-width: 0;
+}
+
+.project-title {
+	overflow-wrap: anywhere;
+}
+
+.wg-banner--info {
+	margin-block-end: var(--space-4);
+}

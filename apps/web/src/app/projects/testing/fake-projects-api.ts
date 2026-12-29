@@ -1,10 +1,17 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- stories build mutable doubles */
+import { HttpErrorResponse } from '@angular/common/http';
 import type { Provider } from '@angular/core';
 import { signal } from '@angular/core';
-import type { CreatedResponse, CreateProjectRequest, ProjectListResponse } from '@wegweiser/shared';
+import type {
+	CreatedResponse,
+	CreateProjectRequest,
+	ProjectDetail,
+	ProjectListResponse,
+} from '@wegweiser/shared';
 
 import type { ApiResult } from '#/api/api-result';
 import { ProjectsApi } from '#/projects/projects-api';
+import { EXAMPLE_PROJECT } from '#/projects/testing/example-project';
 
 /** Invented projects, as the API answers them for a person with `manage` on the archived one. */
 const EXAMPLE_PROJECTS: ProjectListResponse = {
@@ -38,6 +45,8 @@ interface ProjectsAnswers {
 	/** A list that is still on its way, or that could not be loaded. Without it, the list is there. */
 	readonly list?: 'error' | 'loading';
 	readonly create?: ApiResult<CreatedResponse>;
+	/** The one project every id answers with, or how its load stands. Without it, the example. */
+	readonly detail?: ProjectDetail | 'loading' | 'missing';
 }
 
 /** A `ProjectsApi` for stories and specs: the list is given, a creation adds to it. */
@@ -47,12 +56,15 @@ class FakeProjectsApi {
 	public reloads = 0;
 	private readonly list;
 	public readonly projects;
+	/** The project `project()` answers; a story changes it as a reload would. */
+	public readonly detail;
 
 	public constructor(
 		list: ProjectListResponse,
 		private readonly answers: ProjectsAnswers,
 	) {
 		this.list = signal(list);
+		this.detail = signal(typeof answers.detail === 'object' ? answers.detail : EXAMPLE_PROJECT);
 		this.projects = {
 			error: (): Error | undefined => (answers.list === 'error' ? new Error('list') : undefined),
 			hasValue: (): boolean => answers.list === undefined,
@@ -62,6 +74,20 @@ class FakeProjectsApi {
 			},
 			value: this.list.asReadonly(),
 		};
+	}
+
+	public project(): object {
+		const state = this.answers.detail;
+		const missing = new HttpErrorResponse({ status: 404 });
+		return {
+			error: (): Error | undefined => (state === 'missing' ? missing : undefined),
+			hasValue: (): boolean => state !== 'loading' && state !== 'missing',
+			value: this.detail.asReadonly(),
+		};
+	}
+
+	public reload(): void {
+		this.reloads += 1;
 	}
 
 	public async create(input: CreateProjectRequest): Promise<ApiResult<CreatedResponse>> {

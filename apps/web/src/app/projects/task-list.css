@@ -1,0 +1,115 @@
+.task-view {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-3) var(--space-4);
+	align-items: end;
+}
+
+.task-view .wg-select {
+	width: auto;
+	max-width: 100%;
+}
+
+.task-notice p {
+	margin: var(--space-2) 0 0;
+}
+
+app-problem-alert {
+	margin-block: var(--space-3);
+}
+
+/* Long names without spaces wrap instead of widening the page. */
+.task-section,
+.task-title,
+.task-people,
+.task-menu .wg-btn,
+.task-notice {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+/* Positioned, so the visually hidden header of the action column stays inside the wrapper. */
+.wg-table-wrap {
+	position: relative;
+}
+
+/* The sections are tables of their own: the same shares keep their columns in line. Only the header
+   cells carry them, which the stacked layout hides. */
+thead th:nth-child(1) {
+	width: 34%;
+}
+
+thead th:nth-child(2) {
+	width: 20%;
+}
+
+thead th:nth-child(3) {
+	width: 12%;
+}
+
+thead th:nth-child(4) {
+	width: 20%;
+}
+
+.task-menu .wg-btn {
+	text-align: start;
+}
+
+.task-name {
+	display: flex;
+	gap: var(--space-2);
+	align-items: flex-start;
+}
+
+.task-name .wg-check {
+	justify-content: center;
+	min-width: var(--touch-min);
+}
+
+.task-title {
+	display: grid;
+	gap: var(--space-1);
+	align-content: center;
+	min-height: var(--touch-min);
+}
+
+.task-values {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-2);
+	align-items: center;
+}
+
+.task-priority {
+	display: inline-flex;
+	gap: var(--space-1);
+	align-items: center;
+}
+
+.task-people,
+.task-menu {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.task-menu {
+	display: grid;
+	gap: var(--space-1);
+	justify-items: start;
+	margin-block-start: var(--space-2);
+}
+
+.task-add {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-3);
+	align-items: end;
+	margin-block-start: var(--space-3);
+}
+
+.task-add .wg-field {
+	flex: 1 1 calc(var(--space-7) * 4);
+	min-width: 0;
+	max-width: var(--measure);
+}
