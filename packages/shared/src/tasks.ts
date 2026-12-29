@@ -148,6 +148,10 @@ const createTaskSchema = union([
 ]);
 type CreateTaskRequest = Infer<typeof createTaskSchema>;
 
+/** A task is copied into a section; the copy of a sub-task stays under its parent. */
+const duplicateTaskSchema = strictObject({ sectionId: optional(bodyIdSchema) });
+type DuplicateTaskRequest = Infer<typeof duplicateTaskSchema>;
+
 function areDistinct(values: readonly string[]): boolean {
 	return new Set(values).size === values.length;
 }
@@ -193,6 +197,7 @@ export type {
 	Assignee,
 	AssigneeRole,
 	CreateTaskRequest,
+	DuplicateTaskRequest,
 	MoveTaskRequest,
 	PersonRef,
 	Priority,
@@ -205,6 +210,7 @@ export {
 	ASSIGNEE_ROLES,
 	assigneeSchema,
 	createTaskSchema,
+	duplicateTaskSchema,
 	moveTaskSchema,
 	personIdSchema,
 	personRefSchema,

@@ -25,6 +25,8 @@ type NewTask = TaskPlace & {
 	readonly name: string;
 	readonly position: number;
 	readonly createdBy: string;
+	readonly description?: string;
+	readonly priority?: Priority;
 };
 
 /** The columns of a task that change; only those given do. */
@@ -268,6 +270,7 @@ export type {
 	NewTaskEvent,
 	TaskChanges,
 	TaskEventRecord,
+	TaskPlace,
 	TaskRecord,
 	TasksRepository,
 };

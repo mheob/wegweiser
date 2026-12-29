@@ -4,6 +4,7 @@ import {
 	ASSIGNEE_ROLES,
 	type AssigneeRole,
 	type CreateTaskRequest,
+	type DuplicateTaskRequest,
 	type MoveTaskRequest,
 	type TaskDetail,
 	type UpdateTaskRequest,
@@ -21,6 +22,7 @@ import {
 	createTasksRepository,
 } from '#/db/tasks-repository';
 import { ProjectAccess } from '#/projects/project-access';
+import { duplicateTask } from '#/tasks/task-duplicate';
 import { assignablePeople, taskDetail } from '#/tasks/task-views';
 
 /** The changes of a task as their schema parses them, to read only. */
@@ -33,7 +35,7 @@ interface TaskUpdate extends Readonly<Omit<UpdateTaskRequest, 'involved' | 'resp
 type Entry = NonNullable<TaskUpdate['responsible']>[number];
 
 /** A change of one task, in its transaction. */
-type Change = (task: TaskRecord, repository: TasksRepository, tx: Db) => Promise<void>;
+type Change<T> = (task: TaskRecord, repository: TasksRepository, tx: Db) => Promise<T>;
 
 /**
  * @returns The answer for what does not exist, and for what the person must not learn of.
@@ -168,6 +170,22 @@ async function placeOf(
 		throw new ApiCodeException(HttpStatus.BAD_REQUEST, 'invalid_request');
 	}
 	return { parentId: request.parentId };
+}
+
+/**
+ * @param task - The task to duplicate.
+ * @param sectionId - The chosen section.
+ * @returns Where the copy goes: a task's into the section, a sub-task's under its parent.
+ * @throws {ApiCodeException} 400 `invalid_request` for a task without a section and a sub-task
+ *   with one.
+ */
+function copyPlace(
+	task: TaskRecord,
+	sectionId: string | undefined,
+): { sectionId: string } | { parentId: string } {
+	if (task.parentId === null && sectionId !== undefined) return { sectionId };
+	if (task.parentId !== null && sectionId === undefined) return { parentId: task.parentId };
+	throw new ApiCodeException(HttpStatus.BAD_REQUEST, 'invalid_request');
 }
 
 /**
@@ -392,6 +410,29 @@ export class TasksService {
 	}
 
 	/**
+	 * Copies a task with its sub-tasks within its project.
+	 *
+	 * @param principal - Someone with `write`.
+	 * @param taskId - The task.
+	 * @param target - The section of the copy of a task; nothing for a sub-task.
+	 * @returns The copy's id.
+	 * @throws {ApiCodeException} 400 `invalid_request` for a task without a section and a sub-task
+	 *   with one, 404 `not_found` for a section that is not in the project.
+	 */
+	public async duplicate(
+		principal: Principal,
+		taskId: string,
+		target: Readonly<DuplicateTaskRequest>,
+	): Promise<string> {
+		return this.change(principal, taskId, 'write', async (task, _repository, tx) => {
+			const { name, projectId } = task;
+			const place = copyPlace(task, target.sectionId);
+			await placeOf(tx, { projectId, request: { name, ...place } });
+			return duplicateTask({ actorId: principal.userId, task, tx }, place);
+		});
+	}
+
+	/**
 	 * Deletes a task with its sub-tasks. The project's history keeps its name.
 	 *
 	 * @param principal - Someone with `delete`.
@@ -420,15 +461,16 @@ export class TasksService {
 	 * @param taskId - The task.
 	 * @param needed - The level the change needs.
 	 * @param change - The change.
+	 * @returns What the change returns, after the commit.
 	 */
 	// oxlint-disable-next-line max-params -- who, what, how much and the change itself
-	private async change(
+	private async change<T>(
 		principal: Principal,
 		taskId: string,
 		needed: AccessLevel,
-		change: Change,
-	): Promise<void> {
-		await this.tasks.transaction(async (repository, tx) => {
+		change: Change<T>,
+	): Promise<T> {
+		return this.tasks.transaction(async (repository, tx) => {
 			const found = await repository.findById(taskId);
 			if (found === null) throw notFound();
 			await createProjectsRepository(tx).lock(found.projectId);
@@ -436,7 +478,7 @@ export class TasksService {
 			// Read after the lock: another change may have changed or deleted the task meanwhile.
 			const task = await repository.findById(taskId);
 			if (task === null) throw notFound();
-			await change(task, repository, tx);
+			return change(task, repository, tx);
 		});
 	}
 }

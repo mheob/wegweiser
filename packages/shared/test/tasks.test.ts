@@ -1,10 +1,30 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- schemas and table rows are mutable types */
 import { describe, expect, it } from 'vite-plus/test';
 
-import { createTaskSchema, moveTaskSchema, taskDetailSchema, updateTaskSchema } from '#/index';
+import {
+	createTaskSchema,
+	duplicateTaskSchema,
+	moveTaskSchema,
+	taskDetailSchema,
+	updateTaskSchema,
+} from '#/index';
 
 const ID = '0b1f6c1e-3f3a-4f43-9a58-6f2f1d0a1a11';
 const OTHER_ID = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
+
+describe('duplicate task schema', () => {
+	it('takes a section, lowercased, or nothing', () => {
+		expect(duplicateTaskSchema.parse({ sectionId: ID.toUpperCase() })).toStrictEqual({
+			sectionId: ID,
+		});
+		expect(duplicateTaskSchema.parse({})).toStrictEqual({});
+	});
+
+	it('rejects another field or an invalid id', () => {
+		expect(duplicateTaskSchema.safeParse({ name: 'Dach prüfen' }).success).toBe(false);
+		expect(duplicateTaskSchema.safeParse({ sectionId: 'abc' }).success).toBe(false);
+	});
+});
 
 describe('create task schema', () => {
 	it('takes a section for a task and a parent for a sub-task', () => {
