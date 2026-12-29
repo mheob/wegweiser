@@ -1,0 +1,49 @@
+<!-- Above both columns, so a narrow screen with an open task shows them too. -->
+<div role="status">
+	@if (gone()) {
+		<div class="wg-banner wg-banner--info">
+			<wg-icon name="info" />
+			<p>{{ 'tasks.panel.gone' | t }}</p>
+		</div>
+	}
+</div>
+@for (entry of lost(); track $index) {
+	<app-problem-alert [text]="entry.text" />
+	@if (entry.typed) {
+		<p class="task-typed">{{ 'tasks.panel.typed' | t: { text: entry.typed } }}</p>
+	}
+}
+<div [class.task-route--open]="taskId() !== null && !(missing() && projectId() === null)">
+	@if (projectId(); as id) {
+		<div class="task-route__list">
+			<app-project-page [projectId]="id" />
+		</div>
+	}
+
+	@if (taskId() !== null) {
+		<div class="task-route__panel">
+			@if (task(); as shown) {
+				@if (outdated() && failed()) {
+					<app-problem-alert [text]="'tasks.panel.outdated' | t" />
+					<button type="button" class="wg-btn wg-btn--secondary" (click)="retry()">
+						{{ 'tasks.panel.retry' | t }}
+					</button>
+				}
+				@for (key of [panelKey()]; track key) {
+					<app-task-panel [task]="shown" />
+				}
+			} @else if (missing()) {
+				@if (projectId() === null) {
+					<app-not-found-page />
+				}
+			} @else if (failed()) {
+				<app-problem-alert [text]="'tasks.panel.loadError' | t" />
+				<button type="button" class="wg-btn wg-btn--secondary" (click)="retry()">
+					{{ 'tasks.panel.retry' | t }}
+				</button>
+			} @else {
+				<p role="status">{{ 'tasks.panel.loading' | t }}</p>
+			}
+		</div>
+	}
+</div>

@@ -1,0 +1,12 @@
+<dialog #dialog class="wg-dialog" aria-labelledby="confirm-title" (close)="dismissed.emit()">
+	<h2 id="confirm-title">{{ heading() }}</h2>
+	<p>{{ text() }}</p>
+	<div class="wg-dialog__actions">
+		<button type="button" class="wg-btn wg-btn--secondary" (click)="cancel()">
+			{{ 'projects.cancel' | t }}
+		</button>
+		<button id="confirm-action" type="button" class="wg-btn wg-btn--primary" (click)="confirm()">
+			{{ action() }}
+		</button>
+	</div>
+</dialog>

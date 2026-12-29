@@ -78,6 +78,13 @@
 			"when": 1798190087082,
 			"tag": "0010_jobs",
 			"breakpoints": true
+		},
+		{
+			"idx": 11,
+			"version": "7",
+			"when": 1798526709661,
+			"tag": "0011_projects_and_tasks",
+			"breakpoints": true
 		}
 	]
 }

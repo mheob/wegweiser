@@ -9,7 +9,14 @@ function asKey(key: string): MessageKey {
 }
 
 /** The ids of the tour steps, in registry order. */
-export const TOUR_STEP_IDS = ['purpose', 'navigation', 'help', 'settings', 'people'] as const;
+export const TOUR_STEP_IDS = [
+	'purpose',
+	'navigation',
+	'help',
+	'settings',
+	'projects',
+	'people',
+] as const;
 export type TourStepId = (typeof TOUR_STEP_IDS)[number];
 
 /**
@@ -37,10 +44,18 @@ export interface TourStep {
 }
 
 export const TOUR_STEPS: readonly TourStep[] = [
-	{ anchor: null, id: 'purpose', route: '' },
+	// The welcome stays first for the property management too, before their projects.
+	{ anchor: null, firstFor: ['property_management'], id: 'purpose', route: '' },
 	{ anchor: 'navigation', id: 'navigation', route: '' },
 	{ anchor: 'help', id: 'help', route: '' },
 	{ anchor: 'settings', guide: 'settings-appearance', id: 'settings', route: '' },
+	{
+		anchor: 'projects',
+		firstFor: ['property_management'],
+		guide: 'projects-tasks',
+		id: 'projects',
+		route: '',
+	},
 	{
 		anchor: 'people',
 		guide: 'admin-invite',

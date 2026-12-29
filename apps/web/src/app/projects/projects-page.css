@@ -1,0 +1,23 @@
+.wg-banner--success {
+	margin-block-end: var(--space-4);
+}
+
+.projects-list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+/* The whole card is the link; a long name without spaces wraps inside it. */
+.projects-card {
+	display: grid;
+	align-content: start;
+	gap: var(--space-2);
+	justify-items: start;
+	height: 100%;
+	overflow-wrap: anywhere;
+}
+
+p {
+	max-width: var(--measure);
+}

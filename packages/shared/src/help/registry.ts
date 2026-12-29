@@ -4,7 +4,7 @@ import type { AppPermission } from '#/access';
 // Types are hoisted, so this may precede the exports.
 const PLAIN: GuideStep = {};
 
-export const TOPICS = ['signIn', 'settings', 'admin'] as const;
+export const TOPICS = ['signIn', 'settings', 'projects', 'admin'] as const;
 export type TopicId = (typeof TOPICS)[number];
 
 export const GLOSSARY_IDS = [
@@ -12,8 +12,12 @@ export const GLOSSARY_IDS = [
 	'board',
 	'deletedPerson',
 	'history',
+	'involved',
 	'passkey',
+	'project',
 	'propertyManagement',
+	'responsible',
+	'section',
 	'weg',
 ] as const;
 export type GlossaryId = (typeof GLOSSARY_IDS)[number];
@@ -23,6 +27,8 @@ export const GUIDE_IDS = [
 	'admin-history',
 	'admin-invite',
 	'admin-reset-access',
+	'projects-rights',
+	'projects-tasks',
 	'settings-appearance',
 	'settings-language',
 	'settings-notifications',
@@ -130,6 +136,22 @@ export const GUIDES: readonly Guide[] = [
 		topic: 'settings',
 	},
 	{
+		glossary: ['project', 'section', 'responsible', 'involved'],
+		id: 'projects-tasks',
+		public: false,
+		related: ['projects-rights'],
+		steps: [PLAIN, PLAIN, PLAIN, PLAIN, PLAIN, PLAIN, PLAIN, PLAIN],
+		topic: 'projects',
+	},
+	{
+		glossary: ['project', 'section', 'board', 'propertyManagement'],
+		id: 'projects-rights',
+		public: false,
+		related: ['projects-tasks'],
+		steps: [{ screenshot: 'projects-rights-1.png' }, PLAIN, PLAIN, PLAIN, PLAIN, PLAIN, PLAIN],
+		topic: 'projects',
+	},
+	{
 		glossary: ['board'],
 		id: 'admin-invite',
 		permission: 'users.manage',
@@ -172,8 +194,12 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
 	{ id: 'board', public: false },
 	{ id: 'deletedPerson', public: false },
 	{ id: 'history', public: false },
+	{ id: 'involved', public: false },
 	{ id: 'passkey', public: true },
+	{ id: 'project', public: false },
 	{ id: 'propertyManagement', public: false },
+	{ id: 'responsible', public: false },
+	{ id: 'section', public: false },
 	{ id: 'weg', public: false },
 ];
 

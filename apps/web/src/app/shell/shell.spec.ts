@@ -221,15 +221,20 @@ describe(Shell, () => {
 		const host = await render();
 
 		expect(texts(host, '.wg-sidebar__label')).toStrictEqual(['Beirat']);
-		expect(texts(host, '#sidebar-nav a')).toStrictEqual(['Übersicht']);
-		expect(texts(host, '.wg-tabbar a')).toStrictEqual(['Übersicht', 'Einstellungen']);
+		expect(texts(host, '#sidebar-nav a')).toStrictEqual(['Übersicht', 'Projekte']);
+		expect(texts(host, '.wg-tabbar a')).toStrictEqual(['Übersicht', 'Projekte', 'Einstellungen']);
 	});
 
 	it('shows an admin the Verwaltung group with Personen', async () => {
 		const host = await render(ADMIN_ME);
 
 		expect(texts(host, '.wg-sidebar__label')).toStrictEqual(['Beirat', 'Verwaltung']);
-		expect(texts(host, '.wg-tabbar a')).toStrictEqual(['Übersicht', 'Personen', 'Einstellungen']);
+		expect(texts(host, '.wg-tabbar a')).toStrictEqual([
+			'Übersicht',
+			'Projekte',
+			'Personen',
+			'Einstellungen',
+		]);
 	});
 
 	it('names each list by its group title', async () => {

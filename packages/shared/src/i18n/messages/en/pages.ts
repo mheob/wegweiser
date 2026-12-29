@@ -14,8 +14,12 @@ export const pages = {
 	'pages.title.overview': 'Overview – WEGweiser',
 	'pages.title.people': 'People – WEGweiser',
 	'pages.title.peopleHistory': 'Rights history – WEGweiser',
+	'pages.title.project': 'Project – WEGweiser',
+	'pages.title.projectSettings': 'Project settings – WEGweiser',
+	'pages.title.projects': 'Projects – WEGweiser',
 	'pages.title.security': 'Security – WEGweiser',
 	'pages.title.settings': 'Settings – WEGweiser',
 	'pages.title.setup': 'Set up access – WEGweiser',
 	'pages.title.signIn': 'Sign in – WEGweiser',
+	'pages.title.task': 'Task – WEGweiser',
 } satisfies Partial<Messages>;

@@ -1,0 +1,135 @@
+<section class="wg-card wg-card--outlined" aria-labelledby="settings-sections-heading">
+	<h2 id="settings-sections-heading" class="wg-card__title">
+		{{ 'projects.settings.sections' | t }}
+	</h2>
+
+	@if (notice(); as text) {
+		<app-problem-alert [text]="text" />
+	}
+
+	<ul class="wg-list settings-rows">
+		@for (section of rows(); track section.id; let index = $index) {
+			<li>
+				<form class="settings-row" novalidate (submit)="rename(section, $event)">
+					<div class="wg-field" [class.wg-field--error]="nameProblem(section) !== null">
+						<label class="wg-label" [for]="'section-name-' + section.id">{{
+							'projects.settings.sectionNameOf' | t: { name: section.name }
+						}}</label>
+						<input
+							class="wg-input"
+							type="text"
+							autocomplete="off"
+							maxlength="100"
+							[id]="'section-name-' + section.id"
+							[value]="name(section)"
+							[readOnly]="project().archived"
+							[attr.aria-describedby]="
+								nameProblem(section) === null ? null : 'section-error-' + section.id
+							"
+							(input)="edit(section, $event)"
+						/>
+						@if (nameProblem(section); as text) {
+							<p class="wg-error" role="alert" [id]="'section-error-' + section.id">
+								<wg-icon name="x-circle" />
+								{{ text }}
+							</p>
+						}
+					</div>
+					<div class="settings-actions">
+						<button
+							type="submit"
+							class="wg-btn wg-btn--secondary wg-btn--sm"
+							[attr.aria-disabled]="project().archived"
+							[attr.aria-label]="'projects.settings.saveLabel' | t: { name: section.name }"
+						>
+							{{ 'projects.settings.save' | t }}
+						</button>
+						<button
+							type="button"
+							class="wg-btn wg-btn--tertiary wg-btn--sm"
+							[id]="'section-up-' + section.id"
+							[attr.aria-disabled]="blocked(index, 'up')"
+							[attr.aria-label]="'projects.settings.upLabel' | t: { name: section.name }"
+							(click)="move(section, index, 'up')"
+						>
+							{{ 'tasks.move.up' | t }}
+						</button>
+						<button
+							type="button"
+							class="wg-btn wg-btn--tertiary wg-btn--sm"
+							[id]="'section-down-' + section.id"
+							[attr.aria-disabled]="blocked(index, 'down')"
+							[attr.aria-label]="'projects.settings.downLabel' | t: { name: section.name }"
+							(click)="move(section, index, 'down')"
+						>
+							{{ 'tasks.move.down' | t }}
+						</button>
+						<button
+							type="button"
+							class="wg-btn wg-btn--tertiary wg-btn--sm"
+							[id]="'section-delete-' + section.id"
+							[attr.aria-disabled]="project().archived || reordering() || rows().length === 1"
+							[attr.aria-describedby]="rows().length === 1 ? 'section-last' : null"
+							[attr.aria-label]="'projects.settings.deleteLabel' | t: { name: section.name }"
+							(click)="askDelete(section)"
+						>
+							{{ 'projects.settings.delete' | t }}
+						</button>
+					</div>
+				</form>
+			</li>
+		}
+	</ul>
+
+	@if (rows().length === 1) {
+		<p id="section-last" class="wg-hint">{{ 'projects.settings.lastSection' | t }}</p>
+	}
+
+	<form class="settings-row" novalidate (submit)="add($event)">
+		<div class="wg-field" [class.wg-field--error]="addProblem() !== null">
+			<label class="wg-label" for="section-new">{{ 'projects.settings.sectionName' | t }}</label>
+			<input
+				id="section-new"
+				class="wg-input"
+				type="text"
+				autocomplete="off"
+				maxlength="100"
+				[value]="newName()"
+				[readOnly]="project().archived"
+				[attr.aria-describedby]="addProblem() === null ? null : 'section-new-error'"
+				(input)="typeNew($event)"
+			/>
+			@if (addProblem(); as text) {
+				<p id="section-new-error" class="wg-error" role="alert">
+					<wg-icon name="x-circle" />
+					{{ text }}
+				</p>
+			}
+		</div>
+		<button
+			type="submit"
+			class="wg-btn wg-btn--secondary"
+			[attr.aria-disabled]="project().archived || adding()"
+		>
+			{{ 'projects.settings.add' | t }}
+		</button>
+	</form>
+
+	<div role="status">
+		@if (status(); as text) {
+			<p class="wg-small settings-text">{{ text }}</p>
+		}
+	</div>
+
+	@if (doomed(); as section) {
+		<app-delete-section-dialog
+			[name]="section.name"
+			[tasks]="section.tasks"
+			[targets]="targets()"
+			[busy]="deleting()"
+			[problem]="deleteProblem()"
+			(confirmed)="remove($event)"
+			(dismissed)="dismiss()"
+		/>
+	}
+</section>

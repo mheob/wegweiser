@@ -37,9 +37,17 @@ const ids = (permissions: readonly AppPermission[]): string[] =>
 	tourSteps(permissions, []).map((step) => step.id);
 
 describe('the tour steps', () => {
-	it('gives a person without the invite right four steps', () => {
-		expect(ids([])).toStrictEqual(['purpose', 'navigation', 'help', 'settings']);
-		expect(ids(['amounts.read'])).toStrictEqual(['purpose', 'navigation', 'help', 'settings']);
+	it('gives a person without the invite right five steps', () => {
+		const steps = ['purpose', 'navigation', 'help', 'settings', 'projects'];
+
+		expect(ids([])).toStrictEqual(steps);
+		expect(ids(['amounts.read'])).toStrictEqual(steps);
+	});
+
+	it('shows the property management the projects right after the welcome', () => {
+		const order = tourSteps([], ['property_management']).map((step) => step.id);
+
+		expect(order).toStrictEqual(['purpose', 'projects', 'navigation', 'help', 'settings']);
 	});
 
 	it('gives a person who may manage people the people step last', () => {
@@ -48,6 +56,7 @@ describe('the tour steps', () => {
 			'navigation',
 			'help',
 			'settings',
+			'projects',
 			'people',
 		]);
 	});

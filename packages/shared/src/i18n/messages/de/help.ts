@@ -24,12 +24,24 @@ export const help = {
 	'help.glossary.history.term': 'Verlauf der Rechte',
 	'help.glossary.history.text':
 		'Eine Liste aller Einladungen und Änderungen an Rollen und Zugängen. Dort steht, wer wann was geändert hat. Niemand kann die Liste nachträglich ändern.',
+	'help.glossary.involved.term': 'Beteiligt',
+	'help.glossary.involved.text':
+		'Personen, die an einer Aufgabe mitwirken, ohne für sie verantwortlich zu sein.',
 	'help.glossary.passkey.term': 'Passkey',
 	'help.glossary.passkey.text':
 		'Eine Anmeldung ohne Passwort. Du bestätigst auf deinem Gerät mit Fingerabdruck, Gesicht oder der PIN des Geräts.',
+	'help.glossary.project.term': 'Projekt',
+	'help.glossary.project.text':
+		'Ein Vorhaben mit eigenen Aufgaben, zum Beispiel eine Dachsanierung. Jedes Projekt legt fest, wer es sehen und ändern darf.',
 	'help.glossary.propertyManagement.term': 'Hausverwaltung (HV)',
 	'help.glossary.propertyManagement.text':
 		'Die Firma, die das Haus für die Eigentümergemeinschaft verwaltet, zum Beispiel Rechnungen bezahlt und Versammlungen vorbereitet.',
+	'help.glossary.responsible.term': 'Verantwortlich',
+	'help.glossary.responsible.text':
+		'Die Person oder Rolle, die sich um eine Aufgabe kümmert. Mit »Nur meine« siehst du die Aufgaben, für die du selbst oder eine deiner Rollen verantwortlich ist.',
+	'help.glossary.section.term': 'Abschnitt',
+	'help.glossary.section.text':
+		'Eine Gruppe von Aufgaben in einem Projekt, zum Beispiel »Zu erledigen« oder »In Arbeit«. Ein neues Projekt hat drei Abschnitte.',
 	'help.glossary.weg.term': 'WEG',
 	'help.glossary.weg.text':
 		'Die Wohnungseigentümergemeinschaft: alle, denen eine Wohnung im Haus gehört.',
@@ -76,6 +88,43 @@ export const help = {
 	'help.guide.adminResetAccess.step3.text':
 		'Gib der Person den neuen Link, wie bei einer Einladung nur ihr selbst. Er gilt 7 Tage und funktioniert nur einmal.',
 	'help.guide.adminResetAccess.title': 'Einen Zugang zurücksetzen',
+	'help.guide.projectsRights.lead':
+		'Admins legen Projekte an. Wer ein Projekt verwalten darf, bestimmt, wer es sehen und ändern kann.',
+	'help.guide.projectsRights.step1.alt':
+		'Die Seite »Projekte« mit der Schaltfläche »Projekt anlegen«.',
+	'help.guide.projectsRights.step1.text':
+		'Öffne »Projekte«. Als Admin wählst du »Projekt anlegen«, gibst einen Namen ein und wählst »Anlegen«.',
+	'help.guide.projectsRights.step2.text':
+		'Ein neues Projekt sehen zuerst der Beirat mit dem Recht »Löschen« und die Hausverwaltung mit dem Recht »Bearbeiten«. Das Hauspersonal hat keinen Zugriff. Admins dürfen immer »Verwalten«.',
+	'help.guide.projectsRights.step3.text':
+		'Öffne das Projekt und wähle »Projekteinstellungen«. Den Link siehst du mit dem Recht »Löschen« oder »Verwalten«. Unter »Abschnitte« legst du Abschnitte an, benennst sie um, verschiebst und löschst sie. Aufgaben eines gelöschten Abschnitts ziehen in einen anderen.',
+	'help.guide.projectsRights.step4.text':
+		'Mit dem Recht »Verwalten« änderst du den Namen und unter »Rechte je Rolle« das Recht jeder Rolle: »Lesen« zum Ansehen, »Kommentieren« (erlaubt zurzeit nicht mehr als »Lesen«), »Bearbeiten« für Aufgaben, »Löschen« auch zum Löschen und für Abschnitte, »Verwalten« für alles. Wähle dann »Rechte speichern«.',
+	'help.guide.projectsRights.step5.text':
+		'Unter »Ausnahmen für Personen« gibst du einer einzelnen Person mehr Recht. Weniger Recht als über ihre Rolle bekommt sie dadurch nicht.',
+	'help.guide.projectsRights.step6.text':
+		'Ist ein Vorhaben vorbei, wähle mit dem Recht »Verwalten« »Projekt archivieren«. Die Aufgaben lassen sich dann nur ansehen, und in der Liste sehen das Projekt nur Personen mit dem Recht »Verwalten«. Mit »Projekt wiederherstellen« holst du es zurück.',
+	'help.guide.projectsRights.step7.text':
+		'Unter »Gelöschte Aufgaben« steht, wer wann welche Aufgabe gelöscht hat.',
+	'help.guide.projectsRights.title': 'Projekte und Rechte',
+	'help.guide.projectsTasks.lead': 'So legst du Aufgaben an, bearbeitest sie und hakst sie ab.',
+	'help.guide.projectsTasks.step1.text':
+		'Öffne »Projekte« und wähle ein Projekt. Die Aufgaben stehen nach Abschnitten geordnet. Mit »Sortieren nach«, »Anzeigen« und »Nur meine« passt du die Ansicht an.',
+	'help.guide.projectsTasks.step2.text':
+		'Trage unter einem Abschnitt bei »Aufgabe hinzufügen« den Namen ein und wähle »Hinzufügen«. Dafür brauchst du das Recht »Bearbeiten«.',
+	'help.guide.projectsTasks.step3.text':
+		'Wähle den Namen einer Aufgabe, um sie zu öffnen. Dort änderst du Name, Fälligkeit, Priorität und Beschreibung. Gespeichert wird ohne Schaltfläche, sobald du etwas auswählst oder das Feld verlässt.',
+	'help.guide.projectsTasks.step4.text':
+		'Öffne »Verantwortlich« und setze Haken bei Personen oder Rollen. Unter »Beteiligt« wählst du, wer sonst noch mitmacht.',
+	'help.guide.projectsTasks.step5.text':
+		'Unter »Unteraufgaben« teilst du die Aufgabe mit »Unteraufgabe hinzufügen« in Schritte. Unteraufgaben haben keine eigenen Unteraufgaben.',
+	'help.guide.projectsTasks.step6.text':
+		'Setze den Haken in der Liste oder bei »Erledigt« in der Aufgabe. Erledigte Aufgaben siehst du mit »Anzeigen« und »Erledigte« oder »Alle«. Ohne Haken ist die Aufgabe wieder offen.',
+	'help.guide.projectsTasks.step7.text':
+		'Mit »Verschieben« bringst du eine Aufgabe in einen anderen Abschnitt. Bei »Manuelle Reihenfolge« geht auch »Nach oben« und »Nach unten«.',
+	'help.guide.projectsTasks.step8.text':
+		'Mit dem Recht »Löschen« findest du in der Aufgabe »Löschen«. Unteraufgaben werden mitgelöscht. Das lässt sich nicht rückgängig machen.',
+	'help.guide.projectsTasks.title': 'Aufgaben',
 	'help.guide.settingsAppearance.lead': 'Darstellung und Schriftgröße passt du für dein Gerät an.',
 	'help.guide.settingsAppearance.step1.text':
 		'Öffne »Einstellungen« in der Navigation oder wähle in der Kopfleiste dein Profil.',
@@ -168,6 +217,9 @@ export const help = {
 	'help.hint.peopleInvite.label': 'Wie lade ich eine Person ein?',
 	'help.hint.peopleInvite.text':
 		'Du lädst eine Person mit Namen, E-Mail-Adresse und Rolle ein. Die Person bekommt einen Link, der nur einmal funktioniert und 7 Tage gültig ist. Gib ihn nur der Person selbst.',
+	'help.hint.projectRights.label': 'Was bedeuten die Rechte?',
+	'help.hint.projectRights.text':
+		'»Lesen« heißt ansehen (»Kommentieren« erlaubt zurzeit nicht mehr), »Bearbeiten« Aufgaben anlegen und ändern, »Löschen« auch Aufgaben löschen und Abschnitte verwalten, »Verwalten« auch Name, Rechte und Archiv. Wer mehrere Rollen hat, bekommt das höchste Recht.',
 	'help.hint.securityAccess.label': 'Warum brauche ich einen zweiten Zugang?',
 	'help.hint.securityAccess.text':
 		'Mit einem zweiten Anmeldeweg kommst du auch dann hinein, wenn du ein Gerät verlierst. Richte dafür zum Beispiel einen weiteren Passkey oder eine Authenticator-App ein.',
@@ -189,6 +241,7 @@ export const help = {
 	'help.title.guide': 'Anleitung – WEGweiser',
 	'help.title.overview': 'Hilfe – WEGweiser',
 	'help.topic.admin': 'Verwaltung',
+	'help.topic.projects': 'Projekte und Aufgaben',
 	'help.topic.settings': 'Einstellungen',
 	'help.topic.signIn': 'Anmelden',
 } as const;

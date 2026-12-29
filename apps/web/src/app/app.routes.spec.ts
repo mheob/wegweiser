@@ -22,7 +22,7 @@ function walk(list: readonly RouteNode[]): readonly RouteNode[] {
 
 const all = walk(routes);
 const titled = all.filter((route) => route.title !== undefined);
-// The shell frames the pages; its pages carry the titles.
+// The shell frames the pages, and the task route holds two addresses; their children carry the titles.
 const untitledPages = all.filter(
 	(route) => route.component !== undefined && route.title === undefined,
 );
@@ -32,7 +32,7 @@ describe('the route table', () => {
 		// A title is a key of the German catalog, not text and not a resolver.
 		expect(titled.filter((route) => !isMessageKey(route.title))).toStrictEqual([]);
 		// The help pages are mounted twice, in the shell and in the plain layout.
-		expect(titled).toHaveLength(15);
+		expect(titled).toHaveLength(19);
 	});
 
 	it('mounts the help pages in the shell and in the plain layout', () => {
@@ -48,6 +48,6 @@ describe('the route table', () => {
 	});
 
 	it('every page has a title', () => {
-		expect(untitledPages.map((route) => route.path)).toStrictEqual(['hilfe', 'hilfe', '']);
+		expect(untitledPages.map((route) => route.path)).toStrictEqual(['hilfe', 'hilfe', '', '']);
 	});
 });

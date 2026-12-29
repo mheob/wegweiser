@@ -41,6 +41,14 @@ export const API_ERROR_CODES = [
 	'password_exists',
 	// A new sign-in method needs a session from the last 24 hours, not an old (possibly stolen) one.
 	'session_not_fresh',
+	// An archived project takes no change but its restoring.
+	'project_archived',
+	// A project keeps at least one section.
+	'last_section',
+	// A section with tasks is deleted only with a section they move to.
+	'section_not_empty',
+	// A newly chosen person has no access to the project or is deactivated.
+	'not_assignable',
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 
@@ -60,5 +68,8 @@ export const API_PATHS = {
 	meIntroduction: '/api/me/introduction',
 	meLocale: '/api/me/locale',
 	notificationSettings: '/api/me/notification-settings',
+	projects: '/api/projects',
+	sections: '/api/sections',
+	tasks: '/api/tasks',
 	users: '/api/users',
 } as const;

@@ -1,3 +1,5 @@
+import { enum as zodEnum } from 'zod/mini';
+
 import type { MessageKey } from '#/i18n/translator';
 import type { Role } from '#/roles';
 
@@ -6,6 +8,8 @@ const NO_LEVEL = -1;
 /** Ascending: each level includes the ones below it. */
 export const ACCESS_LEVELS = ['read', 'comment', 'write', 'delete', 'manage'] as const;
 export type AccessLevel = (typeof ACCESS_LEVELS)[number];
+
+export const accessLevelSchema = zodEnum(ACCESS_LEVELS);
 
 /**
  * @param level - An access level.

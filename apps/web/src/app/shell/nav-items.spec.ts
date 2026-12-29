@@ -23,13 +23,13 @@ describe('navigation groups', () => {
 	it('puts the settings last in the tab bar', () => {
 		const paths = tabItems(visibleGroups(NAV_GROUPS, () => true)).map((item) => item.path);
 
-		expect(paths).toStrictEqual(['', 'personen', 'einstellungen']);
+		expect(paths).toStrictEqual(['', 'projekte', 'personen', 'einstellungen']);
 	});
 
-	it('shows only the overview and the settings in the tab bar without permissions', () => {
+	it('shows the overview, the projects and the settings in the tab bar without permissions', () => {
 		const paths = tabItems(visibleGroups(NAV_GROUPS, () => false)).map((item) => item.path);
 
-		expect(paths).toStrictEqual(['', 'einstellungen']);
+		expect(paths).toStrictEqual(['', 'projekte', 'einstellungen']);
 	});
 
 	it('never needs "Mehr" with the entries of today', () => {

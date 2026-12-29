@@ -35,6 +35,11 @@
 	height: 100dvh;
 }
 
+/* The page never scrolls sideways for a long word in the tab bar (`app-tokens.css`). */
+.wg-tabbar a {
+	font-size: var(--tabbar-text);
+}
+
 /* The footer sits after `main`, not in it: it keeps the side spacing of `.wg-content` (bundle.css). */
 .wg-footer {
 	margin-inline: var(--space-6);

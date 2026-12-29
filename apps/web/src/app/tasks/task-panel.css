@@ -1,0 +1,90 @@
+:host {
+	display: block;
+	min-width: 0;
+}
+
+.panel-head {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-3);
+	align-items: flex-start;
+	justify-content: space-between;
+}
+
+/* Long names without spaces wrap instead of widening the page. */
+.panel-title,
+.panel-person,
+.panel-subtasks a,
+.task-history,
+.task-links,
+.task-description,
+.panel-typed,
+.wg-kv dd,
+.wg-dialog h2 {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.panel-title {
+	flex: 1 1 calc(var(--space-7) * 3);
+}
+
+.panel-title .wg-h2 {
+	margin-block-start: 0;
+}
+
+.panel-fields {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--space-4);
+}
+
+.panel-person {
+	display: block;
+}
+
+.task-description,
+.panel-typed {
+	white-space: pre-wrap;
+}
+
+.panel-subtasks,
+.task-history,
+.task-links {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.panel-subtasks li {
+	display: flex;
+	gap: var(--space-2);
+	align-items: center;
+	min-height: var(--touch-min);
+}
+
+.panel-subtasks .wg-check {
+	justify-content: center;
+	min-width: var(--touch-min);
+}
+
+.task-history li {
+	margin-block-end: var(--space-2);
+}
+
+.panel-add {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-3);
+	align-items: end;
+	margin-block-start: var(--space-3);
+}
+
+.panel-add .wg-field {
+	flex: 1 1 calc(var(--space-7) * 4);
+	min-width: 0;
+}
+
+#task-delete {
+	margin-block-start: var(--space-5);
+}

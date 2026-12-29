@@ -1,0 +1,72 @@
+<dialog
+	#dialog
+	class="wg-dialog"
+	aria-labelledby="delete-section-title"
+	(close)="dismissed.emit()"
+	(cancel)="keepOpenWhileBusy($event)"
+>
+	<h2 id="delete-section-title">{{ 'projects.settings.deleteTitle' | t: { name: name() } }}</h2>
+	<p>
+		@if (tasks() === 0) {
+			{{ 'projects.settings.deleteText' | t }}
+		} @else {
+			{{ 'projects.settings.deleteTextTasks' | t: { count: tasks() } }}
+		}
+	</p>
+
+	@if (problem(); as text) {
+		<app-problem-alert [text]="text" [takesFocus]="true" />
+	}
+
+	<form class="dialog-form" novalidate (submit)="submit($event)">
+		@if (tasks() > 0) {
+			<div class="wg-field" [class.wg-field--error]="invalid()">
+				<label class="wg-label" for="delete-section-target">{{
+					'projects.settings.moveTo' | t
+				}}</label>
+				<select
+					#field
+					id="delete-section-target"
+					class="wg-select"
+					[attr.aria-invalid]="invalid()"
+					[attr.aria-describedby]="invalid() ? 'delete-section-error' : null"
+					(change)="pick($event)"
+				>
+					<option value="" [selected]="chosen() === ''">
+						{{ 'projects.settings.moveToPick' | t }}
+					</option>
+					@for (target of targets(); track target.id) {
+						<option [value]="target.id" [selected]="chosen() === target.id">
+							{{ target.name }}
+						</option>
+					}
+				</select>
+				@if (invalid()) {
+					<p id="delete-section-error" class="wg-error">
+						<wg-icon name="x-circle" />
+						{{ 'projects.settings.moveToError' | t }}
+					</p>
+				}
+			</div>
+		}
+
+		<div class="wg-dialog__actions">
+			<button
+				type="button"
+				class="wg-btn wg-btn--secondary"
+				[attr.aria-disabled]="busy()"
+				(click)="cancel()"
+			>
+				{{ 'projects.cancel' | t }}
+			</button>
+			<button
+				id="delete-section-confirm"
+				type="submit"
+				class="wg-btn wg-btn--danger"
+				[attr.aria-disabled]="busy()"
+			>
+				{{ 'projects.settings.delete' | t }}
+			</button>
+		</div>
+	</form>
+</dialog>

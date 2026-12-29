@@ -1,0 +1,60 @@
+<div class="wg-pagehead">
+	<div>
+		<p class="wg-overline">{{ 'projects.overline' | t }}</p>
+		<h1 id="projects-title" class="wg-title">{{ 'projects.heading' | t }}</h1>
+	</div>
+	@if (canCreate()) {
+		<div class="wg-pagehead__actions">
+			<button type="button" class="wg-btn wg-btn--primary" (click)="openDialog()">
+				<wg-icon name="plus" />
+				{{ 'projects.create' | t }}
+			</button>
+		</div>
+	}
+</div>
+
+<!-- Always there: screen readers announce only what appears in a live region that already exists. -->
+<div #statusRegion role="status" tabindex="-1">
+	@if (createdName(); as name) {
+		<div class="wg-banner wg-banner--success">
+			<wg-icon name="check-circle" />
+			<p>{{ 'projects.created' | t: { name } }}</p>
+		</div>
+	}
+</div>
+
+@if (listProblem(); as text) {
+	<app-problem-alert [text]="text" />
+} @else if (loading()) {
+	<p role="status">{{ 'projects.loading' | t }}</p>
+} @else if (projects().length === 0) {
+	<p>{{ (canCreate() ? 'projects.empty.creator' : 'projects.empty.reader') | t }}</p>
+} @else {
+	<ul class="wg-dash projects-list" aria-labelledby="projects-title">
+		@for (project of projects(); track project.id) {
+			<li class="wg-span-4">
+				<a class="wg-card wg-card--link projects-card" [routerLink]="['/projekte', project.id]">
+					<h2 class="wg-card__title">{{ project.name }}</h2>
+					&ngsp;
+					<span>{{ 'projects.openTasks' | t: { count: project.openTasks } }}</span>
+					@if (project.archived) {
+						&ngsp;
+						<span class="wg-chip wg-chip--neutral">
+							<wg-icon name="lock" />
+							{{ 'projects.archived' | t }}
+						</span>
+					}
+				</a>
+			</li>
+		}
+	</ul>
+}
+
+@if (creating()) {
+	<app-create-project-dialog
+		[busy]="busy()"
+		[problem]="dialogProblem()"
+		(submitted)="create($event)"
+		(dismissed)="creating.set(false)"
+	/>
+}

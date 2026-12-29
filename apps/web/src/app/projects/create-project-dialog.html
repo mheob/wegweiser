@@ -1,0 +1,49 @@
+<dialog
+	#dialog
+	class="wg-dialog"
+	aria-labelledby="create-project-title"
+	(close)="dismissed.emit()"
+	(cancel)="keepOpenWhileBusy($event)"
+>
+	<h2 id="create-project-title">{{ 'projects.dialog.title' | t }}</h2>
+
+	@if (problem(); as text) {
+		<app-problem-alert [text]="text" [takesFocus]="true" />
+	}
+
+	<form class="create-project__form" novalidate (submit)="submit($event)">
+		<div class="wg-field" [class.wg-field--error]="invalid()">
+			<label class="wg-label" for="project-name">{{ 'projects.dialog.nameLabel' | t }}</label>
+			<input
+				#nameField
+				id="project-name"
+				class="wg-input"
+				type="text"
+				autocomplete="off"
+				maxlength="100"
+				[attr.aria-invalid]="invalid()"
+				[attr.aria-describedby]="invalid() ? 'project-name-error' : null"
+			/>
+			@if (invalid()) {
+				<p id="project-name-error" class="wg-error">
+					<wg-icon name="x-circle" />
+					{{ 'projects.dialog.nameError' | t }}
+				</p>
+			}
+		</div>
+
+		<div class="wg-dialog__actions">
+			<button
+				type="button"
+				class="wg-btn wg-btn--secondary"
+				[attr.aria-disabled]="busy()"
+				(click)="cancel()"
+			>
+				{{ 'projects.cancel' | t }}
+			</button>
+			<button type="submit" class="wg-btn wg-btn--primary" [attr.aria-disabled]="busy()">
+				{{ 'projects.dialog.action' | t }}
+			</button>
+		</div>
+	</form>
+</dialog>

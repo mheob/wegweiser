@@ -125,7 +125,7 @@ test('a new person sees the tour once, skips it and is not asked again', async (
 	const first = person.getByRole('dialog', FIRST);
 
 	await expect(first).toBeVisible();
-	await expect(first.getByText('Schritt 1 von 4')).toBeVisible();
+	await expect(first.getByText('Schritt 1 von 5')).toBeVisible();
 	await expect(first.getByRole('heading')).toBeFocused();
 
 	for (const scheme of schemes) await expectNoViolations(first, person, scheme);
@@ -134,7 +134,7 @@ test('a new person sees the tour once, skips it and is not asked again', async (
 
 	const navigation = person.getByRole('dialog', NAVIGATION);
 
-	await expect(navigation.getByText('Schritt 2 von 4')).toBeVisible();
+	await expect(navigation.getByText('Schritt 2 von 5')).toBeVisible();
 	await expect(navigation.getByRole('heading')).toBeFocused();
 
 	await expectRingOn(person, 'navigation');
@@ -204,8 +204,8 @@ test('an admin is shown where to invite people, a board member is not', async ({
 	request,
 }, testInfo) => {
 	const people = [
-		{ name: 'Anna Admin', roles: ['admin'], steps: 5, tag: 'tour-admin' },
-		{ name: 'Bert Beirat', roles: ['board'], steps: 4, tag: 'tour-board' },
+		{ name: 'Anna Admin', roles: ['admin'], steps: 6, tag: 'tour-admin' },
+		{ name: 'Bert Beirat', roles: ['board'], steps: 5, tag: 'tour-board' },
 	] as const;
 
 	for (const { name, roles, steps, tag } of people) {

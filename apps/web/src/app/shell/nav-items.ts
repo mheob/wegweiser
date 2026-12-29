@@ -23,7 +23,10 @@ export interface NavGroup {
 export const NAV_GROUPS: readonly NavGroup[] = [
 	{
 		id: 'board',
-		items: [{ icon: 'home', labelKey: 'shell.nav.overview', path: '' }],
+		items: [
+			{ icon: 'home', labelKey: 'shell.nav.overview', path: '' },
+			{ icon: 'folder', labelKey: 'shell.nav.projects', path: 'projekte', tourAnchor: 'projects' },
+		],
 		labelKey: 'shell.group.board',
 	},
 	{

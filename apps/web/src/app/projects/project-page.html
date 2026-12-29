@@ -1,0 +1,50 @@
+@if (missing()) {
+	<app-not-found-page />
+} @else if (project(); as shown) {
+	<div class="wg-pagehead">
+		<div>
+			<p class="wg-overline">{{ 'projects.page.overline' | t }}</p>
+			<h1 #title class="wg-title project-title" tabindex="-1">{{ shown.name }}</h1>
+		</div>
+		@if (configurable()) {
+			<a class="wg-btn wg-btn--secondary" [routerLink]="['/projekte', shown.id, 'einstellungen']">{{
+				'projects.settings.open' | t
+			}}</a>
+		}
+	</div>
+
+	@if (shown.archived) {
+		<div class="wg-banner wg-banner--info">
+			<wg-icon name="lock" />
+			<p>{{ 'projects.page.archived' | t }}</p>
+		</div>
+	}
+
+	@if (outdated()) {
+		<div class="project-outdated">
+			<app-problem-alert [text]="'projects.page.outdated' | t" />
+			<button
+				#retryButton
+				type="button"
+				class="wg-btn wg-btn--secondary project-retry"
+				(click)="retry(retryButton)"
+			>
+				{{ 'projects.page.retry' | t }}
+			</button>
+		</div>
+	}
+
+	<app-task-list [project]="shown" />
+} @else if (problem(); as text) {
+	<app-problem-alert [text]="text" />
+	<button
+		#retryButton
+		type="button"
+		class="wg-btn wg-btn--secondary project-retry"
+		(click)="retry(retryButton)"
+	>
+		{{ 'projects.page.retry' | t }}
+	</button>
+} @else {
+	<p role="status">{{ 'projects.page.loading' | t }}</p>
+}

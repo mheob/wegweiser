@@ -13,6 +13,7 @@ export const HINT_IDS = [
 	'notifications',
 	'passkey',
 	'peopleInvite',
+	'projectRights',
 	'securityAccess',
 ] as const;
 export type HintId = (typeof HINT_IDS)[number];
@@ -33,6 +34,7 @@ export const HINTS: readonly Hint[] = [
 	{ guide: 'settings-notifications', id: 'notifications' },
 	{ guide: 'sign-in-passkey', id: 'passkey' },
 	{ guide: 'admin-invite', id: 'peopleInvite' },
+	{ guide: 'projects-rights', id: 'projectRights' },
 	{ guide: 'settings-security', id: 'securityAccess' },
 ];
 

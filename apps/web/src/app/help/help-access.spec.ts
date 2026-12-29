@@ -56,10 +56,14 @@ describe(HelpAccess, () => {
 	it('hides the admin guides from a board member', () => {
 		const access = accessFor(BOARD_ME);
 
-		expect(access.groups().map((group) => group.topic)).toStrictEqual(['signIn', 'settings']);
+		expect(access.groups().map((group) => group.topic)).toStrictEqual([
+			'signIn',
+			'settings',
+			'projects',
+		]);
 		expect(ids(access)).toContain('settings-notifications');
 		expect(ids(access).filter((id) => id.startsWith('admin-'))).toStrictEqual([]);
-		expect(access.glossary()).toHaveLength(7);
+		expect(access.glossary()).toHaveLength(11);
 	});
 
 	it('shows an admin every guide', () => {
@@ -68,6 +72,7 @@ describe(HelpAccess, () => {
 		expect(access.groups().map((group) => group.topic)).toStrictEqual([
 			'signIn',
 			'settings',
+			'projects',
 			'admin',
 		]);
 		expect(ids(access)).toStrictEqual(
