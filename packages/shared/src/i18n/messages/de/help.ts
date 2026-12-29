@@ -99,7 +99,7 @@ export const help = {
 	'help.guide.projectsRights.step3.text':
 		'Öffne das Projekt und wähle »Projekteinstellungen«. Den Link siehst du mit dem Recht »Löschen« oder »Verwalten«. Unter »Abschnitte« legst du Abschnitte an, benennst sie um, verschiebst und löschst sie. Aufgaben eines gelöschten Abschnitts ziehen in einen anderen.',
 	'help.guide.projectsRights.step4.text':
-		'Mit dem Recht »Verwalten« änderst du den Namen und unter »Rechte je Rolle« das Recht jeder Rolle: »Lesen« zum Ansehen, »Bearbeiten« für Aufgaben, »Löschen« auch zum Löschen und für Abschnitte, »Verwalten« für alles. Wähle dann »Rechte speichern«.',
+		'Mit dem Recht »Verwalten« änderst du den Namen und unter »Rechte je Rolle« das Recht jeder Rolle: »Lesen« zum Ansehen, »Kommentieren« (erlaubt zurzeit nicht mehr als »Lesen«), »Bearbeiten« für Aufgaben, »Löschen« auch zum Löschen und für Abschnitte, »Verwalten« für alles. Wähle dann »Rechte speichern«.',
 	'help.guide.projectsRights.step5.text':
 		'Unter »Ausnahmen für Personen« gibst du einer einzelnen Person mehr Recht. Weniger Recht als über ihre Rolle bekommt sie dadurch nicht.',
 	'help.guide.projectsRights.step6.text':
@@ -219,7 +219,7 @@ export const help = {
 		'Du lädst eine Person mit Namen, E-Mail-Adresse und Rolle ein. Die Person bekommt einen Link, der nur einmal funktioniert und 7 Tage gültig ist. Gib ihn nur der Person selbst.',
 	'help.hint.projectRights.label': 'Was bedeuten die Rechte?',
 	'help.hint.projectRights.text':
-		'»Lesen« heißt ansehen, »Bearbeiten« Aufgaben anlegen und ändern, »Löschen« auch Aufgaben löschen und Abschnitte verwalten, »Verwalten« auch Name, Rechte und Archiv. Wer mehrere Rollen hat, bekommt das höchste Recht.',
+		'»Lesen« heißt ansehen (»Kommentieren« erlaubt zurzeit nicht mehr), »Bearbeiten« Aufgaben anlegen und ändern, »Löschen« auch Aufgaben löschen und Abschnitte verwalten, »Verwalten« auch Name, Rechte und Archiv. Wer mehrere Rollen hat, bekommt das höchste Recht.',
 	'help.hint.securityAccess.label': 'Warum brauche ich einen zweiten Zugang?',
 	'help.hint.securityAccess.text':
 		'Mit einem zweiten Anmeldeweg kommst du auch dann hinein, wenn du ein Gerät verlierst. Richte dafür zum Beispiel einen weiteren Passkey oder eine Authenticator-App ein.',
