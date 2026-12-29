@@ -9,6 +9,7 @@ import {
 	ROLES,
 	type RightsResponse,
 	type SetRightsRequest,
+	type UpdateSectionRequest,
 	getTranslator,
 	hasLevel,
 } from '@wegweiser/shared';
@@ -23,6 +24,7 @@ import {
 	type RoleLevels,
 	createProjectsRepository,
 } from '#/db/projects-repository';
+import { type TasksRepository, createTasksRepository } from '#/db/tasks-repository';
 import { createUsersRepository } from '#/db/users-repository';
 import { ProjectAccess, projectLevel } from '#/projects/project-access';
 
@@ -61,6 +63,110 @@ function canonical(rights: Rights): { roles: RoleLevels; people: SetRightsReques
 	);
 	const people = rights.people.toSorted((a, b) => a.id.localeCompare(b.id));
 	return { people: people.map(({ id, level }) => ({ id, level })), roles };
+}
+
+/** A section as projects list them. */
+type SectionRef = Readonly<ProjectDetail['sections'][number]>;
+
+/** A change of one section, with all sections of its project in their order. */
+type SectionChange = (
+	found: {
+		readonly projectId: string;
+		readonly section: SectionRef;
+		readonly sections: readonly SectionRef[];
+	},
+	repository: ProjectsRepository,
+	tx: Db,
+) => Promise<void>;
+
+/** Where the tasks of a deleted section go. */
+interface Move {
+	readonly actorId: string;
+	readonly projectId: string;
+	readonly from: string;
+	/** Null for a section that must be empty. */
+	readonly to: SectionRef | null;
+}
+
+/**
+ * @param repository - The repository of the change's transaction.
+ * @param moves - Which tasks of which project went to the section of this name, and by whom.
+ */
+async function recordMoves(
+	repository: TasksRepository,
+	moves: {
+		readonly actorId: string;
+		readonly projectId: string;
+		readonly section: string;
+		readonly taskIds: readonly string[];
+	},
+): Promise<void> {
+	const { actorId, projectId, section, taskIds } = moves;
+	for (const taskId of taskIds) {
+		// oxlint-disable-next-line no-await-in-loop -- one transaction has one connection
+		await repository.recordEvent({
+			actorId,
+			data: { section },
+			kind: 'section',
+			projectId,
+			taskId,
+		});
+	}
+}
+
+/**
+ * Appends the tasks of a section to another one, in their order, and records each move.
+ *
+ * @param tx - The transaction of the change.
+ * @param move - From where, to where and by whom.
+ * @throws {ApiCodeException} 409 `section_not_empty` for tasks without a target, and for a task of
+ *   another project, which the database would allow and which must not move along.
+ */
+async function moveTasks(tx: Db, move: Move): Promise<void> {
+	const repository = createTasksRepository(tx);
+	const { actorId, from, projectId, to } = move;
+	const moved = await repository.inSection(from);
+	if (moved.length === 0) return;
+	if (
+		to === null ||
+		moved.some((task: Readonly<{ projectId: string }>) => task.projectId !== projectId)
+	) {
+		throw new ApiCodeException(HttpStatus.CONFLICT, 'section_not_empty');
+	}
+	const staying = await repository.inSection(to.id);
+	for (const [position, { id }] of [...staying, ...moved].entries()) {
+		// oxlint-disable-next-line no-await-in-loop -- one transaction has one connection
+		await repository.place(id, { position, sectionId: to.id });
+	}
+	await recordMoves(repository, {
+		actorId,
+		projectId,
+		section: to.name,
+		taskIds: moved.map(({ id }: Readonly<{ id: string }>) => id),
+	});
+}
+
+/**
+ * @param sections - The sections of the project.
+ * @param section - The one to delete.
+ * @param moveTo - The chosen target of its tasks.
+ * @returns The target, or `null` for none.
+ * @throws {ApiCodeException} 409 `last_section`, 400 `invalid_request` for the section itself, 404
+ *   `not_found` for a target that is not in the project.
+ */
+function targetOf(
+	sections: readonly SectionRef[],
+	section: SectionRef,
+	moveTo: string | null,
+): SectionRef | null {
+	if (sections.length === 1) throw new ApiCodeException(HttpStatus.CONFLICT, 'last_section');
+	if (moveTo === null) return null;
+	if (moveTo === section.id) {
+		throw new ApiCodeException(HttpStatus.BAD_REQUEST, 'invalid_request');
+	}
+	const target = sections.find(({ id }: SectionRef) => id === moveTo);
+	if (target === undefined) throw new ApiCodeException(HttpStatus.NOT_FOUND, 'not_found');
+	return target;
 }
 
 /**
@@ -301,6 +407,101 @@ export class ProjectsService {
 			id,
 			taskName,
 		}));
+	}
+
+	/**
+	 * @param principal - Someone with `delete`.
+	 * @param projectId - The project.
+	 * @param name - The name of the new section, which goes last.
+	 * @returns The new section's id.
+	 */
+	public async createSection(
+		principal: Principal,
+		projectId: string,
+		name: string,
+	): Promise<string> {
+		return this.projects.transaction(async (repository, tx) => {
+			await repository.lock(projectId);
+			await this.access.require(principal, projectId, 'delete', { tx, write: true });
+			const { length } = await repository.sections(projectId);
+			return repository.addSection({ name, position: length, projectId });
+		});
+	}
+
+	/**
+	 * @param principal - Someone with `delete`.
+	 * @param sectionId - The section.
+	 * @param changes - Its new name and its new place; a place past the end is the end.
+	 */
+	public async updateSection(
+		principal: Principal,
+		sectionId: string,
+		changes: Readonly<UpdateSectionRequest>,
+	): Promise<void> {
+		await this.changeSection(principal, sectionId, async ({ section, sections }, repository) => {
+			const { index, name } = changes;
+			if (name !== undefined) await repository.renameSection(section.id, name);
+			if (index === undefined) return;
+			const others = sections.map(({ id }) => id).filter((id) => id !== section.id);
+			await repository.orderSections(others.toSpliced(index, 0, section.id));
+		});
+	}
+
+	/**
+	 * @param principal - Someone with `delete`.
+	 * @param sectionId - The section.
+	 * @param moveTo - Another section of the project for its tasks, or null if it has none.
+	 * @throws {ApiCodeException} 409 `last_section` for the only section, 400 `invalid_request` for
+	 *   the section itself as target, 404 `not_found` for a target that is not in the project, 409
+	 *   `section_not_empty` for tasks without a target.
+	 */
+	public async deleteSection(
+		principal: Principal,
+		sectionId: string,
+		moveTo: string | null,
+	): Promise<void> {
+		await this.changeSection(
+			principal,
+			sectionId,
+			async ({ projectId, section, sections }, repository, tx) => {
+				const target = targetOf(sections, section, moveTo);
+				await moveTasks(tx, {
+					actorId: principal.userId,
+					from: section.id,
+					projectId,
+					to: target,
+				});
+				await repository.deleteSection(section.id);
+				const left = sections.map(({ id }) => id).filter((id) => id !== section.id);
+				await repository.orderSections(left);
+			},
+		);
+	}
+
+	/**
+	 * Runs a change of a section of an active project by someone with `delete`. A section in a
+	 * project the person cannot see answers like an unknown one.
+	 *
+	 * @param principal - The signed-in person.
+	 * @param sectionId - The section.
+	 * @param change - The change.
+	 */
+	private async changeSection(
+		principal: Principal,
+		sectionId: string,
+		change: SectionChange,
+	): Promise<void> {
+		await this.projects.transaction(async (repository, tx) => {
+			const projectId = await repository.sectionProject(sectionId);
+			if (projectId === null) throw new ApiCodeException(HttpStatus.NOT_FOUND, 'not_found');
+			await repository.lock(projectId);
+			await this.access.require(principal, projectId, 'delete', { tx, write: true });
+			// Read after the lock: another change may have deleted the section meanwhile.
+			const sections = await repository.sections(projectId);
+			const section = sections.find(({ id }: SectionRef) => id === sectionId);
+			if (section === undefined) throw new ApiCodeException(HttpStatus.NOT_FOUND, 'not_found');
+			await change({ projectId, section, sections }, repository, tx);
+		});
 	}
 
 	/**

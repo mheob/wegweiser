@@ -109,6 +109,19 @@ interface ProjectsRepository {
 	readonly setArchived: (projectId: string, at: Readonly<Date> | null) => Promise<void>;
 	/** @returns The sections in their order. */
 	readonly sections: (projectId: string) => Promise<{ id: string; name: string }[]>;
+	/** @returns The project of the section, or `null`. */
+	readonly sectionProject: (sectionId: string) => Promise<string | null>;
+	/** @returns The new section's id. */
+	readonly addSection: (section: {
+		readonly projectId: string;
+		readonly name: string;
+		readonly position: number;
+	}) => Promise<string>;
+	readonly renameSection: (sectionId: string, name: string) => Promise<void>;
+	/** Numbers the sections from 0 in the given order. Only inside `transaction`. */
+	readonly orderSections: (sectionIds: readonly string[]) => Promise<void>;
+	/** Refused by the database while tasks are in the section. */
+	readonly deleteSection: (sectionId: string) => Promise<void>;
 	/** @returns Everyone who is neither deactivated nor anonymized, unsorted. */
 	readonly candidates: (projectId: string) => Promise<CandidateRecord[]>;
 	/** @returns The deleted tasks, newest first. */
@@ -218,6 +231,11 @@ async function listCandidates(db: Db, projectId: string): Promise<CandidateRecor
  */
 function createProjectsRepository(db: Db): ProjectsRepository {
 	return {
+		async addSection(section) {
+			const [{ id }] = await db.insert(sections).values(section).returning({ id: sections.id });
+			return id;
+		},
+
 		async candidates(projectId) {
 			return listCandidates(db, projectId);
 		},
@@ -236,6 +254,10 @@ function createProjectsRepository(db: Db): ProjectsRepository {
 				.insert(sections)
 				.values(input.sectionNames.map((name, position) => ({ name, position, projectId: id })));
 			return id;
+		},
+
+		async deleteSection(sectionId) {
+			await db.delete(sections).where(eq(sections.id, sectionId));
 		},
 
 		async deletedTasks(projectId) {
@@ -288,6 +310,13 @@ function createProjectsRepository(db: Db): ProjectsRepository {
 				.for('update');
 		},
 
+		async orderSections(sectionIds) {
+			for (const [position, id] of sectionIds.entries()) {
+				// oxlint-disable-next-line no-await-in-loop -- one transaction has one connection
+				await db.update(sections).set({ position }).where(eq(sections.id, id));
+			}
+		},
+
 		async personLevel(projectId, userId) {
 			const rows = await db
 				.select({ level: projectPersonLevels.level })
@@ -314,6 +343,10 @@ function createProjectsRepository(db: Db): ProjectsRepository {
 			await db.update(projects).set({ name }).where(eq(projects.id, projectId));
 		},
 
+		async renameSection(sectionId, name) {
+			await db.update(sections).set({ name }).where(eq(sections.id, sectionId));
+		},
+
 		async replaceRights(projectId, rights) {
 			await db.delete(projectRoleLevels).where(eq(projectRoleLevels.projectId, projectId));
 			await db.delete(projectPersonLevels).where(eq(projectPersonLevels.projectId, projectId));
@@ -332,6 +365,14 @@ function createProjectsRepository(db: Db): ProjectsRepository {
 				.from(projectRoleLevels)
 				.where(eq(projectRoleLevels.projectId, projectId));
 			return levelsByRole(rows);
+		},
+
+		async sectionProject(sectionId) {
+			const rows = await db
+				.select({ projectId: sections.projectId })
+				.from(sections)
+				.where(eq(sections.id, sectionId));
+			return rows.at(0)?.projectId ?? null;
 		},
 
 		async sections(projectId) {

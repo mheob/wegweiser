@@ -23,7 +23,13 @@ import {
 
 import { type AccessLevel, accessLevelSchema } from '#/access';
 import { type Role, roleSchema } from '#/roles';
-import { personIdSchema, personRefSchema, positionSchema, taskSummarySchema } from '#/tasks';
+import {
+	personIdSchema,
+	personRefSchema,
+	positionSchema,
+	somethingToChange,
+	taskSummarySchema,
+} from '#/tasks';
 
 const MAX_PROJECT_NAME_LENGTH = 100;
 
@@ -134,13 +140,14 @@ type RenameProjectRequest = Infer<typeof renameProjectSchema>;
 const createSectionSchema = object({ name: nameSchema });
 type CreateSectionRequest = Infer<typeof createSectionSchema>;
 
+/** Only the fields sent change; at least one. */
 const updateSectionSchema = object({
 	index: optional(positionSchema),
 	name: optional(nameSchema),
-});
+}).check(somethingToChange);
 type UpdateSectionRequest = Infer<typeof updateSectionSchema>;
 
-const moveToSchema = nullable(uuid());
+const moveToSchema = nullable(uuid().check(toLowerCase()));
 
 /** Where the tasks of a deleted section go; null for a section without tasks. */
 const deleteSectionSchema = object({ moveTo: moveToSchema });
