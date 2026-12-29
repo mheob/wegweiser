@@ -48,6 +48,13 @@ html:has(.wg-app) {
 	user-select: none;
 }
 
+/* A finger cannot drag: there the grip would be a dead control. The move menu does the same. */
+@media (hover: none) and (pointer: coarse) {
+	.task-grip {
+		display: none;
+	}
+}
+
 [data-drop-over] {
 	outline: var(--space-1) dashed var(--brand);
 	outline-offset: var(--space-1);

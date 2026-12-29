@@ -28,7 +28,7 @@ export const appConfig: ApplicationConfig = {
 			// Pages load when they are opened; after a deployment their old files are gone.
 			// oxlint-disable-next-line promise/prefer-await-to-callbacks -- the router takes a handler
 			withNavigationErrorHandler((error) => {
-				reloadOnMissingChunk(error, openInThisTab, tabStorage());
+				reloadOnMissingChunk(error, openInThisTab, { network: navigator, storage: tabStorage() });
 			}),
 		),
 		// A route `title` is a message key; the title follows the language.

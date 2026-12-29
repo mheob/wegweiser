@@ -28,17 +28,21 @@ function noteReload(storage: Storage, url: string): boolean {
 
 /**
  * The files of the pages are named by their content, so after a deployment an open tab asks for
- * files that are gone. Loading the target address anew gets the new app.
+ * files that are gone. Loading the target address anew gets the new app. Offline an import fails the
+ * same way, and a new document would only replace the running app with the browser's error page.
  *
  * @param error - The failed navigation.
  * @param reload - Loads an address anew.
- * @param storage - Lasts over the reload; `null` when the browser blocks it.
+ * @param browser - What the browser tells and keeps.
+ * @param browser.storage - Lasts over the reload; `null` when the browser blocks it.
+ * @param browser.network - Whether the browser is offline.
  */
 export function reloadOnMissingChunk(
 	error: Pick<NavigationError, 'error' | 'url'>,
 	reload: (url: string) => void,
-	storage: Storage | null,
+	{ network, storage }: { storage: Storage | null; network: Pick<Navigator, 'onLine'> },
 ): void {
+	if (!network.onLine) return;
 	const cause: unknown = error.error;
 	if (!(cause instanceof Error) || !MISSING_CHUNK.test(cause.message)) return;
 	if (storage === null || !noteReload(storage, error.url)) return;
