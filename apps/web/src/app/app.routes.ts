@@ -17,6 +17,7 @@ import { NotFoundPage } from '#/pages/not-found-page';
 import { OverviewPage } from '#/pages/overview-page';
 import { PeopleHistoryPage } from '#/people/people-history-page';
 import { PeoplePage } from '#/people/people-page';
+import { ProjectsPage } from '#/projects/projects-page';
 import { SecurityPage } from '#/settings/security-page';
 import { SettingsPage } from '#/settings/settings-page';
 import { Shell } from '#/shell/shell';
@@ -53,6 +54,7 @@ export const routes: Routes = [
 		canMatch: [signedInGuard, setupDoneGuard],
 		children: [
 			{ component: OverviewPage, path: '', title: 'pages.title.overview' },
+			{ component: ProjectsPage, path: 'projekte', title: 'pages.title.projects' },
 			{ component: SettingsPage, path: 'einstellungen', title: 'pages.title.settings' },
 			{
 				component: SecurityPage,

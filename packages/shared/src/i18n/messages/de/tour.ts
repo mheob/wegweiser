@@ -19,6 +19,9 @@ export const tour = {
 	'tour.step.people.text':
 		'Unter „Personen“ lädst du neue Leute ein. Den Link, den du dort bekommst, gibst du nur der Person, für die er bestimmt ist.',
 	'tour.step.people.title': 'Personen einladen',
+	'tour.step.projects.text':
+		'Unter „Projekte“ findest du die Vorhaben und wie viele Aufgaben darin offen sind. Du siehst die Projekte, für die du Zugriff hast.',
+	'tour.step.projects.title': 'Projekte und Aufgaben',
 	'tour.step.purpose.text':
 		'WEGweiser ist der gemeinsame Arbeitsplatz des Verwaltungsbeirats und der Hausverwaltung. Die Tour zeigt dir in wenigen Schritten, wo du was findest.',
 	'tour.step.purpose.title': 'Wofür WEGweiser da ist',

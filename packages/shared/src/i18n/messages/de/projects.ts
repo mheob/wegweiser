@@ -1,11 +1,29 @@
 /** Projects and their sections. */
 export const projects = {
+	'projects.archived': 'Archiviert',
+	'projects.cancel': 'Abbrechen',
+	'projects.create': 'Projekt anlegen',
+	'projects.created': 'Das Projekt {name} ist angelegt.',
 	'projects.defaultSection.done': 'Erledigt',
 	'projects.defaultSection.inProgress': 'In Arbeit',
 	'projects.defaultSection.todo': 'Zu erledigen',
+	'projects.dialog.action': 'Anlegen',
+	'projects.dialog.nameError': 'Bitte einen Namen eingeben.',
+	'projects.dialog.nameLabel': 'Name des Projekts',
+	'projects.dialog.title': 'Projekt anlegen',
+	'projects.empty.creator': 'Noch gibt es keine Projekte. Lege das erste Projekt an.',
+	'projects.empty.reader':
+		'Noch gibt es keine Projekte für dich. Sobald du Zugriff auf ein Projekt hast, erscheint es hier.',
+	'projects.heading': 'Projekte',
+	'projects.loading': 'Die Projekte werden geladen.',
+	'projects.openTasks':
+		'{count, plural, =0 {Keine offene Aufgabe} one {# offene Aufgabe} other {# offene Aufgaben}}',
+	'projects.overline': 'Verwaltungsbeirat',
 	'projects.problem.archived':
 		'Das Projekt ist archiviert. Änderungen gehen erst nach dem Wiederherstellen.',
+	'projects.problem.forbidden': 'Dafür fehlt dir das Recht.',
 	'projects.problem.lastSection': 'Ein Projekt braucht mindestens einen Abschnitt.',
+	'projects.problem.other': 'Das hat nicht geklappt. Bitte noch einmal versuchen.',
 	'projects.problem.sectionNotEmpty':
 		'Im Abschnitt sind noch Aufgaben. Bitte wähle, wohin sie verschoben werden.',
 } as const;

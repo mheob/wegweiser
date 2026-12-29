@@ -186,6 +186,7 @@ export const Narrow = meta.story({
 		const links = within(tabbar).getAllByRole('link');
 		await expect(links.map((link) => link.textContent.trim())).toEqual([
 			t('shell.nav.overview'),
+			t('shell.nav.projects'),
 			t('shell.nav.settings'),
 		]);
 		await expect(

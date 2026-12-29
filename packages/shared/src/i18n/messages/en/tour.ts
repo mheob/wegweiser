@@ -18,6 +18,9 @@ export const tour = {
 	'tour.step.people.text':
 		'Under “People” you invite new people. Give the link you get there only to the person it is meant for.',
 	'tour.step.people.title': 'Inviting people',
+	'tour.step.projects.text':
+		'Under “Projects” you find the undertakings and how many tasks are open in each. You see the projects you have access to.',
+	'tour.step.projects.title': 'Projects and tasks',
 	'tour.step.purpose.text':
 		'WEGweiser is the shared workplace of the advisory board and the property management. This tour shows you in a few steps where to find what.',
 	'tour.step.purpose.title': 'What WEGweiser is for',

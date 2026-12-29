@@ -12,6 +12,7 @@ export const shell = {
 	'shell.logoAlt': 'Logo of the WEG {address}',
 	'shell.nav.overview': 'Overview',
 	'shell.nav.people': 'People',
+	'shell.nav.projects': 'Projects',
 	'shell.nav.settings': 'Settings',
 	'shell.navLabel': 'Main navigation',
 	'shell.profileLink': 'Your settings',
