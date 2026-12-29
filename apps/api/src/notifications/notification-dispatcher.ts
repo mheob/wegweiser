@@ -24,6 +24,7 @@ import {
 	berlinHour,
 } from '#/notifications/berlin-time';
 import { notificationMail } from '#/notifications/notification-mails';
+import { irrelevantDeliveries } from '#/notifications/notification-relevance';
 
 /** Younger deliveries are left to the request that created them. */
 const RETRY_MIN_AGE_MS = 60_000;
@@ -69,7 +70,7 @@ function idsOf(deliveries: readonly PendingDelivery[]): string[] {
 /**
  * Sends the pending notification mails: right after the change, again after a failure, and once a
  * day as a digest. One mail per person and run. What must not go out (mail is off, the person chose
- * so or is deactivated) is marked as skipped when it would be sent.
+ * so or is deactivated, or it no longer concerns them) is marked as skipped when it would be sent.
  */
 @Injectable()
 class NotificationDispatcher {
@@ -95,7 +96,11 @@ class NotificationDispatcher {
 		try {
 			const now = this.clock.now();
 			const pending = await pendingOf(this.db, notificationIds);
-			const { due } = await this.skipUnwanted(pending.filter(({ dueAt }) => dueAt <= now));
+			const { due } = await this.skipUnwanted(
+				pending.filter(({ dueAt }) => dueAt <= now),
+				// The others wait for the digest, which checks them when it is written.
+				({ mode }) => mode === 'immediate',
+			);
 			const immediate = due.filter(({ mode }) => mode === 'immediate');
 			const signal = AbortSignal.timeout(this.budgetMs);
 			await Promise.all(
@@ -166,7 +171,10 @@ class NotificationDispatcher {
 		if (!(await claimDigest(this.db, userId, day))) return { outcome: 'skipped', size: 0 };
 		// Read after the claim: another run may have sent them in between.
 		const pending = await pendingForDigest(this.db, userId, berlinDigestCutoff(now));
-		const { due, skipped } = await this.skipUnwanted(pending);
+		const { due, skipped } = await this.skipUnwanted(pending).catch(async (error: unknown) => {
+			await releaseDigest(this.db, userId, day);
+			throw error;
+		});
 		if (due.length === 0) return { outcome: 'skipped', size: skipped };
 		if (await this.send(due, { mode: 'daily' })) return { outcome: 'sent', size: due.length };
 		await releaseDigest(this.db, userId, day);
@@ -177,10 +185,12 @@ class NotificationDispatcher {
 	 * Marks the deliveries that must not go out as skipped.
 	 *
 	 * @param pending - Pending deliveries.
-	 * @returns The others, and how many were skipped.
+	 * @param isSentNow - Which would go out now, so that their relevance counts now.
+	 * @returns The others, and how many were skipped. Nothing is marked when a check fails.
 	 */
 	private async skipUnwanted(
 		pending: readonly PendingDelivery[],
+		isSentNow: (delivery: PendingDelivery) => boolean = () => true,
 	): Promise<{ due: PendingDelivery[]; skipped: number }> {
 		const due: PendingDelivery[] = [];
 		const unwanted: PendingDelivery[] = [];
@@ -189,8 +199,13 @@ class NotificationDispatcher {
 				this.mail.enabled && delivery.mode !== 'off' && delivery.deactivatedAt === null;
 			(isWanted ? due : unwanted).push(delivery);
 		}
-		await markSkipped(this.db, idsOf(unwanted));
-		return { due, skipped: unwanted.length };
+		const irrelevant = await irrelevantDeliveries(
+			this.db,
+			due.filter((delivery) => isSentNow(delivery)),
+		);
+		const skipped = [...idsOf(unwanted), ...irrelevant];
+		await markSkipped(this.db, skipped);
+		return { due: due.filter(({ id }) => !irrelevant.has(id)), skipped: skipped.length };
 	}
 
 	/**

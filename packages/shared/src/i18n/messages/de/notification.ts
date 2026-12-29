@@ -15,6 +15,10 @@ export const notification = {
 	'notification.mail.signature': 'WEGweiser',
 	'notification.roles.changed.subject': 'Deine Rollen in WEGweiser wurden geändert',
 	'notification.roles.changed.text': 'Deine Rollen sind jetzt: {labels}.',
+	'notification.task.assigned.subject': 'Du bist verantwortlich: {name}',
+	'notification.task.assigned.text': 'Du bist jetzt für die Aufgabe „{name}“ verantwortlich.',
+	'notification.task.due.subject': 'Aufgabe fällig: {name}',
+	'notification.task.due.text': 'Die Aufgabe „{name}“ ist am {date} fällig.',
 	'notification.test.subject': 'WEGweiser: Testnachricht',
 	'notification.test.text':
 		'Diese E-Mail prüft den Versand von WEGweiser. Es ist nichts weiter zu tun.',

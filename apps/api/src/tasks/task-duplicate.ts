@@ -21,6 +21,12 @@ interface Copy {
 	readonly position: number;
 }
 
+/** A copy as it was made. */
+interface Copied {
+	readonly id: string;
+	readonly name: string;
+}
+
 /** What every copy of one duplication shares. */
 interface Copying {
 	readonly actorId: string;
@@ -40,12 +46,12 @@ interface Copying {
  * @param copy.source - The task.
  * @param copy.place - The section or parent.
  * @param copy.position - The place in it.
- * @returns The copy's id.
+ * @returns The copy.
  */
 async function copyTask(
 	{ actorId, assignable, tx }: Copying,
 	{ place, position, source }: Copy,
-): Promise<string> {
+): Promise<Copied> {
 	const repository = createTasksRepository(tx);
 	const { description, id, name, priority, projectId } = source;
 	const taskId = await repository.create({
@@ -70,7 +76,7 @@ async function copyTask(
 		involved.filter((userId) => assignable.has(userId)),
 	);
 	await repository.recordEvent({ actorId, kind: 'created', projectId, taskId });
-	return taskId;
+	return { id: taskId, name };
 }
 
 /**
@@ -82,23 +88,24 @@ async function copyTask(
  * @param duplication.task - The task or sub-task.
  * @param duplication.tx - The transaction, with the project locked.
  * @param place - The section or parent of the copy, checked; the copy goes to its end.
- * @returns The copy's id.
+ * @returns The copies: the task's first, then those of its sub-tasks.
  */
 async function duplicateTask(
 	{ actorId, task, tx }: Duplication,
 	place: TaskPlace,
-): Promise<string> {
+): Promise<[Copied, ...Copied[]]> {
 	const repository = createTasksRepository(tx);
 	const { id, projectId } = task;
 	const copying = { actorId, assignable: await assignablePeople(tx, projectId), tx };
 	const { length } = await repository.siblings(projectId, place);
 	const children = await repository.siblings(projectId, { parentId: id });
-	const taskId = await copyTask(copying, { place, position: length, source: task });
+	const top = await copyTask(copying, { place, position: length, source: task });
+	const copies: [Copied, ...Copied[]] = [top];
 	for (const [position, source] of children.entries()) {
 		// oxlint-disable-next-line no-await-in-loop -- one transaction has one connection
-		await copyTask(copying, { place: { parentId: taskId }, position, source });
+		copies.push(await copyTask(copying, { place: { parentId: top.id }, position, source }));
 	}
-	return taskId;
+	return copies;
 }
 
 export { duplicateTask };

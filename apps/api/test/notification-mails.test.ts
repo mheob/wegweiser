@@ -8,6 +8,8 @@ import { type NotificationMailInput, notificationMail } from '#/notifications/no
 const NOW = new Date('2027-01-15T10:00:00Z');
 const ROLES_CHANGED = { data: { roles: ['admin', 'board'] }, kind: 'roles.changed' } as const;
 
+const TASK = { name: 'a', taskId: '00000000-0000-4000-8000-000000000000' };
+
 /**
  * @param overrides - What differs from an immediate mail with one item to Erika Beispiel.
  * @returns The input of `notificationMail`.
@@ -101,6 +103,9 @@ describe(notificationMail, () => {
 			t('notification.mail.several.subject', { count: 2 }),
 			t('notification.mail.daily.subject', { date: '1 May 2027' }),
 			NOTIFICATION_KINDS['roles.changed'].render({ roles: ['board'] }, { locale, t }).subject,
+			// The shortest task name there is.
+			NOTIFICATION_KINDS['task.assigned'].render(TASK, { locale, t }).subject,
+			NOTIFICATION_KINDS['task.due'].render({ ...TASK, due: '2027-01-15' }, { locale, t }).subject,
 		];
 
 		expect(subjects).toHaveLength(Object.keys(NOTIFICATION_KINDS).length + 2);
