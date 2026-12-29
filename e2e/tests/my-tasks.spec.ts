@@ -28,8 +28,8 @@ test('a board member finds a task of their role, opens it and ticks it off', asy
 	const { context, page } = await member({
 		baseURL,
 		browser,
-		email: exampleEmail(testInfo, 'paula.probe', 'my-tasks'),
-		name: `Paula Probe ${run}`,
+		email: exampleEmail(testInfo, 'pia.probe', 'my-tasks'),
+		name: `Pia Probe ${run}`,
 		request,
 		role: 'board',
 	});

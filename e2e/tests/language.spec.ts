@@ -1,7 +1,7 @@
-import { AxeBuilder } from '@axe-core/playwright';
 import type { BrowserContext, Page } from '@playwright/test';
 import { API_PATHS } from '@wegweiser/shared';
 
+import { expectNoViolations } from '#support/axe';
 import { exampleEmail, expect, newPersonContext, test } from '#support/fixtures';
 import { acceptInvitation, invitePerson, openInvitation, setUpPasskey } from '#support/people';
 import { SIGNED_OUT } from '#support/stack';
@@ -44,12 +44,7 @@ async function expectNoViolationsInBothSchemes(
 		await expect(page.getByRole('heading', { level: 1, name: target.heading })).toBeVisible();
 
 		await page.waitForLoadState('networkidle');
-
-		const { violations } = await new AxeBuilder({ page })
-			.withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
-			.analyze();
-
-		expect(violations, `${target.path} in English (${colorScheme})`).toStrictEqual([]);
+		await expectNoViolations(page, `${target.path} in English (${colorScheme})`);
 	}
 }
 

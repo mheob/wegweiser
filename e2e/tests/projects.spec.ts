@@ -266,8 +266,8 @@ test('a board member moves a card by the menu and duplicates its task', async ({
 	const { context, page } = await member({
 		baseURL,
 		browser,
-		email: exampleEmail(testInfo, 'paula.probe', 'board-view'),
-		name: `Paula Probe ${run}`,
+		email: exampleEmail(testInfo, 'max.probe', 'board-view'),
+		name: `Max Probe ${run}`,
 		request,
 		role: 'board',
 	});

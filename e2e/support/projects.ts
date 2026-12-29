@@ -31,6 +31,7 @@ interface Invite {
 	readonly baseURL: string | undefined;
 	readonly browser: Browser;
 	readonly email: string;
+	/** A name no other test uses: every project offers all board members as responsible. */
 	readonly name: string;
 	readonly request: APIRequestContext;
 	readonly role: Role;
