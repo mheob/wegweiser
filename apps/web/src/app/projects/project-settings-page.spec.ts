@@ -477,6 +477,18 @@ describe(ProjectSettingsPage, () => {
 		expect(body).toMatchObject(row.sent);
 	});
 
+	it('keeps a level chosen back while the rights still load for the save', async () => {
+		await open();
+		await choose('#rights-board', 'write');
+		await submit('#exception-pick');
+		await choose('#rights-board', 'delete');
+		await reread({ ...RIGHTS, roles: { ...RIGHTS.roles, board: 'read' } });
+
+		const body: unknown = http.expectOne((request) => request.method === 'PUT').request.body;
+
+		expect(body).toMatchObject({ roles: { board: 'delete' } });
+	});
+
 	it('asks again when more would be taken away than was confirmed', async () => {
 		await open();
 		await click(`#exception-remove-${PAULA.id}`);

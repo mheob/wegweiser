@@ -100,6 +100,8 @@ export class RightsSettingsComponent {
 	private readonly i18n = inject(I18n);
 	private readonly injector = inject(Injector);
 	private destroyed = false;
+	/** The load before a save is on its way: the rows on screen may still be replaced. */
+	private refreshing = false;
 	public readonly project = input.required<ProjectDetail>();
 
 	private readonly projectId = computed(() => this.project().id);
@@ -269,7 +271,9 @@ export class RightsSettingsComponent {
 
 	/** @returns The rights as they are now, shown from here on; `null` if there is nothing to build on. */
 	private async refresh(): Promise<RightsResponse | null> {
+		this.refreshing = true;
 		const result = await this.api.loadRights(this.projectId());
+		this.refreshing = false;
 		// The page may be gone meanwhile, or belong to another account: then nothing more happens.
 		if (this.destroyed) return null;
 		if (!result.ok) {
@@ -361,7 +365,9 @@ export class RightsSettingsComponent {
 	 * @param server - The loaded level.
 	 */
 	private change(draft: FieldDraft<Level>, level: Level, server: Level): void {
-		draft.choose(level, server);
+		// While the rights load, the loaded level says nothing: every choice counts.
+		if (this.refreshing) draft.edit(level);
+		else draft.choose(level, server);
 		this.status.set(null);
 	}
 
