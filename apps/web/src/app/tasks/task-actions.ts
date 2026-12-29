@@ -9,6 +9,7 @@ import type {
 	Translator,
 } from '@wegweiser/shared';
 
+import type { ApiResult } from '#/api/api-result';
 import { SessionStore } from '#/auth/session-store';
 import { I18n } from '#/i18n/i18n';
 import { ProjectsApi } from '#/projects/projects-api';
@@ -66,9 +67,19 @@ interface ActionsPage {
 /** How a new task ended: `dropped` was never sent. */
 type Added = 'added' | 'dropped' | 'refused';
 
+/** How a move ended: `skipped` was never sent, because another one was not loaded yet. */
+type Moved = 'moved' | 'refused' | 'skipped';
+
+/** A new task on its way: who typed it, and in which project. */
+interface Creation {
+	readonly account: string | undefined;
+	readonly projectId: string;
+	readonly request: Extract<CreateTaskRequest, { sectionId: string }>;
+}
+
 /**
- * Ticks off, moves and adds tasks for one page. Provide it in the component that shows the tasks, so
- * that its state ends with it. Changes do not block each other: each tick is sent on its own, and the
+ * Ticks off, moves and adds tasks for one page. Provide it in the page, above the views that show the
+ * tasks, so that its state outlives a change of the view and ends with the page. Changes do not block each other: each tick is sent on its own, and the
  * page shows what the person did until a load shows it too (`see`). The focus stays with the page.
  */
 @Injectable()
@@ -89,6 +100,8 @@ export class TaskActions {
 	private creations: Promise<unknown> = Promise.resolve();
 	/** New tasks that are not answered yet. */
 	private adding = 0;
+	/** Counts the resets: an answer to a change of before is not shown any more. */
+	private resets = 0;
 
 	public readonly ticks = this.pending.asReadonly();
 	/** One move at a time: its index is only right for the order that is loaded. */
@@ -110,6 +123,15 @@ export class TaskActions {
 		this.page = page;
 	}
 
+	/** The page shows another project, or another person signed in: nothing of before is shown. */
+	public reset(): void {
+		this.resets += 1;
+		this.pending.set(new Map());
+		this.current.set(null);
+		this.last.set(null);
+		this.refusals.set(new Map());
+	}
+
 	/**
 	 * Ticks a task off or reopens it. Nothing happens while an earlier tick of it is on its way.
 	 *
@@ -119,16 +141,17 @@ export class TaskActions {
 	 */
 	public async tick(task: ActionTask, done: boolean): Promise<boolean> {
 		if (this.pending().get(task.id)?.sent === false) return false;
+		const { resets } = this;
 		this.clearRefusal(task.id);
 		this.setTick(task.id, { arrivals: 0, done, sent: false });
 		const result = await (done ? this.tasksApi.complete(task.id) : this.tasksApi.reopen(task.id));
-		if (result.ok) {
-			this.settleTick(task, done);
-			return true;
+		if (resets !== this.resets) this.reloadAfter(result.ok);
+		else if (result.ok) this.settleTick(task, done);
+		else {
+			this.setTick(task.id, null);
+			this.refuse(task.id, task.name, result.error);
 		}
-		this.setTick(task.id, null);
-		this.refuse(task.id, task.name, result.error);
-		return false;
+		return result.ok;
 	}
 
 	/**
@@ -136,19 +159,17 @@ export class TaskActions {
 	 *
 	 * @param task - The task.
 	 * @param to - Its new place, and the section where that is another one.
+	 * @returns How it ended.
 	 */
-	public async move(task: ActionTask, to: Readonly<MoveTaskRequest>): Promise<void> {
-		if (this.current() !== null) return;
+	public async move(task: ActionTask, to: Readonly<MoveTaskRequest>): Promise<Moved> {
+		if (this.current() !== null) return 'skipped';
+		const { resets } = this;
 		this.current.set({ sent: false });
 		this.clearRefusal(task.id);
 		const result = await this.tasksApi.move(task.id, to);
-		if (result.ok) {
-			this.last.set({ key: 'tasks.list.moved', name: task.name });
-			this.current.set({ sent: true });
-			return;
-		}
-		this.current.set(null);
-		this.refuse(task.id, task.name, result.error);
+		if (resets === this.resets) this.settleMove(task, result);
+		else this.reloadAfter(result.ok);
+		return result.ok ? 'moved' : 'refused';
 	}
 
 	/**
@@ -159,12 +180,16 @@ export class TaskActions {
 	 * @returns How it ended.
 	 */
 	public async add(sectionId: string, name: string): Promise<Added> {
+		// Before anything counts as running: a failure here must not hold up the tasks added later.
+		const projectId = this.page.projectId?.();
+		if (projectId === undefined) throw new Error('This page has no project for new tasks.');
 		this.clearRefusal(`new:${name}`);
 		this.adding += 1;
-		const added = this.create(
-			{ account: this.session.me()?.id, previous: this.creations },
-			{ name, sectionId },
-		);
+		const added = this.create(this.creations, {
+			account: this.session.me()?.id,
+			projectId,
+			request: { name, sectionId },
+		});
 		this.creations = added;
 		return added;
 	}
@@ -184,37 +209,26 @@ export class TaskActions {
 	}
 
 	/**
-	 * @param after - What it waits for and who typed it.
-	 * @param after.account - Who typed it.
-	 * @param after.previous - The creations before.
-	 * @param request - The new task.
+	 * @param previous - The creations before.
+	 * @param creation - The new task.
 	 * @returns How it ended.
 	 */
-	private async create(
-		{
-			account,
-			previous,
-		}: { readonly account: string | undefined; readonly previous: Promise<unknown> },
-		request: Extract<CreateTaskRequest, { sectionId: string }>,
-	): Promise<Added> {
+	private async create(previous: Promise<unknown>, creation: Creation): Promise<Added> {
 		await previous;
 		// Another account meanwhile: what this one typed is not sent in its name.
-		if (this.session.me()?.id === account) return this.send(request);
+		if (this.session.me()?.id === creation.account) return this.send(creation);
 		this.adding -= 1;
 		return 'dropped';
 	}
 
-	private async send(request: Extract<CreateTaskRequest, { sectionId: string }>): Promise<Added> {
-		const projectId = this.page.projectId?.();
-		if (projectId === undefined) throw new Error('This page has no project for new tasks.');
+	private async send({ projectId, request }: Creation): Promise<Added> {
+		const { resets } = this;
 		const result = await this.tasksApi.create(projectId, request);
 		this.adding -= 1;
-		if (!result.ok) {
-			this.refuse(`new:${request.name}`, request.name, result.error);
-			return 'refused';
-		}
-		this.noteAdded(request.name);
-		return 'added';
+		if (resets !== this.resets) this.reloadAfter(result.ok);
+		else if (result.ok) this.noteAdded(request.name);
+		else this.refuse(`new:${request.name}`, request.name, result.error);
+		return result.ok ? 'added' : 'refused';
 	}
 
 	private noteAdded(name: string): void {
@@ -222,6 +236,12 @@ export class TaskActions {
 		const { onlyMine, show } = this.view.current();
 		const hidden = onlyMine || show === 'done';
 		this.last.set({ key: hidden ? 'tasks.list.addedHidden' : 'tasks.list.added', name });
+	}
+
+	private settleMove(task: ActionTask, result: ApiResult): void {
+		this.current.set(result.ok ? { sent: true } : null);
+		if (result.ok) this.last.set({ key: 'tasks.list.moved', name: task.name });
+		else this.refuse(task.id, task.name, result.error);
 	}
 
 	private settleTick(task: ActionTask, done: boolean): void {
@@ -247,6 +267,15 @@ export class TaskActions {
 		});
 	}
 
+	/**
+	 * An answer to a change of before a reset: it is not shown.
+	 *
+	 * @param ok - Whether the server agreed; a refusal means that what is loaded is out of date.
+	 */
+	private reloadAfter(ok: boolean): void {
+		if (!ok) this.projectsApi.reload();
+	}
+
 	private refuse(key: string, name: string, code: ApiErrorCode): void {
 		const takesFocus = this.page.takesFocus?.() ?? true;
 		this.refusals.update((all) => new Map(all).set(key, { code, name, takesFocus }));
@@ -270,4 +299,4 @@ export class TaskActions {
 	}
 }
 
-export type { ActionsPage, ActionTask, Added, Tick };
+export type { ActionsPage, ActionTask, Added, Moved, Tick };

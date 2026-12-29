@@ -1,0 +1,19 @@
+:host {
+	display: block;
+}
+
+.task-menu {
+	display: grid;
+	gap: var(--space-1);
+	justify-items: start;
+	margin: var(--space-2) 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+/* Long section names without spaces wrap instead of widening the page. */
+.task-menu .wg-btn {
+	min-width: 0;
+	overflow-wrap: anywhere;
+	text-align: start;
+}

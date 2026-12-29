@@ -1,0 +1,14 @@
+<ul>
+	@for (entry of people(); track entry.id) {
+		<li>
+			<span>{{ entry.name }}</span>
+			@if (!entry.active) {
+				&ngsp;
+				<span class="wg-chip wg-chip--warning">
+					<wg-icon name="warning" />
+					{{ 'tasks.person.inactive' | t }}
+				</span>
+			}
+		</li>
+	}
+</ul>

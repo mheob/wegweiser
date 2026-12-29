@@ -1,0 +1,41 @@
+<button
+	#button
+	type="button"
+	class="wg-btn wg-btn--secondary wg-btn--sm"
+	[id]="'task-move-' + taskId()"
+	[attr.aria-expanded]="open()"
+	[attr.aria-controls]="open() ? 'task-move-menu-' + taskId() : null"
+	[attr.aria-describedby]="'task-link-' + taskId()"
+	(click)="toggle()"
+>
+	{{ 'tasks.move.button' | t }}
+	<wg-icon name="chevron-down" />
+</button>
+@if (open()) {
+	<ul class="task-menu" [id]="'task-move-menu-' + taskId()">
+		@for (step of steps(); track step.key) {
+			<li>
+				<button
+					type="button"
+					class="wg-btn wg-btn--tertiary wg-btn--sm"
+					[attr.aria-disabled]="blocked()"
+					(click)="choose({ index: step.index })"
+				>
+					{{ step.key | t }}
+				</button>
+			</li>
+		}
+		@for (section of targets().sections; track section.id) {
+			<li>
+				<button
+					type="button"
+					class="wg-btn wg-btn--tertiary wg-btn--sm"
+					[attr.aria-disabled]="blocked()"
+					(click)="choose({ index: section.end, sectionId: section.id })"
+				>
+					{{ 'tasks.move.section' | t: { name: section.name } }}
+				</button>
+			</li>
+		}
+	</ul>
+}

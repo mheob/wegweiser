@@ -1,5 +1,6 @@
 /** Tasks and sub-tasks. */
 export const tasks = {
+	'tasks.board.count': '{count, plural, one {# Aufgabe} other {# Aufgaben}}',
 	'tasks.column.actions': 'Aktionen',
 	'tasks.column.due': 'Fällig',
 	'tasks.column.name': 'Aufgabe',
@@ -74,6 +75,9 @@ export const tasks = {
 	'tasks.problem.notAssignable':
 		'Diese Person hat keinen Zugriff auf das Projekt oder ist deaktiviert und kann nicht gewählt werden.',
 	'tasks.responsible.none': 'Niemand',
+	'tasks.view.board': 'Board',
+	'tasks.view.label': 'Ansicht',
+	'tasks.view.list': 'Liste',
 	'tasks.view.onlyMine': 'Nur meine',
 	'tasks.view.show': 'Anzeigen',
 	'tasks.view.show.all': 'Alle',

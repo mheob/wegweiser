@@ -1,51 +1,8 @@
-<div class="task-view">
-	<div class="wg-field">
-		<label class="wg-label" for="task-sort">{{ 'tasks.view.sort' | t }}</label>
-		<select id="task-sort" class="wg-select" (change)="choose('sort', $event.target)">
-			@for (option of sorts; track option.value) {
-				<option [value]="option.value" [selected]="view.current().sort === option.value">
-					{{ option.key | t }}
-				</option>
-			}
-		</select>
-	</div>
-	<div class="wg-field">
-		<label class="wg-label" for="task-show">{{ 'tasks.view.show' | t }}</label>
-		<select id="task-show" class="wg-select" (change)="choose('show', $event.target)">
-			@for (option of shows; track option.value) {
-				<option [value]="option.value" [selected]="view.current().show === option.value">
-					{{ option.key | t }}
-				</option>
-			}
-		</select>
-	</div>
-	<label class="wg-check">
-		<input
-			id="task-only-mine"
-			type="checkbox"
-			[checked]="view.current().onlyMine"
-			(change)="chooseMine($event.target)"
-		/>
-		{{ 'tasks.view.onlyMine' | t }}
-	</label>
-</div>
-
-<!-- Always there: screen readers announce only what appears in a live region that already exists. -->
-<div role="status" class="task-notice">
-	@if (notice(); as message) {
-		<p class="wg-small">{{ message.key | t: { name: message.name } }}</p>
-	}
-</div>
-
-@for (problem of problems(); track problem.key) {
-	<app-problem-alert [text]="problem.text" [takesFocus]="problem.takesFocus" />
-}
-
 @for (section of sections(); track section.id) {
 	<section
 		[attr.aria-labelledby]="'section-' + section.id"
-		[appDropTasks]="canWrite() && moving() === null"
-		[dropByPosition]="view.current().sort === 'manual'"
+		[appDropTasks]="canWrite() && !moving()"
+		[dropByPosition]="manual()"
 		(taskDrop)="drop($event, section.id)"
 	>
 		<h2 class="wg-h2 task-section" [id]="'section-' + section.id">{{ section.name }}</h2>
@@ -73,40 +30,16 @@
 							<tr
 								[id]="'task-row-' + row.task.id"
 								[attr.aria-busy]="row.busy ? 'true' : null"
-								[appDragTask]="canWrite() && row.movable ? row.task : null"
+								[appDragTask]="row.movable ? row.task : null"
 							>
 								<th scope="row">
-									<div class="task-name">
-										@if (canWrite() && row.movable) {
-											<!-- For the pointer only: the keyboard moves with the menu. -->
-											<span class="task-grip" data-drag-grip draggable="true" aria-hidden="true">
-												<wg-icon name="menu" />
-											</span>
-										}
-										@if (canWrite()) {
-											<label class="wg-check">
-												<input
-													type="checkbox"
-													[id]="'task-check-' + row.task.id"
-													[checked]="row.done"
-													[attr.aria-label]="'tasks.list.done' | t: { name: row.task.name }"
-													(change)="tick(row.task, $event.target)"
-												/>
-											</label>
-										}
-										<div class="task-title">
-											<a
-												[id]="'task-link-' + row.task.id"
-												[routerLink]="['/aufgaben', row.task.id]"
-												>{{ row.task.name }}</a
-											>
-											@if (row.task.subtasks.total > 0) {
-												<span class="wg-small">{{
-													'tasks.list.subtasks' | t: row.task.subtasks
-												}}</span>
-											}
-										</div>
-									</div>
+									<app-task-name
+										[task]="row.task"
+										[done]="row.done"
+										[writable]="canWrite()"
+										[movable]="row.movable"
+										(ticked)="tick(row.task, $event)"
+									/>
 								</th>
 								<td [attr.data-label]="'tasks.column.due' | t">
 									<div class="task-values">
@@ -131,81 +64,18 @@
 									@if (row.responsible.length === 0) {
 										{{ 'tasks.responsible.none' | t }}
 									} @else {
-										<ul class="task-people">
-											@for (entry of row.responsible; track entry.id) {
-												<li>
-													<span>{{ entry.name }}</span>
-													@if (!entry.active) {
-														&ngsp;
-														<span class="wg-chip wg-chip--warning">
-															<wg-icon name="warning" />
-															{{ 'tasks.person.inactive' | t }}
-														</span>
-													}
-												</li>
-											}
-										</ul>
+										<app-task-people [people]="row.responsible" />
 									}
 								</td>
 								@if (canWrite()) {
 									<td>
 										@if (row.movable) {
-											<div class="task-actions" [id]="'task-actions-' + row.task.id">
-												<button
-													type="button"
-													class="wg-btn wg-btn--secondary wg-btn--sm"
-													[id]="'task-move-' + row.task.id"
-													[attr.aria-expanded]="openMenu() === row.task.id"
-													[attr.aria-controls]="
-														openMenu() === row.task.id ? 'task-move-menu-' + row.task.id : null
-													"
-													[attr.aria-describedby]="'task-link-' + row.task.id"
-													(click)="toggleMenu(row.task.id)"
-												>
-													{{ 'tasks.move.button' | t }}
-													<wg-icon name="chevron-down" />
-												</button>
-												@if (openMenu() === row.task.id) {
-													<ul class="task-menu" [id]="'task-move-menu-' + row.task.id">
-														@if (row.move.up !== null) {
-															<li>
-																<button
-																	type="button"
-																	class="wg-btn wg-btn--tertiary wg-btn--sm"
-																	[attr.aria-disabled]="moving() !== null"
-																	(click)="move(row.task, row.move.up)"
-																>
-																	{{ 'tasks.move.up' | t }}
-																</button>
-															</li>
-														}
-														@if (row.move.down !== null) {
-															<li>
-																<button
-																	type="button"
-																	class="wg-btn wg-btn--tertiary wg-btn--sm"
-																	[attr.aria-disabled]="moving() !== null"
-																	(click)="move(row.task, row.move.down)"
-																>
-																	{{ 'tasks.move.down' | t }}
-																</button>
-															</li>
-														}
-														@for (target of row.move.sections; track target.id) {
-															<li>
-																<button
-																	type="button"
-																	class="wg-btn wg-btn--tertiary wg-btn--sm"
-																	[attr.aria-disabled]="moving() !== null"
-																	(click)="moveTo(row.task, target.id)"
-																>
-																	{{ 'tasks.move.section' | t: { name: target.name } }}
-																</button>
-															</li>
-														}
-													</ul>
-												}
-											</div>
+											<app-task-move-menu
+												[taskId]="row.task.id"
+												[targets]="row.move"
+												[blocked]="moving()"
+												(chosen)="move(row.task, $event)"
+											/>
 										}
 									</td>
 								}
@@ -217,35 +87,7 @@
 		}
 
 		@if (canWrite()) {
-			<form class="task-add" novalidate (submit)="add($event, section.id, field)">
-				<div class="wg-field" [class.wg-field--error]="invalid() === section.id">
-					<label class="wg-label" [for]="'task-new-' + section.id">{{
-						'tasks.list.add' | t
-					}}</label>
-					<input
-						#field
-						class="wg-input"
-						type="text"
-						autocomplete="off"
-						maxlength="200"
-						[id]="'task-new-' + section.id"
-						[attr.aria-describedby]="
-							invalid() === section.id ? 'task-new-error-' + section.id : 'section-' + section.id
-						"
-						[attr.aria-invalid]="invalid() === section.id"
-					/>
-					@if (invalid() === section.id) {
-						<p class="wg-error" [id]="'task-new-error-' + section.id">
-							<wg-icon name="x-circle" />
-							{{ 'tasks.list.nameError' | t }}
-						</p>
-					}
-				</div>
-				<button type="submit" class="wg-btn wg-btn--secondary">
-					<wg-icon name="plus" />
-					{{ 'tasks.list.addAction' | t }}
-				</button>
-			</form>
+			<app-task-add [sectionId]="section.id" />
 		}
 	</section>
 }

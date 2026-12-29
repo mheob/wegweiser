@@ -1,0 +1,17 @@
+:host {
+	display: block;
+}
+
+form {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-3);
+	align-items: end;
+	margin-block-start: var(--space-3);
+}
+
+.wg-field {
+	flex: 1 1 calc(var(--space-7) * 4);
+	min-width: 0;
+	max-width: var(--measure);
+}

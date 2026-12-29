@@ -1,0 +1,85 @@
+<!-- Focusable, so the keyboard can scroll it also where no card has a control. -->
+<div class="board" role="group" tabindex="0" [attr.aria-label]="'tasks.view.board' | t">
+	@for (section of sections(); track section.id) {
+		<section
+			class="wg-card board-column"
+			[attr.aria-labelledby]="'section-' + section.id"
+			[appDropTasks]="canWrite() && !moving()"
+			[dropByPosition]="manual()"
+			(taskDrop)="drop($event, section.id)"
+		>
+			<h2 class="wg-card__heading" [id]="'section-' + section.id">{{ section.name }}</h2>
+			<p class="wg-small board-count">
+				{{ 'tasks.board.count' | t: { count: section.rows.length } }}
+			</p>
+
+			@if (section.rows.length > 0) {
+				<ul class="board-cards">
+					@for (row of section.rows; track row.task.id) {
+						<li
+							class="wg-card wg-card--outlined board-card"
+							[id]="'task-row-' + row.task.id"
+							[attr.aria-busy]="row.busy ? 'true' : null"
+							[appDragTask]="row.movable ? row.task : null"
+						>
+							<app-task-name
+								[task]="row.task"
+								[done]="row.done"
+								[writable]="canWrite()"
+								[movable]="row.movable"
+								(ticked)="tick(row.task, $event)"
+							/>
+							@if (row.done) {
+								<wg-status-chip status="done" />
+							}
+							@if (row.due || row.task.priority !== 'none' || row.responsible.length > 0) {
+								<dl>
+									@if (row.due) {
+										<div>
+											<dt>{{ 'tasks.column.due' | t }}</dt>
+											<dd>
+												{{ row.due }}
+												@if (row.overdue) {
+													<wg-status-chip status="overdue" />
+												}
+											</dd>
+										</div>
+									}
+									@if (row.task.priority !== 'none') {
+										<div>
+											<dt>{{ 'tasks.column.priority' | t }}</dt>
+											<dd>
+												<wg-icon name="flag" />
+												{{ row.priority | t }}
+											</dd>
+										</div>
+									}
+									@if (row.responsible.length > 0) {
+										<div>
+											<dt>{{ 'tasks.column.responsible' | t }}</dt>
+											<dd><app-task-people [people]="row.responsible" /></dd>
+										</div>
+									}
+								</dl>
+							}
+							@if (row.movable) {
+								<app-task-move-menu
+									[taskId]="row.task.id"
+									[targets]="row.move"
+									[blocked]="moving()"
+									(chosen)="move(row.task, $event)"
+								/>
+							}
+						</li>
+					}
+				</ul>
+			} @else if (!section.empty) {
+				<p class="wg-small">{{ 'tasks.list.noMatch' | t }}</p>
+			}
+
+			@if (canWrite()) {
+				<app-task-add [sectionId]="section.id" />
+			}
+		</section>
+	}
+</div>

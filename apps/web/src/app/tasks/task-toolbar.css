@@ -1,0 +1,11 @@
+:host {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-3) var(--space-4);
+	align-items: end;
+}
+
+.wg-select {
+	width: auto;
+	max-width: 100%;
+}

@@ -5,11 +5,13 @@ import {
 	ChangeDetectionStrategy,
 	Component,
 	computed,
+	effect,
 	type ElementRef,
 	inject,
 	Injector,
 	input,
 	linkedSignal,
+	untracked,
 	viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -24,7 +26,12 @@ import { TPipe } from '#/i18n/t-pipe';
 import { NotFoundPage } from '#/pages/not-found-page';
 import { ProjectsApi } from '#/projects/projects-api';
 import { projectsProblemText } from '#/projects/projects-problem-text';
+import { TaskBoardComponent } from '#/projects/task-board';
 import { TaskListComponent } from '#/projects/task-list';
+import { ViewTabsComponent } from '#/projects/view-tabs';
+import { TaskActions } from '#/tasks/task-actions';
+import { TaskToolbarComponent } from '#/tasks/task-toolbar';
+import { ViewSettings } from '#/tasks/view-settings';
 import { IconComponent } from '#/ui/icon';
 
 /** What the API answers for an id that is no project of this person, or no id at all. */
@@ -39,7 +46,8 @@ interface Loaded {
 }
 
 /**
- * One project with its tasks. Without access, or once it is gone, it shows the not-found page and
+ * One project with its tasks, as a list or a board. The changes to them live here, so they outlast a
+ * change of the view. Without access, or once it is gone, it shows the not-found page and
  * nothing of what was there before. When a load fails otherwise, such as offline, the last loaded
  * state stays, with the problem above it and a way to try again.
  */
@@ -50,14 +58,19 @@ interface Loaded {
 		NotFoundPage,
 		ProblemAlertComponent,
 		RouterLink,
+		TaskBoardComponent,
 		TaskListComponent,
+		TaskToolbarComponent,
 		TPipe,
+		ViewTabsComponent,
 	],
+	providers: [TaskActions],
 	selector: 'app-project-page',
 	styleUrl: './project-page.css',
 	templateUrl: './project-page.html',
 })
 export class ProjectPage {
+	private readonly actions = inject(TaskActions);
 	private readonly api = inject(ProjectsApi);
 	private readonly i18n = inject(I18n);
 	private readonly injector = inject(Injector);
@@ -70,6 +83,8 @@ export class ProjectPage {
 		{ requireSync: true },
 	);
 	private readonly id = computed(() => this.projectId() ?? this.routeId());
+	/** What is shown belongs to the account and the project. */
+	private readonly key = computed(() => `${this.session.me()?.id ?? ''}/${this.id()}`);
 	private readonly resource = this.api.project(this.id);
 	private readonly title = viewChild<ElementRef<HTMLElement>>('title');
 
@@ -83,7 +98,7 @@ export class ProjectPage {
 			return missing ? undefined : (value ?? earlier);
 		},
 		source: () => ({
-			key: `${this.session.me()?.id ?? ''}/${this.id()}`,
+			key: this.key(),
 			missing: this.missing(),
 			value: this.resource.hasValue() ? this.resource.value() : undefined,
 		}),
@@ -99,6 +114,28 @@ export class ProjectPage {
 			? null
 			: projectsProblemText('request_failed', (key, params) => this.i18n.translate(key, params)),
 	);
+
+	protected readonly view = inject(ViewSettings);
+	protected readonly notice = this.actions.notice;
+	protected readonly problems = this.actions.problems;
+
+	public constructor() {
+		this.actions.attach({
+			projectId: () => this.id(),
+			// Not while the person types a new task: the alert is announced all the same.
+			takesFocus: () => document.activeElement?.id.startsWith('task-new-') !== true,
+		});
+		effect(() => {
+			this.key();
+			untracked(() => {
+				this.actions.reset();
+			});
+		});
+		effect(() => {
+			const project = this.project();
+			if (project !== undefined) this.actions.see(project.tasks);
+		});
+	}
 
 	/**
 	 * Loads again. The button goes away with a success, so the title takes its focus then.

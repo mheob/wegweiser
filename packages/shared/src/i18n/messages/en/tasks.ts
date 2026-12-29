@@ -1,6 +1,7 @@
 import type { Messages } from '#/i18n/translator';
 
 export const tasks = {
+	'tasks.board.count': '{count, plural, one {# task} other {# tasks}}',
 	'tasks.column.actions': 'Actions',
 	'tasks.column.due': 'Due',
 	'tasks.column.name': 'Task',
@@ -73,6 +74,9 @@ export const tasks = {
 	'tasks.problem.notAssignable':
 		'This person cannot be chosen. They have no access to the project or are deactivated.',
 	'tasks.responsible.none': 'Nobody',
+	'tasks.view.board': 'Board',
+	'tasks.view.label': 'View',
+	'tasks.view.list': 'List',
 	'tasks.view.onlyMine': 'Only mine',
 	'tasks.view.show': 'Show',
 	'tasks.view.show.all': 'All',
