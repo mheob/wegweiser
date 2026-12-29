@@ -501,6 +501,53 @@ describe('the projects api', () => {
 		).toStrictEqual(['Ärmel Probe', 'Erika Beispiel', 'Hans Verwalter', 'Max Muster']);
 	});
 
+	it('offers manage everyone active for an exception, id and name only', async () => {
+		const setup = await start();
+		await createUser(setup.app, { deactivated: true, name: 'Alt Beispiel' });
+		const gone = await createUser(setup.app, { name: 'Gerd Gelöscht', roles: ['owner'] });
+		await setup.app
+			.get<Db>(DB)
+			.update(users)
+			.set({ anonymizedAt: new Date('2027-01-01Z') })
+			.where(eq(users.id, gone.id));
+		await createUser(setup.app, { name: 'Ärmel Probe', roles: ['resident'] });
+
+		const res = await get(setup.app, setup.admin.cookie, `/${setup.id}/rights/candidates`);
+
+		expect(res.status).toBe(200);
+
+		const { people } = projectPeopleResponseSchema.parse(res.body);
+
+		expect(people.map((person: Readonly<{ name: string | null }>) => person.name)).toStrictEqual([
+			'Ärmel Probe',
+			'Erika Beispiel',
+			'Hans Verwalter',
+			'Max Muster',
+			'Paula Probe',
+		]);
+
+		// Id, name and whether they may be chosen: no address and no roles.
+		const raw: unknown = res.body;
+
+		expect(raw).toStrictEqual({
+			people: people.map(({ id, name }: Readonly<{ id: string; name: string | null }>) => ({
+				active: true,
+				id,
+				name,
+			})),
+		});
+	});
+
+	it('refuses the candidates below manage', async () => {
+		const setup = await start();
+		for (const { cookie } of [setup.board, setup.management]) {
+			// oxlint-disable-next-line no-await-in-loop -- one after another
+			const res = await get(setup.app, cookie, `/${setup.id}/rights/candidates`);
+
+			expect(answerOf(res)).toStrictEqual(FORBIDDEN);
+		}
+	});
+
 	it('lists the deleted tasks, newest first', async () => {
 		const setup = await start();
 		const db = setup.app.get<Db>(DB);
@@ -543,7 +590,7 @@ describe('the projects api', () => {
 	it('hides every route from a person without access', async () => {
 		const setup = await start();
 		const path = `${PROJECTS}/${setup.id}`;
-		for (const tail of ['', '/rights', '/people', '/history']) {
+		for (const tail of ['', '/rights', '/rights/candidates', '/people', '/history']) {
 			// oxlint-disable-next-line no-await-in-loop -- one after another
 			const res = await get(setup.app, setup.staff.cookie, `/${setup.id}${tail}`);
 
@@ -579,7 +626,8 @@ describe('the projects api', () => {
 		const setup = await start();
 		const path = `${PROJECTS}/${setup.id}`;
 		const own = `/${setup.id}`;
-		for (const tail of ['', own, `${own}/rights`, `${own}/people`, `${own}/history`]) {
+		const tails = ['', own, `${own}/rights`, `${own}/rights/candidates`, `${own}/people`];
+		for (const tail of [...tails, `${own}/history`]) {
 			// oxlint-disable-next-line no-await-in-loop -- one after another
 			const res = await request(setup.app.getHttpServer()).get(`${PROJECTS}${tail}`);
 

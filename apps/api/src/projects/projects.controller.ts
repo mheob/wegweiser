@@ -116,6 +116,14 @@ export class ProjectsController {
 		await this.projects.setRights(principal, params.id, body);
 	}
 
+	@Get(':id/rights/candidates')
+	public async rightsCandidates(
+		@CurrentPrincipal() principal: Principal,
+		@Param({ schema: idParamSchema }) params: IdParam,
+	): Promise<ProjectPeopleResponse> {
+		return { people: await this.projects.rightsCandidates(principal, params.id) };
+	}
+
 	@Get(':id/people')
 	public async people(
 		@CurrentPrincipal() principal: Principal,

@@ -321,6 +321,20 @@ export class ProjectsService {
 	}
 
 	/**
+	 * @param principal - Someone with `manage`.
+	 * @param projectId - The project.
+	 * @returns Everyone active, by name, with or without access: who may get an exception.
+	 */
+	public async rightsCandidates(principal: Principal, projectId: string): Promise<PersonRef[]> {
+		await this.access.require(principal, projectId, 'manage');
+		const candidates = await this.projects.candidates(projectId);
+		return byName(
+			candidates.map((entry) => entry.person),
+			(person) => person,
+		);
+	}
+
+	/**
 	 * Replaces the rights of a project: a role left out or null has no access, and a person left out
 	 * has no exception. The admin role always keeps `manage`. The same rights again change nothing.
 	 *
