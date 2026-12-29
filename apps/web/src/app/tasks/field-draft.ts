@@ -58,6 +58,14 @@ export class FieldDraft<T> {
 		return draft?.state === 'editing' ? draft : null;
 	}
 
+	/** @returns What was refused and is still in the field. */
+	public rejected(): { readonly value: T; readonly code: ApiErrorCode } | null {
+		const draft = this.draft();
+		const code = this.trouble();
+		if (draft?.state !== 'refused' || code === null || code === 'invalid') return null;
+		return { code, value: draft.value };
+	}
+
 	/**
 	 * Ends the typing: what has to go to the server is marked as on its way.
 	 *

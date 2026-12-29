@@ -6,7 +6,11 @@
 					(task().parentId === null ? 'tasks.panel.overline' : 'tasks.panel.overlineSubtask') | t
 				}}
 			</p>
-			<h2 #title id="task-panel-title" class="wg-h2" tabindex="-1">{{ task().name }}</h2>
+			@if (narrow()) {
+				<h1 #title id="task-panel-title" class="wg-h2" tabindex="-1">{{ task().name }}</h1>
+			} @else {
+				<h2 #title id="task-panel-title" class="wg-h2" tabindex="-1">{{ task().name }}</h2>
+			}
 		</div>
 		<button id="task-panel-close" type="button" class="wg-btn wg-btn--secondary" (click)="close()">
 			<wg-icon name="x" />
@@ -178,7 +182,10 @@
 			<dt>{{ 'tasks.column.due' | t }}</dt>
 			<dd>{{ dueText() ?? ('tasks.due.none' | t) }}</dd>
 			<dt>{{ 'tasks.column.priority' | t }}</dt>
-			<dd>{{ priorityKey() | t }}</dd>
+			<dd class="panel-priority">
+				<wg-icon [name]="task().priority === 'none' ? 'circle-dashed' : 'flag'" />
+				{{ priorityKey() | t }}
+			</dd>
 			<dt>{{ 'tasks.column.responsible' | t }}</dt>
 			<dd>
 				@for (person of readPeople().responsible; track $index) {
@@ -212,7 +219,7 @@
 				}
 			</dd>
 		</dl>
-		<h3>{{ 'tasks.panel.description' | t }}</h3>
+		<h3 [attr.aria-level]="narrow() ? 2 : null">{{ 'tasks.panel.description' | t }}</h3>
 		@if (parts().length === 0) {
 			<p class="wg-small">{{ 'tasks.panel.noDescription' | t }}</p>
 		} @else {
@@ -235,7 +242,9 @@
 
 	@if (task().parentId === null) {
 		<section aria-labelledby="task-subtasks-title">
-			<h3 id="task-subtasks-title">{{ 'tasks.panel.subtasks' | t }}</h3>
+			<h3 id="task-subtasks-title" [attr.aria-level]="narrow() ? 2 : null">
+				{{ 'tasks.panel.subtasks' | t }}
+			</h3>
 			@if (subtaskProblem(); as text) {
 				<app-problem-alert [text]="text" />
 			}
@@ -300,7 +309,9 @@
 	}
 
 	<section aria-labelledby="task-history-title">
-		<h3 id="task-history-title">{{ 'tasks.panel.history' | t }}</h3>
+		<h3 id="task-history-title" [attr.aria-level]="narrow() ? 2 : null">
+			{{ 'tasks.panel.history' | t }}
+		</h3>
 		<ol class="task-history">
 			@for (event of history(); track event.id) {
 				<li class="wg-small">{{ event.text }}</li>
@@ -317,7 +328,12 @@
 		</button>
 		<dialog #dialog class="wg-dialog" aria-labelledby="task-delete-title">
 			<h2 id="task-delete-title">{{ 'tasks.panel.deleteTitle' | t: { name: task().name } }}</h2>
-			<p>{{ 'tasks.panel.deleteText' | t }}</p>
+			<p>
+				{{
+					(task().parentId === null ? 'tasks.panel.deleteText' : 'tasks.panel.deleteSubtaskText')
+						| t
+				}}
+			</p>
 			<div class="wg-dialog__actions">
 				<button type="button" class="wg-btn wg-btn--secondary" (click)="cancelDelete()">
 					{{ 'tasks.panel.deleteCancel' | t }}

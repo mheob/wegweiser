@@ -8,8 +8,8 @@ interface LostSave {
 	readonly name: string;
 	readonly field: MessageKey;
 	readonly code: ApiErrorCode;
-	/** What was typed, so it is not gone. */
-	readonly text: string | null;
+	/** What was typed, so it is not gone; empty for a choice. */
+	readonly text: string;
 }
 
 /** What a task panel leaves behind for the page around it. Provided by `TaskRoute`. */

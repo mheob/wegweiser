@@ -76,6 +76,9 @@ export const AloneWhenNarrow = meta.story({
 	globals: { viewport: { isRotated: false, value: 'mobile1' } },
 	async play({ canvas }) {
 		await expect(await canvas.findByLabelText(t('tasks.panel.name'))).toBeVisible();
-		await expect(canvas.queryByRole('heading', { level: 1 })).toBeNull();
+		// The list is hidden: the task is the page, and its name the main heading.
+		await expect(
+			canvas.getByRole('heading', { level: 1, name: 'Dachrinne reinigen' }),
+		).toBeVisible();
 	},
 });

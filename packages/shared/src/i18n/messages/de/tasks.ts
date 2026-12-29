@@ -39,8 +39,9 @@ export const tasks = {
 	'tasks.panel.dateError': 'Bitte ein vollständiges Datum eingeben.',
 	'tasks.panel.delete': 'Löschen',
 	'tasks.panel.deleteCancel': 'Abbrechen',
+	'tasks.panel.deleteSubtaskText': 'Das kann nicht rückgängig gemacht werden.',
 	'tasks.panel.deleteText':
-		'Das kann nicht rückgängig gemacht werden. Unteraufgaben werden mit gelöscht.',
+		'Das kann nicht rückgängig gemacht werden. Unteraufgaben werden mitgelöscht.',
 	'tasks.panel.deleteTitle': '„{name}“ löschen?',
 	'tasks.panel.description': 'Beschreibung',
 	'tasks.panel.done': 'Erledigt',

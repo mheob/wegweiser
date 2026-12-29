@@ -40,6 +40,7 @@ export const tasks = {
 	'tasks.panel.dateError': 'Please enter a complete date.',
 	'tasks.panel.delete': 'Delete',
 	'tasks.panel.deleteCancel': 'Cancel',
+	'tasks.panel.deleteSubtaskText': 'This cannot be undone.',
 	'tasks.panel.deleteText': 'This cannot be undone. Sub-tasks are deleted too.',
 	'tasks.panel.deleteTitle': 'Delete “{name}”?',
 	'tasks.panel.description': 'Description',

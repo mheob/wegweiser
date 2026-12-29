@@ -91,7 +91,7 @@ export const LongNamesNarrow = meta.story({
 	decorators: [setup()],
 	globals: { viewport: { isRotated: false, value: 'mobile1' } },
 	async play({ canvas, canvasElement }) {
-		await expect(canvas.getByRole('heading', { level: 2 })).toBeVisible();
+		await expect(canvas.getByRole('heading', { level: 1 })).toBeVisible();
 		await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
 	},
 });

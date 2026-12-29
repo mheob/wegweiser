@@ -140,14 +140,20 @@ export class TaskRoute {
 	protected readonly lost = computed(() => {
 		const account = this.session.me()?.id;
 		const own = this.state.lost().filter((entry) => entry.account === account);
-		return own.map((entry) => ({
-			text: this.i18n.translate('tasks.panel.lost', {
+		const hidden = this.projectPage()?.missing() === true;
+		return own.map((entry) => {
+			const params = {
 				field: this.i18n.translate(entry.field),
 				name: entry.name,
-				reason: projectsProblemText(entry.code, (key, params) => this.i18n.translate(key, params)),
-			}),
-			typed: entry.text,
-		}));
+				reason: projectsProblemText(entry.code, (key, values) => this.i18n.translate(key, values)),
+			};
+			// Without access, or without the task, only the person's own text is shown, not its name.
+			const unnamed = hidden || entry.code === 'not_found';
+			return {
+				text: this.i18n.translate(unnamed ? 'tasks.panel.unsaved' : 'tasks.panel.lost', params),
+				typed: entry.text,
+			};
+		});
 	});
 
 	public constructor() {

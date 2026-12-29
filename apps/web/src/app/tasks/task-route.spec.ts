@@ -45,6 +45,11 @@ async function turn(): Promise<void> {
 	TestBed.tick();
 }
 
+const refusal = (code: string, status: number): [object, object] => [
+	{ error: code },
+	{ status, statusText: 'No' },
+];
+
 describe(TaskRoute, () => {
 	let http: HttpTestingController;
 	let session: FakeSession;
@@ -81,7 +86,9 @@ describe(TaskRoute, () => {
 	});
 
 	function flush(url: string, body: object): void {
-		for (const request of http.match(url)) if (!request.cancelled) request.flush(body);
+		// Reads only: a change stays for the spec to look at.
+		const reads = http.match((request) => request.method === 'GET' && request.url === url);
+		for (const request of reads) if (!request.cancelled) request.flush(body);
 	}
 
 	/**
@@ -461,5 +468,170 @@ describe(TaskRoute, () => {
 		await turn();
 
 		expect(http.expectOne(`${URL}/complete`).request.method).toBe('POST');
+	});
+
+	function escape(selector: string): void {
+		element(selector).dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }));
+	}
+
+	const alerts = (): string =>
+		[...host.querySelectorAll('[role="alert"]')].map((alert) => alert.textContent).join(' ');
+
+	it('replaces the address of a deleted task and leads away when it is visited again', async () => {
+		await open();
+		find('#task-delete', HTMLButtonElement).click();
+		find('#task-delete-confirm', HTMLButtonElement).click();
+		await turn();
+		http.expectOne(URL).flush(null, NO_CONTENT);
+		await answer();
+		const router = TestBed.inject(Router);
+
+		expect(router.lastSuccessfulNavigation()?.extras.replaceUrl).toBe(true);
+
+		await harness.navigateByUrl(`/aufgaben/${TASKS.gutter}`);
+		await turn();
+		http.expectOne(URL).flush(...refusal('not_found', 404));
+		await answer();
+
+		expect(router.url).toBe(`/projekte/${EXAMPLE_PROJECT.id}`);
+		expect(host.textContent).toContain('Die Aufgabe ist nicht mehr da');
+	});
+
+	it('keeps the text of a save that found the task gone, without its name', async () => {
+		await open();
+		type('#task-name', 'Rinne').blur();
+		await turn();
+		patch().flush(...refusal('not_found', 404));
+		await turn();
+		http.expectOne(URL).flush(...refusal('not_found', 404));
+		await answer();
+
+		expect(host.querySelector('app-task-panel')).toBeNull();
+		expect(host.textContent).toContain('Deine Eingabe: Rinne');
+		expect(alerts()).toContain('Name: nicht gespeichert');
+		expect(alerts()).not.toContain('Dachrinne');
+	});
+
+	it('keeps the name of a new sub-task whose parent is gone', async () => {
+		await open();
+		const field = type('#subtask-new', 'Sieb reinigen');
+		assert(field instanceof HTMLInputElement);
+		field.form?.requestSubmit();
+		await turn();
+		http.expectOne(`${PROJECT_URL}/tasks`).flush(...refusal('not_found', 404));
+		await turn();
+		http.expectOne(URL).flush(...refusal('not_found', 404));
+		await answer();
+
+		expect(host.textContent).toContain('Deine Eingabe: Sieb reinigen');
+	});
+
+	it('shows an unsaved date the German way', async () => {
+		await open();
+		type('#task-due', '2027-02-01').blur();
+		await turn();
+		patch().flush(...refusal('request_failed', 500));
+		await answer();
+		element('#task-panel-close').click();
+		await answer();
+
+		expect(host.textContent).toContain('Deine Eingabe: 01.02.2027');
+	});
+
+	it('names the sub-task when its change is refused after the panel has gone', async () => {
+		await open();
+		element(`#subtask-check-${CHILD_ID}`).click();
+		await turn();
+		await harness.navigateByUrl(`/projekte/${EXAMPLE_PROJECT.id}`);
+		await turn();
+		http.expectOne(`${API_PATHS.tasks}/${CHILD_ID}/complete`).flush(...refusal('forbidden', 403));
+		await answer();
+
+		expect(alerts()).toContain('Laub entfernen');
+		expect(alerts()).not.toContain('Dachrinne');
+	});
+
+	const changes = (): unknown[] => http.match((sent) => sent.method === 'PATCH');
+
+	it.each([
+		{
+			leave: async () => {
+				escape('#task-due');
+				await turn();
+			},
+			way: 'Escape',
+		},
+		{
+			leave: async () => harness.navigateByUrl(`/projekte/${EXAMPLE_PROJECT.id}`),
+			way: 'the address',
+		},
+	])('never sends a half-typed year, leaving by $way', async ({ leave }) => {
+		await open();
+		type('#task-due', '0002-01-15');
+		await leave();
+		await answer();
+
+		expect(changes()).toHaveLength(0);
+	});
+
+	it('never sends a date that is unfinished after one was typed', async () => {
+		await open();
+		type('#task-due', '2027-02-01');
+		const field = type('#task-due', '');
+		Object.defineProperty(field, 'validity', { value: { badInput: true } });
+		escape('#task-due');
+		await answer();
+
+		expect(changes()).toHaveLength(0);
+	});
+
+	it.each([
+		{ body: { due: null }, typed: ['2027-02-01', ''] },
+		{ body: { due: '2027-02-01' }, typed: ['2027-02-01'] },
+	])('sends $body when Escape closes the panel from the date', async ({ body, typed }) => {
+		await open();
+		for (const value of typed) type('#task-due', value);
+		escape('#task-due');
+		await turn();
+
+		expect(patch().request.body).toStrictEqual(body);
+		expect(TestBed.inject(Router).url).toBe(`/projekte/${EXAMPLE_PROJECT.id}`);
+	});
+
+	it('closes an open choice with Escape and keeps the panel', async () => {
+		await open();
+		const picker = find('#task-responsible', HTMLDetailsElement);
+		picker.open = true;
+		escape('#task-responsible-role-board');
+		await turn();
+
+		expect(picker.open).toBe(false);
+		expect(TestBed.inject(Router).url).toBe(`/aufgaben/${TASKS.gutter}`);
+	});
+
+	it('leaves Escape to the delete dialog', async () => {
+		await open();
+		find('#task-delete', HTMLButtonElement).click();
+		escape('#task-delete-confirm');
+		await turn();
+
+		expect(TestBed.inject(Router).url).toBe(`/aufgaben/${TASKS.gutter}`);
+	});
+
+	it.each([
+		{ parentId: null, subtasks: true },
+		{ parentId: TASKS.hedge, subtasks: false },
+	])('mentions sub-tasks before deleting: $subtasks', async ({ parentId, subtasks }) => {
+		await open(undefined, exampleDetail({ parentId }));
+
+		expect(find('dialog', HTMLDialogElement).textContent.includes('mitgelöscht')).toBe(subtasks);
+	});
+
+	it('shows the priority with an icon and a word to a reader', async () => {
+		await open(undefined, exampleDetail({ level: 'read' }));
+		const priority = find('.panel-priority', HTMLElement);
+
+		expect(priority.querySelector('wg-icon')).not.toBeNull();
+		expect(priority.textContent).toContain('Hoch');
 	});
 });

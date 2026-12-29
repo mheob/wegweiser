@@ -104,6 +104,27 @@ function assigneesOf(keys: readonly string[]): Assignee[] {
 	});
 }
 
+/** What a lost change says beside its field and reason. */
+interface Said {
+	readonly name?: string;
+	readonly text?: string;
+}
+
+/** As in `task-route.css` and `bundle.css`. */
+const NARROW = '(max-width: 960px)';
+
+/** The fields a person types in. */
+const TYPED = ['name', 'description', 'due'] as const;
+
+/**
+ * @param control - The date field.
+ * @param control.validity - What the browser says of the input.
+ * @param control.value - The date, empty without a complete one.
+ * @returns Whether it holds no date yet: parts are missing, or the year is still being typed.
+ */
+const isUnfinished = ({ validity, value }: HTMLInputElement): boolean =>
+	validity.badInput || (value !== '' && value < '1000');
+
 /** A sub-task as the panel shows it. */
 interface SubtaskRow {
 	readonly task: TaskSummary;
@@ -139,6 +160,14 @@ export class TaskPanelComponent {
 	private readonly title = viewChild.required<ElementRef<HTMLElement>>('title');
 	private readonly dialog = viewChild<ElementRef<HTMLDialogElement>>('dialog');
 	private destroyed = false;
+	/** The task was deleted here: nothing typed goes anywhere. */
+	private removed = false;
+	/** The date field, from a keystroke in it until its value is taken. */
+	private dueControl: HTMLInputElement | null = null;
+	/** A new sub-task that was refused; its name is in the field again. */
+	private refusedSubtask: { readonly name: string; readonly code: ApiErrorCode } | null = null;
+	/** Below 960 px the list is hidden, and the task is the page. */
+	protected readonly narrow = signal(false);
 	private saves: Promise<void> = Promise.resolve();
 
 	protected readonly fields = {
@@ -259,7 +288,7 @@ export class TaskPanelComponent {
 						field: this.i18n.translate(LABELS[field]),
 						reason,
 					}),
-					typed: typed ? this.fields[field].shown('') : '',
+					typed: typed ? this.typedText(field, this.fields[field].shown('')) : '',
 				},
 			];
 		}),
@@ -281,9 +310,12 @@ export class TaskPanelComponent {
 				this.title().nativeElement.focus();
 			}
 		});
-		inject(DestroyRef).onDestroy(() => {
+		const destroyRef = inject(DestroyRef);
+		this.watchWidth(destroyRef);
+		destroyRef.onDestroy(() => {
 			this.destroyed = true;
 			this.flush();
+			this.keepRefused();
 		});
 	}
 
@@ -320,17 +352,18 @@ export class TaskPanelComponent {
 	 * @param control - The date field.
 	 */
 	protected typeDue(control: EventTarget | null): void {
+		if (!(control instanceof HTMLInputElement)) return;
+		this.dueControl = control;
 		// An unfinished date reads as empty and would otherwise write itself back into the field.
-		if (control instanceof HTMLInputElement && control.value !== '') {
-			this.fields.due.edit(control.value);
-		}
+		if (control.value !== '') this.fields.due.edit(control.value);
 	}
 
 	protected saveDue(control: EventTarget | null): void {
 		if (!(control instanceof HTMLInputElement)) return;
 		const field = this.fields.due;
 		const server = this.task().due ?? '';
-		if (control.validity.badInput) {
+		this.dueControl = null;
+		if (isUnfinished(control)) {
 			field.edit(field.shown(server));
 			field.invalid();
 			return;
@@ -415,13 +448,15 @@ export class TaskPanelComponent {
 		const typed = field.value;
 		field.value = '';
 		this.subtaskProblem.set(null);
+		this.refusedSubtask = null;
 		this.queue(async () => {
 			const result = await this.api.create(projectId, request);
 			if (result.ok) return;
 			if (field.value === '') field.value = typed;
+			this.refusedSubtask = { code: result.error, name: typed };
 			this.projects.reload();
 			this.subtaskProblem.set(projectsProblemText(result.error, this.translator));
-			this.report('name', result.error, typed);
+			if (this.destroyed) this.report('name', result.error, { name: typed, text: typed });
 		});
 	}
 
@@ -455,11 +490,18 @@ export class TaskPanelComponent {
 	 * @param projectId - The project.
 	 */
 	private async leaveDeleted(parentId: string | null, projectId: string): Promise<void> {
-		if (this.destroyed) return;
-		this.dialog()?.nativeElement.close();
-		await this.router.navigate(
-			parentId === null ? ['/projekte', projectId] : ['/aufgaben', parentId],
-		);
+		const { id } = this.task();
+		this.removed = true;
+		if (!this.destroyed) this.dialog()?.nativeElement.close();
+		// Not the address of this panel any more: the person has gone elsewhere.
+		if (this.router.url === `/aufgaben/${id}`) {
+			// In place of the deleted task, so "back" does not lead to it.
+			await this.router.navigate(
+				parentId === null ? ['/projekte', projectId] : ['/aufgaben', parentId],
+				{ replaceUrl: true },
+			);
+		}
+		this.state.deleting.set(null);
 	}
 
 	private deletionRefused(code: ApiErrorCode): void {
@@ -470,6 +512,8 @@ export class TaskPanelComponent {
 	}
 
 	public async close(): Promise<void> {
+		// The date field is not left when Escape closes the panel.
+		if (this.dueControl !== null) this.saveDue(this.dueControl);
 		await this.router.navigate(['/projekte', this.task().projectId]);
 	}
 
@@ -493,13 +537,30 @@ export class TaskPanelComponent {
 
 	/** Sends what was typed and not left yet, as when the address changes by keyboard. */
 	private flush(): void {
-		if (this.state.deleting() === this.task().id) return;
+		if (this.removed || this.state.deleting() === this.task().id) return;
 		if (this.session.me()?.id !== this.account || !this.canWrite()) return;
 		if (this.fields.name.unsent() !== null) this.saveName();
 		if (this.fields.description.unsent() !== null) this.saveDescription();
-		if (this.fields.due.unsent() !== null) {
-			this.save('due', this.fields.due, this.task().due ?? '', (due) => ({ due }));
+		if (this.dueControl !== null) this.saveDue(this.dueControl);
+	}
+
+	/** Typed text that was refused goes on to the page around, so it is not gone with the panel. */
+	private keepRefused(): void {
+		if (this.removed) return;
+		for (const field of TYPED) {
+			const refused = this.fields[field].rejected();
+			if (refused !== null) {
+				this.report(field, refused.code, { text: this.typedText(field, refused.value) });
+			}
 		}
+		const subtask = this.refusedSubtask;
+		if (subtask !== null) {
+			this.report('name', subtask.code, { name: subtask.name, text: subtask.name });
+		}
+	}
+
+	private typedText(field: FieldName, value: string): string {
+		return field === 'due' && value !== '' ? (this.date(value) ?? '') : value;
 	}
 
 	private queue(send: () => Promise<void>): void {
@@ -544,19 +605,19 @@ export class TaskPanelComponent {
 		taskId: string,
 		changes: UpdateTaskRequest,
 	): void {
-		const typed = typeof sent.value === 'string' ? sent.value : null;
+		const typed = typeof sent.value === 'string' ? this.typedText(name, sent.value) : '';
 		this.queue(async () => {
-			this.settle(name, field, sent, await this.api.update(taskId, changes), typed);
+			this.settle(name, field, sent, await this.api.update(taskId, changes), { text: typed });
 		});
 	}
 
-	// oxlint-disable-next-line max-params -- the field, what went, the answer and the typed text
+	// oxlint-disable-next-line max-params -- the field, what went, the answer and what to say of it
 	private settle<T>(
 		name: FieldName,
 		field: FieldDraft<T>,
 		sent: Draft<T>,
 		result: ApiResult,
-		typed: string | null,
+		said: Said,
 	): void {
 		if (result.ok) {
 			field.succeeded(sent);
@@ -565,14 +626,24 @@ export class TaskPanelComponent {
 		field.refused(sent, result.error);
 		// What is shown is out of date, or the rights changed.
 		this.projects.reload();
-		this.report(name, result.error, typed);
+		// A panel that stays keeps the text in its field.
+		if (this.destroyed) this.report(name, result.error, said);
 	}
 
-	private report(field: FieldName, code: ApiErrorCode, text: string | null): void {
+	/**
+	 * Tells the page around the panel of a change that the panel cannot show any more.
+	 *
+	 * @param field - The field.
+	 * @param code - Why.
+	 * @param said - The typed text, and the name where it is not this task's.
+	 * @param said.name - The name of another task, such as a sub-task.
+	 * @param said.text - The typed text.
+	 */
+	private report(field: FieldName, code: ApiErrorCode, { name, text = '' }: Said): void {
 		const account = this.session.me()?.id;
 		// Only the one who typed it learns of it.
-		if (!this.destroyed || account === undefined || account !== this.account) return;
-		const lost = { account, code, field: LABELS[field], name: this.task().name, text };
+		if (account === undefined || account !== this.account) return;
+		const lost = { account, code, field: LABELS[field], name: name ?? this.task().name, text };
 		this.state.lost.update((all) => [...all, lost]);
 	}
 
@@ -599,7 +670,7 @@ export class TaskPanelComponent {
 				return;
 			}
 			box.checked = !sent.value;
-			this.settle('done', field, sent, result, null);
+			this.settle('done', field, sent, result, { name });
 			if (id !== this.task().id) {
 				this.subtaskProblem.set(
 					this.i18n.translate('tasks.list.refused', {
@@ -608,6 +679,20 @@ export class TaskPanelComponent {
 					}),
 				);
 			}
+		});
+	}
+
+	private watchWidth(destroyRef: DestroyRef): void {
+		// The test DOM has no media queries.
+		if (typeof matchMedia !== 'function') return;
+		const query = matchMedia(NARROW);
+		const see = (): void => {
+			this.narrow.set(query.matches);
+		};
+		see();
+		query.addEventListener('change', see);
+		destroyRef.onDestroy(() => {
+			query.removeEventListener('change', see);
 		});
 	}
 
