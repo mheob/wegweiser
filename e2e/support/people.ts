@@ -220,10 +220,7 @@ async function acceptInvitation(page: Page, link: string): Promise<void> {
  * @param page - The page of a person who has just finished the setup.
  */
 async function dismissIntroduction(page: Page): Promise<void> {
-	// The first step: the property management starts with the projects, everyone else with the purpose.
-	const dialog = page.getByRole('dialog', {
-		name: /^(?:Wofür WEGweiser da ist|Projekte und Aufgaben)$/u,
-	});
+	const dialog = page.getByRole('dialog', { name: 'Wofür WEGweiser da ist' });
 	await expect(dialog).toBeVisible();
 	// Wait for the answer, or the next step (a sign-out, a saved session, a navigation) could abort
 	// the recording.

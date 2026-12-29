@@ -61,6 +61,24 @@ export const WithoutCreatePermission = meta.story({
 	},
 });
 
+export const Loading = meta.story({
+	decorators: [applicationConfig(setup(ADMIN_ME, EXAMPLE_PROJECTS, { list: 'loading' }))],
+	async play({ canvas }) {
+		await expect(canvas.getByText(t('projects.loading'))).toBeVisible();
+		await expect(canvas.queryByRole('link')).toBeNull();
+		await expect(canvas.queryByText(t('projects.empty.creator'))).toBeNull();
+	},
+});
+
+export const LoadError = meta.story({
+	decorators: [applicationConfig(setup(ADMIN_ME, EXAMPLE_PROJECTS, { list: 'error' }))],
+	async play({ canvas }) {
+		await expect(await canvas.findByRole('alert')).toHaveTextContent(t('projects.problem.other'));
+		await expect(canvas.queryByRole('link')).toBeNull();
+		await expect(canvas.queryByText(t('projects.loading'))).toBeNull();
+	},
+});
+
 export const Empty = meta.story({
 	decorators: [applicationConfig(setup(ADMIN_ME, { projects: [] }))],
 	async play({ canvas }) {

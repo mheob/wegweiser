@@ -44,7 +44,8 @@ export interface TourStep {
 }
 
 export const TOUR_STEPS: readonly TourStep[] = [
-	{ anchor: null, id: 'purpose', route: '' },
+	// The welcome stays first for the property management too, before their projects.
+	{ anchor: null, firstFor: ['property_management'], id: 'purpose', route: '' },
 	{ anchor: 'navigation', id: 'navigation', route: '' },
 	{ anchor: 'help', id: 'help', route: '' },
 	{ anchor: 'settings', guide: 'settings-appearance', id: 'settings', route: '' },

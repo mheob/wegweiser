@@ -44,10 +44,10 @@ describe('the tour steps', () => {
 		expect(ids(['amounts.read'])).toStrictEqual(steps);
 	});
 
-	it('shows the property management the projects first', () => {
+	it('shows the property management the projects right after the welcome', () => {
 		const order = tourSteps([], ['property_management']).map((step) => step.id);
 
-		expect(order).toStrictEqual(['projects', 'purpose', 'navigation', 'help', 'settings']);
+		expect(order).toStrictEqual(['purpose', 'projects', 'navigation', 'help', 'settings']);
 	});
 
 	it('gives a person who may manage people the people step last', () => {

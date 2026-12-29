@@ -7,6 +7,9 @@ import type { SetRightsRequest } from '@wegweiser/shared';
 import { API_PATHS } from '@wegweiser/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
 
+import { SessionStore } from '#/auth/session-store';
+import { ADMIN_ME, BOARD_ME } from '#/auth/testing/example-people';
+import { FakeSession } from '#/auth/testing/fake-session-store';
 import { ProjectsApi } from '#/projects/projects-api';
 
 const PROJECT_ID = '0b1f6c1e-3f3a-4f43-9a58-6f2f1d0a1a11';
@@ -45,10 +48,16 @@ class ProjectOwner {
 describe(ProjectsApi, () => {
 	let http: HttpTestingController;
 	let api: ProjectsApi;
+	let session: FakeSession;
 
 	beforeEach(() => {
+		session = new FakeSession(BOARD_ME);
 		TestBed.configureTestingModule({
-			providers: [provideHttpClient(), provideHttpClientTesting()],
+			providers: [
+				provideHttpClient(),
+				provideHttpClientTesting(),
+				{ provide: SessionStore, useValue: session },
+			],
 		});
 		http = TestBed.inject(HttpTestingController);
 		api = TestBed.inject(ProjectsApi);
@@ -140,6 +149,77 @@ describe(ProjectsApi, () => {
 		expect(http.match(URL)).toHaveLength(0);
 
 		http.expectOne(API_PATHS.projects).flush(LIST);
+	});
+
+	it('loads again after a write that happens while the list and a project still load', async () => {
+		const project = TestBed.runInInjectionContext(() => api.project(signal(PROJECT_ID)));
+		start();
+		const list = http.expectOne(API_PATHS.projects);
+		const detail = http.expectOne(URL);
+
+		const first = api.rename(PROJECT_ID, 'Dach');
+		http.expectOne(URL).flush(null, { status: 204, statusText: 'No Content' });
+		await first;
+		const second = api.archive(PROJECT_ID);
+		http.expectOne(`${URL}/archive`).flush(null, { status: 204, statusText: 'No Content' });
+		await second;
+		start();
+		// The answers on their way may be from before the writes.
+		list.flush(LIST);
+		detail.flush(DETAIL);
+		await Promise.resolve();
+		start();
+		await Promise.resolve();
+		start();
+
+		http.expectOne(API_PATHS.projects).flush(LIST);
+		http.expectOne(URL).flush({ ...DETAIL, name: 'Dach' });
+		await settle();
+
+		expect(project.value()?.name).toBe('Dach');
+	});
+
+	it('drops what it holds when the account changes, and asks nothing while signed out', async () => {
+		const project = TestBed.runInInjectionContext(() => api.project(signal(PROJECT_ID)));
+		start();
+		http.expectOne(API_PATHS.projects).flush(LIST);
+		http.expectOne(URL).flush(DETAIL);
+		await settle();
+
+		session.set(null);
+		start();
+
+		expect(api.projects.hasValue()).toBe(false);
+		expect(project.hasValue()).toBe(false);
+
+		session.set(ADMIN_ME);
+		start();
+
+		expect(api.projects.hasValue()).toBe(false);
+
+		http.expectOne(API_PATHS.projects).flush(LIST);
+		http.expectOne(URL).flush(DETAIL);
+		await settle();
+		// Straight from one account to another, without a signed-out moment in between.
+		session.set(BOARD_ME);
+		start();
+
+		expect(api.projects.hasValue()).toBe(false);
+		expect(project.hasValue()).toBe(false);
+
+		http.expectOne(API_PATHS.projects).flush(LIST);
+		http.expectOne(URL).flush(DETAIL);
+	});
+
+	it('keeps what it holds when the same person is loaded again', async () => {
+		start();
+		http.expectOne(API_PATHS.projects).flush(LIST);
+		await settle();
+
+		session.set({ ...BOARD_ME });
+		start();
+
+		expect(api.projects.hasValue()).toBe(true);
 	});
 
 	const rights: SetRightsRequest = { people: [], roles: { board: 'delete' } };

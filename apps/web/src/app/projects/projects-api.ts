@@ -1,6 +1,15 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- RxJS observables are mutable */
 import { HttpClient, httpResource, type HttpResourceRef } from '@angular/common/http';
-import { DestroyRef, inject, Injectable, type Signal } from '@angular/core';
+import {
+	computed,
+	DestroyRef,
+	effect,
+	inject,
+	Injectable,
+	type Signal,
+	signal,
+	untracked,
+} from '@angular/core';
 import type {
 	CreatedResponse,
 	CreateProjectRequest,
@@ -21,20 +30,48 @@ import {
 import type { Observable } from 'rxjs';
 
 import { type ApiResult, REQUEST_FAILED, sendRequest } from '#/api/api-result';
+import { SessionStore } from '#/auth/session-store';
+
+/**
+ * Asks a resource to load again. `reload()` does nothing while the resource loads, and the answer on
+ * its way may be older than a change: the wish is kept until the resource has settled. Call it in an
+ * injection context; it ends with that context.
+ *
+ * @param resource - The resource.
+ * @returns The function that asks.
+ */
+function reloader(resource: HttpResourceRef<unknown>): () => void {
+	const stale = signal(false);
+	effect(() => {
+		if (!stale() || resource.isLoading()) return;
+		stale.set(false);
+		untracked(() => resource.reload());
+	});
+	return () => {
+		stale.set(true);
+	};
+}
 
 /**
  * Projects, their sections and their rights. Every answer is checked against its schema. A successful
- * change loads the list and every open project again.
+ * change loads the list and every open project again. What was loaded belongs to the account that was
+ * signed in: another account starts empty.
  */
 @Injectable({ providedIn: 'root' })
 export class ProjectsApi {
 	private readonly http = inject(HttpClient);
-	/** The project resources whose owner still lives. */
-	private readonly open = new Set<HttpResourceRef<ProjectDetail | undefined>>();
+	private readonly session = inject(SessionStore);
+	/** Changes with the account only, not when the same person is loaded again. */
+	private readonly account = computed(() => this.session.me()?.id ?? null);
 
-	public readonly projects = httpResource<ProjectListResponse>(() => API_PATHS.projects, {
-		parse: (body) => projectListResponseSchema.parse(body),
-	});
+	public readonly projects = this.resource<ProjectListResponse>(
+		() => API_PATHS.projects,
+		(body) => projectListResponseSchema.parse(body),
+	);
+
+	private readonly reloadList = reloader(this.projects);
+	/** The reload of each project resource whose owner still lives. */
+	private readonly open = new Set<() => void>();
 
 	/**
 	 * One project with its sections and tasks. Call it in an injection context, such as a field of a
@@ -44,20 +81,22 @@ export class ProjectsApi {
 	 * @returns The resource; it loads again when the id changes and after every change.
 	 */
 	public project(id: Signal<string>): HttpResourceRef<ProjectDetail | undefined> {
-		const resource = httpResource<ProjectDetail>(() => `${API_PATHS.projects}/${id()}`, {
-			parse: (body) => projectDetailSchema.parse(body),
-		});
-		this.open.add(resource);
+		const resource = this.resource<ProjectDetail>(
+			() => `${API_PATHS.projects}/${id()}`,
+			(body) => projectDetailSchema.parse(body),
+		);
+		const reload = reloader(resource);
+		this.open.add(reload);
 		inject(DestroyRef).onDestroy(() => {
-			this.open.delete(resource);
+			this.open.delete(reload);
 		});
 		return resource;
 	}
 
 	/** Loads the list and every open project again, after a change elsewhere or a stale answer. */
 	public reload(): void {
-		this.projects.reload();
-		for (const project of this.open) project.reload();
+		this.reloadList();
+		for (const reload of this.open) reload();
 	}
 
 	public async create(input: Readonly<CreateProjectRequest>): Promise<ApiResult<CreatedResponse>> {
@@ -108,6 +147,22 @@ export class ProjectsApi {
 	public async deleteSection(sectionId: string, moveTo: string | null): Promise<ApiResult> {
 		const body: DeleteSectionRequest = { moveTo };
 		return this.change(this.http.post(`${API_PATHS.sections}/${sectionId}/delete`, body));
+	}
+
+	/**
+	 * A read for the signed-in account. The request is a new one for each account, so the resource
+	 * drops the answer of the one before; signed out, it asks nothing.
+	 *
+	 * @param url - The address; it may read signals.
+	 * @param parse - The check of the answer.
+	 * @returns The resource.
+	 */
+	private resource<T>(
+		url: () => string,
+		parse: (body: unknown) => T,
+	): HttpResourceRef<T | undefined> {
+		const request = computed(() => (this.account() === null ? undefined : { url: url() }));
+		return httpResource<T>(() => request(), { parse });
 	}
 
 	/**

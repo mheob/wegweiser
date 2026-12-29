@@ -35,6 +35,8 @@ const EXAMPLE_PROJECTS: ProjectListResponse = {
 
 /** The answer of a creation in a story. */
 interface ProjectsAnswers {
+	/** A list that is still on its way, or that could not be loaded. Without it, the list is there. */
+	readonly list?: 'error' | 'loading';
 	readonly create?: ApiResult<CreatedResponse>;
 }
 
@@ -52,8 +54,8 @@ class FakeProjectsApi {
 	) {
 		this.list = signal(list);
 		this.projects = {
-			error: (): undefined => undefined,
-			hasValue: (): boolean => true,
+			error: (): Error | undefined => (answers.list === 'error' ? new Error('list') : undefined),
+			hasValue: (): boolean => answers.list === undefined,
 			reload: (): boolean => {
 				this.reloads += 1;
 				return true;

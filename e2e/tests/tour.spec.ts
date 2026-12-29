@@ -17,8 +17,6 @@ import { addVirtualAuthenticator } from '#support/virtual-authenticator';
 const PASSWORD = 'Beispiel-Passwort-für-Tests';
 const OVERVIEW = { level: 1, name: 'Übersicht' } as const;
 const FIRST = { name: 'Wofür WEGweiser da ist' } as const;
-// The property management starts with the projects.
-const PROJECTS = { name: 'Projekte und Aufgaben' } as const;
 const NAVIGATION = { name: 'So findest du dich zurecht' } as const;
 const schemes = ['light', 'dark'] as const;
 
@@ -37,13 +35,11 @@ async function storedVersion(page: Page): Promise<number> {
  *
  * @param setup - What the person needs.
  * @param setup.browser - The `browser` fixture.
- * @param setup.first - The title of the first step they see.
  * @param setup.link - Their invitation link.
  * @returns The person's context and page.
  */
 async function personWithOpenTour(setup: {
 	readonly browser: Browser;
-	readonly first?: { readonly name: string };
 	readonly link: string;
 }): Promise<{ readonly context: BrowserContext; readonly page: Page }> {
 	const context = await newPersonContext(setup.browser);
@@ -52,7 +48,7 @@ async function personWithOpenTour(setup: {
 	await acceptInvitation(page, setup.link);
 	await setUpPasskey(page, { keepIntroduction: true });
 
-	await expect(page.getByRole('dialog', setup.first ?? FIRST)).toBeVisible();
+	await expect(page.getByRole('dialog', FIRST)).toBeVisible();
 
 	return { context, page };
 }
@@ -187,7 +183,7 @@ test('Escape ends the tour and records it like skipping', async ({
 		name: 'Max Muster',
 		roles: ['property_management'],
 	});
-	const { context, page } = await personWithOpenTour({ browser, first: PROJECTS, link });
+	const { context, page } = await personWithOpenTour({ browser, link });
 
 	await page.keyboard.press('Escape');
 
