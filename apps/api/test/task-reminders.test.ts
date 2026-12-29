@@ -7,6 +7,7 @@ import { setNotificationMode } from '#/db/notifications';
 import { notifications, projects, sections, tasks, users } from '#/db/schema';
 import { type JobResult, JobRunner } from '#/jobs/job-runner';
 import type { OutgoingMail } from '#/mail/mail-sender';
+import { NotificationDispatcher } from '#/notifications/notification-dispatcher';
 import { taskDueSchema } from '#/notifications/notification-kinds';
 import { TaskReminders } from '#/tasks/task-reminders';
 import { captureLogs } from '#test/logs';
@@ -292,5 +293,18 @@ describe('the reminder on the due date', () => {
 		expect(setup.sent).toMatchObject([{ kind: 'digest', to: 'max@example.org' }]);
 		expect(logs()).toContain('TypeError');
 		expect(logs()).not.toContain('max@example.org');
+	});
+
+	it('logs why the reminders failed when the digest fails too', async () => {
+		const setup = await start();
+		vi.spyOn(setup.app.get(TaskReminders), 'create').mockRejectedValueOnce(new RangeError('x'));
+		vi.spyOn(setup.app.get(NotificationDispatcher), 'digest').mockRejectedValueOnce(
+			new TypeError('y'),
+		);
+		const logs = captureLogs();
+
+		await expect(runMorning(setup)).resolves.toMatchObject({ status: 'failed' });
+		expect(logs()).toContain('Creating the reminders failed: RangeError');
+		expect(logs()).toContain('Job notifications-digest failed: TypeError');
 	});
 });

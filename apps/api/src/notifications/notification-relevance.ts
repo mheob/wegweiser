@@ -18,11 +18,15 @@ interface OpenTask {
 
 /**
  * @param delivery - A delivery about a task.
- * @returns The task, and the due date a reminder is about.
+ * @returns The task, and the due date a reminder is about. `null` for another kind and for data that
+ *   cannot be read: such a delivery counts as relevant, so writing its mail fails and records the
+ *   attempt for its recipient only, instead of stopping the run for everyone.
  */
 function aboutOf(delivery: Checked): { taskId: string; due?: string } | null {
-	if (delivery.kind === 'task.assigned') return taskAssignedSchema.parse(delivery.data);
-	if (delivery.kind === 'task.due') return taskDueSchema.parse(delivery.data);
+	if (delivery.kind === 'task.assigned') {
+		return taskAssignedSchema.safeParse(delivery.data).data ?? null;
+	}
+	if (delivery.kind === 'task.due') return taskDueSchema.safeParse(delivery.data).data ?? null;
 	return null;
 }
 

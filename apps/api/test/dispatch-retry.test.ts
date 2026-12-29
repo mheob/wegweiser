@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { DB, type Db } from '#/db/client';
 import { setNotificationMode } from '#/db/notifications';
+import { notifications } from '#/db/schema';
 import { createUsersRepository } from '#/db/users-repository';
 import type { MailSender } from '#/mail/mail-sender';
 import { NotificationDispatcher } from '#/notifications/notification-dispatcher';
@@ -10,6 +11,7 @@ import { failingMailSender } from '#test/mail-senders';
 import { MemoryMailSender } from '#test/memory-mail-sender';
 import { addWaiting, createMax, storedDeliveries } from '#test/notifications';
 import { createTestApp, type TestApp } from '#test/test-app';
+import { createUser } from '#test/users';
 
 const NOW = new Date('2027-01-15T10:00:00Z');
 const FIVE_MINUTES_AGO = new Date('2027-01-15T09:55:00Z');
@@ -104,6 +106,35 @@ describe('retrying deliveries', () => {
 
 		await expect(current.get(NotificationDispatcher).retry()).resolves.toStrictEqual(NOTHING);
 		await expect(storedDeliveries(current)).resolves.toMatchObject([{ status: 'pending' }]);
+	});
+
+	it('records a failed attempt for unreadable data and still sends to the others', async () => {
+		const sender = new MemoryMailSender();
+		const current = await start(sender);
+		const db = current.get<Db>(DB);
+		const max = await createMax(current, 'immediate');
+		await addWaiting(current, { createdAt: FIVE_MINUTES_AGO, recipientId: max });
+		await db.update(notifications).set({ data: {}, kind: 'task.due' });
+		const { id: erika } = await createUser(current, {
+			email: 'erika@example.org',
+			name: 'Erika Beispiel',
+		});
+		await setNotificationMode(db, erika, 'immediate');
+		await addWaiting(current, { createdAt: FIVE_MINUTES_AGO, recipientId: erika });
+		captureLogs();
+
+		await expect(current.get(NotificationDispatcher).retry()).resolves.toStrictEqual({
+			...NOTHING,
+			failed: 1,
+			sent: 1,
+		});
+		expect(sender.sent).toMatchObject([{ to: 'erika@example.org' }]);
+		await expect(storedDeliveries(current)).resolves.toStrictEqual(
+			expect.arrayContaining([
+				{ attempts: 1, recipientId: max, status: 'pending' },
+				{ attempts: 1, recipientId: erika, status: 'sent' },
+			]),
+		);
 	});
 
 	it('leaves daily people to the digest until they switch to immediate', async () => {

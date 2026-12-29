@@ -74,6 +74,8 @@ class JobRunner {
 		try {
 			ids = await this.reminders.create(this.clock.now());
 		} catch (error) {
+			// Logged here: when the digest throws too, only its error would reach the job's log.
+			logError(this.logger, 'Creating the reminders failed', error);
 			failure = { error };
 		}
 		await this.dispatcher.sendNow(ids);
