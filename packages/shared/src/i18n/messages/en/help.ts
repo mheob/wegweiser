@@ -21,12 +21,23 @@ export const help = {
 	'help.glossary.history.term': 'Rights history',
 	'help.glossary.history.text':
 		'A list of all invitations and changes to roles and access. It shows who changed what and when, and nobody can change it afterwards.',
+	'help.glossary.involved.term': 'Involved',
+	'help.glossary.involved.text': 'People who help with a task without being responsible for it.',
 	'help.glossary.passkey.term': 'Passkey',
 	'help.glossary.passkey.text':
 		'A way to sign in without a password. You confirm on your device with your fingerprint, your face or the PIN of the device.',
+	'help.glossary.project.term': 'Project',
+	'help.glossary.project.text':
+		'A plan with its own tasks, for example a roof repair. Each project sets who may see and change it.',
 	'help.glossary.propertyManagement.term': 'Property management (HV)',
 	'help.glossary.propertyManagement.text':
 		'The company that manages the building for the owners, for example pays invoices and prepares meetings.',
+	'help.glossary.responsible.term': 'Responsible',
+	'help.glossary.responsible.text':
+		'The person or role that takes care of a task. With “Only mine” you see the tasks that you or one of your roles are responsible for.',
+	'help.glossary.section.term': 'Section',
+	'help.glossary.section.text':
+		'A group of tasks in a project, for example “To do” or “In progress”. A new project has three sections.',
 	'help.glossary.weg.term': 'WEG',
 	'help.glossary.weg.text':
 		'The Wohnungseigentümergemeinschaft, the community of everyone who owns a flat in the building.',
@@ -71,6 +82,41 @@ export const help = {
 	'help.guide.adminResetAccess.step3.text':
 		'Give the person the new link, as with an invitation only to them. It is valid for 7 days and works only once.',
 	'help.guide.adminResetAccess.title': 'Reset an access',
+	'help.guide.projectsRights.lead':
+		'Admins create projects. Whoever may manage a project decides who can see and change it.',
+	'help.guide.projectsRights.step1.alt': 'The page “Projects” with the button “Create project”.',
+	'help.guide.projectsRights.step1.text':
+		'Open “Projects”. As an admin, choose “Create project”, enter a name and choose “Create”.',
+	'help.guide.projectsRights.step2.text':
+		'At first, a new project is open to the advisory board with the right “Delete” and to the property management with the right “Edit”. House staff have no access. Admins can always “Manage”.',
+	'help.guide.projectsRights.step3.text':
+		'Open the project and choose “Project settings”. You see the link with the right “Delete” or “Manage”. Under “Sections” you add, rename, move and delete sections. Tasks of a deleted section move to another one.',
+	'help.guide.projectsRights.step4.text':
+		'With the right “Manage” you change the name and, under “Rights per role”, the right of each role: “Read” to look, “Edit” for tasks, “Delete” also to delete and for sections, “Manage” for everything. Then choose “Save rights”.',
+	'help.guide.projectsRights.step5.text':
+		'Under “Exceptions for people” you give one person a higher right. It never gives them less than their role does.',
+	'help.guide.projectsRights.step6.text':
+		'When a plan is over, choose “Archive project” (right “Manage”). Its tasks can then only be viewed, and only people with the right “Manage” see the project in the list. “Restore project” brings it back.',
+	'help.guide.projectsRights.step7.text': '“Deleted tasks” shows who deleted which task and when.',
+	'help.guide.projectsRights.title': 'Projects and rights',
+	'help.guide.projectsTasks.lead': 'How to add tasks, work on them and tick them off.',
+	'help.guide.projectsTasks.step1.text':
+		'Open “Projects” and choose a project. Its tasks are grouped by section. “Sort by”, “Show” and “Only mine” change the view.',
+	'help.guide.projectsTasks.step2.text':
+		'Enter a name under “Add task” below a section and choose “Add”. You need the right “Edit” for this.',
+	'help.guide.projectsTasks.step3.text':
+		'Choose the name of a task to open it. There you change name, due date, priority and description. There is no save button: a change is saved when you pick it or leave the field.',
+	'help.guide.projectsTasks.step4.text':
+		'Open “Responsible” and tick people or roles. Under “Involved” you choose who else takes part.',
+	'help.guide.projectsTasks.step5.text':
+		'Under “Sub-tasks”, “Add sub-task” splits the task into steps. Sub-tasks have no sub-tasks of their own.',
+	'help.guide.projectsTasks.step6.text':
+		'Tick the task in the list or tick “Done” in the task. “Show” with “Done” or “All” lists finished tasks. Remove the tick to open it again.',
+	'help.guide.projectsTasks.step7.text':
+		'“Move” takes a task to another section. With “Manual order” it also offers “Move up” and “Move down”.',
+	'help.guide.projectsTasks.step8.text':
+		'With the right “Delete” you find “Delete” in the task. Its sub-tasks are deleted too. This cannot be undone.',
+	'help.guide.projectsTasks.title': 'Tasks',
 	'help.guide.settingsAppearance.lead':
 		'You adjust the appearance and the text size for your device.',
 	'help.guide.settingsAppearance.step1.text':
@@ -163,6 +209,9 @@ export const help = {
 	'help.hint.peopleInvite.label': 'How do I invite a person?',
 	'help.hint.peopleInvite.text':
 		'You invite a person with a name, an e-mail address and a role. They get a link that works only once and is valid for 7 days. Give it only to the person it is for.',
+	'help.hint.projectRights.label': 'What do the rights mean?',
+	'help.hint.projectRights.text':
+		'“Read” means looking, “Edit” adding and changing tasks, “Delete” also deleting tasks and managing sections, “Manage” also name, rights and archive. With several roles, the highest right counts.',
 	'help.hint.securityAccess.label': 'Why do I need a second way in?',
 	'help.hint.securityAccess.text':
 		'With a second way to sign in you still get in when you lose a device. For example, set up another passkey or an authenticator app.',
@@ -184,6 +233,7 @@ export const help = {
 	'help.title.guide': 'Guide – WEGweiser',
 	'help.title.overview': 'Help – WEGweiser',
 	'help.topic.admin': 'Administration',
+	'help.topic.projects': 'Projects and tasks',
 	'help.topic.settings': 'Settings',
 	'help.topic.signIn': 'Signing in',
 } satisfies Partial<Messages>;

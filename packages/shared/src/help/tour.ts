@@ -49,7 +49,13 @@ export const TOUR_STEPS: readonly TourStep[] = [
 	{ anchor: 'navigation', id: 'navigation', route: '' },
 	{ anchor: 'help', id: 'help', route: '' },
 	{ anchor: 'settings', guide: 'settings-appearance', id: 'settings', route: '' },
-	{ anchor: 'projects', firstFor: ['property_management'], id: 'projects', route: '' },
+	{
+		anchor: 'projects',
+		firstFor: ['property_management'],
+		guide: 'projects-tasks',
+		id: 'projects',
+		route: '',
+	},
 	{
 		anchor: 'people',
 		guide: 'admin-invite',

@@ -31,6 +31,7 @@ import {
 
 import type { ApiResult } from '#/api/api-result';
 import { ProblemAlertComponent } from '#/auth/problem-alert';
+import { InfoHint } from '#/help/info-hint';
 import { I18n } from '#/i18n/i18n';
 import { TPipe } from '#/i18n/t-pipe';
 import { ConfirmDialogComponent } from '#/projects/confirm-dialog';
@@ -89,7 +90,7 @@ function exceptionOf(rights: RightsResponse, id: string): Level {
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [ConfirmDialogComponent, IconComponent, ProblemAlertComponent, TPipe],
+	imports: [InfoHint, ConfirmDialogComponent, IconComponent, ProblemAlertComponent, TPipe],
 	selector: 'app-rights-settings',
 	styleUrl: './project-settings.css',
 	templateUrl: './rights-settings.html',

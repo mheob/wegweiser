@@ -1,7 +1,10 @@
 <section class="wg-card wg-card--outlined" aria-labelledby="settings-rights-heading">
-	<h2 id="settings-rights-heading" class="wg-card__title">
-		{{ 'projects.settings.rights' | t }}
-	</h2>
+	<div class="wg-heading-row">
+		<h2 id="settings-rights-heading" class="wg-card__title">
+			{{ 'projects.settings.rights' | t }}
+		</h2>
+		<app-info-hint hint="projectRights" />
+	</div>
 
 	@if (rightsFailed()) {
 		<app-problem-alert [text]="'projects.settings.rightsError' | t" />
