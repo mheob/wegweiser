@@ -12,14 +12,16 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { CreateTaskRequest, TaskDetail, TaskSummary, Translator } from '@wegweiser/shared';
-import { createTaskSchema, formatBerlinDate } from '@wegweiser/shared';
+import { createTaskSchema } from '@wegweiser/shared';
 
 import { ProblemAlertComponent } from '#/auth/problem-alert';
 import { I18n } from '#/i18n/i18n';
 import { TPipe } from '#/i18n/t-pipe';
 import { ProjectsApi } from '#/projects/projects-api';
 import { projectsProblemText } from '#/projects/projects-problem-text';
+import { formatDue } from '#/tasks/due-date';
 import { FieldDraft } from '#/tasks/field-draft';
+import { TaskRouteState } from '#/tasks/task-route-state';
 import { TaskSaves } from '#/tasks/task-saves';
 import { TasksApi } from '#/tasks/tasks-api';
 import { IconComponent } from '#/ui/icon';
@@ -32,7 +34,8 @@ interface SubtaskRow {
 }
 
 /**
- * The sub-tasks of a task, with ticking and adding. It needs the `TaskSaves` of the panel around it.
+ * The sub-tasks of a task, with ticking and adding. It needs the `TaskSaves` of the panel around it and the `TaskRouteState` of
+ * the page.
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
@@ -52,6 +55,7 @@ export class TaskSubtasksComponent {
 	private readonly projects = inject(ProjectsApi);
 	private readonly saves = inject(TaskSaves);
 	private readonly translator: Translator = (key, params) => this.i18n.translate(key, params);
+	protected readonly state = inject(TaskRouteState);
 	private destroyed = false;
 
 	private readonly ticks = new Map<string, FieldDraft<boolean>>();
@@ -65,10 +69,7 @@ export class TaskSubtasksComponent {
 		this.ticked();
 		return this.task().children.map((task) => ({
 			done: this.ticks.get(task.id)?.shown(task.completedAt !== null) ?? task.completedAt !== null,
-			due:
-				task.due === null
-					? null
-					: formatBerlinDate(new Date(`${task.due}T12:00:00Z`), this.i18n.locale()),
+			due: task.due === null ? null : formatDue(task.due, this.i18n.locale()),
 			task,
 		}));
 	});

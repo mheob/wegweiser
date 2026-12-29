@@ -1,12 +1,13 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { TaskSummary } from '@wegweiser/shared';
 
 import { TPipe } from '#/i18n/t-pipe';
+import { originState, type TaskOrigin } from '#/tasks/task-origin';
 import { IconComponent } from '#/ui/icon';
 
 /**
- * The head of a task in the list and on the board: its grip, its tick box, its name as a link and
+ * The head of a task wherever tasks are listed: its grip, its tick box, its name as a link and
  * the number of its sub-tasks. The grip belongs to the `appDragTask` around it.
  */
 @Component({
@@ -23,6 +24,10 @@ export class TaskNameComponent {
 	public readonly writable = input.required<boolean>();
 	/** Whether it can be dragged. */
 	public readonly movable = input.required<boolean>();
+	/** The page it is shown on, where that is not its project: closing the task returns there. */
+	public readonly from = input<TaskOrigin | null>(null);
 	/** The box that was clicked. */
 	public readonly ticked = output<EventTarget | null>();
+
+	protected readonly state = computed(() => originState(this.from()));
 }

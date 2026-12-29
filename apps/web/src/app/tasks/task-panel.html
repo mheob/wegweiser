@@ -19,7 +19,11 @@
 	</div>
 
 	@if (task().parentId; as parent) {
-		<p><a [routerLink]="['/aufgaben', parent]">{{ 'tasks.panel.back' | t }}</a></p>
+		<p>
+			<a [routerLink]="['/aufgaben', parent]" [state]="state.linkState()">{{
+				'tasks.panel.back' | t
+			}}</a>
+		</p>
 	}
 
 	@if (canWrite()) {

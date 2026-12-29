@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import type { ApiErrorCode, MessageKey } from '@wegweiser/shared';
 
 import { SessionStore } from '#/auth/session-store';
+import { LostSaves } from '#/tasks/lost-saves';
 import { TaskRouteState } from '#/tasks/task-route-state';
 
 /**
@@ -11,6 +12,7 @@ import { TaskRouteState } from '#/tasks/task-route-state';
  */
 @Injectable()
 export class TaskSaves {
+	private readonly lostSaves = inject(LostSaves);
 	private readonly session = inject(SessionStore);
 	private readonly state = inject(TaskRouteState);
 	/** What was typed belongs to this account. */
@@ -63,6 +65,6 @@ export class TaskSaves {
 		const account = this.session.me()?.id;
 		// Only the one who typed it learns of it.
 		if (account === undefined || account !== this.account) return;
-		this.state.lost.update((all) => [...all, { account, ...lost }]);
+		this.lostSaves.add({ account, ...lost });
 	}
 }

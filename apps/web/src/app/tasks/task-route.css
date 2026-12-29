@@ -14,11 +14,6 @@
 	min-width: 0;
 }
 
-.task-typed {
-	overflow-wrap: anywhere;
-	white-space: pre-wrap;
-}
-
 /* 960 px as in bundle.css. Below, an open task is a page of its own. */
 @media (max-width: 960px) {
 	.task-route--open {

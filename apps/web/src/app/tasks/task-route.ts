@@ -1,10 +1,10 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- router types are mutable */
-import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import {
 	afterEveryRender,
 	ChangeDetectionStrategy,
 	Component,
 	computed,
+	DestroyRef,
 	effect,
 	ElementRef,
 	inject,
@@ -16,48 +16,44 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
-import type { TaskDetail } from '@wegweiser/shared';
-import { filter, map, startWith } from 'rxjs';
+import { filter, scan, startWith } from 'rxjs';
 
+import { isMissing, lastLoaded } from '#/api/last-loaded';
 import { ProblemAlertComponent } from '#/auth/problem-alert';
 import { SessionStore } from '#/auth/session-store';
-import { I18n } from '#/i18n/i18n';
 import { TPipe } from '#/i18n/t-pipe';
 import { NotFoundPage } from '#/pages/not-found-page';
 import { ProjectPage } from '#/projects/project-page';
 import { ProjectsApi } from '#/projects/projects-api';
-import { projectsProblemText } from '#/projects/projects-problem-text';
+import { LostSaves } from '#/tasks/lost-saves';
+import { LostSavesComponent } from '#/tasks/lost-saves-list';
+import { originOf, type TaskOrigin, TaskReturn } from '#/tasks/task-origin';
 import { TaskPanelComponent } from '#/tasks/task-panel';
 import { TaskRouteState } from '#/tasks/task-route-state';
 import { TasksApi } from '#/tasks/tasks-api';
 import { IconComponent } from '#/ui/icon';
 
-/** What the API answers for an id that is no task of this person, or no id at all. */
-const MISSING: ReadonlySet<number> = new Set([HttpStatusCode.BadRequest, HttpStatusCode.NotFound]);
-
 /** What the address names. */
 interface Address {
+	/** The page the task was opened from; `null` for its project. */
+	readonly from: TaskOrigin | null;
+	/** The task that was opened there: another one may follow it in the panel. */
+	readonly opened: string | null;
 	readonly projectId: string | null;
 	readonly taskId: string | null;
-}
-
-/** What decides which task may be shown. */
-interface Loaded {
-	/** The id and the account: what was loaded belongs to both. */
-	readonly key: string;
-	readonly missing: boolean;
-	readonly value: TaskDetail | undefined;
 }
 
 /**
  * A project, and the task of the address beside its list above 960 px, alone below. It serves both
  * addresses, so the list stays as it is while a task opens and closes. Closing returns the focus to
- * the row. A task that is gone leads back to its project with a message.
+ * the row, or to the page the task was opened from. A task that is gone leads back to its project with
+ * a message.
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	imports: [
 		IconComponent,
+		LostSavesComponent,
 		NotFoundPage,
 		ProblemAlertComponent,
 		ProjectPage,
@@ -71,24 +67,21 @@ interface Loaded {
 })
 export class TaskRoute {
 	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-	private readonly i18n = inject(I18n);
 	private readonly injector = inject(Injector);
 	private readonly projects = inject(ProjectsApi);
 	private readonly route = inject(ActivatedRoute);
 	private readonly router = inject(Router);
 	private readonly session = inject(SessionStore);
+	private readonly lostSaves = inject(LostSaves);
 	private readonly state = inject(TaskRouteState);
+	private readonly taskReturn = inject(TaskReturn);
 
 	private readonly address = toSignal(
 		this.router.events.pipe(
 			filter((event) => event instanceof NavigationEnd),
 			startWith(null),
-			map((): Address => {
-				const child = this.route.snapshot.firstChild;
-				const id = child?.paramMap.get('id') ?? null;
-				const isTask = child?.routeConfig?.path?.startsWith('aufgaben') === true;
-				return { projectId: isTask ? null : id, taskId: isTask ? id : null };
-			}),
+			scan((before: Address | null) => this.readAddress(before), null),
+			filter((address) => address !== null),
 		),
 		{ requireSync: true },
 	);
@@ -96,22 +89,13 @@ export class TaskRoute {
 	private readonly resource = inject(TasksApi).task(this.taskId);
 	private readonly projectPage = viewChild(ProjectPage);
 
-	protected readonly missing = computed(() => {
-		const error: unknown = this.resource.error();
-		return error instanceof HttpErrorResponse && MISSING.has(error.status);
-	});
+	protected readonly missing = computed(() => isMissing(this.resource.error()));
 	/** The loaded task of the address; through a failed load the last one, after a 404 none. */
-	protected readonly task = linkedSignal<Loaded, TaskDetail | undefined>({
-		computation: ({ key, missing, value }, previous) => {
-			const earlier = previous?.source.key === key ? previous.value : undefined;
-			return missing ? undefined : (value ?? earlier);
-		},
-		source: () => ({
-			key: `${this.session.me()?.id ?? ''}/${this.taskId() ?? ''}`,
-			missing: this.missing(),
-			value: this.resource.hasValue() ? this.resource.value() : undefined,
-		}),
-	});
+	protected readonly task = lastLoaded(
+		this.resource,
+		() => `${this.session.me()?.id ?? ''}/${this.taskId() ?? ''}`,
+		this.missing,
+	);
 	/** The panel is made anew for another task or account. */
 	protected readonly panelKey = computed(() => `${this.session.me()?.id ?? ''}/${this.task()?.id}`);
 	/** The project behind the list: the one of the address or of the task. */
@@ -143,24 +127,8 @@ export class TaskRoute {
 		const own = copy !== null && copy.account === this.session.me()?.id;
 		return own && copy.id === this.taskId() ? copy.name : null;
 	});
-	protected readonly lost = computed(() => {
-		const account = this.session.me()?.id;
-		const own = this.state.lost().filter((entry) => entry.account === account);
-		const hidden = this.projectPage()?.missing() === true;
-		return own.map((entry) => {
-			const params = {
-				field: this.i18n.translate(entry.field),
-				name: entry.name,
-				reason: projectsProblemText(entry.code, (key, values) => this.i18n.translate(key, values)),
-			};
-			// Without access, or without the task, only the person's own text is shown, not its name.
-			const unnamed = hidden || entry.code === 'not_found';
-			return {
-				text: this.i18n.translate(unnamed ? 'tasks.panel.unsaved' : 'tasks.panel.lost', params),
-				typed: entry.text,
-			};
-		});
-	});
+	/** The person has no access to the project any more. */
+	protected readonly hidden = computed(() => this.projectPage()?.missing() === true);
 
 	public constructor() {
 		effect(() => {
@@ -188,7 +156,7 @@ export class TaskRoute {
 				if (taskId !== null) {
 					if (taskId !== open) {
 						this.goneIn.set(null);
-						this.state.lost.set([]);
+						this.lostSaves.clear();
 					}
 					if (task?.id === taskId) row = task.parentId ?? task.id;
 					else if (taskId !== open) row ??= taskId;
@@ -199,10 +167,37 @@ export class TaskRoute {
 				open = taskId;
 			});
 		});
+
+		inject(DestroyRef).onDestroy(() => {
+			const { from, opened } = this.address();
+			const next = this.router.currentNavigation()?.finalUrl?.toString();
+			if (from !== null && opened !== null && next === from) this.taskReturn.leave(from, opened);
+		});
 	}
 
 	protected retry(): void {
 		this.projects.reload();
+	}
+
+	/**
+	 * @param before - The address before.
+	 * @returns What the address names now, and where its task was opened.
+	 */
+	private readAddress(before: Address | null): Address {
+		const child = this.route.snapshot.firstChild;
+		const id = child?.paramMap.get('id') ?? null;
+		const isTask = child?.routeConfig?.path?.startsWith('aufgaben') === true;
+		// The navigation that made this page has not ended yet.
+		const navigation = this.router.currentNavigation() ?? this.router.lastSuccessfulNavigation();
+		const from = isTask ? originOf(navigation?.extras.state) : null;
+		this.state.from.set(from);
+		const same = before?.from === from && before.opened !== null;
+		return {
+			from,
+			opened: from !== null && same ? before.opened : id,
+			projectId: isTask ? null : id,
+			taskId: isTask ? id : null,
+		};
 	}
 
 	/**

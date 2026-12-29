@@ -32,26 +32,20 @@
 							@if (row.done) {
 								<wg-status-chip status="done" />
 							}
-							@if (row.due || row.task.priority !== 'none' || row.responsible.length > 0) {
+							@if (row.task.due || row.task.priority !== 'none' || row.responsible.length > 0) {
 								<dl>
-									@if (row.due) {
+									@if (row.task.due) {
 										<div>
 											<dt>{{ 'tasks.column.due' | t }}</dt>
 											<dd>
-												{{ row.due }}
-												@if (row.overdue) {
-													<wg-status-chip status="overdue" />
-												}
+												<app-task-due [due]="row.task.due" [overdue]="row.overdue" />
 											</dd>
 										</div>
 									}
 									@if (row.task.priority !== 'none') {
 										<div>
 											<dt>{{ 'tasks.column.priority' | t }}</dt>
-											<dd>
-												<wg-icon name="flag" />
-												{{ row.priority | t }}
-											</dd>
+											<dd><app-task-priority [priority]="row.task.priority" /></dd>
 										</div>
 									}
 									@if (row.responsible.length > 0) {

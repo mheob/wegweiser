@@ -1,0 +1,5 @@
+<span>{{ date() ?? ('tasks.due.none' | t) }}</span>
+@if (overdue()) {
+	&ngsp;
+	<wg-status-chip status="overdue" />
+}

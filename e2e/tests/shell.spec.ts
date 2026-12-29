@@ -133,7 +133,7 @@ test('shows the shell with wordmark and title', async ({ page }) => {
 	await expect(page.locator('.wg-wordmark:visible').first()).toBeVisible();
 	await expect(page.locator('html[lang="de"]')).toHaveCount(1);
 	await expect(
-		page.getByText('Hallo Erika, hier entstehen bald Aufgaben, Termine und Sitzungen.'),
+		page.getByText('Hallo Erika, hier siehst du deine nächsten Aufgaben und deine Projekte.'),
 	).toBeVisible();
 });
 
@@ -201,9 +201,10 @@ test('the tab bar sits at the bottom edge of the screen', async ({ page }, testI
 	const distanceToEdge = async (): Promise<number> =>
 		tabBar.evaluate((element) => window.innerHeight - element.getBoundingClientRect().bottom);
 
-	await page.goto('/');
+	// A project that does not exist: the shortest page in the frame.
+	await page.goto('/projekte/00000000-0000-4000-8000-000000000000');
 
-	await expect(page.getByRole('heading', { level: 1, name: 'Übersicht' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Seite nicht gefunden' })).toBeVisible();
 	await expect(tabBar).toBeVisible();
 
 	expect(Math.abs(await distanceToEdge())).toBeLessThanOrEqual(1);

@@ -1,0 +1,10 @@
+<!-- Always there: screen readers announce only what appears in a live region that already exists. -->
+<div role="status" class="task-notice">
+	@if (notice(); as message) {
+		<p class="wg-small">{{ message.key | t: { name: message.name } }}</p>
+	}
+</div>
+
+@for (problem of problems(); track problem.key) {
+	<app-problem-alert class="task-problem" [text]="problem.text" [takesFocus]="problem.takesFocus" />
+}

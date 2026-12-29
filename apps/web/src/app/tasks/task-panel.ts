@@ -40,6 +40,7 @@ import { I18n } from '#/i18n/i18n';
 import { TPipe } from '#/i18n/t-pipe';
 import { ProjectsApi } from '#/projects/projects-api';
 import { projectsProblemText } from '#/projects/projects-problem-text';
+import { formatDue } from '#/tasks/due-date';
 import { DuplicateDialogComponent } from '#/tasks/duplicate-dialog';
 import { type Draft, FieldDraft } from '#/tasks/field-draft';
 import { linkedText } from '#/tasks/linked-text';
@@ -160,7 +161,7 @@ export class TaskPanelComponent {
 	private readonly i18n = inject(I18n);
 	private readonly projects = inject(ProjectsApi);
 	private readonly router = inject(Router);
-	private readonly state = inject(TaskRouteState);
+	protected readonly state = inject(TaskRouteState);
 	private readonly saves = inject(TaskSaves);
 	private readonly translator: Translator = (key, params) => this.i18n.translate(key, params);
 	private readonly title = viewChild.required<ElementRef<HTMLElement>>('title');
@@ -490,7 +491,7 @@ export class TaskPanelComponent {
 		this.saves.copied({ id: result.value.id, name });
 		// Not waited for: the saves that follow need not wait for the page.
 		// oxlint-disable-next-line eslint/no-void -- the router reports its own failures
-		void this.router.navigate(['/aufgaben', result.value.id]);
+		void this.router.navigate(['/aufgaben', result.value.id], { state: this.state.linkState() });
 	}
 
 	private duplicateRefused(code: ApiErrorCode): void {
@@ -527,7 +528,7 @@ export class TaskPanelComponent {
 	}
 
 	/**
-	 * After a deletion: back to the parent or the project, unless the person has left already.
+	 * After a deletion: back to the parent, or to where closing leads, unless the person has left already.
 	 *
 	 * @param parentId - The parent of a deleted sub-task.
 	 * @param projectId - The project.
@@ -539,10 +540,10 @@ export class TaskPanelComponent {
 		// Not the address of this panel any more: the person has gone elsewhere.
 		if (this.router.url === `/aufgaben/${id}`) {
 			// In place of the deleted task, so "back" does not lead to it.
-			await this.router.navigate(
-				parentId === null ? ['/projekte', projectId] : ['/aufgaben', parentId],
-				{ replaceUrl: true },
-			);
+			const extras = { replaceUrl: true, state: this.state.linkState() };
+			await (parentId === null
+				? this.leave(projectId, { replaceUrl: true })
+				: this.router.navigate(['/aufgaben', parentId], extras));
 		}
 		this.endDeletion(id);
 	}
@@ -562,7 +563,18 @@ export class TaskPanelComponent {
 	public async close(): Promise<void> {
 		// The date field is not left when Escape closes the panel.
 		if (this.dueControl !== null) this.saveDue(this.dueControl);
-		await this.router.navigate(['/projekte', this.task().projectId]);
+		await this.leave(this.task().projectId);
+	}
+
+	/**
+	 * To the page the task was opened from, or to its project.
+	 *
+	 * @param projectId - The project.
+	 * @param extras - Options of the navigation.
+	 */
+	private async leave(projectId: string, extras?: { readonly replaceUrl: true }): Promise<void> {
+		const from = this.state.from();
+		await this.router.navigate(from === null ? ['/projekte', projectId] : [from], extras);
 	}
 
 	/**
@@ -731,7 +743,7 @@ export class TaskPanelComponent {
 	}
 
 	private date(due: string | null): string | null {
-		return due === null ? null : formatBerlinDate(new Date(`${due}T12:00:00Z`), this.i18n.locale());
+		return due === null ? null : formatDue(due, this.i18n.locale());
 	}
 
 	private eventText(event: TaskEvent): string {

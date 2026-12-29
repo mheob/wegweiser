@@ -1,0 +1,6 @@
+@for (entry of entries(); track $index) {
+	<app-problem-alert [text]="entry.text" />
+	@if (entry.typed) {
+		<p class="task-typed">{{ 'tasks.panel.typed' | t: { text: entry.typed } }}</p>
+	}
+}

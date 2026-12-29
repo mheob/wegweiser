@@ -66,6 +66,14 @@ export const routes: Routes = [
 			},
 			{
 				loadComponent: async () => {
+					const { MyTasksPage } = await import('#/tasks/my-tasks-page');
+					return MyTasksPage;
+				},
+				path: 'meine-aufgaben',
+				title: 'pages.title.myTasks',
+			},
+			{
+				loadComponent: async () => {
 					const { ProjectsPage } = await import('#/projects/projects-page');
 					return ProjectsPage;
 				},

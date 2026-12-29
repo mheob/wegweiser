@@ -9,22 +9,3 @@
 .wg-banner--info {
 	margin-block-end: var(--space-4);
 }
-
-.project-outdated {
-	display: grid;
-	gap: var(--space-3);
-	justify-items: start;
-	margin-block-end: var(--space-4);
-}
-
-.task-notice {
-	overflow-wrap: anywhere;
-}
-
-.task-notice p {
-	margin: var(--space-2) 0 0;
-}
-
-.task-problem {
-	margin-block: var(--space-3);
-}

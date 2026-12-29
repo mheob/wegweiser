@@ -43,22 +43,14 @@
 								</th>
 								<td [attr.data-label]="'tasks.column.due' | t">
 									<div class="task-values">
-										<span>{{ row.due ?? ('tasks.due.none' | t) }}</span>
-										@if (row.overdue) {
-											<wg-status-chip status="overdue" />
-										}
+										<app-task-due [due]="row.task.due" [overdue]="row.overdue" />
 										@if (row.done) {
 											<wg-status-chip status="done" />
 										}
 									</div>
 								</td>
 								<td [attr.data-label]="'tasks.column.priority' | t">
-									<span class="task-priority">
-										@if (row.task.priority !== 'none') {
-											<wg-icon name="flag" />
-										}
-										{{ row.priority | t }}
-									</span>
+									<app-task-priority [priority]="row.task.priority" />
 								</td>
 								<td [attr.data-label]="'tasks.column.responsible' | t">
 									@if (row.responsible.length === 0) {

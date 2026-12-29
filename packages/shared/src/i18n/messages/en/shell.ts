@@ -10,6 +10,7 @@ export const shell = {
 	'shell.largeText': 'Large text',
 	'shell.largeTextGlyph': 'Aa',
 	'shell.logoAlt': 'Logo of the WEG {address}',
+	'shell.nav.myTasks': 'My tasks',
 	'shell.nav.overview': 'Overview',
 	'shell.nav.people': 'People',
 	'shell.nav.projects': 'Projects',

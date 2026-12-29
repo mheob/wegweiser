@@ -4,7 +4,7 @@
 	<div class="wg-pagehead">
 		<div>
 			<p class="wg-overline">{{ 'projects.page.overline' | t }}</p>
-			<h1 #title class="wg-title project-title" tabindex="-1">{{ shown.name }}</h1>
+			<h1 id="project-title" class="wg-title project-title" tabindex="-1">{{ shown.name }}</h1>
 		</div>
 		@if (configurable()) {
 			<a class="wg-btn wg-btn--secondary" [routerLink]="['/projekte', shown.id, 'einstellungen']">{{
@@ -21,17 +21,7 @@
 	}
 
 	@if (outdated()) {
-		<div class="project-outdated">
-			<app-problem-alert [text]="'projects.page.outdated' | t" />
-			<button
-				#retryButton
-				type="button"
-				class="wg-btn wg-btn--secondary project-retry"
-				(click)="retry(retryButton)"
-			>
-				{{ 'projects.page.retry' | t }}
-			</button>
-		</div>
+		<app-load-problem returnTo="project-title" [text]="'projects.page.outdated' | t" />
 	}
 
 	<app-view-tabs panelId="project-tasks" />
@@ -42,20 +32,7 @@
 	>
 		<app-task-toolbar />
 
-		<!-- Always there: screen readers announce only what appears in a live region that already exists. -->
-		<div role="status" class="task-notice">
-			@if (notice(); as message) {
-				<p class="wg-small">{{ message.key | t: { name: message.name } }}</p>
-			}
-		</div>
-
-		@for (problem of problems(); track problem.key) {
-			<app-problem-alert
-				class="task-problem"
-				[text]="problem.text"
-				[takesFocus]="problem.takesFocus"
-			/>
-		}
+		<app-task-messages />
 
 		@if (view.current().view === 'board') {
 			<app-task-board [project]="shown" />
@@ -63,16 +40,8 @@
 			<app-task-list [project]="shown" />
 		}
 	</div>
-} @else if (problem(); as text) {
-	<app-problem-alert [text]="text" />
-	<button
-		#retryButton
-		type="button"
-		class="wg-btn wg-btn--secondary project-retry"
-		(click)="retry(retryButton)"
-	>
-		{{ 'projects.page.retry' | t }}
-	</button>
+} @else if (failed()) {
+	<app-load-problem returnTo="project-title" [text]="'projects.problem.other' | t" />
 } @else {
 	<p role="status">{{ 'projects.page.loading' | t }}</p>
 }

@@ -25,9 +25,12 @@
 						<wg-icon [name]="row.done ? 'check-circle' : 'circle-dashed'" />
 						<span class="wg-sr">{{ (row.done ? 'status.done' : 'tasks.panel.open') | t }}</span>
 					}
-					<a [id]="'subtask-link-' + row.task.id" [routerLink]="['/aufgaben', row.task.id]">{{
-						row.task.name
-					}}</a>
+					<a
+						[id]="'subtask-link-' + row.task.id"
+						[routerLink]="['/aufgaben', row.task.id]"
+						[state]="state.linkState()"
+						>{{ row.task.name }}</a
+					>
 					@if (row.due) {
 						<span class="wg-small">{{ row.due }}</span>
 					}

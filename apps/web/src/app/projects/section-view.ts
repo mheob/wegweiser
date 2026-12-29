@@ -1,34 +1,22 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- DOM types are mutable */
-import { computed, Directive, effect, inject, input, untracked } from '@angular/core';
-import type {
-	MessageKey,
-	MoveTaskRequest,
-	ProjectDetail,
-	Section,
-	TaskSummary,
-} from '@wegweiser/shared';
-import { formatBerlinDate, hasLevel, intlTag, roleLabelKey } from '@wegweiser/shared';
+import { computed, Directive, inject, input } from '@angular/core';
+import type { MoveTaskRequest, ProjectDetail, Section, TaskSummary } from '@wegweiser/shared';
+import { hasLevel, intlTag, roleLabelKey } from '@wegweiser/shared';
 
 import { SessionStore } from '#/auth/session-store';
 import { I18n } from '#/i18n/i18n';
 import type { TaskDrop } from '#/tasks/drag-move';
-import { isOverdue, todayInBerlin } from '#/tasks/due-date';
+import { todayInBerlin } from '#/tasks/due-date';
 import { TaskActions } from '#/tasks/task-actions';
 import { TaskFocus } from '#/tasks/task-focus';
 import type { MoveTargets } from '#/tasks/task-move-menu';
 import type { TaskPerson } from '#/tasks/task-people';
+import { type TaskRow, TaskRows } from '#/tasks/task-rows';
 import { indexAfterMove, isMine, moveForDrop, sortTasks } from '#/tasks/task-view';
 import { ViewSettings } from '#/tasks/view-settings';
 
 /** One task as the list and the board show it. */
-interface Row {
-	readonly task: TaskSummary;
-	readonly done: boolean;
-	/** A tick is on its way. */
-	readonly busy: boolean;
-	readonly overdue: boolean;
-	readonly due: string | null;
-	readonly priority: MessageKey;
+interface Row extends TaskRow {
 	readonly responsible: readonly TaskPerson[];
 	readonly move: MoveTargets;
 	/** Whether the person may move it and there is somewhere to go. */
@@ -47,13 +35,10 @@ interface SectionRows {
 const sectionTasks = (project: ProjectDetail, sectionId: string): TaskSummary[] =>
 	project.tasks.filter((task) => task.sectionId === sectionId);
 
-const isDone = (task: TaskSummary): boolean => task.completedAt !== null;
-
 /**
  * What the list and the board of a project have in common: the tasks of each section in the order
- * and filter of the person, and ticking, moving and dropping them. A task shows what the person did
- * until a load shows it too, and it stays in the view until the server agreed. The view provides
- * `TaskFocus`; `TaskActions` comes from the page.
+ * and filter of the person, and ticking, moving and dropping them. The view provides `TaskFocus` and
+ * `TaskRows`; `TaskActions` comes from the page.
  */
 @Directive()
 abstract class SectionViewDirective {
@@ -62,6 +47,7 @@ abstract class SectionViewDirective {
 	private readonly actions = inject(TaskActions);
 	private readonly focus = inject(TaskFocus);
 	private readonly i18n = inject(I18n);
+	private readonly rows = inject(TaskRows);
 	private readonly session = inject(SessionStore);
 	private readonly view = inject(ViewSettings);
 
@@ -77,31 +63,14 @@ abstract class SectionViewDirective {
 	});
 
 	public constructor() {
-		effect(() => {
-			this.project();
-			untracked(() => {
-				this.focus.keep();
-			});
-		});
-		// Whichever view started the change: the one that is shown moves the focus on.
-		effect(() => {
-			const shown = this.sections().flatMap(({ rows }) => rows.map(({ task }) => task.id));
-			untracked(() => {
-				this.focus.follow(new Set(shown));
-			});
+		this.focus.watch({
+			loaded: this.project,
+			shown: () => this.sections().flatMap(({ rows }) => rows.map(({ task }) => task.id)),
 		});
 	}
 
 	protected async tick(task: TaskSummary, box: EventTarget | null): Promise<void> {
-		if (!(box instanceof HTMLInputElement)) return;
-		const pending = this.actions.ticks().get(task.id);
-		// The first click is still on its way: the box keeps showing it.
-		if (pending !== undefined && !pending.sent) {
-			box.checked = pending.done;
-			return;
-		}
-		const done = box.checked;
-		if (!(await this.actions.tick(task, done))) box.checked = !done;
+		return this.rows.tick(task, box);
 	}
 
 	/**
@@ -171,27 +140,16 @@ abstract class SectionViewDirective {
 		const me = this.session.me();
 		if (onlyMine && (me === null || !isMine(task, me))) return false;
 		if (show === 'all') return true;
-		const tick = this.actions.ticks().get(task.id);
-		// A task stays where it is until the server agreed.
-		const done = tick === undefined ? isDone(task) : tick.sent === tick.done;
-		return done === (show === 'done');
+		return this.rows.isDone(task) === (show === 'done');
 	}
 
 	private row(task: TaskSummary, today: string, move: MoveTargets): Row {
-		const tick = this.actions.ticks().get(task.id);
-		const done = tick?.done ?? isDone(task);
-		const locale = this.i18n.locale();
 		const targets = move.up !== null || move.down !== null || move.sections.length > 0;
 		return {
-			busy: tick !== undefined && !tick.sent,
-			done,
-			due: task.due === null ? null : formatBerlinDate(new Date(`${task.due}T12:00:00Z`), locale),
+			...this.rows.row(task, today),
 			movable: this.canWrite() && targets,
 			move,
-			overdue: !done && isOverdue(task.due, today),
-			priority: `tasks.priority.${task.priority}` as const,
 			responsible: this.people(task),
-			task,
 		};
 	}
 

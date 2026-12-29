@@ -4,11 +4,13 @@ import { TPipe } from '#/i18n/t-pipe';
 import { SectionViewDirective } from '#/projects/section-view';
 import { DragTaskDirective, DropTasksDirective } from '#/tasks/drag-move';
 import { TaskAddComponent } from '#/tasks/task-add';
+import { TaskDueComponent } from '#/tasks/task-due';
 import { TaskFocus } from '#/tasks/task-focus';
 import { TaskMoveMenuComponent } from '#/tasks/task-move-menu';
 import { TaskNameComponent } from '#/tasks/task-name';
 import { TaskPeopleComponent } from '#/tasks/task-people';
-import { IconComponent } from '#/ui/icon';
+import { TaskPriorityComponent } from '#/tasks/task-priority';
+import { TaskRows } from '#/tasks/task-rows';
 import { StatusChipComponent } from '#/ui/status-chip';
 
 /**
@@ -20,15 +22,16 @@ import { StatusChipComponent } from '#/ui/status-chip';
 	imports: [
 		DragTaskDirective,
 		DropTasksDirective,
-		IconComponent,
 		StatusChipComponent,
 		TaskAddComponent,
+		TaskDueComponent,
 		TaskMoveMenuComponent,
 		TaskNameComponent,
 		TaskPeopleComponent,
+		TaskPriorityComponent,
 		TPipe,
 	],
-	providers: [TaskFocus],
+	providers: [TaskFocus, TaskRows],
 	selector: 'app-task-list',
 	styleUrl: './task-list.css',
 	templateUrl: './task-list.html',

@@ -13,12 +13,7 @@
 		</div>
 	}
 </div>
-@for (entry of lost(); track $index) {
-	<app-problem-alert [text]="entry.text" />
-	@if (entry.typed) {
-		<p class="task-typed">{{ 'tasks.panel.typed' | t: { text: entry.typed } }}</p>
-	}
-}
+<app-lost-saves [unnamed]="hidden()" />
 <div [class.task-route--open]="taskId() !== null && !(missing() && projectId() === null)">
 	@if (projectId(); as id) {
 		<div class="task-route__list">

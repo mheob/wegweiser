@@ -5,3 +5,11 @@
 		<p class="wg-pagehead__lead" [textContent]="lead()"></p>
 	</div>
 </div>
+
+<!-- A task that was opened here may have been closed before everything in it was saved. -->
+<app-lost-saves />
+
+<div class="wg-dash">
+	<app-next-tasks-card class="wg-span-6" />
+	<app-projects-card class="wg-span-6" />
+</div>

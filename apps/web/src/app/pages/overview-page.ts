@@ -3,12 +3,15 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { SessionStore } from '#/auth/session-store';
 import { I18n } from '#/i18n/i18n';
 import { TPipe } from '#/i18n/t-pipe';
+import { ProjectsCardComponent } from '#/projects/projects-card';
+import { LostSavesComponent } from '#/tasks/lost-saves-list';
+import { NextTasksCardComponent } from '#/tasks/next-tasks-card';
 import { firstName } from '#/ui/person-name';
 
-/** The start page. */
+/** The start page: what is next for the person, in cards. */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [TPipe],
+	imports: [LostSavesComponent, NextTasksCardComponent, ProjectsCardComponent, TPipe],
 	selector: 'app-overview-page',
 	templateUrl: './overview-page.html',
 })

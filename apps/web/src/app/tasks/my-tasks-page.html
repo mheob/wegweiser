@@ -1,0 +1,93 @@
+<div class="wg-pagehead">
+	<div>
+		<p class="wg-overline">{{ 'tasks.mine.overline' | t }}</p>
+		<h1 id="my-tasks-title" class="wg-title" tabindex="-1">{{ 'tasks.mine.heading' | t }}</h1>
+	</div>
+</div>
+
+<app-lost-saves />
+
+@if (failed()) {
+	<app-load-problem
+		returnTo="my-tasks-title"
+		[text]="(loaded() ? 'tasks.mine.outdated' : 'tasks.mine.loadError') | t"
+	/>
+}
+
+<div class="mine-filters" role="group" [attr.aria-label]="'tasks.view.show' | t">
+	<label class="wg-check">
+		<input
+			id="my-tasks-involved"
+			type="checkbox"
+			[checked]="view.current().mineInvolved"
+			(change)="filter('mineInvolved', $event.target)"
+		/>
+		{{ 'tasks.mine.showInvolved' | t }}
+	</label>
+	<label class="wg-check">
+		<input
+			id="my-tasks-done"
+			type="checkbox"
+			[checked]="view.current().mineDone"
+			(change)="filter('mineDone', $event.target)"
+		/>
+		{{ 'tasks.mine.showDone' | t }}
+	</label>
+</div>
+
+<app-task-messages />
+
+@for (group of groups(); track group.id) {
+	<section [attr.aria-labelledby]="'my-tasks-' + group.id + '-title'">
+		<h2 class="wg-h2" [id]="'my-tasks-' + group.id + '-title'">{{ group.key | t }}</h2>
+		<div class="wg-table-wrap">
+			<table
+				class="wg-table wg-table--stack"
+				[attr.aria-labelledby]="'my-tasks-' + group.id + '-title'"
+			>
+				<thead>
+					<tr>
+						<th scope="col">{{ 'tasks.column.name' | t }}</th>
+						<th scope="col">{{ 'tasks.column.project' | t }}</th>
+						<th scope="col">{{ 'tasks.column.due' | t }}</th>
+						<th scope="col">{{ 'tasks.column.priority' | t }}</th>
+					</tr>
+				</thead>
+				<tbody>
+					@for (row of group.rows; track row.task.id) {
+						<tr [id]="'task-row-' + row.task.id" [attr.aria-busy]="row.busy ? 'true' : null">
+							<th scope="row">
+								<app-task-name
+									from="/meine-aufgaben"
+									[task]="row.task"
+									[done]="row.done"
+									[writable]="canWrite(row.task)"
+									[movable]="false"
+									(ticked)="rows.tick(row.task, $event)"
+								/>
+							</th>
+							<td class="mine-project" [attr.data-label]="'tasks.column.project' | t">
+								{{ row.task.projectName }}
+								@if (row.task.parentName; as name) {
+									<p class="wg-small">{{ 'tasks.mine.parent' | t: { name } }}</p>
+								}
+							</td>
+							<td [attr.data-label]="'tasks.column.due' | t">
+								<app-task-due [due]="row.task.due" [overdue]="row.overdue" />
+							</td>
+							<td [attr.data-label]="'tasks.column.priority' | t">
+								<app-task-priority [priority]="row.task.priority" />
+							</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+	</section>
+} @empty {
+	@if (loaded()) {
+		<p>{{ (view.current().mineDone ? 'tasks.mine.emptyWithDone' : 'tasks.mine.empty') | t }}</p>
+	} @else if (!failed()) {
+		<p role="status">{{ 'tasks.mine.loading' | t }}</p>
+	}
+}
