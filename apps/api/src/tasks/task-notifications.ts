@@ -2,39 +2,92 @@ import { ASSIGNEE_ROLES } from '@wegweiser/shared';
 
 import type { Db } from '#/db/client';
 import { notify } from '#/db/notifications';
-import { createProjectsRepository } from '#/db/projects-repository';
+import { type CandidateRecord, createProjectsRepository } from '#/db/projects-repository';
 import { type AssigneeRecord, type TaskRecord, createTasksRepository } from '#/db/tasks-repository';
 import { withAccess } from '#/tasks/task-views';
 
 // Who is responsible for a task, and telling them.
 
+/** A task as far as who is responsible for it goes. */
+type Held = Pick<TaskRecord, 'id' | 'projectId'>;
+
 /**
  * @param tx - The database, or a transaction.
- * @param task - The task.
- * @returns The people who are responsible for it, in person or through a role, and who may be
- *   chosen in its project: with any level, neither deactivated nor anonymized.
+ * @param projectIds - Projects, without repeats.
+ * @returns Per project, the people who may be chosen there, with their roles.
  */
-async function responsiblePeople(
+async function assignableIn(
 	tx: Db,
-	task: Pick<TaskRecord, 'id' | 'projectId'>,
-): Promise<string[]> {
-	const assignees = await createTasksRepository(tx).assignees([task.id]);
-	if (assignees.length === 0) return [];
+	projectIds: readonly string[],
+): Promise<Map<string, readonly CandidateRecord[]>> {
 	const projects = createProjectsRepository(tx);
-	const roleLevels = await projects.roleLevels(task.projectId);
-	const candidates = await projects.candidates(task.projectId);
-	const assignable = withAccess(candidates, roleLevels);
+	const candidates = await projects.candidatesOf(projectIds);
+	const found = new Map<string, readonly CandidateRecord[]>();
+	for (const projectId of projectIds) {
+		// oxlint-disable-next-line no-await-in-loop -- one transaction has one connection
+		const roleLevels = await projects.roleLevels(projectId);
+		const own = candidates.get(projectId) ?? [];
+		const assignable = withAccess(own, roleLevels);
+		found.set(
+			projectId,
+			own.filter((entry: Readonly<CandidateRecord>) => assignable.has(entry.person.id)),
+		);
+	}
+	return found;
+}
+
+/**
+ * @param assignees - The people and roles on one task.
+ * @param candidates - Who may be chosen in its project.
+ * @returns Those of them who are on the task, in person or through a role.
+ */
+function holders(
+	assignees: readonly AssigneeRecord[],
+	candidates: readonly CandidateRecord[],
+): string[] {
 	const userIds = new Set(assignees.map((entry: AssigneeRecord) => entry.userId));
 	const roles = ASSIGNEE_ROLES.filter((role) =>
 		assignees.some((entry: AssigneeRecord) => entry.role === role),
 	);
 	return candidates
 		.filter(
-			(entry) =>
-				assignable.has(entry.person.id) &&
-				(userIds.has(entry.person.id) || roles.some((role) => entry.roles.includes(role))),
+			(entry: Readonly<CandidateRecord>) =>
+				userIds.has(entry.person.id) || roles.some((role) => entry.roles.includes(role)),
 		)
-		.map((entry) => entry.person.id);
+		.map((entry: Readonly<CandidateRecord>) => entry.person.id);
+}
+
+/**
+ * Who is responsible for several tasks, with a number of queries that grows with their projects,
+ * not with the tasks.
+ *
+ * @param tx - The database, or a transaction.
+ * @param tasks - The tasks.
+ * @returns Per task id, the people who are responsible for it, in person or through a role, and
+ *   who may be chosen in its project: with any level, neither deactivated nor anonymized.
+ */
+async function responsibleFor(tx: Db, tasks: readonly Held[]): Promise<Map<string, string[]>> {
+	if (tasks.length === 0) return new Map();
+	const ids = tasks.map(({ id }: Held) => id);
+	const assignees = await createTasksRepository(tx).assignees(ids);
+	const projectIds = [...new Set(tasks.map(({ projectId }: Held) => projectId))];
+	const candidates = await assignableIn(tx, projectIds);
+	return new Map(
+		tasks.map(({ id, projectId }: Held) => {
+			const own = assignees.filter((entry: AssigneeRecord) => entry.taskId === id);
+			return [id, holders(own, candidates.get(projectId) ?? [])];
+		}),
+	);
+}
+
+/**
+ * @param tx - The database, or a transaction.
+ * @param task - The task.
+ * @returns The people who are responsible for it, as `responsibleFor` finds them.
+ */
+async function responsiblePeople(tx: Db, task: Held): Promise<string[]> {
+	const found = await responsibleFor(tx, [task]);
+	return found.get(task.id) ?? [];
 }
 
 /** Who is told about which task. */
@@ -90,14 +143,17 @@ async function notifyCopies(
 	copies: readonly Assignment['task'][],
 	now: Readonly<Date>,
 ): Promise<string[]> {
+	const found = await responsibleFor(
+		tx,
+		copies.map(({ id }) => ({ id, projectId: task.projectId })),
+	);
 	const ids: string[] = [];
 	for (const copy of copies) {
+		const recipients = found.get(copy.id) ?? [];
 		// oxlint-disable-next-line no-await-in-loop -- one transaction has one connection
-		const recipients = await responsiblePeople(tx, { id: copy.id, projectId: task.projectId });
-		// oxlint-disable-next-line no-await-in-loop -- see above
 		ids.push(...(await notifyAssigned(tx, { actorId, now, recipients, task: copy })));
 	}
 	return ids;
 }
 
-export { notifyAssigned, notifyCopies, responsiblePeople };
+export { notifyAssigned, notifyCopies, responsibleFor, responsiblePeople };

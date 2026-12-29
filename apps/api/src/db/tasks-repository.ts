@@ -68,6 +68,8 @@ interface TasksRepository {
 	readonly transaction: <T>(fn: (repository: TasksRepository, tx: Db) => Promise<T>) => Promise<T>;
 	/** @returns The task, or `null`. The id must be a UUID. */
 	readonly findById: (taskId: string) => Promise<TaskRecord | null>;
+	/** @returns Those of these tasks that exist, in any order. The ids must be UUIDs. */
+	readonly findByIds: (taskIds: readonly string[]) => Promise<TaskRecord[]>;
 	/** @returns Every task and sub-task of the project, by position. */
 	readonly ofProject: (projectId: string) => Promise<TaskRecord[]>;
 	/** @returns Every task and sub-task of these projects. */
@@ -178,6 +180,13 @@ function createTasksRepository(db: Db): TasksRepository {
 		async findById(taskId) {
 			const rows = await db.select().from(tasks).where(eq(tasks.id, taskId));
 			return rows.at(0) ?? null;
+		},
+
+		async findByIds(taskIds) {
+			return db
+				.select()
+				.from(tasks)
+				.where(inArray(tasks.id, [...taskIds]));
 		},
 
 		async inSection(sectionId) {

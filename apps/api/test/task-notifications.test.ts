@@ -1,3 +1,5 @@
+import { setTimeout as sleep } from 'node:timers/promises';
+
 import {
 	API_PATHS,
 	createdResponseSchema,
@@ -24,6 +26,7 @@ import { type SignedIn, createUser, signedIn, write } from '#test/users';
 const EVENING = '2027-01-14T18:00:00Z';
 const NEXT_MORNING = '2027-01-15T06:00:00Z';
 const DUE = '2027-01-15';
+const SLOW_MS = 1500;
 
 interface Setup {
 	readonly app: TestApp;
@@ -426,6 +429,51 @@ describe('notifications about tasks', () => {
 		await expect(setup.app.get(NotificationDispatcher).sendNow(ids)).resolves.toBeUndefined();
 		expect(setup.sent).toStrictEqual([]);
 		await expect(pendingOf(setup.app.get<Db>(DB), ids)).resolves.toHaveLength(1);
+	});
+
+	it('stops waiting for a slow check when the budget ends and leaves the mail pending', async () => {
+		const setup = await start();
+		const { max, taskId } = await assigned(setup);
+		await setNotificationMode(setup.app.get<Db>(DB), max, 'immediate');
+		const ids = await waiting(setup, max, taskId);
+		const pending = await pendingOf(dbOf(setup), ids);
+		// Answers long after the budget of the tests (200 ms), and then calls every mail irrelevant.
+		const check = sleep(SLOW_MS, new Set(pending.map(({ id }) => id)));
+		vi.spyOn(relevance, 'irrelevantDeliveries').mockReturnValue(check);
+		captureLogs();
+		const before = performance.now();
+
+		await expect(setup.app.get(NotificationDispatcher).sendNow(ids)).resolves.toBeUndefined();
+		expect(performance.now() - before).toBeLessThan(SLOW_MS);
+
+		await check;
+
+		expect(setup.sent).toStrictEqual([]);
+		await expect(pendingOf(dbOf(setup), ids)).resolves.toHaveLength(1);
+	});
+
+	it('judges tasks of several projects in one check', async () => {
+		const setup = await start();
+		const { max, taskId } = await assigned(setup);
+		const other = await createProject(setup.app, setup.admin.cookie, 'Garten');
+		const [{ section }] = await dbOf(setup)
+			.select({ section: sections.id })
+			.from(sections)
+			.where(eq(sections.projectId, other))
+			.limit(1);
+		const elsewhere = await addTask({ ...setup, id: other, section }, 'Hecke');
+		await update(setup, elsewhere, { responsible: [role('board')] });
+		const unassigned = await addTask(setup, 'Keller');
+		const deliveries = [taskId, elsewhere, unassigned].map((id) => ({
+			data: { name: 'x', taskId: id },
+			id,
+			kind: 'task.assigned' as const,
+			recipientId: max,
+		}));
+
+		await expect(relevance.irrelevantDeliveries(dbOf(setup), deliveries)).resolves.toStrictEqual(
+			new Set([unassigned]),
+		);
 	});
 
 	it('gives the digest of the day back when the check fails', async () => {

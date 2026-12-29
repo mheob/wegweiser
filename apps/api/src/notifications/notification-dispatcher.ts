@@ -32,6 +32,14 @@ const RETRY_MIN_AGE_MS = 60_000;
 /** The most deliveries of one retry, and the most people of one digest run. */
 const DISPATCH_BATCH = 200;
 
+/** Which deliveries to check for relevance. */
+interface RelevanceCheck {
+	/** Which would go out now, so that their relevance counts now. Default: all. */
+	readonly isSentNow?: (delivery: PendingDelivery) => boolean;
+	/** The end of the wait. Default: none. */
+	readonly signal?: AbortSignal;
+}
+
 /** What happened to the deliveries of a run. */
 interface DispatchCounts {
 	failed: number;
@@ -43,6 +51,25 @@ interface DispatchCounts {
 interface MailOptions {
 	readonly mode: 'daily' | 'immediate';
 	readonly signal?: AbortSignal;
+}
+
+/**
+ * @param work - Something that takes its time.
+ * @param signal - The end of the wait, if there is one.
+ * @returns What the work returns.
+ * @throws {Error} The signal's reason when it ends first. The work goes on, its result is dropped.
+ */
+async function within<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
+	if (signal === undefined) return work;
+	// oxlint-disable-next-line promise/avoid-new -- an abort signal has no promise of its own
+	const ended = new Promise<never>((_resolve, reject) => {
+		const stop = (): void => {
+			reject(new Error('The mail budget ended', { cause: signal.reason }));
+		};
+		if (signal.aborted) stop();
+		else signal.addEventListener('abort', stop, { once: true });
+	});
+	return Promise.race([work, ended]);
 }
 
 /**
@@ -87,22 +114,22 @@ class NotificationDispatcher {
 
 	/**
 	 * Sends the mails of a change to the people who hear at once. Called after the commit and
-	 * awaited before the answer: all mails together get `MAIL_SEND_BUDGET_MS`. Never throws; what
-	 * does not go out in time waits for the retry.
+	 * awaited before the answer: the relevance check and all mails together get
+	 * `MAIL_SEND_BUDGET_MS`. Never throws; what does not go out in time waits for the retry.
 	 *
 	 * @param notificationIds - What `notify` returned.
 	 */
 	public async sendNow(notificationIds: readonly string[]): Promise<void> {
 		try {
+			const signal = AbortSignal.timeout(this.budgetMs);
 			const now = this.clock.now();
 			const pending = await pendingOf(this.db, notificationIds);
 			const { due } = await this.skipUnwanted(
 				pending.filter(({ dueAt }) => dueAt <= now),
 				// The others wait for the digest, which checks them when it is written.
-				({ mode }) => mode === 'immediate',
+				{ isSentNow: ({ mode }) => mode === 'immediate', signal },
 			);
 			const immediate = due.filter(({ mode }) => mode === 'immediate');
-			const signal = AbortSignal.timeout(this.budgetMs);
 			await Promise.all(
 				byRecipient(immediate).map(async (own: readonly PendingDelivery[]) =>
 					this.send(own, { mode: 'immediate', signal }),
@@ -185,12 +212,15 @@ class NotificationDispatcher {
 	 * Marks the deliveries that must not go out as skipped.
 	 *
 	 * @param pending - Pending deliveries.
-	 * @param isSentNow - Which would go out now, so that their relevance counts now.
-	 * @returns The others, and how many were skipped. Nothing is marked when a check fails.
+	 * @param check - Which to check for relevance, and for how long.
+	 * @param check.isSentNow - Which would go out now.
+	 * @param check.signal - The end of the wait.
+	 * @returns The others, and how many were skipped. Nothing is marked when a check fails or takes
+	 *   too long.
 	 */
 	private async skipUnwanted(
 		pending: readonly PendingDelivery[],
-		isSentNow: (delivery: PendingDelivery) => boolean = () => true,
+		{ isSentNow = () => true, signal }: RelevanceCheck = {},
 	): Promise<{ due: PendingDelivery[]; skipped: number }> {
 		const due: PendingDelivery[] = [];
 		const unwanted: PendingDelivery[] = [];
@@ -199,10 +229,8 @@ class NotificationDispatcher {
 				this.mail.enabled && delivery.mode !== 'off' && delivery.deactivatedAt === null;
 			(isWanted ? due : unwanted).push(delivery);
 		}
-		const irrelevant = await irrelevantDeliveries(
-			this.db,
-			due.filter((delivery) => isSentNow(delivery)),
-		);
+		const checked = due.filter((delivery) => isSentNow(delivery));
+		const irrelevant = await within(irrelevantDeliveries(this.db, checked), signal);
 		const skipped = [...idsOf(unwanted), ...irrelevant];
 		await markSkipped(this.db, skipped);
 		return { due: due.filter(({ id }) => !irrelevant.has(id)), skipped: skipped.length };
