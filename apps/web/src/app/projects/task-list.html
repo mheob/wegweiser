@@ -38,7 +38,7 @@
 </div>
 
 @for (problem of problems(); track problem.key) {
-	<app-problem-alert [text]="problem.text" [takesFocus]="true" />
+	<app-problem-alert [text]="problem.text" [takesFocus]="problem.takesFocus" />
 }
 
 @for (section of sections(); track section.id) {

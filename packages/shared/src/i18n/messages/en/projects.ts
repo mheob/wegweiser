@@ -21,7 +21,9 @@ export const projects = {
 	'projects.overline': 'Advisory board',
 	'projects.page.archived': 'This project is archived. You can only view the tasks.',
 	'projects.page.loading': 'Loading the project.',
+	'projects.page.outdated': 'The project could not be loaded again. You see the last state.',
 	'projects.page.overline': 'Project',
+	'projects.page.retry': 'Load again',
 	'projects.problem.archived':
 		'The project is archived. Changes are possible only after restoring it.',
 	'projects.problem.forbidden': 'You do not have the right to do that.',

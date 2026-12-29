@@ -1,11 +1,23 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the router and map types are mutable */
 import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import {
+	afterEveryRender,
+	ChangeDetectionStrategy,
+	Component,
+	computed,
+	type ElementRef,
+	inject,
+	Injector,
+	linkedSignal,
+	viewChild,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
+import type { ProjectDetail } from '@wegweiser/shared';
 import { map } from 'rxjs';
 
 import { ProblemAlertComponent } from '#/auth/problem-alert';
+import { SessionStore } from '#/auth/session-store';
 import { I18n } from '#/i18n/i18n';
 import { TPipe } from '#/i18n/t-pipe';
 import { NotFoundPage } from '#/pages/not-found-page';
@@ -17,9 +29,18 @@ import { IconComponent } from '#/ui/icon';
 /** What the API answers for an id that is no project of this person, or no id at all. */
 const MISSING: ReadonlySet<number> = new Set([HttpStatusCode.BadRequest, HttpStatusCode.NotFound]);
 
+/** What decides which project the page may show. */
+interface Loaded {
+	/** The id and the account: what was loaded belongs to both. */
+	readonly key: string;
+	readonly missing: boolean;
+	readonly value: ProjectDetail | undefined;
+}
+
 /**
  * One project with its tasks. Without access, or once it is gone, it shows the not-found page and
- * nothing of what was there before.
+ * nothing of what was there before. When a load fails otherwise, such as offline, the last loaded
+ * state stays, with the problem above it and a way to try again.
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
@@ -29,26 +50,55 @@ const MISSING: ReadonlySet<number> = new Set([HttpStatusCode.BadRequest, HttpSta
 	templateUrl: './project-page.html',
 })
 export class ProjectPage {
+	private readonly api = inject(ProjectsApi);
 	private readonly i18n = inject(I18n);
+	private readonly injector = inject(Injector);
 	private readonly route = inject(ActivatedRoute);
+	private readonly session = inject(SessionStore);
 	private readonly id = toSignal(
 		this.route.paramMap.pipe(map((params) => params.get('id') ?? '')),
-		{
-			requireSync: true,
-		},
+		{ requireSync: true },
 	);
-	private readonly resource = inject(ProjectsApi).project(this.id);
+	private readonly resource = this.api.project(this.id);
+	private readonly title = viewChild<ElementRef<HTMLElement>>('title');
 
-	protected readonly project = computed(() =>
-		this.resource.hasValue() ? this.resource.value() : undefined,
-	);
 	protected readonly missing = computed(() => {
 		const error: unknown = this.resource.error();
 		return error instanceof HttpErrorResponse && MISSING.has(error.status);
 	});
+	protected readonly project = linkedSignal<Loaded, ProjectDetail | undefined>({
+		computation: ({ key, missing, value }, previous) => {
+			const earlier = previous?.source.key === key ? previous.value : undefined;
+			return missing ? undefined : (value ?? earlier);
+		},
+		source: () => ({
+			key: `${this.session.me()?.id ?? ''}/${this.id()}`,
+			missing: this.missing(),
+			value: this.resource.hasValue() ? this.resource.value() : undefined,
+		}),
+	});
+	/** The project shown is an earlier load: the newest one failed or is on its way again. */
+	protected readonly outdated = computed(() => !this.resource.hasValue());
 	protected readonly problem = computed(() =>
 		this.resource.error() === undefined
 			? null
 			: projectsProblemText('request_failed', (key, params) => this.i18n.translate(key, params)),
 	);
+
+	/**
+	 * Loads again. The button goes away with a success, so the title takes its focus then.
+	 *
+	 * @param button - The pressed button.
+	 */
+	protected retry(button: HTMLButtonElement): void {
+		this.api.reload();
+		const watch = afterEveryRender(
+			() => {
+				if (button.isConnected) return;
+				watch.destroy();
+				if (document.activeElement === document.body) this.title()?.nativeElement.focus();
+			},
+			{ injector: this.injector },
+		);
+	}
 }

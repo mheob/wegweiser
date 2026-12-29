@@ -4,7 +4,7 @@
 	<div class="wg-pagehead">
 		<div>
 			<p class="wg-overline">{{ 'projects.page.overline' | t }}</p>
-			<h1 class="wg-title project-title">{{ shown.name }}</h1>
+			<h1 #title class="wg-title project-title" tabindex="-1">{{ shown.name }}</h1>
 		</div>
 	</div>
 
@@ -15,9 +15,31 @@
 		</div>
 	}
 
+	@if (outdated()) {
+		<div class="project-outdated">
+			<app-problem-alert [text]="'projects.page.outdated' | t" />
+			<button
+				#retryButton
+				type="button"
+				class="wg-btn wg-btn--secondary project-retry"
+				(click)="retry(retryButton)"
+			>
+				{{ 'projects.page.retry' | t }}
+			</button>
+		</div>
+	}
+
 	<app-task-list [project]="shown" />
 } @else if (problem(); as text) {
 	<app-problem-alert [text]="text" />
+	<button
+		#retryButton
+		type="button"
+		class="wg-btn wg-btn--secondary project-retry"
+		(click)="retry(retryButton)"
+	>
+		{{ 'projects.page.retry' | t }}
+	</button>
 } @else {
 	<p role="status">{{ 'projects.page.loading' | t }}</p>
 }

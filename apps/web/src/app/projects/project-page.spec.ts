@@ -94,4 +94,35 @@ describe(ProjectPage, () => {
 		expect(host.querySelector('app-not-found-page')).not.toBeNull();
 		expect(host.textContent).not.toContain('Dachrinne');
 	});
+
+	it('keeps the project, the refusal and the typed name when offline, and can retry', async () => {
+		const host = await open();
+		http.expectOne(URL).flush(EXAMPLE_PROJECT);
+		await settle();
+		const input = host.querySelector<HTMLInputElement>('input.wg-input');
+		assert(input);
+		input.value = 'Laub rechen';
+		input.form?.requestSubmit();
+		await settled();
+		http.expectOne(`${URL}/tasks`).error(new ProgressEvent('error'));
+		await settled();
+		TestBed.tick();
+		http.expectOne(URL).error(new ProgressEvent('error'));
+		http.expectOne(API_PATHS.projects).error(new ProgressEvent('error'));
+		await settle();
+
+		expect(host.querySelectorAll('tbody tr')).toHaveLength(3);
+		expect(input.value).toBe('Laub rechen');
+		expect(host.querySelectorAll('[role="alert"]')).toHaveLength(2);
+
+		host.querySelector<HTMLButtonElement>('.project-retry')?.click();
+		await settled();
+		TestBed.tick();
+		http.expectOne(URL).flush(EXAMPLE_PROJECT);
+		http.expectOne(API_PATHS.projects).flush({ projects: [] });
+		await settle();
+
+		expect(host.querySelector('.project-retry')).toBeNull();
+		expect(host.querySelectorAll('[role="alert"]')).toHaveLength(1);
+	});
 });

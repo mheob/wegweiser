@@ -19,6 +19,9 @@ import { memoryStorage } from '#/tasks/testing/memory-storage';
 import preview from '#storybook/preview';
 import { t } from '#storybook/translate';
 
+/** The fake of the story that runs, for a play that lets a load fail. */
+const latest: { projects: FakeProjectsApi | null } = { projects: null };
+
 /**
  * The page with a project that changes as the server would change it.
  *
@@ -44,6 +47,7 @@ function setup(answers: ProjectsAnswers = {}): ReturnType<typeof applicationConf
 		providers: [
 			provideProjects(undefined, answers, (fake) => {
 				holder.projects = fake;
+				latest.projects = fake;
 			}),
 			provideTasks({ apply }),
 			provideFakeSession(BOARD_ME),
@@ -120,5 +124,19 @@ export const Missing = meta.story({
 		await expect(
 			canvas.getByRole('heading', { level: 1, name: t('pages.notFound.heading') }),
 		).toBeVisible();
+	},
+});
+
+export const Outdated = meta.story({
+	decorators: [setup()],
+	async play({ canvas }) {
+		await canvas.findByRole('link', { name: 'Dachrinne reinigen' });
+		latest.projects?.failure.set(0);
+		const retry = await canvas.findByRole('button', { name: t('projects.page.retry') });
+		await expect(canvas.getByRole('alert')).toHaveTextContent(t('projects.page.outdated'));
+		await expect(canvas.getByRole('link', { name: 'Dachrinne reinigen' })).toBeVisible();
+		await userEvent.click(retry);
+		await waitFor(async () => expect(canvas.queryByRole('alert')).toBeNull());
+		await waitFor(async () => expect(canvas.getByRole('heading', { level: 1 })).toHaveFocus());
 	},
 });

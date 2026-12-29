@@ -58,6 +58,8 @@ class FakeProjectsApi {
 	public readonly projects;
 	/** The project `project()` answers; a story changes it as a reload would. */
 	public readonly detail;
+	/** The status of a failed load of the project; a story sets and clears it. */
+	public readonly failure = signal<number | null>(null);
 
 	public constructor(
 		list: ProjectListResponse,
@@ -79,14 +81,20 @@ class FakeProjectsApi {
 	public project(): object {
 		const state = this.answers.detail;
 		const missing = new HttpErrorResponse({ status: 404 });
+		const offline = new HttpErrorResponse({ status: 0 });
 		return {
-			error: (): Error | undefined => (state === 'missing' ? missing : undefined),
-			hasValue: (): boolean => state !== 'loading' && state !== 'missing',
+			error: (): Error | undefined => {
+				if (state === 'missing') return missing;
+				return this.failure() === null ? undefined : offline;
+			},
+			hasValue: (): boolean =>
+				state !== 'loading' && state !== 'missing' && this.failure() === null,
 			value: this.detail.asReadonly(),
 		};
 	}
 
 	public reload(): void {
+		this.failure.set(null);
 		this.reloads += 1;
 	}
 

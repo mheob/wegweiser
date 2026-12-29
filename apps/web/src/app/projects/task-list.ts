@@ -44,25 +44,20 @@ import { IconComponent } from '#/ui/icon';
 import { StatusChipComponent } from '#/ui/status-chip';
 
 /**
- * A change that the loaded project does not show yet. `sent` says that the server agreed; `arrivals`
- * counts the loads since then that did not show it: the first may have been asked before the change.
+ * A task ticked off or reopened that the loaded project may not show yet. `sent` says that the
+ * server agreed; `arrivals` counts the loads since then that did not show it: the first may have
+ * been asked before the change.
  */
-interface Unseen {
+interface Tick {
+	readonly done: boolean;
 	readonly sent: boolean;
 	readonly arrivals: number;
 }
 
-/** A task ticked off or reopened. */
-interface Tick extends Unseen {
-	readonly done: boolean;
-}
-
-/** A move of one task. */
-interface Move extends Unseen {
-	readonly taskId: string;
-	readonly name: string;
-	readonly sectionId: string;
-	readonly index: number;
+/** A move that is on its way or not loaded yet. */
+interface Move {
+	/** The server agreed; the next load ends the move. */
+	readonly sent: boolean;
 }
 
 /** The loads after which the server is believed over our own change. */
@@ -72,6 +67,8 @@ const MAX_ARRIVALS = 2;
 interface Refusal {
 	readonly name: string;
 	readonly code: ApiErrorCode;
+	/** Not while the person types a new task: the alert is announced all the same. */
+	readonly takesFocus: boolean;
 }
 
 /** The last change that worked. */
@@ -109,17 +106,6 @@ const sectionTasks = (project: ProjectDetail, sectionId: string | null): TaskSum
 	project.tasks.filter((task) => task.sectionId === sectionId);
 
 const isDone = (task: TaskSummary): boolean => task.completedAt !== null;
-
-/**
- * @param project - The loaded project.
- * @param move - A move the server agreed to.
- * @returns Whether the task is where it was sent, or at the end of that section.
- */
-const shows = (project: ProjectDetail, move: Move): boolean => {
-	const tasks = sectionTasks(project, move.sectionId);
-	const at = tasks.findIndex(({ id }) => id === move.taskId);
-	return at === Math.min(move.index, tasks.length - 1);
-};
 
 /**
  * The tasks of a project as a list, section by section, with the order and filter of the person.
@@ -179,8 +165,9 @@ export class TaskListComponent {
 	);
 
 	protected readonly problems = computed(() =>
-		[...this.refusals()].map(([key, { code, name }]) => ({
+		[...this.refusals()].map(([key, { code, name, takesFocus }]) => ({
 			key,
+			takesFocus,
 			text: this.i18n.translate('tasks.list.refused', {
 				name,
 				reason: projectsProblemText(code, this.translator),
@@ -223,8 +210,9 @@ export class TaskListComponent {
 		effect(() => {
 			const project = this.project();
 			untracked(() => {
+				this.keepFocus();
 				this.seeTicks(project);
-				this.seeMove(project);
+				if (this.moving()?.sent === true) this.moving.set(null);
 			});
 		});
 	}
@@ -308,7 +296,7 @@ export class TaskListComponent {
 
 	protected async move(task: TaskSummary, index: number, sectionId?: string): Promise<void> {
 		if (this.moving() !== null) return;
-		const move = this.startMove(task, index, sectionId ?? task.sectionId ?? '');
+		this.startMove(task);
 		const result = await this.tasksApi.move(
 			task.id,
 			sectionId === undefined ? { index } : { index, sectionId },
@@ -319,7 +307,7 @@ export class TaskListComponent {
 			return;
 		}
 		this.notice.set({ key: 'tasks.list.moved', name: task.name });
-		this.moving.set({ ...move, sent: true });
+		this.moving.set({ sent: true });
 	}
 
 	protected add(event: Event, sectionId: string, field: HTMLInputElement): void {
@@ -379,20 +367,11 @@ export class TaskListComponent {
 		});
 	}
 
-	private startMove(task: TaskSummary, index: number, sectionId: string): Move {
-		const move = {
-			arrivals: 0,
-			index,
-			name: task.name,
-			sectionId,
-			sent: false,
-			taskId: task.id,
-		};
-		this.moving.set(move);
+	private startMove(task: TaskSummary): void {
+		this.moving.set({ sent: false });
 		this.openMenu.set(null);
 		this.clearRefusal(task.id);
 		this.focusById(`task-move-${task.id}`);
-		return move;
 	}
 
 	private async sendTick(task: TaskSummary, box: HTMLInputElement): Promise<void> {
@@ -461,9 +440,8 @@ export class TaskListComponent {
 			key: done ? 'tasks.list.completed' : 'tasks.list.reopened',
 			name: task.name,
 		});
-		const loaded = this.project().tasks.find(({ id }) => id === task.id);
-		const seen = loaded !== undefined && isDone(loaded) === done;
-		this.setTick(task.id, seen ? null : { arrivals: 0, done, sent: true });
+		// Even when the loaded project agrees: a load asked before this change may still arrive.
+		this.setTick(task.id, { arrivals: 0, done, sent: true });
 		if (next !== null) this.focusAfterRender(next);
 	}
 
@@ -494,29 +472,20 @@ export class TaskListComponent {
 		this.setTick(taskId, over ? null : { ...tick, arrivals });
 	}
 
-	private seeMove(project: ProjectDetail): void {
-		const move = this.moving();
-		if (move === null || !move.sent) return;
-		const arrivals = move.arrivals + 1;
-		if (!shows(project, move) && arrivals < MAX_ARRIVALS) {
-			this.moving.set({ ...move, arrivals });
-			return;
-		}
-		this.moving.set(null);
-		this.keepFocusOnMoved(move.taskId);
-	}
-
 	/**
-	 * The row moved in the page and may have lost the focus on the way.
-	 *
-	 * @param taskId - The moved task.
+	 * A load may move rows in the page, and the focus gets lost on the way: it goes back to where it
+	 * was. This runs before the page shows the load.
 	 */
-	private keepFocusOnMoved(taskId: string): void {
+	private keepFocus(): void {
 		const focused = document.activeElement;
-		const row = this.element(`task-row-${taskId}`);
-		if (focused === document.body || row?.contains(focused) === true) {
-			this.focusAfterRender(`task-move-${taskId}`);
-		}
+		if (focused === null || focused.id === '' || !this.host.nativeElement.contains(focused)) return;
+		const { id } = focused;
+		afterNextRender(
+			() => {
+				if (document.activeElement === document.body) this.focusById(id);
+			},
+			{ injector: this.injector },
+		);
 	}
 
 	private setTick(taskId: string, tick: Tick | null): void {
@@ -529,7 +498,8 @@ export class TaskListComponent {
 	}
 
 	private refuse(key: string, name: string, code: ApiErrorCode): void {
-		this.refusals.update((all) => new Map(all).set(key, { code, name }));
+		const takesFocus = document.activeElement?.id.startsWith('task-new-') !== true;
+		this.refusals.update((all) => new Map(all).set(key, { code, name, takesFocus }));
 		// What is shown is out of date, or the rights changed.
 		this.projectsApi.reload();
 	}

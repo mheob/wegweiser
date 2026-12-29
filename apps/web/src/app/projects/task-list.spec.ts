@@ -2,7 +2,7 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import type { MeResponse, ProjectDetail, TaskSummary } from '@wegweiser/shared';
-import { afterEach, assert, describe, expect, it } from 'vite-plus/test';
+import { afterEach, assert, describe, expect, it, vi } from 'vite-plus/test';
 
 import { BOARD_ME } from '#/auth/testing/example-people';
 import { provideFakeSession } from '#/auth/testing/fake-session-store';
@@ -10,7 +10,6 @@ import { TaskListComponent } from '#/projects/task-list';
 import { EXAMPLE_PROJECT, SECTIONS, TASKS } from '#/projects/testing/example-project';
 import { type FakeProjectsApi, provideProjects } from '#/projects/testing/fake-projects-api';
 import { SETTINGS_STORAGE } from '#/settings/settings-store';
-import { todayInBerlin } from '#/tasks/due-date';
 import { type FakeTasksApi, provideTasks, type TasksAnswers } from '#/tasks/testing/fake-tasks-api';
 import { memoryStorage } from '#/tasks/testing/memory-storage';
 import { settled } from '#/tasks/testing/settled';
@@ -139,6 +138,7 @@ function press(menu: HTMLElement, label: string): void {
 describe(TaskListComponent, () => {
 	afterEach(() => {
 		document.body.replaceChildren();
+		vi.useRealTimers();
 	});
 
 	it('shows the sections in order with their open tasks', async () => {
@@ -162,18 +162,23 @@ describe(TaskListComponent, () => {
 	});
 
 	it('marks an overdue open task with icon and word, not one due today', async () => {
+		// Shortly after midnight in Berlin, still the day before in UTC.
+		vi.useFakeTimers({ now: new Date('2027-01-07T23:30:00Z'), toFake: ['Date'] });
 		const [overdue, other] = exampleTasks();
 		const { host } = await render({
 			project: {
 				...EXAMPLE_PROJECT,
-				tasks: [overdue, { ...other, due: todayInBerlin(new Date()) }],
+				tasks: [
+					{ ...overdue, due: '2027-01-07' },
+					{ ...other, due: '2027-01-08' },
+				],
 			},
 		});
 		const chip = row(host, TASKS.gutter).querySelector('.wg-chip--danger');
 
 		expect(textOf(chip)).toBe('Überfällig');
 		expect(chip?.querySelector('use')?.getAttribute('href')).toBe('icons.svg#clock');
-		expect(textOf(row(host, TASKS.gutter))).toContain('15.01.2000');
+		expect(textOf(row(host, TASKS.gutter))).toContain('07.01.2027');
 		expect(row(host, TASKS.hedge).querySelector('.wg-chip--danger')).toBeNull();
 	});
 
@@ -204,18 +209,26 @@ describe(TaskListComponent, () => {
 	});
 
 	it('takes the choice from the controls', async () => {
-		const page = await render();
+		const [first, second] = exampleTasks();
+		const page = await render({
+			project: {
+				...EXAMPLE_PROJECT,
+				tasks: [
+					{ ...first, name: 'Zaun streichen' },
+					{ ...second, name: 'Abfluss prüfen' },
+				],
+			},
+		});
 		const select = byId(page.host, 'task-sort');
 		assert(select instanceof HTMLSelectElement);
+
+		expect(names(page.host)).toStrictEqual(['Zaun streichen', 'Abfluss prüfen']);
+
 		select.value = 'name';
 		select.dispatchEvent(new Event('change'));
 		await page.fixture.whenStable();
 
-		expect(names(page.host)).toStrictEqual([
-			'Dachrinne reinigen',
-			'Hecke schneiden',
-			'Angebot Gärtner einholen',
-		]);
+		expect(names(page.host)).toStrictEqual(['Abfluss prüfen', 'Zaun streichen']);
 		expect(TestBed.inject(ViewSettings).current().sort).toBe('name');
 	});
 
@@ -270,6 +283,22 @@ describe(TaskListComponent, () => {
 		expect(names(page.host)).toStrictEqual([]);
 	});
 
+	it('keeps a task reopened when the load from before reopening arrives', async () => {
+		const page = await render({ answers: { hold: true } });
+		await change(page, { show: 'all' });
+		check(page.host, TASKS.gutter).click();
+		await answer(page, 0);
+		check(page.host, TASKS.gutter).click();
+		await answer(page, 1);
+		await arrive(page, completed(TASKS.gutter));
+
+		expect(check(page.host, TASKS.gutter).checked).toBe(false);
+
+		await arrive(page, [...EXAMPLE_PROJECT.tasks]);
+
+		expect(check(page.host, TASKS.gutter).checked).toBe(false);
+	});
+
 	it('moves the focus to the next task when the ticked one leaves the view', async () => {
 		const page = await render({ answers: { hold: true } });
 		check(page.host, TASKS.gutter).focus();
@@ -309,6 +338,17 @@ describe(TaskListComponent, () => {
 			reloads: page.projects.reloads,
 			rows: names(page.host).length,
 		}).toStrictEqual({ checked: false, reloads: 1, rows: 3 });
+	});
+
+	it('leaves the focus in the field for a new task when something is refused', async () => {
+		const page = await render({ answers: { hold: true } });
+		check(page.host, TASKS.gutter).click();
+		const input = field(page.host, `task-new-${SECTIONS.todo}`);
+		input.focus();
+		await answer(page, 0, 'not_found');
+
+		expect(page.host.querySelector('[role="alert"]')).not.toBeNull();
+		expect(document.activeElement).toBe(input);
 	});
 
 	it('adds a task with its name and Enter, keeps the order and clears the field', async () => {
@@ -437,6 +477,23 @@ describe(TaskListComponent, () => {
 		await arrive(page, [gutter, contractor, lawn, { ...hedge, sectionId: SECTIONS.progress }]);
 
 		expect(document.activeElement).toBe(byId(page.host, `task-move-${TASKS.hedge}`));
+	});
+
+	it.each([
+		{ name: 'does not show the expected place', tasks: EXAMPLE_PROJECT.tasks },
+		{
+			name: 'no longer has the task',
+			tasks: EXAMPLE_PROJECT.tasks.filter(({ id }) => id !== TASKS.hedge),
+		},
+	])('allows the next move when the load after a move $name', async ({ tasks }) => {
+		const page = await render();
+		press(await openMove(page, TASKS.hedge), 'Nach oben');
+		await settled();
+		await arrive(page, [...tasks]);
+		press(await openMove(page, TASKS.gutter), 'In den Abschnitt In Arbeit');
+		await page.fixture.whenStable();
+
+		expect(page.tasks.calls).toHaveLength(2);
 	});
 
 	it('closes the move menu with Escape and returns the focus', async () => {

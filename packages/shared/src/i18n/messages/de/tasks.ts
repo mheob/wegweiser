@@ -39,7 +39,7 @@ export const tasks = {
 	'tasks.view.show.open': 'Offene',
 	'tasks.view.sort': 'Sortieren nach',
 	'tasks.view.sort.due': 'Fälligkeit',
-	'tasks.view.sort.manual': 'Eigene Reihenfolge',
+	'tasks.view.sort.manual': 'Manuelle Reihenfolge',
 	'tasks.view.sort.name': 'Name',
 	'tasks.view.sort.priority': 'Priorität',
 } as const;

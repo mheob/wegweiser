@@ -21,7 +21,10 @@ export const projects = {
 	'projects.overline': 'Verwaltungsbeirat',
 	'projects.page.archived': 'Dieses Projekt ist archiviert. Du kannst die Aufgaben nur ansehen.',
 	'projects.page.loading': 'Das Projekt wird geladen.',
+	'projects.page.outdated':
+		'Das Projekt konnte nicht neu geladen werden. Du siehst den letzten Stand.',
 	'projects.page.overline': 'Projekt',
+	'projects.page.retry': 'Erneut laden',
 	'projects.problem.archived':
 		'Das Projekt ist archiviert. Änderungen gehen erst nach dem Wiederherstellen.',
 	'projects.problem.forbidden': 'Dafür fehlt dir das Recht.',
