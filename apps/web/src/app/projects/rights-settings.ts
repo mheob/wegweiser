@@ -356,15 +356,12 @@ export class RightsSettingsComponent {
 	}
 
 	/**
-	 * A choice of the loaded level is no change: kept, it would later undo a change from elsewhere.
-	 *
 	 * @param draft - The row.
 	 * @param level - What was chosen.
 	 * @param server - The loaded level.
 	 */
 	private change(draft: FieldDraft<Level>, level: Level, server: Level): void {
-		if (level === server && !this.saving()) draft.revert();
-		else draft.edit(level);
+		draft.choose(level, server);
 		this.status.set(null);
 	}
 

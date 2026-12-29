@@ -449,6 +449,34 @@ describe(ProjectSettingsPage, () => {
 		});
 	});
 
+	it.each([
+		{ select: '#rights-board', sent: { roles: { board: 'delete' } }, value: 'delete' },
+		{
+			select: `#exception-${PAULA.id}`,
+			sent: { people: [{ id: PAULA.id, level: 'read' }] },
+			value: 'read',
+		},
+	])('sends a level chosen back before the reload after a save ($select)', async (row) => {
+		await open();
+		await choose(row.select, 'write');
+		await save();
+		await agree(RIGHTS_URL);
+		takeLoads();
+
+		await choose(row.select, row.value);
+
+		expect(menu(row.select).value).toBe(row.value);
+
+		// The server has what the first save wrote.
+		await save({
+			people: [{ level: 'write', person: PAULA }],
+			roles: { ...RIGHTS.roles, board: 'write' },
+		});
+		const body: unknown = http.expectOne((request) => request.method === 'PUT').request.body;
+
+		expect(body).toMatchObject(row.sent);
+	});
+
 	it('asks again when more would be taken away than was confirmed', async () => {
 		await open();
 		await click(`#exception-remove-${PAULA.id}`);

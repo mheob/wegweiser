@@ -118,10 +118,22 @@ export class FieldDraft<T> {
 		this.draft.set({ ...draft, state: 'refused' });
 	}
 
-	/** Gives up what was typed: the field shows what is on its way or agreed, else the server's. */
-	public revert(): void {
+	/**
+	 * A choice of a list. Choosing what the server has or gets is no change: kept, it would later undo
+	 * a change from elsewhere. After a save that no load has shown yet, the server has the saved
+	 * value, not the loaded one.
+	 *
+	 * @param value - What was chosen.
+	 * @param server - The loaded value.
+	 */
+	public choose(value: T, server: T): void {
+		const known = this.sending ?? this.agreed;
+		if (!this.same(value, known === null ? server : known.value)) {
+			this.edit(value);
+			return;
+		}
 		this.trouble.set(null);
-		this.draft.set(this.sending ?? this.agreed);
+		this.draft.set(known);
 	}
 
 	/**
