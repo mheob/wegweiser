@@ -4,8 +4,9 @@ import { provideRouter } from '@angular/router';
 import type { MeResponse, ProjectDetail, TaskSummary } from '@wegweiser/shared';
 import { afterEach, assert, describe, expect, it, vi } from 'vite-plus/test';
 
-import { BOARD_ME } from '#/auth/testing/example-people';
-import { provideFakeSession } from '#/auth/testing/fake-session-store';
+import { SessionStore } from '#/auth/session-store';
+import { ADMIN_ME, BOARD_ME } from '#/auth/testing/example-people';
+import { FakeSession, provideFakeSession } from '#/auth/testing/fake-session-store';
 import { TaskListComponent } from '#/projects/task-list';
 import { EXAMPLE_PROJECT, SECTIONS, TASKS } from '#/projects/testing/example-project';
 import { type FakeProjectsApi, provideProjects } from '#/projects/testing/fake-projects-api';
@@ -371,6 +372,23 @@ describe(TaskListComponent, () => {
 			[EXAMPLE_PROJECT.id, { name: 'Laub rechen', sectionId: SECTIONS.done }],
 			[EXAMPLE_PROJECT.id, { name: 'Schnee schieben', sectionId: SECTIONS.done }],
 		]);
+	});
+
+	it('does not send queued new tasks once another account is signed in', async () => {
+		const page = await render({ answers: { hold: true } });
+		const input = field(page.host, `task-new-${SECTIONS.todo}`);
+		for (const name of ['Laub rechen', 'Schnee schieben']) {
+			input.value = name;
+			input.form?.requestSubmit();
+			// oxlint-disable-next-line no-await-in-loop -- one after the other
+			await page.fixture.whenStable();
+		}
+		const session: unknown = TestBed.inject(SessionStore);
+		assert(session instanceof FakeSession);
+		session.set(ADMIN_ME);
+		await answer(page, 0);
+
+		expect(page.tasks.calls).toHaveLength(1);
 	});
 
 	it('asks for a name, and gives a refused one back', async () => {

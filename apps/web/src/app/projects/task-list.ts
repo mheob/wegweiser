@@ -332,25 +332,43 @@ export class TaskListComponent {
 		field.value = '';
 		this.clearRefusal(`new:${request.name}`);
 		this.adding += 1;
-		const previous = this.creations;
-		this.creations = this.create(previous, request, () => {
-			if (field.value === '') field.value = typed;
-		});
+		this.creations = this.create(
+			{ account: this.session.me()?.id, previous: this.creations },
+			request,
+			() => {
+				if (field.value === '') field.value = typed;
+			},
+		);
 	}
 
 	/**
 	 * Sends the new task once the ones typed before it are through.
 	 *
-	 * @param previous - The creations before.
+	 * @param after - What it waits for and who typed it.
+	 * @param after.account - Who typed it.
+	 * @param after.previous - The creations before.
 	 * @param request - The new task.
 	 * @param giveBack - Puts the typed name back after a refusal.
 	 */
 	private async create(
-		previous: Promise<void>,
+		{
+			account,
+			previous,
+		}: { readonly account: string | undefined; readonly previous: Promise<void> },
 		request: CreateTaskRequest,
 		giveBack: () => void,
 	): Promise<void> {
 		await previous;
+		// Another account meanwhile: what this one typed is not sent in its name.
+		if (this.session.me()?.id === account) await this.send(request, giveBack);
+		else this.adding -= 1;
+	}
+
+	/**
+	 * @param request - The new task.
+	 * @param giveBack - Puts the typed name back after a refusal.
+	 */
+	private async send(request: CreateTaskRequest, giveBack: () => void): Promise<void> {
 		const result = await this.tasksApi.create(this.project().id, request);
 		this.adding -= 1;
 		if (!result.ok) {
