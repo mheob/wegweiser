@@ -11,6 +11,7 @@ import { TaskListComponent } from '#/projects/task-list';
 import { EXAMPLE_PROJECT, SECTIONS, TASKS } from '#/projects/testing/example-project';
 import { type FakeProjectsApi, provideProjects } from '#/projects/testing/fake-projects-api';
 import { SETTINGS_STORAGE } from '#/settings/settings-store';
+import { drag, FakeTransfer, place } from '#/tasks/testing/drag';
 import { type FakeTasksApi, provideTasks, type TasksAnswers } from '#/tasks/testing/fake-tasks-api';
 import { memoryStorage } from '#/tasks/testing/memory-storage';
 import { settled } from '#/tasks/testing/settled';
@@ -135,6 +136,37 @@ function press(menu: HTMLElement, label: string): void {
 	assert(button, `no button ${label}`);
 	button.click();
 }
+
+/**
+ * Drags a task by its grip onto another row or section; every row is 100 high, in the order shown.
+ *
+ * @param page - The rendered list.
+ * @param id - The dragged task.
+ * @param onto - Where it is dropped, and at which height.
+ * @param onto.target - The id of the element.
+ * @param onto.clientY - The height of the pointer.
+ */
+async function dragTask(
+	page: Page,
+	id: string,
+	onto: { readonly target: string; readonly clientY: number },
+): Promise<void> {
+	for (const [index, entry] of [...page.host.querySelectorAll('[data-task]')].entries()) {
+		place(entry, index * 100, 100);
+	}
+	const transfer = new FakeTransfer();
+	const grip = row(page.host, id).querySelector('[data-drag-grip]');
+	assert(grip);
+	drag(grip, 'dragstart', { transfer });
+	await page.fixture.whenStable();
+	const target = byId(page.host, onto.target);
+	drag(target, 'dragover', { clientY: onto.clientY, transfer });
+	drag(target, 'drop', { clientY: onto.clientY, transfer });
+	drag(grip, 'dragend', { transfer });
+	await page.fixture.whenStable();
+}
+
+const moves = (page: Page): unknown[] => page.tasks.calls.map((call) => call.args);
 
 describe(TaskListComponent, () => {
 	afterEach(() => {
@@ -536,6 +568,52 @@ describe(TaskListComponent, () => {
 		]);
 	});
 
+	it('moves a task dragged before another one to that place', async () => {
+		const page = await render();
+		await dragTask(page, TASKS.hedge, { clientY: 10, target: `task-row-${TASKS.gutter}` });
+
+		expect(moves(page)).toStrictEqual([[TASKS.hedge, { index: 0 }]]);
+	});
+
+	it('moves a task dragged into another section', async () => {
+		const page = await render();
+		await dragTask(page, TASKS.gutter, { clientY: 210, target: `task-row-${TASKS.contractor}` });
+
+		expect(moves(page)).toStrictEqual([[TASKS.gutter, { index: 0, sectionId: SECTIONS.progress }]]);
+	});
+
+	it('changes only the section by dragging when sorted', async () => {
+		const page = await render();
+		await change(page, { sort: 'name' });
+		await dragTask(page, TASKS.hedge, { clientY: 110, target: `section-${SECTIONS.todo}` });
+
+		expect(moves(page)).toStrictEqual([]);
+
+		await dragTask(page, TASKS.hedge, { clientY: 210, target: `section-${SECTIONS.progress}` });
+
+		// The end, after the done task that is not shown.
+		expect(moves(page)).toStrictEqual([[TASKS.hedge, { index: 2, sectionId: SECTIONS.progress }]]);
+	});
+
+	it('does nothing for a drop while a move is running', async () => {
+		const page = await render({ answers: { hold: true } });
+		await dragTask(page, TASKS.hedge, { clientY: 10, target: `task-row-${TASKS.gutter}` });
+		await dragTask(page, TASKS.gutter, { clientY: 210, target: `task-row-${TASKS.contractor}` });
+
+		expect(page.tasks.calls).toHaveLength(1);
+	});
+
+	it('says that a dragged task is gone and loads again', async () => {
+		const page = await render({ answers: { hold: true } });
+		await dragTask(page, TASKS.hedge, { clientY: 10, target: `task-row-${TASKS.gutter}` });
+		await answer(page, 0, 'not_found');
+
+		expect(textOf(page.host.querySelector('[role="alert"]'))).toMatch(
+			/Hecke schneiden.*Das gibt es nicht mehr\./u,
+		);
+		expect(page.projects.reloads).toBe(1);
+	});
+
 	it.each([
 		{ name: 'read', project: { ...EXAMPLE_PROJECT, level: 'read' as const } },
 		{ name: 'archived', project: { ...EXAMPLE_PROJECT, archived: true, level: 'manage' as const } },
@@ -546,5 +624,6 @@ describe(TaskListComponent, () => {
 		expect(host.querySelector('input[type="checkbox"][id^="task-check"]')).toBeNull();
 		expect(host.querySelector('[id^="task-new-"]')).toBeNull();
 		expect(host.querySelector('[id^="task-move-"]')).toBeNull();
+		expect(host.querySelector('[draggable="true"], [data-task]')).toBeNull();
 	});
 });

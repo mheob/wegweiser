@@ -42,7 +42,12 @@
 }
 
 @for (section of sections(); track section.id) {
-	<section [attr.aria-labelledby]="'section-' + section.id">
+	<section
+		[attr.aria-labelledby]="'section-' + section.id"
+		[appDropTasks]="canWrite() && moving() === null"
+		[dropByPosition]="view.current().sort === 'manual'"
+		(taskDrop)="drop($event, section.id)"
+	>
 		<h2 class="wg-h2 task-section" [id]="'section-' + section.id">{{ section.name }}</h2>
 
 		@if (section.rows.length === 0) {
@@ -65,9 +70,19 @@
 					</thead>
 					<tbody>
 						@for (row of section.rows; track row.task.id) {
-							<tr [id]="'task-row-' + row.task.id" [attr.aria-busy]="row.busy ? 'true' : null">
+							<tr
+								[id]="'task-row-' + row.task.id"
+								[attr.aria-busy]="row.busy ? 'true' : null"
+								[appDragTask]="canWrite() && row.movable ? row.task : null"
+							>
 								<th scope="row">
 									<div class="task-name">
+										@if (canWrite() && row.movable) {
+											<!-- For the pointer only: the keyboard moves with the menu. -->
+											<span class="task-grip" data-drag-grip draggable="true" aria-hidden="true">
+												<wg-icon name="menu" />
+											</span>
+										}
 										@if (canWrite()) {
 											<label class="wg-check">
 												<input

@@ -2,7 +2,7 @@
 import type { TaskSummary } from '@wegweiser/shared';
 import { describe, expect, it } from 'vite-plus/test';
 
-import { indexAfterMove, sortTasks } from '#/tasks/task-view';
+import { indexAfterMove, indexBeforeDrop, moveForDrop, sortTasks } from '#/tasks/task-view';
 
 const task = (id: string, changes: Partial<TaskSummary> = {}): TaskSummary => ({
 	completedAt: null,
@@ -62,5 +62,48 @@ describe(indexAfterMove, () => {
 	it('is null at the end of the visible list', () => {
 		expect(indexAfterMove({ all, direction: 'up', id: 'a', visible })).toBeNull();
 		expect(indexAfterMove({ all, direction: 'down', id: 'c', visible })).toBeNull();
+	});
+});
+
+describe(indexBeforeDrop, () => {
+	const all = ['a', 'done1', 'b', 'done2', 'c'];
+
+	it('counts the other tasks before the target, hidden ones included', () => {
+		expect(indexBeforeDrop({ all, before: 'b', id: 'c' })).toBe(2);
+		expect(indexBeforeDrop({ all, before: 'c', id: 'a' })).toBe(3);
+		expect(indexBeforeDrop({ all, before: 'b', id: 'x' })).toBe(2);
+	});
+
+	it('is the end without a target or for one that is gone', () => {
+		expect(indexBeforeDrop({ all, before: null, id: 'a' })).toBe(4);
+		expect(indexBeforeDrop({ all, before: 'y', id: 'x' })).toBe(5);
+	});
+
+	it('keeps the place of a task dropped before itself', () => {
+		expect(indexBeforeDrop({ all, before: 'b', id: 'b' })).toBe(2);
+	});
+});
+
+describe(moveForDrop, () => {
+	const drop = { all: ['a', 'b', 'c'], before: 'a', id: 'c', manual: true, sectionId: 's' };
+
+	it('moves within the section without naming it', () => {
+		expect(moveForDrop(drop)).toStrictEqual({ index: 0 });
+	});
+
+	it('is nothing when the task stays where it is', () => {
+		expect(moveForDrop({ ...drop, before: null })).toBeNull();
+	});
+
+	it('names another section', () => {
+		expect(moveForDrop({ ...drop, id: 'x' })).toStrictEqual({ index: 0, sectionId: 's' });
+	});
+
+	it('only changes the section when sorted', () => {
+		expect(moveForDrop({ ...drop, manual: false })).toBeNull();
+		expect(moveForDrop({ ...drop, id: 'x', manual: false })).toStrictEqual({
+			index: 3,
+			sectionId: 's',
+		});
 	});
 });

@@ -26,9 +26,10 @@ import { ProblemAlertComponent } from '#/auth/problem-alert';
 import { SessionStore } from '#/auth/session-store';
 import { I18n } from '#/i18n/i18n';
 import { TPipe } from '#/i18n/t-pipe';
+import { DragTaskDirective, DropTasksDirective, type TaskDrop } from '#/tasks/drag-move';
 import { isOverdue, todayInBerlin } from '#/tasks/due-date';
 import { TaskActions } from '#/tasks/task-actions';
-import { indexAfterMove, isMine, sortTasks } from '#/tasks/task-view';
+import { indexAfterMove, isMine, moveForDrop, sortTasks } from '#/tasks/task-view';
 import { SHOWS, SORTS, ViewSettings } from '#/tasks/view-settings';
 import { IconComponent } from '#/ui/icon';
 import { StatusChipComponent } from '#/ui/status-chip';
@@ -65,7 +66,7 @@ const isDone = (task: TaskSummary): boolean => task.completedAt !== null;
 
 /**
  * The tasks of a project as a list, section by section, with the order and filter of the person.
- * Whoever may write adds, ticks off and moves tasks here. Changes do not block each other: each tick
+ * Whoever may write adds, ticks off and moves tasks here, by menu or by dragging. Changes do not block each other: each tick
  * is sent on its own, and a row shows what the person did until a load of the project shows it too.
  */
 @Component({
@@ -75,7 +76,15 @@ const isDone = (task: TaskSummary): boolean => task.completedAt !== null;
 		'(focusout)': 'menuLostFocus($event)',
 		'(keydown.escape)': 'closeMenu($event)',
 	},
-	imports: [IconComponent, ProblemAlertComponent, RouterLink, StatusChipComponent, TPipe],
+	imports: [
+		DragTaskDirective,
+		DropTasksDirective,
+		IconComponent,
+		ProblemAlertComponent,
+		RouterLink,
+		StatusChipComponent,
+		TPipe,
+	],
 	providers: [TaskActions],
 	selector: 'app-task-list',
 	styleUrl: './task-list.css',
@@ -243,6 +252,28 @@ export class TaskListComponent {
 		this.openMenu.set(null);
 		this.focusById(`task-move-${task.id}`);
 		await this.actions.move(task, sectionId === undefined ? { index } : { index, sectionId });
+	}
+
+	/**
+	 * A dropped task keeps the focus where it is. One that is gone is still sent: the refusal says so
+	 * and loads again.
+	 *
+	 * @param drop - What was dropped where.
+	 * @param drop.task - The task.
+	 * @param drop.before - The task it was dropped before.
+	 * @param sectionId - The section it was dropped on.
+	 */
+	protected async drop({ before, task }: TaskDrop, sectionId: string): Promise<void> {
+		const to = moveForDrop({
+			all: sectionTasks(this.project(), sectionId).map(({ id }) => id),
+			before,
+			id: task.id,
+			manual: this.view.current().sort === 'manual',
+			sectionId,
+		});
+		if (to === null || this.moving() !== null) return;
+		this.openMenu.set(null);
+		await this.actions.move(task, to);
 	}
 
 	protected async add(event: Event, sectionId: string, field: HTMLInputElement): Promise<void> {
