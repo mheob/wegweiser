@@ -15,6 +15,8 @@ import { addVirtualAuthenticator } from '#support/virtual-authenticator';
 // test makes its own project and people: the projects and the workers share one database.
 
 const schemes = ['light', 'dark'] as const;
+/** The narrowest phone the app supports, in CSS pixels. */
+const NARROW = 320;
 
 /** A person the test invited and set up, signed in in a context of their own. */
 interface Member {
@@ -142,8 +144,9 @@ test('a board member works on a task in a project the admin created', async ({
 
 	await expect(panel.getByRole('link', { name: subtask })).toBeVisible();
 
-	await panel.locator('summary', { hasText: 'Verantwortlich' }).click();
-	await panel.getByRole('checkbox', { name: boardName }).first().check();
+	const responsible = panel.locator('details#task-responsible');
+	await responsible.locator('summary').click();
+	await responsible.getByRole('checkbox', { name: boardName }).check();
 
 	await expect(panel.getByText('hat die Verantwortlichen geändert')).toBeVisible();
 
@@ -276,7 +279,7 @@ test('projects and tasks fit a narrow screen with large text', async ({
 	await page.addInitScript(() => {
 		globalThis.localStorage.setItem('wg.settings', '{"textSize":"large"}');
 	});
-	await page.setViewportSize({ height: 568, width: 320 });
+	await page.setViewportSize({ height: 568, width: NARROW });
 	const targets = [
 		{ path: '/projekte', ready: names.project },
 		{ path: `/projekte/${projectId}`, ready: names.task },
@@ -291,10 +294,9 @@ test('projects and tasks fit a narrow screen with large text', async ({
 		await expect(page.getByText(ready).first()).toBeVisible();
 
 		await page.waitForLoadState('networkidle');
-		const overflow = await page.evaluate(
-			() => document.documentElement.scrollWidth - window.innerWidth,
-		);
+		// Against the fixed width: a mobile browser widens `window.innerWidth` to what overflows.
+		const width = await page.evaluate(() => document.documentElement.scrollWidth);
 
-		expect(overflow, path).toBeLessThanOrEqual(0);
+		expect(width, path).toBeLessThanOrEqual(NARROW);
 	}
 });
