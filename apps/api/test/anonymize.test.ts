@@ -13,6 +13,8 @@ import {
 	notificationSettings,
 	notifications,
 	passkeys,
+	projectPersonLevels,
+	projects,
 	sessions,
 	twoFactors,
 	userRoles,
@@ -57,6 +59,11 @@ async function createPaula(app: TestApp): Promise<string> {
 		tokenHash: 'beispiel-hash',
 		userId: id,
 	});
+	const [project] = await db
+		.insert(projects)
+		.values({ createdBy: id, name: 'Beispielprojekt' })
+		.returning({ id: projects.id });
+	await db.insert(projectPersonLevels).values({ level: 'read', projectId: project.id, userId: id });
 	await db
 		.update(users)
 		.set({ deactivatedAt: new Date(), image: 'https://example.org/paula.png' })
@@ -79,6 +86,10 @@ async function rowsAbout(db: Db, userId: string): Promise<Record<string, number>
 		),
 		notifications: await db.$count(notifications, eq(notifications.recipientId, userId)),
 		passkeys: await db.$count(passkeys, eq(passkeys.userId, userId)),
+		projectPersonLevels: await db.$count(
+			projectPersonLevels,
+			eq(projectPersonLevels.userId, userId),
+		),
 		sessions: await db.$count(sessions, eq(sessions.userId, userId)),
 		twoFactors: await db.$count(twoFactors, eq(twoFactors.userId, userId)),
 		userRoles: await db.$count(userRoles, eq(userRoles.userId, userId)),

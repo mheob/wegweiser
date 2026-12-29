@@ -15,6 +15,7 @@ import {
 	notificationSettings,
 	notifications,
 	passkeys,
+	projectPersonLevels,
 	sessions,
 	twoFactors,
 	userRoles,
@@ -225,6 +226,7 @@ function createUsersRepository(db: Db): UsersRepository {
 			await db.delete(invitations).where(eq(invitations.userId, userId));
 			await db.delete(notificationSettings).where(eq(notificationSettings.userId, userId));
 			await db.delete(notifications).where(eq(notifications.recipientId, userId));
+			await db.delete(projectPersonLevels).where(eq(projectPersonLevels.userId, userId));
 			await db
 				.update(users)
 				.set({

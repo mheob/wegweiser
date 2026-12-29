@@ -14,6 +14,7 @@ import { IdentityController } from '#/identity/identity.controller';
 import { JobsModule } from '#/jobs/jobs.module';
 import { MailModule } from '#/mail/mail.module';
 import { NotificationsModule } from '#/notifications/notifications.module';
+import { ProjectsModule } from '#/projects/projects.module';
 import { RetentionModule } from '#/retention/retention.module';
 import { UsersModule } from '#/users/users.module';
 
@@ -32,6 +33,7 @@ const NOT_FOUND: ApiError = { error: 'not_found' };
 		JobsModule,
 		MailModule,
 		NotificationsModule,
+		ProjectsModule,
 		RetentionModule,
 		UsersModule,
 		// The Docker image serves the web build itself (`WEB_DIST_DIR`): its files as they are, and

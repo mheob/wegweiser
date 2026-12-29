@@ -43,6 +43,10 @@ type ProjectSummary = Infer<typeof projectSummarySchema>;
 const projectListResponseSchema = object({ projects: array(projectSummarySchema) });
 type ProjectListResponse = Infer<typeof projectListResponseSchema>;
 
+/** The id in the path of a project, section or task route. */
+const idParamSchema = object({ id: uuid() });
+type IdParam = Infer<typeof idParamSchema>;
+
 /** The id of what a request created. */
 const createdResponseSchema = object({ id: uuid() });
 type CreatedResponse = Infer<typeof createdResponseSchema>;
@@ -143,6 +147,7 @@ export type {
 	CreateProjectRequest,
 	CreateSectionRequest,
 	DeleteSectionRequest,
+	IdParam,
 	ProjectDetail,
 	ProjectHistoryResponse,
 	ProjectListResponse,
@@ -159,6 +164,7 @@ export {
 	createProjectSchema,
 	createSectionSchema,
 	deleteSectionSchema,
+	idParamSchema,
 	projectDetailSchema,
 	projectHistoryResponseSchema,
 	projectListResponseSchema,
