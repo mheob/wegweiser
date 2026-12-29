@@ -7,6 +7,9 @@ import { FIRST_ADMIN, SIGNED_OUT } from '#support/stack';
 
 const MAX_TABS = 20;
 
+/** A project that does not exist: the shortest page in the frame, whatever other tests create. */
+const SHORT_PAGE = '/projekte/00000000-0000-4000-8000-000000000000';
+
 /**
  * Presses Tab until the focused element has the given text.
  *
@@ -138,9 +141,11 @@ test('shows the shell with wordmark and title', async ({ page }) => {
 });
 
 test('navigation by keyboard opens the people page', async ({ page }) => {
-	await page.goto('/');
+	// Not the overview: its cards link to the tasks and projects of all tests, and on a phone those
+	// come before the tab bar.
+	await page.goto(SHORT_PAGE);
 
-	await expect(page.getByRole('heading', { level: 1, name: 'Übersicht' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Seite nicht gefunden' })).toBeVisible();
 
 	await tabTo(page, 'Personen');
 
@@ -201,8 +206,7 @@ test('the tab bar sits at the bottom edge of the screen', async ({ page }, testI
 	const distanceToEdge = async (): Promise<number> =>
 		tabBar.evaluate((element) => window.innerHeight - element.getBoundingClientRect().bottom);
 
-	// A project that does not exist: the shortest page in the frame.
-	await page.goto('/projekte/00000000-0000-4000-8000-000000000000');
+	await page.goto(SHORT_PAGE);
 
 	await expect(page.getByRole('heading', { name: 'Seite nicht gefunden' })).toBeVisible();
 	await expect(tabBar).toBeVisible();
