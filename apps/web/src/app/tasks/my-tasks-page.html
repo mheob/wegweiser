@@ -85,7 +85,7 @@
 		</div>
 	</section>
 } @empty {
-	@if (loaded()) {
+	@if (current()) {
 		<p>{{ (view.current().mineDone ? 'tasks.mine.emptyWithDone' : 'tasks.mine.empty') | t }}</p>
 	} @else if (!failed()) {
 		<p role="status">{{ 'tasks.mine.loading' | t }}</p>

@@ -46,6 +46,8 @@ class MyPages {
 				provideRouter([
 					{ component: OverviewPage, path: '' },
 					{ component: MyTasksPage, path: 'meine-aufgaben' },
+					// A page that tells nothing of tasks.
+					{ children: [], path: 'leer' },
 					{
 						children: [
 							{ children: [], path: 'projekte/:id' },

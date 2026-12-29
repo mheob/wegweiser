@@ -4,9 +4,10 @@ import { Router } from '@angular/router';
 import { API_PATHS } from '@wegweiser/shared';
 import { afterEach, assert, beforeEach, describe, expect, it } from 'vite-plus/test';
 
-import { ADMIN_ME } from '#/auth/testing/example-people';
+import { ADMIN_ME, BOARD_ME } from '#/auth/testing/example-people';
 import { ProjectsApi } from '#/projects/projects-api';
 import { EXAMPLE_PROJECT, TASKS } from '#/projects/testing/example-project';
+import { LostSaves } from '#/tasks/lost-saves';
 import { originOf } from '#/tasks/task-origin';
 import { EXAMPLE_MY_TASKS, exampleMyTask } from '#/tasks/testing/example-my-tasks';
 import { CHILD_ID } from '#/tasks/testing/example-task';
@@ -170,6 +171,28 @@ describe('a task opened from a page', () => {
 		await close();
 
 		expect(textOf(pages.host)).toContain('Deine Eingabe: Rinne');
+	});
+
+	it('drops what was seen when the next task opens, not what waits for another account', async () => {
+		const saves = TestBed.inject(LostSaves);
+		const entry = { code: 'forbidden', field: 'tasks.panel.done', text: '' } as const;
+		await pages.open('/meine-aufgaben');
+		saves.add({ ...entry, account: ADMIN_ME.id, name: 'Zaun' });
+		await openFrom('/meine-aufgaben');
+		saves.add({ ...entry, account: BOARD_ME.id, name: 'Rinne' });
+		await pages.turn();
+
+		expect(textOf(pages.host)).toContain('„Rinne“');
+
+		await pages.click(`task-link-${TASKS.hedge}`);
+		await pages.answer();
+
+		expect(textOf(pages.host)).not.toContain('„Rinne“');
+
+		pages.session.set(ADMIN_ME);
+		await pages.answer();
+
+		expect(textOf(pages.host)).toContain('„Zaun“');
 	});
 
 	it('does not tell another account what was not saved', async () => {

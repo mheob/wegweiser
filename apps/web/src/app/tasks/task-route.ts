@@ -156,7 +156,7 @@ export class TaskRoute {
 				if (taskId !== null) {
 					if (taskId !== open) {
 						this.goneIn.set(null);
-						this.lostSaves.clear();
+						this.lostSaves.removeSeen();
 					}
 					if (task?.id === taskId) row = task.parentId ?? task.id;
 					else if (taskId !== open) row ??= taskId;

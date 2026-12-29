@@ -161,6 +161,25 @@ describe(OverviewPage, () => {
 		expect(document.activeElement?.id).toBe('projects-card-title');
 	});
 
+	it('does not show the failure of an earlier visit while the projects load again', async () => {
+		await pages.visit('/');
+		for (const request of pages.http.match(API_PATHS.projects)) {
+			request.error(new ProgressEvent('error'));
+		}
+		await pages.open('/meine-aufgaben');
+		await pages.visit('/');
+
+		expect(projects().querySelector('[role="alert"]')).toBeNull();
+		expect(textOf(projects())).toContain('Die Projekte werden geladen.');
+
+		for (const request of pages.http.match(API_PATHS.projects)) {
+			request.error(new ProgressEvent('error'));
+		}
+		await pages.turn();
+
+		expect(projects().querySelector('[role="alert"]')).not.toBeNull();
+	});
+
 	it('shows another account nothing of before', async () => {
 		await pages.open('/');
 		pages.session.set(ADMIN_ME);

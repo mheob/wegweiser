@@ -1,7 +1,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- test data and requests are mutable */
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
 
-import { ADMIN_ME } from '#/auth/testing/example-people';
+import { ADMIN_ME, BOARD_ME } from '#/auth/testing/example-people';
 import { TASKS } from '#/projects/testing/example-project';
 import { MyTasksPage } from '#/tasks/my-tasks-page';
 import { DONE_TASK, EXAMPLE_MY_TASKS, MY_TASKS } from '#/tasks/testing/example-my-tasks';
@@ -216,6 +216,65 @@ describe(MyTasksPage, () => {
 			expect(textOf(pages.host)).toContain('Du hast keine offenen Aufgaben.');
 		},
 	);
+
+	async function leaveWithTick(address: string): Promise<void> {
+		await pages.open(PAGE);
+		await pages.click(`task-check-${TASKS.gutter}`);
+		await pages.visit(address);
+	}
+
+	describe('a tick that is refused after leaving', () => {
+		it.each(['/', `/aufgaben/${TASKS.hedge}`])('is told on %s', async (address) => {
+			await leaveWithTick(address);
+			pages.change().flush({ error: 'forbidden' }, FORBIDDEN);
+			await pages.answer();
+
+			expect(alerts()).toContain('„Dachrinne reinigen“, Erledigt: nicht gespeichert.');
+		});
+
+		it('waits for the next page that can tell it, also when that is a task', async () => {
+			await leaveWithTick('/leer');
+			pages.change().flush({ error: 'forbidden' }, FORBIDDEN);
+			await pages.turn();
+			await pages.open(`/aufgaben/${TASKS.hedge}`);
+
+			expect(alerts()).toContain('„Dachrinne reinigen“, Erledigt: nicht gespeichert.');
+		});
+
+		it('is not told to another account, nor kept for the first one', async () => {
+			await leaveWithTick('/');
+			pages.session.set(ADMIN_ME);
+			pages.change().flush({ error: 'forbidden' }, FORBIDDEN);
+			await pages.answer();
+
+			expect(alerts()).toBe('');
+
+			pages.session.set(BOARD_ME);
+			await pages.answer();
+
+			expect(alerts()).toBe('');
+		});
+	});
+
+	it('does not call the new filter empty while it loads', async () => {
+		pages.tasks = [];
+		await pages.open(PAGE);
+		await pages.click('my-tasks-involved');
+
+		expect(textOf(pages.host)).not.toContain('Du hast keine');
+		expect(textOf(pages.host)).toContain('Deine Aufgaben werden geladen.');
+	});
+
+	it('does not call the new filter empty when it could not be loaded', async () => {
+		pages.tasks = [];
+		await pages.open(PAGE);
+		await pages.click('my-tasks-involved');
+		for (const request of pages.lists()) request.error(new ProgressEvent('error'));
+		await pages.turn();
+
+		expect(textOf(pages.host)).not.toContain('Du hast keine');
+		expect(alerts()).toContain('Du siehst den letzten Stand.');
+	});
 
 	it('says that it loads, and that there is nothing', async () => {
 		await pages.visit(PAGE);

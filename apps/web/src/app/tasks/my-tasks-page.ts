@@ -67,6 +67,8 @@ export class MyTasksPage {
 		return { done: mineDone, involved: mineInvolved };
 	});
 	protected readonly loaded = lastLoaded(this.resource, this.account);
+	/** The list shown belongs to the filter: while another one loads, or failed to, the last one stays. */
+	protected readonly current = computed(() => this.resource.hasValue());
 	protected readonly failed = computed(() => this.resource.error() !== undefined);
 
 	protected readonly groups = computed(() => {

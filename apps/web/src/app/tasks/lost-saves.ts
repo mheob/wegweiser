@@ -3,7 +3,7 @@ import type { ApiErrorCode, MessageKey } from '@wegweiser/shared';
 
 import { SessionStore } from '#/auth/session-store';
 
-/** A change that was refused after its panel had gone. */
+/** A change that was refused after its page or panel had gone. */
 interface LostSave {
 	/** Whose change it was. */
 	readonly account: string;
@@ -15,13 +15,15 @@ interface LostSave {
 }
 
 /**
- * The changes that a closed task panel could not save. They wait here for the page that comes after
- * the panel: the project, or the page the task was opened from.
+ * The changes that were refused after their page or task panel had gone. They wait here for the next
+ * page that shows them.
  */
 @Injectable({ providedIn: 'root' })
 class LostSaves {
 	private readonly all = signal<readonly LostSave[]>([]);
 	private readonly session = inject(SessionStore);
+	/** What was shown to its owner. */
+	private readonly seen = new Set<LostSave>();
 
 	/** Those of the signed-in person. */
 	public readonly own = computed(() => {
@@ -33,13 +35,15 @@ class LostSaves {
 		this.all.update((all) => [...all, entry]);
 	}
 
-	public clear(): void {
-		this.all.set([]);
+	/** @param entries - What the page shows now. */
+	public see(entries: readonly LostSave[]): void {
+		for (const entry of entries) this.seen.add(entry);
 	}
 
-	/** @param entries - What the person has seen. */
-	public remove(entries: readonly LostSave[]): void {
-		this.all.update((all) => all.filter((entry) => !entries.includes(entry)));
+	/** Forgets what was shown. The others wait for the page, or the person, that comes next. */
+	public removeSeen(): void {
+		this.all.update((all) => all.filter((entry) => !this.seen.has(entry)));
+		this.seen.clear();
 	}
 }
 

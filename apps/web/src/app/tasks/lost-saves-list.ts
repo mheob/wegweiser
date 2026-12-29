@@ -12,7 +12,7 @@ import { ProblemAlertComponent } from '#/auth/problem-alert';
 import { I18n } from '#/i18n/i18n';
 import { TPipe } from '#/i18n/t-pipe';
 import { projectsProblemText } from '#/projects/projects-problem-text';
-import { type LostSave, LostSaves } from '#/tasks/lost-saves';
+import { LostSaves } from '#/tasks/lost-saves';
 
 /** Shows the person what was not saved. Once shown, it is gone with the page. */
 @Component({
@@ -46,13 +46,12 @@ export class LostSavesComponent {
 	);
 
 	public constructor() {
-		let shown: readonly LostSave[] = [];
 		effect(() => {
-			shown = this.saves.own();
+			this.saves.see(this.saves.own());
 		});
 		// Not what a panel reports as it goes away together with this page: the next one shows that.
 		inject(DestroyRef).onDestroy(() => {
-			this.saves.remove(shown);
+			this.saves.removeSeen();
 		});
 	}
 }

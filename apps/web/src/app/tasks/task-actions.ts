@@ -1,5 +1,5 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- map and task types are mutable */
-import { computed, inject, Injectable, signal, untracked } from '@angular/core';
+import { computed, DestroyRef, inject, Injectable, signal, untracked } from '@angular/core';
 import type {
 	ApiErrorCode,
 	CreateTaskRequest,
@@ -14,6 +14,7 @@ import { SessionStore } from '#/auth/session-store';
 import { I18n } from '#/i18n/i18n';
 import { ProjectsApi } from '#/projects/projects-api';
 import { projectsProblemText } from '#/projects/projects-problem-text';
+import { LostSaves } from '#/tasks/lost-saves';
 import { TasksApi } from '#/tasks/tasks-api';
 import { ViewSettings } from '#/tasks/view-settings';
 
@@ -86,12 +87,15 @@ interface Creation {
 @Injectable()
 export class TaskActions {
 	private readonly i18n = inject(I18n);
+	private readonly lostSaves = inject(LostSaves);
 	private readonly projectsApi = inject(ProjectsApi);
 	private readonly session = inject(SessionStore);
 	private readonly tasksApi = inject(TasksApi);
 	private readonly view = inject(ViewSettings);
 	private readonly translator: Translator = (key, params) => this.i18n.translate(key, params);
 	private page: ActionsPage = {};
+	/** The page is gone: a refusal is told on the next one. */
+	private destroyed = false;
 
 	private readonly pending = signal<ReadonlyMap<string, Tick>>(new Map());
 	private readonly current = signal<Move | null>(null);
@@ -119,6 +123,12 @@ export class TaskActions {
 		})),
 	);
 
+	public constructor() {
+		inject(DestroyRef).onDestroy(() => {
+			this.destroyed = true;
+		});
+	}
+
 	/** @param page - What the page knows. */
 	public attach(page: ActionsPage): void {
 		this.page = page;
@@ -143,10 +153,12 @@ export class TaskActions {
 	public async tick(task: ActionTask, done: boolean): Promise<boolean> {
 		if (this.pending().get(task.id)?.sent === false) return false;
 		const { resets } = this;
+		const account = this.session.me()?.id;
 		this.clearRefusal(task.id);
 		this.setTick(task.id, { arrivals: 0, done, sent: false });
 		const result = await (done ? this.tasksApi.complete(task.id) : this.tasksApi.reopen(task.id));
-		if (resets !== this.resets) this.reloadAfter(result.ok);
+		if (this.destroyed && !result.ok) this.reportTick(account, task.name, result.error);
+		else if (resets !== this.resets) this.reloadAfter(result.ok);
 		else if (result.ok) this.settleTick(task, done);
 		else {
 			this.setTick(task.id, null);
@@ -230,6 +242,20 @@ export class TaskActions {
 		else if (result.ok) this.noteAdded(request.name);
 		else this.refuse(`new:${request.name}`, request.name, result.error);
 		return result.ok ? 'added' : 'refused';
+	}
+
+	/**
+	 * A tick was refused after the page had gone. Only the one who ticked learns of it.
+	 *
+	 * @param account - Who ticked.
+	 * @param name - The name of the task.
+	 * @param code - Why.
+	 */
+	private reportTick(account: string | undefined, name: string, code: ApiErrorCode): void {
+		if (account !== undefined && account === this.session.me()?.id) {
+			this.lostSaves.add({ account, code, field: 'tasks.panel.done', name, text: '' });
+		}
+		this.projectsApi.reload();
 	}
 
 	private noteAdded(name: string): void {

@@ -24,7 +24,11 @@ const meta = preview.meta({
 				provideFakeSession(BOARD_ME),
 				{
 					provide: LostSaves,
-					useValue: { own: () => [ENTRY], remove: (): void => undefined },
+					useValue: {
+						own: () => [ENTRY],
+						removeSeen: (): void => undefined,
+						see: (): void => undefined,
+					},
 				},
 			],
 		}),

@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import {
+	ChangeDetectionStrategy,
+	Component,
+	computed,
+	effect,
+	inject,
+	signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { lastLoaded } from '#/api/last-loaded';
@@ -22,7 +29,11 @@ export class ProjectsCardComponent {
 	private readonly session = inject(SessionStore);
 
 	protected readonly loaded = lastLoaded(this.api.projects, () => this.session.me()?.id ?? '');
-	protected readonly failed = computed(() => this.api.projects.error() !== undefined);
+	/** The first load of this card has ended: an error of before does not count until then. */
+	private readonly settled = signal(false);
+	protected readonly failed = computed(
+		() => this.settled() && this.api.projects.error() !== undefined,
+	);
 	protected readonly projects = computed(() =>
 		(this.loaded()?.projects ?? []).filter(({ archived }) => !archived),
 	);
@@ -30,5 +41,8 @@ export class ProjectsCardComponent {
 	public constructor() {
 		// The list may be from an earlier visit: counts and rights change in the meantime.
 		this.api.projects.reload();
+		effect(() => {
+			if (!this.api.projects.isLoading()) this.settled.set(true);
+		});
 	}
 }
