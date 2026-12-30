@@ -10,6 +10,7 @@ import { I18n } from '#/i18n/i18n';
 import { LocaleApplier } from '#/i18n/locale-applier';
 import { I18nTitleStrategy } from '#/i18n/title-strategy';
 import { ThemeApplier } from '#/settings/theme-applier';
+import { guardFileDrops } from '#/shell/file-drop-guard';
 import { openAgain, reloadOnMissingChunk, tabStorage } from '#/shell/reload-on-missing-chunk';
 
 /**
@@ -36,6 +37,10 @@ export const appConfig: ApplicationConfig = {
 		// Applies the saved theme and text size, and follows the system theme.
 		provideAppInitializer(() => {
 			inject(ThemeApplier);
+		}),
+		// A file dropped beside a drop zone does not replace the app.
+		provideAppInitializer(() => {
+			guardFileDrops(globalThis);
 		}),
 		// Loads the language of this device before the first page renders.
 		provideAppInitializer(async () => inject(I18n).init()),
