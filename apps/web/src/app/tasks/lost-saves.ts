@@ -1,4 +1,5 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import type { ApiErrorCode, MessageKey } from '@wegweiser/shared';
 
 import { SessionStore } from '#/auth/session-store';
@@ -18,7 +19,7 @@ interface LostSave {
 
 /**
  * The changes that were refused after their page or task panel had gone. They wait here for the next
- * page that shows them.
+ * page that shows them. Until their owner has seen them, leaving the page asks first.
  */
 @Injectable({ providedIn: 'root' })
 class LostSaves {
@@ -32,6 +33,16 @@ class LostSaves {
 		const account = this.session.me()?.id;
 		return this.all().filter((entry) => entry.account === account);
 	});
+
+	public constructor() {
+		const view = inject(DOCUMENT).defaultView;
+		const ask = (event: Readonly<Event>): void => {
+			// Of every account: the owner may have signed out meanwhile.
+			if (this.all().some((entry) => !this.seen.has(entry))) event.preventDefault();
+		};
+		view?.addEventListener('beforeunload', ask);
+		inject(DestroyRef).onDestroy(() => view?.removeEventListener('beforeunload', ask));
+	}
 
 	public add(entry: LostSave): void {
 		this.all.update((all) => [...all, entry]);

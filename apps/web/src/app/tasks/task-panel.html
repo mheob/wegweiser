@@ -223,6 +223,8 @@
 		}
 	}
 
+	<app-task-attachments [task]="task()" [headingLevel]="narrow() ? 2 : null" />
+
 	@if (task().parentId === null) {
 		<app-task-subtasks
 			[task]="task()"

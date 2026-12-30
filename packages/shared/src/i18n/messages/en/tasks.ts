@@ -1,6 +1,23 @@
 import type { Messages } from '#/i18n/translator';
 
 export const tasks = {
+	'tasks.attachments.add': 'Add file',
+	'tasks.attachments.count': '{count, plural, one {# file} other {# files}}',
+	'tasks.attachments.drop': 'Or drag files here.',
+	'tasks.attachments.empty': 'The file is empty.',
+	'tasks.attachments.heading': 'Files',
+	'tasks.attachments.hint':
+		'PDF, images, Word, Excel, PowerPoint, OpenDocument, text and CSV, at most {max} per file.',
+	'tasks.attachments.none': 'No files.',
+	'tasks.attachments.notRemoved':
+		'Removing it did not work. Check whether the file is still attached to the task.',
+	'tasks.attachments.off': 'Files can neither be attached nor opened at the moment.',
+	'tasks.attachments.remove': 'Remove',
+	'tasks.attachments.retry': 'Upload again',
+	'tasks.attachments.sending': 'Uploading: {percent}%',
+	'tasks.attachments.tooLarge': 'The file is larger than {max}.',
+	'tasks.attachments.type': 'This file type is not allowed.',
+	'tasks.attachments.uploaded': '“{name}” is uploaded.',
 	'tasks.board.count': '{count, plural, one {# task} other {# tasks}}',
 	'tasks.column.actions': 'Actions',
 	'tasks.column.due': 'Due',
@@ -28,6 +45,10 @@ export const tasks = {
 	'tasks.duplicate.text': 'The copy is open and has no date. Sub-tasks are copied too.',
 	'tasks.duplicate.title': 'Duplicate “{name}”',
 	'tasks.duplicate.unsaved': 'Not copied: {field} is not saved yet.',
+	'tasks.history.attachmentAdded': '{date}: {actor} added the file {file}.',
+	'tasks.history.attachmentAddedGone': '{date}: {actor} added a file.',
+	'tasks.history.attachmentRemoved': '{date}: {actor} deleted the file {file}.',
+	'tasks.history.attachmentRemovedGone': '{date}: {actor} deleted a file.',
 	'tasks.history.commentDeleted': '{date}: {actor} deleted a comment by {author}.',
 	'tasks.history.completed': '{date}: {actor} completed the task.',
 	'tasks.history.created': '{date}: {actor} created the task.',
@@ -110,6 +131,8 @@ export const tasks = {
 	'tasks.priority.none': 'None',
 	'tasks.problem.notAssignable':
 		'This person cannot be chosen. They have no access to the project or are deactivated.',
+	'tasks.problem.storageOff': 'Files cannot be attached at the moment.',
+	'tasks.problem.uploadFailed': 'The file was not uploaded completely. Upload it again.',
 	'tasks.responsible.none': 'Nobody',
 	'tasks.view.board': 'Board',
 	'tasks.view.label': 'View',

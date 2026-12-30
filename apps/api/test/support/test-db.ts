@@ -76,4 +76,13 @@ async function createTestDb(): Promise<Db> {
 	return db;
 }
 
-export { createMigratedTestDb, createTestDb };
+/**
+ * Ends a database from `createTestDb` and frees its memory.
+ *
+ * @param db - The database.
+ */
+async function closeTestDb(db: Db): Promise<void> {
+	if ('$client' in db && db.$client instanceof PGlite) await db.$client.close();
+}
+
+export { closeTestDb, createMigratedTestDb, createTestDb };

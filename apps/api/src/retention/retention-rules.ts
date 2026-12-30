@@ -1,5 +1,7 @@
+/* oxlint-disable typescript/prefer-readonly-parameter-types -- the context holds a database and a storage */
 import { AUTO_ANONYMIZE_REASON } from '@wegweiser/shared';
 
+import { deleteAbandonedUploads, deleteExpiredAttachments } from '#/db/attachment-retention';
 import type { Db } from '#/db/client';
 import {
 	deleteDigestClaims,
@@ -9,6 +11,8 @@ import {
 	deleteNotifications,
 	peopleToAnonymize,
 } from '#/db/retention';
+import { removeOrphanedFiles } from '#/retention/orphaned-files';
+import type { FileStorage } from '#/storage/file-storage';
 import type { UsersService } from '#/users/users.service';
 
 const DAY_MS = 86_400_000;
@@ -20,18 +24,24 @@ const EXPIRED_SIGN_IN_DAYS = 1;
 const DEACTIVATED_YEARS = 3;
 /** The most people one run anonymizes. */
 const PEOPLE_PER_RUN = 50;
+/** How long the files of a task are kept after its completion. */
+const ATTACHMENT_RETENTION_YEARS = 10;
+/** After this time an unconfirmed upload, or a file without a row, is not in use any more. */
+const UPLOAD_LEFTOVER_DAYS = 1;
 
 /** What a rule works with. */
 interface RetentionContext {
 	readonly db: Db;
 	readonly now: Readonly<Date>;
 	readonly users: Pick<UsersService, 'anonymize'>;
+	/** Null without a storage: then the rules of attachments do nothing. */
+	readonly storage: FileStorage | null;
 }
 
 /** One kind of data and how long it is kept. */
 interface RetentionRule {
 	readonly name: string;
-	/** @returns How many rows it deleted or changed. */
+	/** @returns How many rows or files it deleted or changed. */
 	readonly run: (context: RetentionContext) => Promise<number>;
 }
 
@@ -47,12 +57,27 @@ function daysBefore(now: Readonly<Date>, days: number): Date {
 /**
  * @param now - The time.
  * @param years - A number of calendar years.
- * @returns That long before.
+ * @returns That long before; for 29 February in a year without it, 28 February.
  */
 function yearsBefore(now: Readonly<Date>, years: number): Date {
 	const date = new Date(now);
 	date.setUTCFullYear(date.getUTCFullYear() - years);
+	// 29 February rolled into March: day 0 is the last day of the month before.
+	if (date.getUTCMonth() !== now.getUTCMonth()) date.setUTCDate(0);
 	return date;
+}
+
+/**
+ * Removes the files of rows that a rule has deleted. A failure fails the rule; the files then have
+ * no row, and `orphanedFiles` removes them.
+ *
+ * @param storage - The storage.
+ * @param keys - Their keys.
+ * @returns How many there are.
+ */
+async function removeDeleted(storage: FileStorage, keys: readonly string[]): Promise<number> {
+	if (keys.length > 0) await storage.remove(keys);
+	return keys.length;
 }
 
 /**
@@ -92,6 +117,30 @@ const RETENTION_RULES: readonly RetentionRule[] = [
 			}
 			return ids.length;
 		},
+	},
+	// Rows first, then files: a file without a row is removed later, a row without its file never.
+	{
+		name: 'attachments',
+		async run({ db, now, storage }) {
+			if (storage === null) return 0;
+			const before = yearsBefore(now, ATTACHMENT_RETENTION_YEARS);
+			return removeDeleted(storage, await deleteExpiredAttachments(db, before));
+		},
+	},
+	{
+		name: 'abandonedUploads',
+		async run({ db, now, storage }) {
+			if (storage === null) return 0;
+			const before = daysBefore(now, UPLOAD_LEFTOVER_DAYS);
+			return removeDeleted(storage, await deleteAbandonedUploads(db, before));
+		},
+	},
+	{
+		name: 'orphanedFiles',
+		run: async ({ db, now, storage }) =>
+			storage === null
+				? 0
+				: removeOrphanedFiles(db, storage, daysBefore(now, UPLOAD_LEFTOVER_DAYS)),
 	},
 ];
 

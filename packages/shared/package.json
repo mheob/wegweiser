@@ -5,6 +5,7 @@
 		"dist"
 	],
 	"type": "module",
+	"sideEffects": false,
 	"imports": {
 		"#/*": {
 			"@wegweiser/source": "./src/*.ts",

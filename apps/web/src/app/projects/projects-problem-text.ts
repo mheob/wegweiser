@@ -7,6 +7,8 @@ const KEYS: Readonly<Partial<Record<ApiErrorCode, MessageKey>>> = {
 	not_found: 'projects.problem.notFound',
 	project_archived: 'projects.problem.archived',
 	section_not_empty: 'projects.problem.sectionNotEmpty',
+	storage_off: 'tasks.problem.storageOff',
+	upload_failed: 'tasks.problem.uploadFailed',
 };
 
 /**

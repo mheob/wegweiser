@@ -42,7 +42,11 @@ interface TaskChanges {
 }
 
 /** What an entry of a task's history stores beyond its kind: values and ids, never names of people. */
-type EventData = Pick<TaskEvent, 'due' | 'section'> & { readonly author?: string };
+type EventData = Pick<TaskEvent, 'due' | 'section'> & {
+	readonly author?: string;
+	/** The id of the file of an `attachment…` entry. */
+	readonly attachment?: string;
+};
 
 /** An entry in a task's history, or the `deleted` entry of the project's. */
 interface NewTaskEvent {
@@ -52,7 +56,7 @@ interface NewTaskEvent {
 	readonly kind: TaskEvent['kind'] | 'deleted';
 	/**
 	 * What the entry shows beyond its kind: the new `due` date or `section` name, the id of a deleted
-	 * comment's `author`, or the `name`.
+	 * comment's `author` or of a file's `attachment`, or the `name`.
 	 */
 	readonly data?: Readonly<EventData & { readonly name?: string }>;
 }

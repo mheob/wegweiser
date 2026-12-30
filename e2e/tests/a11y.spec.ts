@@ -1,10 +1,11 @@
+// cspell:ignore filechooser msdownload
 import type { Locator, Page } from '@playwright/test';
 import type { RichBlock } from '@wegweiser/shared';
 
 import { expectNoViolations } from '#support/axe';
 import { exampleEmail, expect, newPersonContext, test } from '#support/fixtures';
 import { acceptInvitation, invitePerson } from '#support/people';
-import { region, seedComment, seedProject } from '#support/projects';
+import { region, seedAttachment, seedComment, seedProject } from '#support/projects';
 import { SIGNED_OUT } from '#support/stack';
 
 const schemes = ['light', 'dark'] as const;
@@ -204,4 +205,47 @@ test('no axe violations on the setup page in light and dark', async ({
 	await checkPages(person, [{ heading: 'Zugang einrichten', path: '/einrichten' }]);
 
 	await context.close();
+});
+
+test('no axe violations on the files of a task in light and dark', async ({
+	baseURL,
+	page,
+	request,
+}, testInfo) => {
+	const run = `${testInfo.project.name}-${testInfo.repeatEachIndex}-${testInfo.retry}`;
+	const task = `Angebote sammeln ${run}`;
+	const { taskId } = await seedProject(request, baseURL, { project: `Dach ${run}`, task });
+	const file = { bytes: Buffer.from('Beispiel'), name: 'quote.txt', type: 'text/plain' };
+	await seedAttachment(request, baseURL, { file, taskId });
+	const panel = region(page, task);
+
+	for (const colorScheme of schemes) {
+		await page.emulateMedia({ colorScheme });
+		await page.goto(`/aufgaben/${taskId}`);
+
+		await expect(page.locator(`html[data-theme="${colorScheme}"]`)).toHaveCount(1);
+		await expect(panel.getByRole('link', { name: file.name })).toBeVisible();
+
+		// A refused file stays in the list with its message.
+		const chooser = page.waitForEvent('filechooser');
+		await panel.getByRole('button', { name: 'Datei hinzufügen' }).click();
+		const selection = await chooser;
+		await selection.setFiles({
+			buffer: Buffer.from('Beispiel'),
+			mimeType: 'application/x-msdownload',
+			name: 'setup.exe',
+		});
+
+		await expect(panel.getByRole('alert')).toContainText('Dieser Dateityp ist nicht erlaubt.');
+
+		await page.waitForLoadState('networkidle');
+		await expectNoViolations(page, `task with files (${colorScheme})`);
+
+		await panel.getByRole('button', { exact: true, name: 'Löschen' }).first().click();
+		const dialog = page.getByRole('dialog', { name: `„${file.name}“ löschen?` });
+
+		await expect(dialog).toBeVisible();
+
+		await expectNoViolations(page, `delete a file (${colorScheme})`);
+	}
 });

@@ -1,5 +1,22 @@
 /** Tasks and sub-tasks. */
 export const tasks = {
+	'tasks.attachments.add': 'Datei hinzufügen',
+	'tasks.attachments.count': '{count, plural, one {# Datei} other {# Dateien}}',
+	'tasks.attachments.drop': 'Oder zieh Dateien hierher.',
+	'tasks.attachments.empty': 'Die Datei ist leer.',
+	'tasks.attachments.heading': 'Dateien',
+	'tasks.attachments.hint':
+		'PDF, Bilder, Word, Excel, PowerPoint, OpenDocument, Text und CSV, höchstens {max} je Datei.',
+	'tasks.attachments.none': 'Keine Dateien.',
+	'tasks.attachments.notRemoved':
+		'Das Entfernen hat nicht geklappt. Prüfe, ob die Datei noch an der Aufgabe hängt.',
+	'tasks.attachments.off': 'Dateien können gerade weder angehängt noch geöffnet werden.',
+	'tasks.attachments.remove': 'Entfernen',
+	'tasks.attachments.retry': 'Erneut hochladen',
+	'tasks.attachments.sending': 'Wird hochgeladen: {percent} %',
+	'tasks.attachments.tooLarge': 'Die Datei ist größer als {max}.',
+	'tasks.attachments.type': 'Dieser Dateityp ist nicht erlaubt.',
+	'tasks.attachments.uploaded': '„{name}“ ist hochgeladen.',
 	'tasks.board.count': '{count, plural, one {# Aufgabe} other {# Aufgaben}}',
 	'tasks.column.actions': 'Aktionen',
 	'tasks.column.due': 'Fällig',
@@ -28,6 +45,10 @@ export const tasks = {
 		'Die Kopie ist offen und ohne Datum. Auch die Unteraufgaben werden kopiert.',
 	'tasks.duplicate.title': '„{name}“ duplizieren',
 	'tasks.duplicate.unsaved': 'Nicht kopiert: {field} ist noch nicht gespeichert.',
+	'tasks.history.attachmentAdded': '{date}: {actor} hat die Datei {file} hinzugefügt.',
+	'tasks.history.attachmentAddedGone': '{date}: {actor} hat eine Datei hinzugefügt.',
+	'tasks.history.attachmentRemoved': '{date}: {actor} hat die Datei {file} gelöscht.',
+	'tasks.history.attachmentRemovedGone': '{date}: {actor} hat eine Datei gelöscht.',
 	'tasks.history.commentDeleted': '{date}: {actor} hat einen Kommentar von {author} gelöscht.',
 	'tasks.history.completed': '{date}: {actor} hat die Aufgabe erledigt.',
 	'tasks.history.created': '{date}: {actor} hat die Aufgabe angelegt.',
@@ -113,6 +134,9 @@ export const tasks = {
 	'tasks.priority.none': 'Keine',
 	'tasks.problem.notAssignable':
 		'Diese Person hat keinen Zugriff auf das Projekt oder ist deaktiviert und kann nicht gewählt werden.',
+	'tasks.problem.storageOff': 'Dateien können gerade nicht angehängt werden.',
+	'tasks.problem.uploadFailed':
+		'Die Datei wurde nicht vollständig hochgeladen. Lade sie noch einmal hoch.',
 	'tasks.responsible.none': 'Niemand',
 	'tasks.view.board': 'Board',
 	'tasks.view.label': 'Ansicht',

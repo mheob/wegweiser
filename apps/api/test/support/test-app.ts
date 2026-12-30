@@ -13,7 +13,7 @@ import { RUNTIME_ROLE_CHECK_TIMEOUT_MS } from '#/db/runtime-role';
 import { DisabledMailSender } from '#/mail/disabled-mail-sender';
 import { MAIL_SENDER, MAIL_SEND_BUDGET_MS, type MailSender } from '#/mail/mail-sender';
 import { becomeAppRole } from '#test/db-roles';
-import { createTestDb } from '#test/test-db';
+import { closeTestDb, createTestDb } from '#test/test-db';
 
 const ROLE_CHECK_TIMEOUT_MS = 100;
 // Short, so that a test with a hanging mail service stays quick.
@@ -42,6 +42,23 @@ async function createAppDb(role: 'app' | 'owner'): Promise<Db> {
 	return db;
 }
 
+/**
+ * Lets `app.close()` end the database that was made for the app. Each PGlite holds a Postgres of its
+ * own, hundreds of megabytes, and the module closes only a real pool: unclosed ones pile up until a
+ * CI runner runs out of memory.
+ *
+ * @param app - The app.
+ * @param db - Its own database.
+ */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- an app and a database
+function closeWithApp(app: TestApp, db: Db): void {
+	const close = app.close.bind(app);
+	app.close = async (): Promise<void> => {
+		await close();
+		await closeTestDb(db);
+	};
+}
+
 /** The configuration of the app under test; `createTestApp` takes overrides. */
 export const TEST_CONFIG: AppConfig = {
 	appOrigin: 'http://localhost:3000',
@@ -50,6 +67,7 @@ export const TEST_CONFIG: AppConfig = {
 	authSecret: 'q7Rk2vNwX9pLm4TzH8sYc3BdF6gJ0aEu5WiVnKoC',
 	cronSecret: null,
 	databaseUrl: 'postgres://unused',
+	fileStorageDir: undefined,
 	identity: {
 		address: 'Musterstraße 1, 12345 Musterstadt',
 		contactEmail: 'beirat@example.org',
@@ -75,12 +93,13 @@ export type TestApp = NestExpressApplication;
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- holds a database and classes
 export async function createTestApp(options: TestAppOptions = {}): Promise<TestApp> {
 	const { mailSender = new DisabledMailSender() } = options;
+	const own = options.db === undefined ? await createAppDb(options.dbRole ?? 'app') : undefined;
 	const builder = Test.createTestingModule({
 		controllers: [...(options.controllers ?? [])],
 		imports: [AppModule],
 	})
 		.overrideProvider(DB)
-		.useValue(options.db ?? (await createAppDb(options.dbRole ?? 'app')))
+		.useValue(options.db ?? own)
 		.overrideProvider(APP_CONFIG)
 		.useValue({ ...TEST_CONFIG, ...options.config })
 		.overrideProvider(CLOCK)
@@ -104,5 +123,6 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
 	const app = moduleRef.createNestApplication<TestApp>({ bodyParser: false });
 	configureApp(app);
 	await app.init();
+	if (own !== undefined) closeWithApp(app, own);
 	return app;
 }

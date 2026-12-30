@@ -1,4 +1,5 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- DOM types are mutable */
+/* oxlint-disable import/max-dependencies -- the page puts a project and a task together */
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef } from '@angular/core';
@@ -15,9 +16,11 @@ import { FakeSession } from '#/auth/testing/fake-session-store';
 import { ProjectsApi } from '#/projects/projects-api';
 import { EXAMPLE_PROJECT, SECTIONS, TASKS } from '#/projects/testing/example-project';
 import { SETTINGS_STORAGE } from '#/settings/settings-store';
+import { AttachmentUploads } from '#/tasks/attachment-uploads';
 import { CommentDrafts } from '#/tasks/comment-drafts';
 import { TaskRoute } from '#/tasks/task-route';
 import { CHILD_ID, ERIKA, exampleDetail } from '#/tasks/testing/example-task';
+import { exampleFile } from '#/tasks/testing/fake-attachments-api';
 import { settled } from '#/tasks/testing/settled';
 
 const PROJECT_URL = `${API_PATHS.projects}/${EXAMPLE_PROJECT.id}`;
@@ -222,6 +225,23 @@ describe(TaskRoute, () => {
 
 		expect(shown).toContain('Erika Beispiel hat einen Kommentar von Erika Beispiel gelöscht.');
 		expect(shown).toContain('Erika Beispiel hat einen Kommentar von Gelöschte Person gelöscht.');
+	});
+
+	it('names a file in the history only while it exists', async () => {
+		const event = { actor: ERIKA, at: '2027-01-08T10:00:00.000Z' } as const;
+		const history = [
+			{ ...event, file: 'Angebot.pdf', id: '5', kind: 'attachmentAdded' as const },
+			{ ...event, file: 'Plan.pdf', id: '6', kind: 'attachmentRemoved' as const },
+			{ ...event, file: null, id: '7', kind: 'attachmentAdded' as const },
+			{ ...event, file: null, id: '8', kind: 'attachmentRemoved' as const },
+		];
+		await open(undefined, exampleDetail({ history }));
+		const shown = host.querySelector('.task-history')?.textContent;
+
+		expect(shown).toContain('Erika Beispiel hat die Datei Angebot.pdf hinzugefügt.');
+		expect(shown).toContain('Erika Beispiel hat die Datei Plan.pdf gelöscht.');
+		expect(shown).toContain('Erika Beispiel hat eine Datei hinzugefügt.');
+		expect(shown).toContain('Erika Beispiel hat eine Datei gelöscht.');
 	});
 
 	it.each([
@@ -553,6 +573,15 @@ describe(TaskRoute, () => {
 		expect(drafts.any()).toBe(false);
 	});
 
+	it('names the files that did not reach a task deleted elsewhere', async () => {
+		await open();
+		TestBed.inject(AttachmentUploads).add(TASKS.gutter, [exampleFile('Angebot.pdf')]);
+		await write404();
+
+		expect(host.textContent).toContain('Dateien: nicht gespeichert.');
+		expect(host.textContent).toContain('Deine Eingabe: Angebot.pdf');
+	});
+
 	it('reports a comment on its way once, and does not ask before leaving afterwards', async () => {
 		await open();
 		commentEditor().commands.insertContent('Unterwegs');
@@ -642,7 +671,10 @@ describe(TaskRoute, () => {
 		await open(undefined, exampleDetail({ level: 'read' }));
 		const panel = find('app-task-panel', HTMLElement);
 
-		expect(panel.querySelectorAll('input, select, textarea, app-rich-text-editor')).toHaveLength(0);
+		// The input for the browser's choice of files is always there, and hidden.
+		expect(
+			panel.querySelectorAll('input:not([hidden]), select, textarea, app-rich-text-editor'),
+		).toHaveLength(0);
 		expect(panel.textContent).toContain('Vor dem Winter.');
 		expect(panel.textContent).toContain('Max Muster');
 		expect(panel.textContent).toContain('Laub entfernen');

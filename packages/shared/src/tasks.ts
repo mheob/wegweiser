@@ -26,6 +26,7 @@ import {
 } from 'zod/mini';
 
 import { accessLevelSchema } from '#/access';
+import { attachmentSchema } from '#/attachments';
 import { commentSchema } from '#/comments';
 import { personRefSchema } from '#/person-ref';
 import { richTextSchema, richTextShapeSchema } from '#/rich-text';
@@ -66,6 +67,7 @@ const dateSchema = iso.date();
 const timestampSchema = iso.datetime();
 
 const taskSummarySchema = object({
+	attachmentCount: countSchema,
 	commentCount: countSchema,
 	completedAt: nullable(timestampSchema),
 	due: nullable(dateSchema),
@@ -89,10 +91,14 @@ const TASK_EVENT_KINDS = [
 	'completed',
 	'reopened',
 	'commentDeleted',
+	'attachmentAdded',
+	'attachmentRemoved',
 ] as const;
 
 /** The new due date of a `due` event, null when it was removed. */
 const eventDueSchema = nullable(dateSchema);
+/** The file of an `attachment…` event, null once it no longer exists. */
+const eventFileSchema = nullable(string());
 
 const taskEventSchema = object({
 	actor: personRefSchema,
@@ -100,6 +106,7 @@ const taskEventSchema = object({
 	/** Whose comment a `commentDeleted` event removed. */
 	author: optional(personRefSchema),
 	due: optional(eventDueSchema),
+	file: optional(eventFileSchema),
 	id: string(),
 	kind: zodEnum(TASK_EVENT_KINDS),
 	/** The name of the new section of a `section` event. */
@@ -109,6 +116,10 @@ type TaskEvent = Infer<typeof taskEventSchema>;
 
 const taskDetailSchema = extend(taskSummarySchema, {
 	archived: boolean(),
+	/** Oldest first. */
+	attachments: array(attachmentSchema),
+	/** Whether files can be attached: false without a configured storage. */
+	attachmentsEnabled: boolean(),
 	children: array(taskSummarySchema),
 	/** Oldest first. */
 	comments: array(commentSchema),

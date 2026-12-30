@@ -26,6 +26,7 @@ describe(readConfig, () => {
 				authSecret: AUTH_ENV.AUTH_SECRET,
 				cronSecret: null,
 				databaseUrl: 'postgres://u:p@localhost:5432/d',
+				fileStorageDir: undefined,
 				identity: {
 					address: 'Musterstraße 1, 12345 Musterstadt',
 					contactEmail: 'beirat@example.org',
@@ -180,6 +181,19 @@ describe('the configuration of the jobs', () => {
 		expect(readConfig({ ...ENV, SCHEDULER: 'internal' }).scheduler).toBe('internal');
 		expect(readConfig(ENV).scheduler).toBe('off');
 		expect(() => readConfig({ ...ENV, SCHEDULER: 'sometimes' })).toThrow('SCHEDULER');
+	});
+});
+
+describe('the file storage configuration', () => {
+	it('reads the folder', () => {
+		expect(readConfig({ ...ENV, FILE_STORAGE_DIR: '/app/files' }).fileStorageDir).toBe(
+			'/app/files',
+		);
+		expect(readConfig(ENV).fileStorageDir).toBeUndefined();
+	});
+
+	it('rejects an empty folder', () => {
+		expect(() => readConfig({ ...ENV, FILE_STORAGE_DIR: '' })).toThrow('FILE_STORAGE_DIR');
 	});
 });
 

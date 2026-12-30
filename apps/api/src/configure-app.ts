@@ -6,7 +6,7 @@ import helmet from 'helmet';
 
 import { AUTH, type Auth } from '#/auth/auth';
 import { logAuthFailure } from '#/auth/auth-logger';
-import { MAX_BODY_BYTES, limitAuthBody } from '#/body-limit';
+import { MAX_BODY_BYTES, limitAuthBody, parsedBodies } from '#/body-limit';
 import { ApiExceptionFilter } from '#/common/api-exception.filter';
 import { setApiResponseHeaders, setSecurityHeaders } from '#/security-headers';
 
@@ -43,7 +43,7 @@ function authHandler(auth: Auth): (request: Request, response: Response) => Prom
 /**
  * Mounts Better Auth below `/api/auth`, then the body parsers for Nest's routes. Better Auth reads
  * its own request bodies, so its handler must come first, behind the same size limit. A larger body
- * gets 413.
+ * gets 413. The parsers leave uploads alone (`body-limit.ts`).
  *
  * @param app - The app, created with `bodyParser: false`.
  */
@@ -51,8 +51,12 @@ function mountAuthAndBodyParsers(app: NestExpressApplication): void {
 	// A route, not `use`: Better Auth needs the full path in `req.url`.
 	const server: Express = app.getHttpAdapter().getInstance();
 	server.all('/api/auth/*splat', limitAuthBody, authHandler(app.get<Auth>(AUTH)));
-	app.useBodyParser('json', { limit: MAX_BODY_BYTES });
-	app.useBodyParser('urlencoded', { extended: false, limit: MAX_BODY_BYTES });
+	app.useBodyParser('json', { limit: MAX_BODY_BYTES, type: parsedBodies('application/json') });
+	app.useBodyParser('urlencoded', {
+		extended: false,
+		limit: MAX_BODY_BYTES,
+		type: parsedBodies('application/x-www-form-urlencoded'),
+	});
 }
 
 /**

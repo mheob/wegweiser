@@ -13,6 +13,7 @@ import {
 	type RichText,
 	type Role,
 	type UpdateTaskRequest,
+	uploadTicketSchema,
 } from '@wegweiser/shared';
 
 import { newPersonContext } from '#support/fixtures';
@@ -20,6 +21,7 @@ import { acceptInvitation, invitePerson, setUpPasskey, writeHeaders } from '#sup
 import { addVirtualAuthenticator } from '#support/virtual-authenticator';
 
 const CREATED = 201;
+const NO_CONTENT = 204;
 
 /** A person the test invited and set up, signed in in a context of their own. */
 interface Member {
@@ -109,6 +111,47 @@ async function seedComment(
 		headers: writeHeaders(baseURL),
 	});
 	expect(created.status()).toBe(CREATED);
+}
+
+/** A file for a task: invented content under an invented name. */
+interface SeededFile {
+	readonly name: string;
+	readonly type: string;
+	readonly bytes: Buffer;
+}
+
+/**
+ * Attaches a file to a task through the API, as the admin: announced, sent and confirmed.
+ *
+ * @param request - The API client of the admin.
+ * @param baseURL - The `baseURL` fixture.
+ * @param attachment - The task and the file.
+ * @param attachment.taskId - The task.
+ * @param attachment.file - The file.
+ * @returns The id of the attachment.
+ */
+async function seedAttachment(
+	request: APIRequestContext,
+	baseURL: string | undefined,
+	attachment: { readonly taskId: string; readonly file: SeededFile },
+): Promise<string> {
+	const { bytes, name, type } = attachment.file;
+	const announced = await request.post(`${API_PATHS.tasks}/${attachment.taskId}/attachments`, {
+		data: { name, size: bytes.length, type },
+		headers: writeHeaders(baseURL),
+	});
+	expect(announced.status()).toBe(CREATED);
+	const { id, upload } = uploadTicketSchema.parse(await announced.json());
+	const sent = await request.put(upload.url, {
+		data: bytes,
+		headers: { ...writeHeaders(baseURL), ...upload.headers },
+	});
+	expect(sent.status()).toBe(NO_CONTENT);
+	const confirmed = await request.post(`${API_PATHS.attachments}/${id}/confirm`, {
+		headers: writeHeaders(baseURL),
+	});
+	expect(confirmed.status()).toBe(NO_CONTENT);
+	return id;
 }
 
 /**
@@ -202,4 +245,14 @@ async function dragTask(page: Page, item: Locator, drop: DropPoint): Promise<voi
 	await page.mouse.up();
 }
 
-export { changeTask, dragTask, member, region, seedComment, seedProject, seedTask, taskItem };
+export {
+	changeTask,
+	dragTask,
+	member,
+	region,
+	seedAttachment,
+	seedComment,
+	seedProject,
+	seedTask,
+	taskItem,
+};

@@ -49,6 +49,10 @@ export const API_ERROR_CODES = [
 	'section_not_empty',
 	// A newly chosen person has no access to the project or is deactivated.
 	'not_assignable',
+	// No file storage is configured, so no file can be attached.
+	'storage_off',
+	// What arrived is not the file that was announced.
+	'upload_failed',
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 
@@ -58,6 +62,7 @@ export type ApiError = Infer<typeof apiErrorSchema>;
 export const API_PATHS = {
 	acceptInvitation: '/api/auth/invitation/accept',
 	accountPassword: '/api/account/password',
+	attachments: '/api/attachments',
 	auditPeople: '/api/audit/people',
 	authOptions: '/api/auth-options',
 	comments: '/api/comments',

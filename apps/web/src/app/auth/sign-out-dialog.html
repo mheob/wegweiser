@@ -1,0 +1,12 @@
+<dialog #dialog class="wg-dialog" aria-labelledby="sign-out-title" (close)="service.dismiss()">
+	<h2 id="sign-out-title">{{ 'shell.signOutTitle' | t }}</h2>
+	<p>{{ 'shell.signOutText' | t }}</p>
+	<div class="wg-dialog__actions">
+		<button id="sign-out-stay" type="button" class="wg-btn wg-btn--secondary" (click)="stay()">
+			{{ 'shell.signOutStay' | t }}
+		</button>
+		<button id="sign-out-confirm" type="button" class="wg-btn wg-btn--danger" (click)="leave()">
+			{{ 'shell.signOut' | t }}
+		</button>
+	</div>
+</dialog>

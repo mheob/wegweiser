@@ -69,6 +69,7 @@ Run these from the repository root:
 | `SCHEDULER` | `internal` runs the scheduled jobs inside the app, for a host without a scheduler of its own. Default `off`, as on Vercel. |
 | `PORT` | Port the API listens on. Default 3000, 8080 in the Docker image. |
 | `WEB_DIST_DIR` | Folder with the web build that the API serves itself, as in the Docker image (`/app/web`). Unset, the API serves no files. |
+| `FILE_STORAGE_DIR` | Folder of the file storage on disk, `/app/files` in the Docker image. Optional: unset, attachments are switched off. Leave it unset on Vercel, whose functions have no disk that lasts. |
 | `APP_VERSION` | Build time only: `pnpm run gen` writes it into `apps/api/src/version.ts`. Default `dev`; the deploy workflow sets the first 7 characters of the commit. |
 
 For a database that is not local, the app and the migrations set `sslmode=verify-full` on both URLs, so its certificate must be valid for its host name; local are `localhost`, the loopback addresses, a Unix socket and the Compose service `db`.
@@ -218,14 +219,21 @@ The job `retention` applies the rules in `apps/api/src/retention/retention-rules
 | Expired sessions and other expired sign-in data | 1 day |
 | Job runs | 90 days |
 | Personal data of deactivated people | 3 years after the deactivation, then anonymized (to be confirmed, [issue 50](https://github.com/mheob/wegweiser/issues/50)) |
+| Files of tasks and sub-tasks | 10 years after the completion of the task; a sub-task counts from its own completion, else, if it was never ticked off, from its parent's (one reopened after the parent's completion keeps its files). A task that is not completed, or reopened, keeps its files |
+| Uploads that were announced and never confirmed | 1 day |
+| Files in the storage that no row of `task_attachments` points to | 1 day; at most 100 per run |
 | History of rights | never deleted; it names an anonymized person no more |
+
+Without a file storage the three rules of files do nothing. A rule that fails does not stop the others; the job then answers 500, its run is `failed` in `job_runs`, and the log names the rule. A file that could not be removed has no row any more, so a later run removes it, unless the safety stop below applies.
+
+The cleanup of files without a row has a safety stop: it removes nothing and fails the job (`OrphanSafetyStopError` in the log) while such files exist and the table `task_attachments` is empty, or while more than 20 and more than half of the stored files have no row. That is what a restored, emptied or wrong database looks like. Check that the database and the storage belong together. Only when the files are really not needed any more, delete them by hand; the next run succeeds again.
 
 An admin can delete the personal data of a deactivated person earlier on the people page.
 
 ### Docker image
 
 - `Dockerfile` builds one image with the API and the web build. The API serves the web app itself (`WEB_DIST_DIR=/app/web`), migrates the database at start and listens on port 8080.
-- `docker compose up --build` runs the image against its own Postgres on <http://localhost:8080>. The image reads `DATABASE_URL` (the migration), `APP_DATABASE_URL`, `APP_ORIGIN`, `AUTH_SECRET` and the two `WEG_*` variables (all required), the optional Google and Microsoft pairs, the three mail variables, `CRON_SECRET`, `SCHEDULER`, `PORT` (8080) and `WEB_DIST_DIR` (`/app/web`); the build argument `APP_VERSION` sets the version it reports. `compose.yaml` sets `APP_ORIGIN=http://localhost:8080` and a throwaway `AUTH_SECRET` for this local stack only.
+- `docker compose up --build` runs the image against its own Postgres on <http://localhost:8080>. The image reads `DATABASE_URL` (the migration), `APP_DATABASE_URL`, `APP_ORIGIN`, `AUTH_SECRET` and the two `WEG_*` variables (all required), the optional Google and Microsoft pairs, the three mail variables, `CRON_SECRET`, `SCHEDULER`, `PORT` (8080), `WEB_DIST_DIR` (`/app/web`) and `FILE_STORAGE_DIR` (`/app/files`, where uploaded files go: mount a volume there, as `compose.yaml` does, and back it up; a new named volume is ready, a bind mount or an existing volume owned by root must be made writable for the user `node`, uid 1000); the build argument `APP_VERSION` sets the version it reports. `compose.yaml` sets `APP_ORIGIN=http://localhost:8080` and a throwaway `AUTH_SECRET` for this local stack only.
 - Run the image behind a reverse proxy that sets `X-Forwarded-For` to the single client address (overwrite, never append), as Vercel does. The rate limits key on that address, and Better Auth trusts only a header with one value: without it, or with a chain of addresses, all clients share one limit. A directly exposed container would let a client choose its own address.
 - CI's `e2e` job builds and tests the image. It is not published; that waits until the app moves to an EU host.
 

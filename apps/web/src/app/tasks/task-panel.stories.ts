@@ -10,6 +10,7 @@ import { provideProjects } from '#/projects/testing/fake-projects-api';
 import { TaskPanelComponent } from '#/tasks/task-panel';
 import { TaskRouteState } from '#/tasks/task-route-state';
 import { exampleDetail } from '#/tasks/testing/example-task';
+import { provideAttachments } from '#/tasks/testing/fake-attachments-api';
 import { provideTasks, type TasksAnswers } from '#/tasks/testing/fake-tasks-api';
 import preview from '#storybook/preview';
 import { t } from '#storybook/translate';
@@ -27,6 +28,7 @@ function setup(answers: TasksAnswers = {}): ReturnType<typeof applicationConfig>
 		providers: [
 			provideProjects(),
 			provideTasks(answers),
+			provideAttachments(),
 			provideFakeSession(BOARD_ME),
 			provideRouter([]),
 			TaskRouteState,
@@ -125,7 +127,9 @@ export const Reader = meta.story({
 	args: { task: exampleDetail({ level: 'read' }) },
 	decorators: [setup()],
 	async play({ canvas, canvasElement }) {
-		await expect(canvasElement.querySelectorAll('input, select, textarea')).toHaveLength(0);
+		await expect(
+			canvasElement.querySelectorAll('input:not([hidden]), select, textarea'),
+		).toHaveLength(0);
 		await expect(canvas.getByText('Laub entfernen')).toBeVisible();
 		await expect(canvas.queryByRole('textbox')).not.toBeInTheDocument();
 		await expect(canvas.getByRole('link', { name: 'https://example.org/angebot' })).toBeVisible();

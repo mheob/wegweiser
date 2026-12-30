@@ -102,6 +102,22 @@ export const help = {
 	'help.guide.projectsComments.step6.text':
 		'Bei einem neuen Kommentar bekommen die Verantwortlichen, auch über ihre Rollen, die Beteiligten und alle, die dort schon kommentiert haben, eine E-Mail, wenn sie das Projekt sehen dürfen. Du selbst bekommst keine, und Änderungen oder Löschungen melden nichts. Ob und wann du E-Mails bekommst, stellst du unter »Einstellungen« ein.',
 	'help.guide.projectsComments.title': 'Kommentare',
+	'help.guide.projectsFiles.lead': 'So hängst du Dateien an eine Aufgabe und holst sie wieder.',
+	'help.guide.projectsFiles.step1.text':
+		'Öffne eine Aufgabe oder Unteraufgabe. Unter »Dateien« stehen ihre Dateien mit Name, Größe, Person und Datum. In der Liste und auf der Karte zeigt eine Zahl, wie viele es sind. Ansehen und herunterladen darfst du sie mit jedem Recht im Projekt.',
+	'help.guide.projectsFiles.step2.text':
+		'Zum Anhängen brauchst du das Recht »Bearbeiten« oder höher. Wähle »Datei hinzufügen« oder zieh Dateien in diesen Bereich. Erlaubt sind PDF, Bilder (JPEG, PNG, WebP, HEIC), Word, Excel, PowerPoint, OpenDocument, Text und CSV, höchstens 25 MB je Datei.',
+	'help.guide.projectsFiles.step3.text':
+		'Jede Datei zeigt, wie weit sie ist. Mit »Abbrechen« brichst du sie ab. Hat es nicht geklappt, wähle »Erneut hochladen« oder »Entfernen«. Schließt du die Aufgabe, läuft das Hochladen weiter. Lädst du die Seite neu oder verlässt du WEGweiser, während eine Datei noch hochlädt, fragt der Browser vorher nach.',
+	'help.guide.projectsFiles.step4.text':
+		'Wähle den Namen einer Datei, um sie herunterzuladen. WEGweiser zeigt keine Vorschau. Dateien werden nicht auf Viren geprüft. Öffne deshalb nur, was du erwartest.',
+	'help.guide.projectsFiles.step5.text':
+		'Mit »Löschen« und einer Bestätigung entfernst du eine Datei endgültig. Dafür brauchst du das Recht »Bearbeiten«. Wird die Aufgabe gelöscht, werden auch ihre Dateien gelöscht. Im Verlauf der Aufgabe steht, wer wann eine Datei hinzugefügt oder gelöscht hat. In einem archivierten Projekt kannst du Dateien nur herunterladen.',
+	'help.guide.projectsFiles.step6.text':
+		'Lade nur Kopien hoch. Was verbindlich ist, bleibt bei der Hausverwaltung oder im Google Drive des Beirats. Wer das Projekt sehen darf, sieht auch seine Dateien, auch Angebote und Rechnungen mit Beträgen.',
+	'help.guide.projectsFiles.step7.text':
+		'WEGweiser löscht eine Datei automatisch zehn Jahre, nachdem ihre Aufgabe erledigt wurde. Bei einer Unteraufgabe, die nie abgehakt wurde, zählt die übergeordnete Aufgabe. Öffnest du die Aufgabe wieder, läuft die Frist nicht weiter. Dateien an Aufgaben, die nie erledigt werden, bleiben.',
+	'help.guide.projectsFiles.title': 'Dateien anhängen',
 	'help.guide.projectsMyTasks.lead':
 		'Hier siehst du auf einen Blick, was du zu tun hast, über alle Projekte hinweg.',
 	'help.guide.projectsMyTasks.step1.alt':
@@ -156,9 +172,9 @@ export const help = {
 	'help.guide.projectsTasks.step8.text':
 		'Mit »Verschieben« bringst du eine Aufgabe in einen anderen Abschnitt. Bei »Manuelle Reihenfolge« geht auch »Nach oben« und »Nach unten«. Mit der Maus kannst du die Aufgabe auch ziehen: Fasse sie an den drei Strichen vor dem Namen an und lass sie an der neuen Stelle los. Innerhalb eines Abschnitts geht das nur bei »Manuelle Reihenfolge«, sonst wechselt nur der Abschnitt.',
 	'help.guide.projectsTasks.step9.text':
-		'Für eine Kopie brauchst du das Recht »Bearbeiten«. Wähle in der Aufgabe »Duplizieren«, dann den Abschnitt und noch einmal »Duplizieren«. Die Kopie übernimmt Beschreibung, Priorität, Personen und Unteraufgaben, ist offen und hat kein Datum. Eine Unteraufgabe wird sofort kopiert.',
+		'Für eine Kopie brauchst du das Recht »Bearbeiten«. Wähle in der Aufgabe »Duplizieren«, dann den Abschnitt und noch einmal »Duplizieren«. Die Kopie übernimmt Beschreibung, Priorität, Personen und Unteraufgaben, aber weder Kommentare noch Dateien. Die Kopie ist offen und hat kein Datum. Eine Unteraufgabe wird sofort kopiert.',
 	'help.guide.projectsTasks.step10.text':
-		'Mit dem Recht »Löschen« findest du in der Aufgabe »Löschen«. Unteraufgaben werden mitgelöscht. Das lässt sich nicht rückgängig machen.',
+		'Mit dem Recht »Löschen« findest du in der Aufgabe »Löschen«. Unteraufgaben und Dateien werden mitgelöscht. Das lässt sich nicht rückgängig machen.',
 	'help.guide.projectsTasks.title': 'Aufgaben',
 	'help.guide.settingsAppearance.lead': 'Darstellung und Schriftgröße passt du für dein Gerät an.',
 	'help.guide.settingsAppearance.step1.text':

@@ -180,6 +180,7 @@ describe('move task schema', () => {
 describe('task detail schema', () => {
 	const person = { active: false, id: ID, name: null };
 	const summary = {
+		attachmentCount: 1,
 		commentCount: 1,
 		completedAt: null,
 		due: '2027-03-01',
@@ -197,6 +198,16 @@ describe('task detail schema', () => {
 	const detail = {
 		...summary,
 		archived: false,
+		attachments: [
+			{
+				createdAt: '2027-02-03T10:00:00.000Z',
+				id: ID,
+				name: 'Angebot.pdf',
+				size: 1024,
+				uploader: person,
+			},
+		],
+		attachmentsEnabled: true,
 		children: [summary],
 		comments: [
 			{
@@ -221,6 +232,20 @@ describe('task detail schema', () => {
 				author: person,
 				id: '2',
 				kind: 'commentDeleted',
+			},
+			{
+				actor: person,
+				at: '2027-02-03T12:00:00.000Z',
+				file: 'Angebot.pdf',
+				id: '3',
+				kind: 'attachmentAdded',
+			},
+			{
+				actor: person,
+				at: '2027-02-03T13:00:00.000Z',
+				file: null,
+				id: '4',
+				kind: 'attachmentRemoved',
 			},
 		],
 		involved: [person],
