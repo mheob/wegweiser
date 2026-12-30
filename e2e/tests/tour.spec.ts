@@ -1,7 +1,7 @@
-import { AxeBuilder } from '@axe-core/playwright';
 import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
 import { API_PATHS, INTRODUCTION_VERSION, meResponseSchema } from '@wegweiser/shared';
 
+import { expectNoViolations } from '#support/axe';
 import { exampleEmail, expect, newPersonContext, test } from '#support/fixtures';
 import {
 	acceptInvitation,
@@ -89,7 +89,7 @@ async function expectRingOn(page: Page, anchor: string): Promise<void> {
  * @param page - Its page.
  * @param colorScheme - The scheme to check.
  */
-async function expectNoViolations(
+async function expectTourAccessible(
 	dialog: Locator,
 	page: Page,
 	colorScheme: (typeof schemes)[number],
@@ -101,11 +101,7 @@ async function expectNoViolations(
 	await expect(page.locator(`html[data-theme="${colorScheme}"]`)).toHaveCount(1);
 	await expect(dialog).toBeVisible();
 
-	const { violations } = await new AxeBuilder({ page })
-		.withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
-		.analyze();
-
-	expect(violations, `tour (${colorScheme})`).toStrictEqual([]);
+	await expectNoViolations(page, `tour (${colorScheme})`);
 }
 
 test('a new person sees the tour once, skips it and is not asked again', async ({
@@ -128,7 +124,7 @@ test('a new person sees the tour once, skips it and is not asked again', async (
 	await expect(first.getByText('Schritt 1 von 5')).toBeVisible();
 	await expect(first.getByRole('heading')).toBeFocused();
 
-	for (const scheme of schemes) await expectNoViolations(first, person, scheme);
+	for (const scheme of schemes) await expectTourAccessible(first, person, scheme);
 
 	await first.getByRole('button', { name: 'Weiter' }).click();
 
@@ -139,7 +135,7 @@ test('a new person sees the tour once, skips it and is not asked again', async (
 
 	await expectRingOn(person, 'navigation');
 
-	for (const scheme of schemes) await expectNoViolations(navigation, person, scheme);
+	for (const scheme of schemes) await expectTourAccessible(navigation, person, scheme);
 
 	await navigation.getByRole('button', { name: 'Zurück' }).click();
 
