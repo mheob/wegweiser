@@ -69,6 +69,7 @@ Run these from the repository root:
 | `SCHEDULER` | `internal` runs the scheduled jobs inside the app, for a host without a scheduler of its own. Default `off`, as on Vercel. |
 | `PORT` | Port the API listens on. Default 3000, 8080 in the Docker image. |
 | `WEB_DIST_DIR` | Folder with the web build that the API serves itself, as in the Docker image (`/app/web`). Unset, the API serves no files. |
+| `FILE_STORAGE_DIR` | Folder of the file storage on disk, `/app/files` in the Docker image. Optional: unset, attachments are switched off. Leave it unset on Vercel, whose functions have no disk that lasts. |
 | `APP_VERSION` | Build time only: `pnpm run gen` writes it into `apps/api/src/version.ts`. Default `dev`; the deploy workflow sets the first 7 characters of the commit. |
 
 For a database that is not local, the app and the migrations set `sslmode=verify-full` on both URLs, so its certificate must be valid for its host name; local are `localhost`, the loopback addresses, a Unix socket and the Compose service `db`.
@@ -223,7 +224,7 @@ The job `retention` applies the rules in `apps/api/src/retention/retention-rules
 | Files in the storage that no row of `task_attachments` points to | 1 day; at most 100 per run |
 | History of rights | never deleted; it names an anonymized person no more |
 
-Without a file storage the three rules of files do nothing. A rule that fails does not stop the others; the job then answers 500, its run is `failed` in `job_runs`, and the log names the rule. A file that could not be removed has no row any more, so a later run removes it.
+Without a file storage the three rules of files do nothing. A rule that fails does not stop the others; the job then answers 500, its run is `failed` in `job_runs`, and the log names the rule. A file that could not be removed has no row any more, so a later run removes it, unless the safety stop below applies.
 
 The cleanup of files without a row has a safety stop: it removes nothing and fails the job (`OrphanSafetyStopError` in the log) while such files exist and the table `task_attachments` is empty, or while more than 20 and more than half of the stored files have no row. That is what a restored, emptied or wrong database looks like. Check that the database and the storage belong together. Only when the files are really not needed any more, delete them by hand; the next run succeeds again.
 

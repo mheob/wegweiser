@@ -5,7 +5,8 @@ import type { FileStorage } from '#/storage/file-storage';
 
 /**
  * Removes the files of rows that are gone already, so after their commit. A failure is only logged:
- * the change has happened, and the daily job removes what no row points to.
+ * the change has happened, and the daily job removes what no row points to
+ * (unless its safety stop applies).
  *
  * @param storage - The storage, or null without one: then the files stay, and the log says how many.
  * @param keys - The storage keys.
