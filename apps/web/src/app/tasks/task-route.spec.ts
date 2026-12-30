@@ -281,7 +281,9 @@ describe(TaskRoute, () => {
 
 		http.expectNone(URL);
 
-		expect(element('#task-description-error').textContent).toContain('Der Text ist zu lang.');
+		expect(element('#task-description-error').textContent).toContain(
+			'Der Text ist zu lang oder zu stark gegliedert.',
+		);
 		expect(editor().state.doc.textContent).toHaveLength(10_001);
 		expect(editor().view.dom.getAttribute('aria-invalid')).toBe('true');
 		expect(editor().view.dom.getAttribute('aria-describedby')).toBe('task-description-error');
@@ -301,7 +303,7 @@ describe(TaskRoute, () => {
 
 	it.each([
 		{ reason: 'Dafür fehlt dir das Recht', text: 'Neue Notiz' },
-		{ reason: 'Der Text ist zu lang.', text: 'a'.repeat(10_001) },
+		{ reason: 'Der Text ist zu lang oder zu stark gegliedert.', text: 'a'.repeat(10_001) },
 	])('gives the plain text when it is lost with the panel: $reason', async ({ reason, text }) => {
 		await open();
 		write(text);

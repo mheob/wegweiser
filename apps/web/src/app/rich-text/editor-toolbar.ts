@@ -31,9 +31,9 @@ const ICONS: Readonly<Partial<Record<Tool, IconName>>> = {
 /** The formatting buttons: one tab stop, the arrows, `Home` and `End` move within. */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [IconComponent, TPipe],
 	// On the component, so that a click between the buttons does not take the focus either.
 	host: { '(keydown)': 'move($event)', '(mousedown)': 'keepFocus($event)' },
+	imports: [IconComponent, TPipe],
 	selector: 'app-editor-toolbar',
 	styleUrl: './editor-toolbar.css',
 	templateUrl: './editor-toolbar.html',

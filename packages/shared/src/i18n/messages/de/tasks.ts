@@ -92,7 +92,7 @@ export const tasks = {
 	'tasks.panel.peopleError': 'Die Personen konnten nicht geladen werden.',
 	'tasks.panel.retry': 'Erneut laden',
 	'tasks.panel.subtasks': 'Unteraufgaben',
-	'tasks.panel.textTooLong': 'Der Text ist zu lang.',
+	'tasks.panel.textTooLong': 'Der Text ist zu lang oder zu stark gegliedert.',
 	'tasks.panel.typed': 'Deine Eingabe: {text}',
 	'tasks.panel.unsaved': '{field}: nicht gespeichert. {reason}',
 	'tasks.person.inactive': 'Nicht mehr wählbar',

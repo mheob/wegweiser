@@ -45,7 +45,13 @@ const FILLED: RichText = {
 };
 
 const meta = preview.meta({
-	args: { changed: fn(), label: 'Beschreibung', left: fn(), submitted: fn(), value: null },
+	args: {
+		changed: fn<(value: RichText | null) => void>(),
+		label: 'Beschreibung',
+		left: fn<() => void>(),
+		submitted: fn<() => void>(),
+		value: null,
+	},
 	component: RichTextEditorComponent,
 	title: 'Rich text/Editor',
 });

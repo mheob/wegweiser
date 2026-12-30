@@ -150,6 +150,9 @@
 					}
 				} @error {
 					<app-problem-alert [text]="'tasks.panel.editorError' | t" />
+					@if (description(); as text) {
+						<app-rich-text-view [value]="text" [headingOffset]="headingOffset()" />
+					}
 				}
 				@if (problemText('description'); as text) {
 					<p id="task-description-error" class="wg-error" role="alert">

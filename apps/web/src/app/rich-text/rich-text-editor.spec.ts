@@ -32,9 +32,15 @@ async function render(value: RichText | null = null): Promise<Rendered> {
 	const changes: (RichText | null)[] = [];
 	let left = 0;
 	let submitted = 0;
-	fixture.componentInstance.changed.subscribe((change) => changes.push(change));
-	fixture.componentInstance.left.subscribe(() => (left += 1));
-	fixture.componentInstance.submitted.subscribe(() => (submitted += 1));
+	fixture.componentInstance.changed.subscribe((change) => {
+		changes.push(change);
+	});
+	fixture.componentInstance.left.subscribe(() => {
+		left += 1;
+	});
+	fixture.componentInstance.submitted.subscribe(() => {
+		submitted += 1;
+	});
 	await fixture.whenStable();
 
 	const host: unknown = fixture.nativeElement;
@@ -79,6 +85,82 @@ function linkField(host: HTMLElement): HTMLInputElement | null {
 async function setValue(rendered: Rendered, value: RichText | null): Promise<void> {
 	rendered.fixture.componentRef.setInput('value', value);
 	await rendered.fixture.whenStable();
+}
+
+/**
+ * @param rendered - The editor.
+ * @returns What it reported last; null before the first edit.
+ */
+function lastChange(rendered: Rendered): RichText | null {
+	return rendered.changes.at(-1) ?? null;
+}
+
+/**
+ * Presses `Tab` in every list item as often as items are before it.
+ *
+ * @param editor - The editor, with a flat list.
+ * @param count - The number of items.
+ */
+function nestEveryItem(editor: Editor, count: number): void {
+	const positions = (): number[] => {
+		const found: number[] = [];
+		editor.state.doc.descendants((node, position) => {
+			if (node.isText) found.push(position + 1);
+		});
+		return found;
+	};
+	for (let item = 1; item < count; item += 1) {
+		for (let level = 0; level < item; level += 1) {
+			editor.commands.setTextSelection(positions()[item] ?? 0);
+			press(editor.view.dom, 'Tab');
+		}
+	}
+}
+
+function accessibleName(button: HTMLButtonElement): string {
+	return button.getAttribute('aria-label') ?? button.textContent.trim();
+}
+
+/**
+ * @param buttons - The buttons of the toolbar.
+ * @returns Which of them `Tab` reaches.
+ */
+function tabStops(buttons: readonly HTMLButtonElement[]): number[] {
+	return buttons.flatMap((button, at) => (button.tabIndex === 0 ? [at] : []));
+}
+
+function toolbarButtons(host: HTMLElement): HTMLButtonElement[] {
+	return [...host.querySelectorAll<HTMLButtonElement>('[role="toolbar"] button')];
+}
+
+/** @returns A listener on everything around the editor, removed after the test. */
+function listenOutside(): ReturnType<typeof vi.fn<(event: Event) => void>> {
+	const outer = vi.fn<(event: Event) => void>();
+	document.body.addEventListener('keydown', outer);
+	onTestFinished(() => {
+		document.body.removeEventListener('keydown', outer);
+	});
+	return outer;
+}
+
+/**
+ * @returns A new editor's toolbar with the focus on its first button, and what presses a key there
+ *   and tells where the focus is then.
+ */
+async function focusedToolbar(): Promise<{
+	readonly buttons: readonly HTMLButtonElement[];
+	readonly step: (key: string) => Promise<Element | null>;
+}> {
+	const { fixture, host } = await render();
+	const buttons = toolbarButtons(host);
+	buttons[0]?.focus();
+	const step = async (key: string): Promise<Element | null> => {
+		assert(document.activeElement);
+		press(document.activeElement, key);
+		await fixture.whenStable();
+		return document.activeElement;
+	};
+	return { buttons, step };
 }
 
 describe(RichTextEditorComponent, () => {
@@ -140,7 +222,8 @@ describe(RichTextEditorComponent, () => {
 	});
 
 	it('loads a stored document that is over the limits', async () => {
-		const { editor } = await render(doc(paragraph('a'.repeat(10_001))));
+		const long = paragraph('a'.repeat(10_001));
+		const { editor } = await render(doc(long));
 
 		expect(editor.state.doc.textContent).toHaveLength(10_001);
 	});
@@ -160,7 +243,7 @@ describe(RichTextEditorComponent, () => {
 		rendered.editor.view.focus();
 		type(rendered.editor, 'Neu ');
 		// The owner saved what was typed and hands it back.
-		await setValue(rendered, rendered.changes.at(-1) ?? null);
+		await setValue(rendered, lastChange(rendered));
 
 		await setValue(rendered, doc(paragraph('Von anderswo')));
 
@@ -188,7 +271,7 @@ describe(RichTextEditorComponent, () => {
 	it('keeps text the owner has not echoed back, also without focus', async () => {
 		const rendered = await render(doc(paragraph('Alt')));
 		type(rendered.editor, 'Eins ');
-		const saved = rendered.changes.at(-1) ?? null;
+		const saved = lastChange(rendered);
 		type(rendered.editor, 'Zwei ');
 
 		// The save of the first edit answers only now.
@@ -215,7 +298,7 @@ describe(RichTextEditorComponent, () => {
 		const rendered = await render(doc(paragraph('Alt')));
 		type(rendered.editor, 'Neu ');
 		await setValue(rendered, doc(paragraph('Von anderswo')));
-		await setValue(rendered, rendered.changes.at(-1) ?? null);
+		await setValue(rendered, lastChange(rendered));
 
 		rendered.editor.commands.undo();
 		await rendered.fixture.whenStable();
@@ -226,7 +309,7 @@ describe(RichTextEditorComponent, () => {
 	it('is emptied by null once the owner has echoed what was typed', async () => {
 		const rendered = await render();
 		type(rendered.editor, 'Kommentar');
-		await setValue(rendered, rendered.changes.at(-1) ?? null);
+		await setValue(rendered, lastChange(rendered));
 
 		await setValue(rendered, null);
 
@@ -310,13 +393,9 @@ describe(RichTextEditorComponent, () => {
 		expect(left()).toBe(1);
 	});
 
-	it('closes the link form on Escape, then leaves the editor, keeping both from the parent', async () => {
+	it('closes only the link form on the first Escape, keeping it from the parent', async () => {
 		const { editor, fixture, host, left } = await render();
-		const outer = vi.fn<(event: Event) => void>();
-		document.body.addEventListener('keydown', outer);
-		onTestFinished(() => {
-			document.body.removeEventListener('keydown', outer);
-		});
+		const outer = listenOutside();
 		editor.view.focus();
 		press(editor.view.dom, 'k', { ctrlKey: true });
 		await fixture.whenStable();
@@ -326,13 +405,19 @@ describe(RichTextEditorComponent, () => {
 		expect(document.activeElement).toBe(field);
 
 		outer.mockClear();
-
 		press(field, 'Escape');
 		await fixture.whenStable();
 
 		expect(linkField(host)).toBeNull();
 		expect(document.activeElement).toBe(editor.view.dom);
 		expect(left()).toBe(0);
+		expect(outer).not.toHaveBeenCalled();
+	});
+
+	it('leaves the editor on Escape, and hands the next one to the parent', async () => {
+		const { editor, host, left } = await render();
+		const outer = listenOutside();
+		editor.view.focus();
 
 		press(editor.view.dom, 'Escape');
 
@@ -460,20 +545,7 @@ describe(RichTextEditorComponent, () => {
 			type: 'listItem' as const,
 		}));
 		const { changes, editor } = await render(doc({ content: items, type: 'bulletList' }));
-		const positions = (): number[] => {
-			const found: number[] = [];
-			editor.state.doc.descendants((node, position) => {
-				if (node.isText) found.push(position + 1);
-			});
-			return found;
-		};
-
-		for (let item = 1; item < items.length; item += 1) {
-			for (let level = 0; level < item; level += 1) {
-				editor.commands.setTextSelection(positions()[item] ?? 0);
-				press(editor.view.dom, 'Tab');
-			}
-		}
+		nestEveryItem(editor, items.length);
 
 		const change = changes.at(-1);
 		assert(change);
@@ -502,45 +574,32 @@ describe(RichTextEditorComponent, () => {
 		expect(changes.at(-1)?.content[0]?.type).toBe('codeBlock');
 	});
 
-	it('has a toolbar with one tab stop that arrows, Home and End move through', async () => {
-		const { fixture, host } = await render();
-		const buttons = [...host.querySelectorAll<HTMLButtonElement>('[role="toolbar"] button')];
-		const stops = (): number[] =>
-			buttons.flatMap((button, at) => (button.tabIndex === 0 ? [at] : []));
-		const step = async (key: string): Promise<void> => {
-			assert(document.activeElement);
-			press(document.activeElement, key);
-			await fixture.whenStable();
-		};
+	it('has a toolbar of named toggle buttons with one tab stop', async () => {
+		const { host } = await render();
+		const buttons = toolbarButtons(host);
 
 		expect(buttons).toHaveLength(14);
 		expect(buttons.filter((button) => !button.hasAttribute('aria-pressed'))).toStrictEqual([]);
-		expect(
-			buttons.filter((button) => !(button.getAttribute('aria-label') ?? button.textContent.trim())),
-		).toStrictEqual([]);
-		expect(stops()).toStrictEqual([0]);
+		expect(buttons.filter((button) => !accessibleName(button))).toStrictEqual([]);
+		expect(tabStops(buttons)).toStrictEqual([0]);
+	});
 
-		buttons[0]?.focus();
-		await step('ArrowRight');
+	it('moves through the toolbar with the arrows, the tab stop along', async () => {
+		const { buttons, step } = await focusedToolbar();
 
-		expect(document.activeElement).toBe(buttons[1]);
-		expect(stops()).toStrictEqual([1]);
+		await expect(step('ArrowRight')).resolves.toBe(buttons[1]);
+		expect(tabStops(buttons)).toStrictEqual([1]);
+		await expect(step('ArrowLeft')).resolves.toBe(buttons[0]);
+		await expect(step('ArrowLeft')).resolves.toBe(buttons.at(-1));
+	});
 
-		await step('End');
+	it('jumps with End and Home, and wraps from the last button to the first', async () => {
+		const { buttons, step } = await focusedToolbar();
 
-		expect(document.activeElement).toBe(buttons.at(-1));
-
-		await step('ArrowRight');
-
-		expect(document.activeElement).toBe(buttons[0]);
-
-		await step('ArrowLeft');
-
-		expect(document.activeElement).toBe(buttons.at(-1));
-
-		await step('Home');
-
-		expect(document.activeElement).toBe(buttons[0]);
+		await expect(step('End')).resolves.toBe(buttons.at(-1));
+		await expect(step('ArrowRight')).resolves.toBe(buttons[0]);
+		await expect(step('End')).resolves.toBe(buttons.at(-1));
+		await expect(step('Home')).resolves.toBe(buttons[0]);
 	});
 
 	it('shows with aria-pressed what applies where the cursor is', async () => {

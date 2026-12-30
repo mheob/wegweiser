@@ -6,7 +6,7 @@ import preview from '#storybook/preview';
 import { t } from '#storybook/translate';
 
 const meta = preview.meta({
-	args: { chosen: fn(), pressed: new Set<Tool>(['heading2', 'bold']) },
+	args: { chosen: fn<(tool: Tool) => void>(), pressed: new Set<Tool>(['heading2', 'bold']) },
 	component: EditorToolbarComponent,
 	title: 'Rich text/Editor toolbar',
 });

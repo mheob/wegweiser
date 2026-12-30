@@ -630,7 +630,7 @@ export class TaskPanelComponent {
 	private keepTooLong(): void {
 		const field = this.fields.description;
 		if (field.problem() !== 'invalid') return;
-		const text = this.typedText('description', field.shown(null));
+		const text = this.typedText('description', this.typedValue('description'));
 		this.report('description', 'invalid_request', { reason: 'tasks.panel.textTooLong', text });
 	}
 
@@ -638,7 +638,7 @@ export class TaskPanelComponent {
 	 * @param field - A field a person types in.
 	 * @returns What was typed there.
 	 */
-	private typedValue(field: TypedField): unknown {
+	private typedValue(field: TypedField): RichText | string | null {
 		return field === 'description'
 			? this.fields.description.shown(null)
 			: this.fields[field].shown('');
@@ -647,14 +647,11 @@ export class TaskPanelComponent {
 	/**
 	 * @param field - The field.
 	 * @param value - What it holds.
-	 * @returns What the person typed there, as words; empty for a choice.
+	 * @returns What the person typed there, as words.
 	 */
-	private typedText(field: FieldName, value: unknown): string {
-		if (!isTyped(field) || value === null) return '';
-		if (typeof value !== 'string') {
-			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the only object a typed field holds
-			return richTextToPlainText(value as RichText);
-		}
+	private typedText(field: TypedField, value: RichText | string | null): string {
+		if (value === null) return '';
+		if (typeof value !== 'string') return richTextToPlainText(value);
 		return field === 'due' && value !== '' ? (this.date(value) ?? '') : value;
 	}
 
@@ -691,7 +688,8 @@ export class TaskPanelComponent {
 		taskId: string,
 		changes: UpdateTaskRequest,
 	): void {
-		const typed = this.typedText(name, sent.value);
+		// The field shows what was just taken to be sent.
+		const typed = isTyped(name) ? this.typedText(name, this.typedValue(name)) : '';
 		this.saves.queue(async () => {
 			this.settle(name, field, sent, await this.api.update(taskId, changes), { text: typed });
 		});

@@ -477,6 +477,19 @@ describe('the tasks api', () => {
 		]);
 	});
 
+	it('leaves an old plain description when a change does not name it', async () => {
+		const setup = await start();
+		const id = await add(setup, 'A');
+		await setup.app.get<Db>(DB).update(tasks).set({ description: 'Alt' }).where(eq(tasks.id, id));
+
+		await expect(update(setup, id, { name: 'B' })).resolves.toMatchObject({ status: 204 });
+
+		await expect(detail(setup, id)).resolves.toMatchObject({ description: richText('Alt') });
+		await expect(
+			setup.app.get<Db>(DB).select({ old: tasks.description }).from(tasks).where(eq(tasks.id, id)),
+		).resolves.toStrictEqual([{ old: 'Alt' }]);
+	});
+
 	it('stores a description as sent and removes it with null or without text', async () => {
 		const setup = await start();
 		const id = await add(setup, 'A');

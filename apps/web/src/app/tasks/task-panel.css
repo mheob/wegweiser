@@ -45,8 +45,7 @@
 	white-space: pre-wrap;
 }
 
-.task-history,
-.task-links {
+.task-history {
 	margin: 0;
 	padding: 0;
 	list-style: none;

@@ -72,9 +72,27 @@ function isNamedKey(key: string): key is keyof typeof KEY_NAMES {
 /** Makes the ids of each editor's link form its own. */
 const EDITORS = { count: 0 };
 
-/** Code takes no link. */
+/**
+ * @param editor - The editor.
+ * @returns Whether the cursor is in code, which takes no link.
+ */
 function isCode(editor: Editor): boolean {
 	return editor.isActive('code') || editor.isActive('codeBlock');
+}
+
+/**
+ * Links what the cursor is on or has selected; without either, the address becomes the text.
+ *
+ * @param editor - The editor.
+ * @param href - The address.
+ */
+function linkTo(editor: Editor, href: string): void {
+	const chain = editor.chain();
+	if (editor.isActive('link')) chain.extendMarkRange('link').setLink({ href });
+	else if (editor.state.selection.empty) {
+		chain.insertContent({ marks: [{ attrs: { href }, type: 'link' }], text: href, type: 'text' });
+	} else chain.setLink({ href });
+	chain.run();
 }
 
 /**
@@ -219,12 +237,7 @@ export class RichTextEditorComponent {
 			field.focus();
 			return;
 		}
-		const chain = editor.chain();
-		if (editor.isActive('link')) chain.extendMarkRange('link').setLink({ href });
-		else if (editor.state.selection.empty) {
-			chain.insertContent({ marks: [{ attrs: { href }, type: 'link' }], text: href, type: 'text' });
-		} else chain.setLink({ href });
-		chain.run();
+		linkTo(editor, href);
 		this.closeLink();
 	}
 
