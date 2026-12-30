@@ -96,6 +96,22 @@ export const help = {
 	'help.guide.projectsComments.step6.text':
 		'A new comment sends an e-mail to those responsible, also through their roles, to those involved and to everyone who has already commented there, as far as they may see the project. You get none for your own, and changes or deletions send nothing. Whether and when you get e-mails is set under "Settings".',
 	'help.guide.projectsComments.title': 'Comments',
+	'help.guide.projectsFiles.lead': 'How to attach files to a task and get them back.',
+	'help.guide.projectsFiles.step1.text':
+		'Open a task or sub-task. "Files" lists its files with name, size, person and date. In the list and on the card a number shows how many there are. You can see and download them with any right in the project.',
+	'help.guide.projectsFiles.step2.text':
+		'To attach files you need the right "Edit" or higher. Choose "Add file" or drag files into this area. Allowed are PDF, images (JPEG, PNG, WebP, HEIC), Word, Excel, PowerPoint, OpenDocument, text and CSV, at most 25 MB per file.',
+	'help.guide.projectsFiles.step3.text':
+		'Each file shows how far it is. "Cancel" stops it. If it did not work, choose "Upload again" or "Remove". If you close the task, the upload goes on. If you reload the page or leave WEGweiser while a file is still uploading, the browser asks first.',
+	'help.guide.projectsFiles.step4.text':
+		'Choose the name of a file to download it. WEGweiser shows no preview. Files are not checked for viruses, so open only what you expect.',
+	'help.guide.projectsFiles.step5.text':
+		'"Delete" and a confirmation remove a file for good. You need the right "Edit" for this. When the task is deleted, its files are deleted too. The history of the task says who added or deleted a file, and when. In an archived project you can only download files.',
+	'help.guide.projectsFiles.step6.text':
+		"Upload copies only. Whatever is binding stays with the property management or in the board''s Google Drive. Whoever may see the project also sees its files, including quotes and invoices with amounts.",
+	'help.guide.projectsFiles.step7.text':
+		'WEGweiser deletes a file automatically ten years after its task was completed. For a sub-task that was never ticked off, the parent task counts. If you open the task again, the period stops running. Files of tasks that are never completed are kept.',
+	'help.guide.projectsFiles.title': 'Attach files',
 	'help.guide.projectsMyTasks.lead':
 		'Here you see at a glance what you have to do, across all projects.',
 	'help.guide.projectsMyTasks.step1.alt':
@@ -148,9 +164,9 @@ export const help = {
 	'help.guide.projectsTasks.step8.text':
 		'"Move" takes a task to another section. With "Manual order" it also offers "Move up" and "Move down". With a mouse you can drag the task too: grab it by the three lines before its name and let go at the new place. Within a section this works only with "Manual order", otherwise only the section changes.',
 	'help.guide.projectsTasks.step9.text':
-		'For a copy you need the right "Edit". Choose "Duplicate" in the task, then the section and "Duplicate" again. The copy takes over description, priority, people and sub-tasks, is open and has no date. A sub-task is copied at once.',
+		'For a copy you need the right "Edit". Choose "Duplicate" in the task, then the section and "Duplicate" again. The copy takes over description, priority, people and sub-tasks, but neither comments nor files. It is open and has no date. A sub-task is copied at once.',
 	'help.guide.projectsTasks.step10.text':
-		'With the right "Delete" you find "Delete" in the task. Its sub-tasks are deleted too. This cannot be undone.',
+		'With the right "Delete" you find "Delete" in the task. Its sub-tasks and files are deleted too. This cannot be undone.',
 	'help.guide.projectsTasks.title': 'Tasks',
 	'help.guide.settingsAppearance.lead':
 		'You adjust the appearance and the text size for your device.',
