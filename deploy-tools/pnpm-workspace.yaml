@@ -20,16 +20,20 @@ trustPolicy: no-downgrade
 # The CLI runs its native binary (`@vercel/vc-native-*`, optional dependencies). pnpm skips a
 # refused optional dependency without an error, and the CLI would then download the binary at run
 # time, past this policy and the lockfile; so every refused native package is listed.
-# `@vercel/cli-support` stays refused (through `@vercel/backends@37.0.0`): it only serves platforms
-# without a native binary.
+# `@vercel/cli-support` is removed under `overrides` below.
 trustPolicyExclude:
-  - vercel@69.5.0
-  - "@vercel/vc-native-darwin-arm64@69.5.0"
-  - "@vercel/vc-native-darwin-x64@69.5.0"
-  - "@vercel/vc-native-linux-arm64@69.5.0"
-  - "@vercel/vc-native-linux-x64@69.5.0"
-  - "@vercel/vc-native-win32-x64@69.5.0"
+  - vercel@69.10.0
+  - "@vercel/vc-native-darwin-arm64@69.10.0"
+  - "@vercel/vc-native-darwin-x64@69.10.0"
+  - "@vercel/vc-native-linux-arm64@69.10.0"
+  - "@vercel/vc-native-linux-x64@69.10.0"
+  - "@vercel/vc-native-win32-x64@69.10.0"
 
 # Installs only versions that are at least a day (1440 minutes) old, so a compromised release is
 # usually unpublished before it arrives here. The root's exception (`@mheob/*`) has no package here.
 minimumReleaseAge: 1440
+
+# Only for platforms without a native binary, which no deploy runner or developer machine is: kept
+# out of the lockfile, so its builder tree (and its advisories) never enters the repository.
+overrides:
+  "vercel>@vercel/cli-support": "-"
