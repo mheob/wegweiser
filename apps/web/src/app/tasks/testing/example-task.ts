@@ -34,6 +34,9 @@ function exampleComment(id: string, text: string, changes: Partial<Comment> = {}
 function exampleDetail(changes: Partial<TaskDetail> = {}): TaskDetail {
 	return {
 		archived: false,
+		attachmentCount: 0,
+		attachments: [],
+		attachmentsEnabled: true,
 		children: [
 			exampleTask(CHILD_ID, 'Laub entfernen', { parentId: TASKS.gutter, sectionId: null }),
 		],

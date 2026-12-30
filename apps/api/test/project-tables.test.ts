@@ -128,6 +128,17 @@ describe('project and task tables, as the app role', () => {
 		);
 	});
 
+	it('takes the events of attached files', async () => {
+		const { projectId, taskId, userId } = fixture;
+
+		await db.insert(taskEvents).values([
+			{ actorId: userId, kind: 'attachmentAdded', projectId, taskId },
+			{ actorId: userId, kind: 'attachmentRemoved', projectId, taskId },
+		]);
+
+		await expect(db.select().from(taskEvents)).resolves.toHaveLength(2);
+	});
+
 	it('removes sub-tasks, assignees and participants with a task and keeps its events', async () => {
 		const { projectId, taskId, userId } = fixture;
 		const [{ id: subtaskId }] = await db

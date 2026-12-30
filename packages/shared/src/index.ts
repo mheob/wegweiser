@@ -2,6 +2,7 @@
 export * from '#/api';
 export * from '#/roles';
 export * from '#/access';
+export * from '#/attachments';
 export * from '#/audit';
 export * from '#/auth-api';
 export * from '#/comments';

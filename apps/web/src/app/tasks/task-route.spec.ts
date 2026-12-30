@@ -224,6 +224,23 @@ describe(TaskRoute, () => {
 		expect(shown).toContain('Erika Beispiel hat einen Kommentar von Gelöschte Person gelöscht.');
 	});
 
+	it('names a file in the history only while it exists', async () => {
+		const event = { actor: ERIKA, at: '2027-01-08T10:00:00.000Z' } as const;
+		const history = [
+			{ ...event, file: 'Angebot.pdf', id: '5', kind: 'attachmentAdded' as const },
+			{ ...event, file: 'Plan.pdf', id: '6', kind: 'attachmentRemoved' as const },
+			{ ...event, file: null, id: '7', kind: 'attachmentAdded' as const },
+			{ ...event, file: null, id: '8', kind: 'attachmentRemoved' as const },
+		];
+		await open(undefined, exampleDetail({ history }));
+		const shown = host.querySelector('.task-history')?.textContent;
+
+		expect(shown).toContain('Erika Beispiel hat die Datei Angebot.pdf hinzugefügt.');
+		expect(shown).toContain('Erika Beispiel hat die Datei Plan.pdf gelöscht.');
+		expect(shown).toContain('Erika Beispiel hat eine Datei hinzugefügt.');
+		expect(shown).toContain('Erika Beispiel hat eine Datei gelöscht.');
+	});
+
 	it.each([
 		{ body: { name: 'Rinne' }, field: '#task-name', value: '  Rinne  ' },
 		{ body: { due: '2027-02-01' }, field: '#task-due', value: '2027-02-01' },

@@ -108,6 +108,8 @@ function summaryOf(task: TaskRecord, shown: Shown): TaskSummary {
 	);
 	const children = shown.all.filter((child: TaskRecord) => child.parentId === task.id);
 	return {
+		// No file can be attached yet.
+		attachmentCount: 0,
 		commentCount: shown.commentCounts.get(task.id) ?? 0,
 		completedAt: task.completedAt?.toISOString() ?? null,
 		due: task.due,
@@ -248,6 +250,8 @@ async function taskDetail(db: Db, task: TaskRecord, access: Access): Promise<Tas
 		...summaryOf(task, shown),
 		...access,
 		...(await actorsOf(repository, task)),
+		attachments: [],
+		attachmentsEnabled: false,
 		children: children.map((child: TaskRecord) => summaryOf(child, shown)),
 		comments: await commentsOf(db, task.id),
 		createdAt: task.createdAt.toISOString(),

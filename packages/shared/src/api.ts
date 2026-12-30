@@ -58,6 +58,7 @@ export type ApiError = Infer<typeof apiErrorSchema>;
 export const API_PATHS = {
 	acceptInvitation: '/api/auth/invitation/accept',
 	accountPassword: '/api/account/password',
+	attachments: '/api/attachments',
 	auditPeople: '/api/audit/people',
 	authOptions: '/api/auth-options',
 	comments: '/api/comments',

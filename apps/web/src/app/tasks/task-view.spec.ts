@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import { indexAfterMove, indexBeforeDrop, moveForDrop, sortTasks } from '#/tasks/task-view';
 
 const task = (id: string, changes: Partial<TaskSummary> = {}): TaskSummary => ({
+	attachmentCount: 0,
 	commentCount: 0,
 	completedAt: null,
 	due: null,
