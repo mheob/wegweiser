@@ -1,8 +1,12 @@
+/* oxlint-disable typescript/prefer-readonly-parameter-types -- the fixtures hold a database and dates */
 import { randomUUID } from 'node:crypto';
+import { mkdir, mkdtemp, readdir, rm, utimes, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 
 import { AUTO_ANONYMIZE_REASON } from '@wegweiser/shared';
 import { desc, eq } from 'drizzle-orm';
-import { afterEach, describe, expect, it } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { DB, type Db } from '#/db/client';
 import {
@@ -13,24 +17,33 @@ import {
 	notificationDeliveries,
 	notificationDigests,
 	notifications,
+	sections,
 	sessions,
+	taskAttachments,
+	tasks,
 	users,
 	verifications,
 } from '#/db/schema';
 import { RetentionService } from '#/retention/retention.service';
+import { FILE_STORAGE, type FileStorage } from '#/storage/file-storage';
+import { captureLogs } from '#test/logs';
 import { addWaiting } from '#test/notifications';
+import { createProject } from '#test/projects';
 import { createTestApp, type TestApp } from '#test/test-app';
-import { createUser } from '#test/users';
+import { createUser, signedIn } from '#test/users';
 
 const NOW = new Date('2027-06-01T03:00:00Z');
 const DAY_MS = 86_400_000;
 const NOTHING = {
+	abandonedUploads: 0,
+	attachments: 0,
 	deactivatedPeople: 0,
 	expiredSignInData: 0,
 	invitations: 0,
 	jobRuns: 0,
 	notificationDigests: 0,
 	notifications: 0,
+	orphanedFiles: 0,
 };
 
 /** The times of an invitation, in days before now. */
@@ -220,5 +233,318 @@ describe('retention', () => {
 		await expect(db.$count(auditEntries)).resolves.toBe(2);
 		await expect(retention.run()).resolves.toStrictEqual(NOTHING);
 		await expect(db.$count(auditEntries)).resolves.toBe(2);
+	});
+});
+
+/** An app with a disk storage, one project and its first section. */
+interface Files {
+	readonly app: TestApp;
+	readonly db: Db;
+	readonly retention: RetentionService;
+	readonly storage: FileStorage;
+	readonly folder: string;
+	readonly userId: string;
+	readonly projectId: string;
+	readonly sectionId: string;
+}
+
+/**
+ * @param years - Calendar years before `NOW`.
+ * @param days - Days on top; negative makes it younger.
+ * @returns That time.
+ */
+function yearsAgo(years: number, days = 0): Date {
+	const date = daysAgo(days);
+	date.setUTCFullYear(date.getUTCFullYear() - years);
+	return date;
+}
+
+/**
+ * @param files - The app.
+ * @param completedAt - When the task was completed, or null.
+ * @param parentId - The task of a sub-task.
+ * @returns The new task's id.
+ */
+async function addTask(files: Files, completedAt: Date | null, parentId?: string): Promise<string> {
+	const [{ id }] = await files.db
+		.insert(tasks)
+		.values({
+			completedAt,
+			createdBy: files.userId,
+			name: 'Dachrinne',
+			parentId,
+			position: 0,
+			projectId: files.projectId,
+			sectionId: parentId === undefined ? files.sectionId : null,
+		})
+		.returning({ id: tasks.id });
+	return id;
+}
+
+/**
+ * Writes a file into the storage's folder, without a row.
+ *
+ * @param files - The app.
+ * @param age - How many days ago it was stored.
+ * @returns Its key.
+ */
+async function addFile(files: Files, age = 2): Promise<string> {
+	const key = `attachments/${randomUUID()}.pdf`;
+	const file = path.join(files.folder, key);
+	await mkdir(path.dirname(file), { recursive: true });
+	await writeFile(file, 'Beispiel');
+	await utimes(file, daysAgo(age), daysAgo(age));
+	return key;
+}
+
+/** What differs for one attachment. */
+interface AttachmentTimes {
+	/** Days before `NOW`. */
+	readonly created?: number;
+	readonly confirmed?: boolean;
+}
+
+/**
+ * Adds a row with its file.
+ *
+ * @param files - The app.
+ * @param taskId - The task.
+ * @param times - Default: confirmed, two days old.
+ * @returns The storage key.
+ */
+async function addAttachment(
+	files: Files,
+	taskId: string,
+	times: AttachmentTimes = {},
+): Promise<string> {
+	const { confirmed = true, created = 2 } = times;
+	const key = await addFile(files, created);
+	await files.db.insert(taskAttachments).values({
+		confirmedAt: confirmed ? daysAgo(created) : null,
+		contentType: 'application/pdf',
+		createdAt: daysAgo(created),
+		name: 'Angebot.pdf',
+		size: 8,
+		storageKey: key,
+		taskId,
+		uploaderId: files.userId,
+	});
+	return key;
+}
+
+/**
+ * @param files - The app.
+ * @returns The keys of the stored files, sorted.
+ */
+async function storedKeys(files: Files): Promise<string[]> {
+	const names = await readdir(path.join(files.folder, 'attachments')).catch(() => []);
+	return names.map((name) => `attachments/${name}`).toSorted();
+}
+
+/**
+ * @param files - The app.
+ * @returns The keys of the rows, sorted.
+ */
+async function rowKeys(files: Files): Promise<string[]> {
+	const rows = await files.db.select({ key: taskAttachments.storageKey }).from(taskAttachments);
+	return rows.map((row: Readonly<{ key: string }>) => row.key).toSorted();
+}
+
+/**
+ * @param files - The app.
+ * @param count - How many.
+ * @param age - Their age in days.
+ * @returns The keys of that many files without a row.
+ */
+async function addOrphans(files: Files, count: number, age = 2): Promise<string[]> {
+	return Promise.all(Array.from({ length: count }, async () => addFile(files, age)));
+}
+
+describe('retention of attachments', () => {
+	let app: TestApp | undefined;
+	const folders: string[] = [];
+
+	async function start(): Promise<Files> {
+		const folder = await mkdtemp(path.join(tmpdir(), 'wegweiser-retention-'));
+		folders.push(folder);
+		app = await createTestApp({ clock: { now: () => NOW }, config: { fileStorageDir: folder } });
+		const admin = await signedIn(app);
+		const projectId = await createProject(app, admin.cookie, 'Dach');
+		const db = app.get<Db>(DB);
+		const [section] = await db
+			.select({ id: sections.id })
+			.from(sections)
+			.where(eq(sections.projectId, projectId));
+		return {
+			app,
+			db,
+			folder,
+			projectId,
+			retention: app.get(RetentionService),
+			sectionId: section.id,
+			storage: app.get<FileStorage>(FILE_STORAGE),
+			userId: admin.id,
+		};
+	}
+
+	afterEach(async () => {
+		vi.restoreAllMocks();
+		await app?.close();
+		app = undefined;
+		await Promise.all(
+			folders.splice(0).map(async (folder) => rm(folder, { force: true, recursive: true })),
+		);
+	});
+
+	it('deletes rows and files ten years after the completion', async () => {
+		const files = await start();
+		const young = await addAttachment(files, await addTask(files, yearsAgo(10, -1)));
+		await addAttachment(files, await addTask(files, yearsAgo(10, 1)));
+		const open = await addAttachment(files, await addTask(files, null));
+
+		await expect(files.retention.run()).resolves.toMatchObject({ attachments: 1 });
+		await expect(rowKeys(files)).resolves.toStrictEqual([young, open].toSorted());
+		await expect(storedKeys(files)).resolves.toStrictEqual([young, open].toSorted());
+	});
+
+	it('keeps the files of a reopened task', async () => {
+		const files = await start();
+		const taskId = await addTask(files, yearsAgo(11));
+		const key = await addAttachment(files, taskId);
+		await files.db.update(tasks).set({ completedAt: null }).where(eq(tasks.id, taskId));
+
+		await expect(files.retention.run()).resolves.toMatchObject({ attachments: 0 });
+		await expect(storedKeys(files)).resolves.toStrictEqual([key]);
+	});
+
+	it('counts a sub-task from its own completion, else from its parent', async () => {
+		const files = await start();
+		const oldParent = await addTask(files, yearsAgo(11));
+		const newParent = await addTask(files, yearsAgo(1));
+		const openParent = await addTask(files, null);
+		const kept = [
+			// Own date, younger than the parent's.
+			await addAttachment(files, await addTask(files, yearsAgo(1), oldParent)),
+			// Parent's date, young.
+			await addAttachment(files, await addTask(files, null, newParent)),
+			// Neither.
+			await addAttachment(files, await addTask(files, null, openParent)),
+		];
+		// Own date under an open parent, and the parent's date.
+		await addAttachment(files, await addTask(files, yearsAgo(11), openParent));
+		await addAttachment(files, await addTask(files, null, oldParent));
+
+		await expect(files.retention.run()).resolves.toMatchObject({ attachments: 2 });
+		await expect(rowKeys(files)).resolves.toStrictEqual(kept.toSorted());
+		await expect(storedKeys(files)).resolves.toStrictEqual(kept.toSorted());
+	});
+
+	it('deletes unconfirmed uploads after 24 hours', async () => {
+		const files = await start();
+		const taskId = await addTask(files, null);
+		const young = await addAttachment(files, taskId, { confirmed: false, created: 0.9 });
+		const confirmed = await addAttachment(files, taskId, { created: 30 });
+		await addAttachment(files, taskId, { confirmed: false, created: 1.1 });
+
+		await expect(files.retention.run()).resolves.toMatchObject({
+			abandonedUploads: 1,
+			orphanedFiles: 0,
+		});
+		await expect(rowKeys(files)).resolves.toStrictEqual([young, confirmed].toSorted());
+		await expect(storedKeys(files)).resolves.toStrictEqual([young, confirmed].toSorted());
+	});
+
+	it('removes old files that no row has, and keeps young ones', async () => {
+		const files = await start();
+		const known = await addAttachment(files, await addTask(files, null), { created: 30 });
+		const young = await addFile(files, 0.9);
+		await addFile(files, 1.1);
+
+		await expect(files.retention.run()).resolves.toMatchObject({ orphanedFiles: 1 });
+		await expect(storedKeys(files)).resolves.toStrictEqual([known, young].toSorted());
+	});
+
+	it('fails when a file cannot be removed, and the next run removes it', async () => {
+		const files = await start();
+		const known = await addAttachment(files, await addTask(files, null));
+		await addAttachment(files, await addTask(files, yearsAgo(11)));
+		await files.db.insert(jobRuns).values({
+			job: 'retention',
+			startedAt: daysAgo(91),
+			status: 'succeeded',
+			trigger: 'http',
+		});
+		const logged = captureLogs();
+		const remove = vi.spyOn(files.storage, 'remove').mockRejectedValue(new Error('unreachable'));
+
+		await expect(files.retention.run()).rejects.toThrow('attachments, orphanedFiles');
+		// The other rules ran.
+		await expect(Promise.all([files.db.$count(jobRuns), rowKeys(files)])).resolves.toStrictEqual([
+			0,
+			[known],
+		]);
+		expect(logged()).toContain('Retention rule attachments failed');
+
+		remove.mockRestore();
+
+		await expect(files.retention.run()).resolves.toMatchObject({ orphanedFiles: 1 });
+		await expect(storedKeys(files)).resolves.toStrictEqual([known]);
+	});
+
+	it('fails when the storage cannot be listed', async () => {
+		const files = await start();
+		captureLogs();
+		vi.spyOn(files.storage, 'list').mockRejectedValue(new Error('unreachable'));
+
+		await expect(files.retention.run()).rejects.toThrow('orphanedFiles');
+	});
+
+	it('removes nothing while the table is empty', async () => {
+		const files = await start();
+		const orphans = await addOrphans(files, 1);
+		const logged = captureLogs();
+
+		await expect(files.retention.run()).rejects.toThrow('orphanedFiles');
+		await expect(storedKeys(files)).resolves.toStrictEqual(orphans);
+		expect(logged()).toContain('OrphanSafetyStopError');
+	});
+
+	it('removes nothing when most of more than 20 files are unknown', async () => {
+		const files = await start();
+		await addAttachment(files, await addTask(files, null));
+		await addOrphans(files, 21);
+		const logged = captureLogs();
+
+		await expect(files.retention.run()).rejects.toThrow('orphanedFiles');
+		await expect(storedKeys(files)).resolves.toHaveLength(22);
+		expect(logged()).toContain('OrphanSafetyStopError');
+	});
+
+	it('removes 20 unknown files, however few are known', async () => {
+		const files = await start();
+		const known = await addAttachment(files, await addTask(files, null));
+		await addOrphans(files, 20);
+
+		await expect(files.retention.run()).resolves.toMatchObject({ orphanedFiles: 20 });
+		await expect(storedKeys(files)).resolves.toStrictEqual([known]);
+	});
+
+	it('removes at most 100 per run, the oldest first', async () => {
+		const files = await start();
+		const taskId = await addTask(files, null);
+		for (let index = 0; index < 101; index += 1) {
+			// oxlint-disable-next-line no-await-in-loop -- as many known as unknown: exactly half
+			await addAttachment(files, taskId);
+		}
+		await addOrphans(files, 100, 3);
+		const [youngest] = await addOrphans(files, 1, 2);
+
+		await expect(files.retention.run()).resolves.toMatchObject({ orphanedFiles: 100 });
+
+		const left = await storedKeys(files);
+
+		expect(left).toHaveLength(102);
+		expect(left).toContain(youngest);
+		await expect(files.retention.run()).resolves.toMatchObject({ orphanedFiles: 1 });
 	});
 });

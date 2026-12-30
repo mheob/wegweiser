@@ -16,7 +16,7 @@ import {
 	type UploadTicket,
 	uploadTicketSchema,
 } from '@wegweiser/shared';
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
 import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
@@ -24,6 +24,7 @@ import { DB, type Db } from '#/db/client';
 import { sections, taskAttachments, taskEvents } from '#/db/schema';
 import { createUsersRepository } from '#/db/users-repository';
 import { FILE_STORAGE, type FileStorage, UPLOAD_VALIDITY_MS } from '#/storage/file-storage';
+import { asOwner } from '#test/db-roles';
 import { captureLogs } from '#test/logs';
 import { createProject } from '#test/projects';
 import { createTestApp, type TestApp } from '#test/test-app';
@@ -832,6 +833,26 @@ describe('attachment routes', () => {
 
 		expect(answerOf(await confirm(setup, ticket.id))).toStrictEqual(ARCHIVED);
 		await expect(kinds(setup)).resolves.toStrictEqual(['created']);
+	});
+
+	// The daily cleanup of abandoned uploads takes no project lock. A trigger that skips the update
+	// stands for a row that it removed between the last read and the write.
+	it('refuses a confirm whose row is gone at the write, and records nothing', async () => {
+		const setup = await start();
+		const ticket = await ticketFor(setup);
+		await send(setup, ticket);
+		const db = setup.app.get<Db>(DB);
+		await asOwner(db, async () => {
+			await db.execute(
+				sql`create function skip_row() returns trigger language plpgsql as 'begin return null; end'`,
+			);
+			await db.execute(
+				sql`create trigger skip_row before update on task_attachments for each row execute function skip_row()`,
+			);
+		});
+
+		await expect(confirm(setup, ticket.id).then(answerOf)).resolves.toStrictEqual(NOT_FOUND);
+		await expect(kinds(setup)).resolves.not.toContain('attachmentAdded');
 	});
 
 	it('keeps row and file when the storage fails to answer, so a retry works', async () => {

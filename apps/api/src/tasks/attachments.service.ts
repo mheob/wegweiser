@@ -204,7 +204,8 @@ export class AttachmentsService {
 			await repository.remove(attachment.id);
 			return attachment.storageKey;
 		}
-		await repository.confirm(attachment.id, this.clock.now());
+		// The daily cleanup takes no project lock: it may have removed an old upload since it was read.
+		if (!(await repository.confirm(attachment.id, this.clock.now()))) throw notFound();
 		// Only the uploader confirms.
 		await record(tx, attachment.uploaderId, found, 'attachmentAdded');
 		return null;

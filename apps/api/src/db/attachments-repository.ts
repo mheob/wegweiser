@@ -40,7 +40,8 @@ interface AttachmentsRepository {
 	readonly keysOfTasks: (taskIds: readonly string[]) => Promise<string[]>;
 	/** @returns The new attachment's id. */
 	readonly create: (attachment: NewAttachment) => Promise<string>;
-	readonly confirm: (attachmentId: string, at: Readonly<Date>) => Promise<void>;
+	/** @returns Whether the row was there still. */
+	readonly confirm: (attachmentId: string, at: Readonly<Date>) => Promise<boolean>;
 	readonly remove: (attachmentId: string) => Promise<void>;
 }
 
@@ -89,10 +90,12 @@ async function listAttachments(db: Db, taskId: string): Promise<ListedAttachment
 function createAttachmentsRepository(db: Db): AttachmentsRepository {
 	return {
 		async confirm(attachmentId, at) {
-			await db
+			const updated = await db
 				.update(taskAttachments)
 				.set({ confirmedAt: at })
-				.where(eq(taskAttachments.id, attachmentId));
+				.where(eq(taskAttachments.id, attachmentId))
+				.returning({ id: taskAttachments.id });
+			return updated.length > 0;
 		},
 
 		async countByTask(taskIds) {
