@@ -1,5 +1,20 @@
 /** Tasks and sub-tasks. */
 export const tasks = {
+	'tasks.attachments.add': 'Datei hinzufügen',
+	'tasks.attachments.count': '{count, plural, one {# Datei} other {# Dateien}}',
+	'tasks.attachments.drop': 'Oder zieh Dateien hierher.',
+	'tasks.attachments.empty': 'Die Datei ist leer.',
+	'tasks.attachments.heading': 'Dateien',
+	'tasks.attachments.hint':
+		'PDF, Bilder, Word, Excel, PowerPoint, OpenDocument, Text und CSV, höchstens {max} je Datei.',
+	'tasks.attachments.none': 'Keine Dateien.',
+	'tasks.attachments.off': 'Dateien können gerade weder angehängt noch geöffnet werden.',
+	'tasks.attachments.remove': 'Entfernen',
+	'tasks.attachments.retry': 'Erneut hochladen',
+	'tasks.attachments.sending': 'Wird hochgeladen: {percent} %',
+	'tasks.attachments.tooLarge': 'Die Datei ist größer als {max}.',
+	'tasks.attachments.type': 'Dieser Dateityp ist nicht erlaubt.',
+	'tasks.attachments.uploaded': '„{name}“ ist hochgeladen.',
 	'tasks.board.count': '{count, plural, one {# Aufgabe} other {# Aufgaben}}',
 	'tasks.column.actions': 'Aktionen',
 	'tasks.column.due': 'Fällig',

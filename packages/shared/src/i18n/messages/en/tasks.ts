@@ -1,6 +1,21 @@
 import type { Messages } from '#/i18n/translator';
 
 export const tasks = {
+	'tasks.attachments.add': 'Add file',
+	'tasks.attachments.count': '{count, plural, one {# file} other {# files}}',
+	'tasks.attachments.drop': 'Or drag files here.',
+	'tasks.attachments.empty': 'The file is empty.',
+	'tasks.attachments.heading': 'Files',
+	'tasks.attachments.hint':
+		'PDF, images, Word, Excel, PowerPoint, OpenDocument, text and CSV, at most {max} per file.',
+	'tasks.attachments.none': 'No files.',
+	'tasks.attachments.off': 'Files can neither be attached nor opened at the moment.',
+	'tasks.attachments.remove': 'Remove',
+	'tasks.attachments.retry': 'Upload again',
+	'tasks.attachments.sending': 'Uploading: {percent}%',
+	'tasks.attachments.tooLarge': 'The file is larger than {max}.',
+	'tasks.attachments.type': 'This file type is not allowed.',
+	'tasks.attachments.uploaded': '“{name}” is uploaded.',
 	'tasks.board.count': '{count, plural, one {# task} other {# tasks}}',
 	'tasks.column.actions': 'Actions',
 	'tasks.column.due': 'Due',

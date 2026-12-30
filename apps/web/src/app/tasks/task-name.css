@@ -19,7 +19,12 @@
 	overflow-wrap: anywhere;
 }
 
-.task-comment-count {
+.task-counts {
+	display: flex;
+	gap: var(--space-3);
+}
+
+.task-count {
 	display: inline-flex;
 	gap: var(--space-1);
 	align-items: center;

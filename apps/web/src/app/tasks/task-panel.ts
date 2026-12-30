@@ -46,11 +46,13 @@ import { ProjectsApi } from '#/projects/projects-api';
 import { projectsProblemText } from '#/projects/projects-problem-text';
 import { RichTextEditorComponent } from '#/rich-text/rich-text-editor';
 import { RichTextViewComponent } from '#/rich-text/rich-text-view';
+import { AttachmentUploads } from '#/tasks/attachment-uploads';
 import { CommentDrafts } from '#/tasks/comment-drafts';
 import { formatDue } from '#/tasks/due-date';
 import { DuplicateDialogComponent } from '#/tasks/duplicate-dialog';
 import { type Draft, FieldDraft } from '#/tasks/field-draft';
 import { type PickerChange, type PickerOption, PersonPickerComponent } from '#/tasks/person-picker';
+import { TaskAttachments } from '#/tasks/task-attachments';
 import { TaskComments } from '#/tasks/task-comments';
 import { TaskRouteState } from '#/tasks/task-route-state';
 import { TaskSaves } from '#/tasks/task-saves';
@@ -143,7 +145,7 @@ const isUnfinished = ({ validity, value }: HTMLInputElement): boolean =>
 	validity.badInput || (value !== '' && value < '1000');
 
 /**
- * One task with its fields, sub-tasks and history. Every field saves on its own when it is left or
+ * One task with its fields, files, sub-tasks, comments and history. Every field saves on its own when it is left or
  * changed; the saves go one after the other. It is made anew for each task, so what was typed can
  * only go to the task it was typed in.
  */
@@ -159,6 +161,7 @@ const isUnfinished = ({ validity, value }: HTMLInputElement): boolean =>
 		RichTextEditorComponent,
 		RichTextViewComponent,
 		RouterLink,
+		TaskAttachments,
 		TaskComments,
 		TaskSubtasksComponent,
 		TPipe,
@@ -178,6 +181,7 @@ export class TaskPanelComponent {
 	private readonly router = inject(Router);
 	protected readonly state = inject(TaskRouteState);
 	private readonly saves = inject(TaskSaves);
+	private readonly uploads = inject(AttachmentUploads);
 	private readonly translator: Translator = (key, params) => this.i18n.translate(key, params);
 	private readonly title = viewChild.required<ElementRef<HTMLElement>>('title');
 	private readonly dialog = viewChild<ElementRef<HTMLDialogElement>>('dialog');
@@ -550,6 +554,7 @@ export class TaskPanelComponent {
 		// Its sub-tasks are deleted with it.
 		for (const taskId of [id, ...this.task().children.map((child) => child.id)]) {
 			this.drafts.discard(taskId);
+			this.uploads.discard(taskId);
 		}
 		if (!this.destroyed) this.dialog()?.nativeElement.close();
 		// Not the address of this panel any more: the person has gone elsewhere.

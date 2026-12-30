@@ -40,3 +40,12 @@ export const Commented = meta.story({
 		await expect(canvas.getByText(t('tasks.comments.count', { count: 2 }))).toBeInTheDocument();
 	},
 });
+
+export const WithFiles = meta.story({
+	args: { task: { ...task, attachmentCount: 3, commentCount: 2 } },
+	async play({ canvas }) {
+		await expect(canvas.getByText('3')).toBeVisible();
+		await expect(canvas.getByText(t('tasks.attachments.count', { count: 3 }))).toBeInTheDocument();
+		await expect(canvas.getByText(t('tasks.comments.count', { count: 2 }))).toBeInTheDocument();
+	},
+});

@@ -1,4 +1,5 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- router types are mutable */
+/* oxlint-disable import/max-dependencies -- the page puts the project, the task and what is left of one together */
 import {
 	afterEveryRender,
 	ChangeDetectionStrategy,
@@ -26,6 +27,7 @@ import { TPipe } from '#/i18n/t-pipe';
 import { NotFoundPage } from '#/pages/not-found-page';
 import { ProjectPage } from '#/projects/project-page';
 import { ProjectsApi } from '#/projects/projects-api';
+import { AttachmentUploads } from '#/tasks/attachment-uploads';
 import { CommentDrafts } from '#/tasks/comment-drafts';
 import { LostSaves } from '#/tasks/lost-saves';
 import { LostSavesComponent } from '#/tasks/lost-saves-list';
@@ -76,6 +78,7 @@ export class TaskRoute {
 	private readonly session = inject(SessionStore);
 	private readonly drafts = inject(CommentDrafts);
 	private readonly lostSaves = inject(LostSaves);
+	private readonly uploads = inject(AttachmentUploads);
 	/** The task that was loaded last: a gone one no longer tells its name and sub-tasks. */
 	private loaded: TaskDetail | null = null;
 	private readonly state = inject(TaskRouteState);
@@ -143,7 +146,7 @@ export class TaskRoute {
 			const deleting = this.state.deleting();
 			if (taskId === null || !missing || deleting === taskId) return;
 			untracked(() => {
-				this.reportComments(taskId);
+				this.reportUnsent(taskId);
 				if (projectId === null) return;
 				this.goneIn.set(projectId);
 				// oxlint-disable-next-line eslint/no-void -- the router reports its own failures
@@ -196,16 +199,18 @@ export class TaskRoute {
 	}
 
 	/**
-	 * Hands on what was written in the comments of a task that is gone, and of its sub-tasks.
+	 * Hands on what was written in the comments of a task that is gone, and of its sub-tasks, and the
+	 * files that were chosen for them.
 	 *
 	 * @param taskId - The task.
 	 */
-	private reportComments(taskId: string): void {
+	private reportUnsent(taskId: string): void {
 		const account = this.session.me()?.id;
 		if (account === undefined) return;
 		const loaded = this.loaded?.id === taskId ? this.loaded : null;
 		const tasks = [{ id: taskId, name: loaded?.name ?? '' }, ...(loaded?.children ?? [])];
 		for (const { id, name } of tasks) {
+			this.uploads.giveUp(id);
 			for (const body of this.drafts.takeUnsent(id)) {
 				const text = richTextToPlainText(body);
 				const field = 'tasks.comments.heading';

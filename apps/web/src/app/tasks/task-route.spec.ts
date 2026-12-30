@@ -1,4 +1,5 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- DOM types are mutable */
+/* oxlint-disable import/max-dependencies -- the page puts a project and a task together */
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef } from '@angular/core';
@@ -15,9 +16,11 @@ import { FakeSession } from '#/auth/testing/fake-session-store';
 import { ProjectsApi } from '#/projects/projects-api';
 import { EXAMPLE_PROJECT, SECTIONS, TASKS } from '#/projects/testing/example-project';
 import { SETTINGS_STORAGE } from '#/settings/settings-store';
+import { AttachmentUploads } from '#/tasks/attachment-uploads';
 import { CommentDrafts } from '#/tasks/comment-drafts';
 import { TaskRoute } from '#/tasks/task-route';
 import { CHILD_ID, ERIKA, exampleDetail } from '#/tasks/testing/example-task';
+import { exampleFile } from '#/tasks/testing/fake-attachments-api';
 import { settled } from '#/tasks/testing/settled';
 
 const PROJECT_URL = `${API_PATHS.projects}/${EXAMPLE_PROJECT.id}`;
@@ -568,6 +571,15 @@ describe(TaskRoute, () => {
 		expect(host.textContent).toContain('Deine Eingabe: Zum Laub');
 		expect(host.textContent).not.toContain('Deine Eingabe: Alt');
 		expect(drafts.any()).toBe(false);
+	});
+
+	it('names the files that did not reach a task deleted elsewhere', async () => {
+		await open();
+		TestBed.inject(AttachmentUploads).add(TASKS.gutter, [exampleFile('Angebot.pdf')]);
+		await write404();
+
+		expect(host.textContent).toContain('Dateien: nicht gespeichert.');
+		expect(host.textContent).toContain('Deine Eingabe: Angebot.pdf');
 	});
 
 	it('reports a comment on its way once, and does not ask before leaving afterwards', async () => {

@@ -72,7 +72,7 @@ describe(TaskListComponent, () => {
 	it('shows no comment mark for a task without comments', async () => {
 		const { host } = await render();
 
-		expect(host.querySelector('.task-comment-count')).toBeNull();
+		expect(host.querySelector('.task-count')).toBeNull();
 	});
 
 	it('marks an overdue open task with icon and word, not one due today', async () => {

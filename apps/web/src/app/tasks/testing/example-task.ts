@@ -1,5 +1,10 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- test data is mutable */
-import { type Comment, plainTextToRichText, type TaskDetail } from '@wegweiser/shared';
+import {
+	type Attachment,
+	type Comment,
+	plainTextToRichText,
+	type TaskDetail,
+} from '@wegweiser/shared';
 
 import { BOARD_ME } from '#/auth/testing/example-people';
 import { EXAMPLE_PROJECT, exampleTask, SECTIONS, TASKS } from '#/projects/testing/example-project';
@@ -23,6 +28,27 @@ function exampleComment(id: string, text: string, changes: Partial<Comment> = {}
 		createdAt: '2027-01-08T10:00:00.000Z',
 		editedAt: null,
 		id,
+		...changes,
+	};
+}
+
+/**
+ * @param id - The id of the file.
+ * @param name - Its name.
+ * @param changes - What differs from a file of the signed-in person.
+ * @returns An invented file of a task.
+ */
+function exampleAttachment(
+	id: string,
+	name: string,
+	changes: Partial<Attachment> = {},
+): Attachment {
+	return {
+		createdAt: '2027-01-08T10:00:00.000Z',
+		id,
+		name,
+		size: 2048,
+		uploader: ERIKA,
 		...changes,
 	};
 }
@@ -83,4 +109,4 @@ function exampleDetail(changes: Partial<TaskDetail> = {}): TaskDetail {
 	};
 }
 
-export { CHILD_ID, ERIKA, exampleComment, exampleDetail, GONE };
+export { CHILD_ID, ERIKA, exampleAttachment, exampleComment, exampleDetail, GONE };
