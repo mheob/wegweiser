@@ -30,7 +30,7 @@ These versions stay behind "newest stable" on purpose (decision record `docs/sup
 - `better-auth`, `@better-auth/passkey` and `@better-auth/drizzle-adapter` are pinned exactly in the catalog, all to the same version. `better-auth` depends on its core and its adapters at its own exact version, and the passkey plugin must match them; a range, or one package ahead of the others, would install a second Better Auth.
 - Renovate moves them in one pull request: the group `better-auth` in `.github/renovate.json` (`better-auth` and `@better-auth/*`). Update them by hand the same way: all three in one commit.
 - The docs at better-auth.com are ahead of npm and describe options that the installed version does not have. Write code against the types of the installed version.
-- Only `apps/api/src/db/` imports `@better-auth/drizzle-adapter`, as with Drizzle itself.
+- Only `apps/api/src/db/` imports `@better-auth/drizzle-adapter`, as with Drizzle itself. Only `apps/api/src/storage/blob-storage.ts` imports `@vercel/blob`.
 
 ## Production install
 

@@ -65,6 +65,7 @@ export const TEST_CONFIG: AppConfig = {
 	appVersion: 'test',
 	// An invented test value of 40 characters, never used outside the tests.
 	authSecret: 'q7Rk2vNwX9pLm4TzH8sYc3BdF6gJ0aEu5WiVnKoC',
+	blobStore: null,
 	cronSecret: null,
 	databaseUrl: 'postgres://unused',
 	fileStorageDir: undefined,

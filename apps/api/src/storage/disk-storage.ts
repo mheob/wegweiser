@@ -5,8 +5,6 @@ import { randomUUID } from 'node:crypto';
 import { type FileHandle, link, mkdir, open, readdir, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 
-import { MAX_ATTACHMENT_BYTES } from '@wegweiser/shared';
-
 import type { Clock } from '#/common/clock';
 import {
 	type FilePage,
@@ -14,6 +12,7 @@ import {
 	type UploadFile,
 	type UploadTarget,
 	assertStorageKey,
+	assertUploadSize,
 	isStorageKey,
 } from '#/storage/file-storage';
 import { type UploadClaim, readUploadToken, signUploadToken } from '#/storage/upload-token';
@@ -87,11 +86,7 @@ export class DiskStorage implements FileStorage {
 	// oxlint-disable-next-line typescript/require-await -- the interface is asynchronous: a refusal rejects
 	public async uploadTarget(file: UploadFile): Promise<UploadTarget> {
 		assertStorageKey(file.key);
-		// Not `file.size`: the linter takes it for the size of a collection and rewrites `< 1`.
-		const { size } = file;
-		if (!Number.isInteger(size) || size < 1 || size > MAX_ATTACHMENT_BYTES) {
-			throw new Error('Invalid upload size');
-		}
+		assertUploadSize(file.size);
 		const token = signUploadToken(file, this.options.authSecret);
 		return { headers: { 'Content-Type': file.contentType }, url: `/api/uploads/${token}` };
 	}

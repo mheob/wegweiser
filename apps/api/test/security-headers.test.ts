@@ -80,7 +80,7 @@ describe('the security headers', () => {
 		expect(CONTENT_SECURITY_POLICY).toBe(
 			[
 				"base-uri 'self'",
-				"connect-src 'self'",
+				"connect-src 'self' https://vercel.com/api/blob/",
 				"default-src 'self'",
 				"font-src 'self'",
 				"form-action 'self'",
