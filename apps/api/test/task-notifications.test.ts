@@ -415,7 +415,7 @@ describe('notifications about tasks', () => {
 		await expect(storedDeliveries(setup.app)).resolves.toMatchObject([{ status: 'skipped' }]);
 	});
 
-	it('tells responsible, involved and earlier commenters of a comment, each once', async () => {
+	it('tells responsible, involved and those who commented before, each once', async () => {
 		const setup = await start();
 		const max = await member(setup, 'Max Muster', ['board']);
 		await member(setup, 'Erika Beispiel', ['board']);

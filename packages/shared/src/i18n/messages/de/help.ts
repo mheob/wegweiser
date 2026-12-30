@@ -88,6 +88,20 @@ export const help = {
 	'help.guide.adminResetAccess.step3.text':
 		'Gib der Person den neuen Link, wie bei einer Einladung nur ihr selbst. Er gilt 7 Tage und funktioniert nur einmal.',
 	'help.guide.adminResetAccess.title': 'Einen Zugang zurücksetzen',
+	'help.guide.projectsComments.lead': 'Unter einer Aufgabe besprichst du alles, was zu ihr gehört.',
+	'help.guide.projectsComments.step1.text':
+		'Öffne eine Aufgabe. Unter »Kommentare« stehen alle Kommentare, der älteste zuerst, mit Name und Datum. In der Liste und auf der Karte zeigt eine Zahl, wie viele es sind. Schreiben darfst du mit dem Recht »Kommentieren« oder höher. In einem archivierten Projekt kannst du nur lesen.',
+	'help.guide.projectsComments.step2.text':
+		'Schreib deinen Text in das Feld »Neuer Kommentar« und wähle »Senden«, oder drücke Strg/⌘ + Eingabe. Schließt du die Aufgabe vorher, steht der Text beim nächsten Öffnen noch da. Lädst du die Seite neu oder verlässt du WEGweiser, geht er verloren; der Browser fragt vorher nach.',
+	'help.guide.projectsComments.step3.text':
+		'Mit der Leiste über dem Feld formatierst du den Text: Überschriften, Listen, fett, kursiv, unterstrichen, durchgestrichen, Link, Zitat und Code. Mit der Tastatur: Strg/⌘ + B für fett, I für kursiv, U für unterstrichen, K für einen Link, Strg/⌘ + Umschalt + 8 für eine Aufzählung. Unter »Tastenkürzel« stehen alle. Mit Esc verlässt du das Feld.',
+	'help.guide.projectsComments.step4.text':
+		'Deinen eigenen Kommentar änderst du mit »Bearbeiten« und »Speichern«. Danach steht »bearbeitet« dabei. Fremde Kommentare kann niemand ändern.',
+	'help.guide.projectsComments.step5.text':
+		'Mit »Löschen« und einer Bestätigung entfernst du deinen Kommentar endgültig. Mit dem Recht »Verwalten« geht das auch bei fremden. Im Verlauf der Aufgabe steht dann, wer wessen Kommentar gelöscht hat, nicht der Text.',
+	'help.guide.projectsComments.step6.text':
+		'Bei einem neuen Kommentar bekommen die Verantwortlichen, auch über ihre Rollen, die Beteiligten und alle, die dort schon kommentiert haben, eine E-Mail, wenn sie das Projekt sehen dürfen. Du selbst bekommst keine, und Änderungen oder Löschungen melden nichts. Ob und wann du E-Mails bekommst, stellst du unter »Einstellungen« ein.',
+	'help.guide.projectsComments.title': 'Kommentare',
 	'help.guide.projectsMyTasks.lead':
 		'Hier siehst du auf einen Blick, was du zu tun hast, über alle Projekte hinweg.',
 	'help.guide.projectsMyTasks.step1.alt':
@@ -116,7 +130,7 @@ export const help = {
 	'help.guide.projectsRights.step3.text':
 		'Öffne das Projekt und wähle »Projekteinstellungen«. Den Link siehst du mit dem Recht »Löschen« oder »Verwalten«. Unter »Abschnitte« legst du Abschnitte an, benennst sie um, verschiebst und löschst sie. Aufgaben eines gelöschten Abschnitts ziehen in einen anderen.',
 	'help.guide.projectsRights.step4.text':
-		'Mit dem Recht »Verwalten« änderst du den Namen und unter »Rechte je Rolle« das Recht jeder Rolle: »Lesen« zum Ansehen, »Kommentieren« (erlaubt zurzeit nicht mehr als »Lesen«), »Bearbeiten« für Aufgaben, »Löschen« auch zum Löschen und für Abschnitte, »Verwalten« für alles. Wähle dann »Rechte speichern«.',
+		'Mit dem Recht »Verwalten« änderst du den Namen und unter »Rechte je Rolle« das Recht jeder Rolle: »Lesen« zum Ansehen, »Kommentieren« zum Ansehen und Kommentieren, »Bearbeiten« für Aufgaben, »Löschen« auch zum Löschen und für Abschnitte, »Verwalten« für alles. Wähle dann »Rechte speichern«.',
 	'help.guide.projectsRights.step5.text':
 		'Unter »Ausnahmen für Personen« gibst du einer einzelnen Person mehr Recht. Weniger Recht als über ihre Rolle bekommt sie dadurch nicht.',
 	'help.guide.projectsRights.step6.text':
@@ -132,7 +146,7 @@ export const help = {
 	'help.guide.projectsTasks.step3.text':
 		'Trage in einem Abschnitt bei »Aufgabe hinzufügen« den Namen ein und wähle »Hinzufügen«. Dafür brauchst du das Recht »Bearbeiten«.',
 	'help.guide.projectsTasks.step4.text':
-		'Wähle den Namen einer Aufgabe, um sie zu öffnen. Dort änderst du Name, Fälligkeit, Priorität und Beschreibung. Gespeichert wird ohne Schaltfläche, sobald du etwas auswählst oder das Feld verlässt.',
+		'Wähle den Namen einer Aufgabe, um sie zu öffnen. Dort änderst du Name, Fälligkeit, Priorität und Beschreibung. Die Beschreibung formatierst du mit der Leiste darüber, zum Beispiel mit Überschriften, Listen und Links; unter »Tastenkürzel« stehen die Tasten dafür. Gespeichert wird ohne Schaltfläche, sobald du etwas auswählst oder das Feld verlässt.',
 	'help.guide.projectsTasks.step5.text':
 		'Öffne »Verantwortlich« und setze Haken bei Personen oder Rollen. Unter »Beteiligt« wählst du, wer sonst noch mitmacht.',
 	'help.guide.projectsTasks.step6.text':
@@ -167,7 +181,7 @@ export const help = {
 	'help.guide.settingsNotifications.step1.text':
 		'Öffne »Einstellungen« und gehe zu »Benachrichtigungen per E-Mail«.',
 	'help.guide.settingsNotifications.step2.text':
-		'WEGweiser schreibt dir, wenn dich jemand für eine Aufgabe verantwortlich macht und wenn eine deiner offenen Aufgaben heute fällig ist. Das gilt auch, wenn eine deiner Rollen verantwortlich ist. Außerdem erfährst du, wenn jemand deine Rollen ändert.',
+		'WEGweiser schreibt dir, wenn dich jemand für eine Aufgabe verantwortlich macht und wenn eine deiner offenen Aufgaben heute fällig ist. Das gilt auch, wenn eine deiner Rollen verantwortlich ist. Du erfährst auch von neuen Kommentaren zu Aufgaben, für die du verantwortlich bist, an denen du beteiligt bist oder die du selbst kommentiert hast. Außerdem erfährst du, wenn jemand deine Rollen ändert.',
 	'help.guide.settingsNotifications.step3.text':
 		'Wähle »Sofort«, »Einmal täglich um 7 Uhr« oder »Aus«. Die Zusammenfassung kommt nur, wenn es etwas Neues gibt.',
 	'help.guide.settingsNotifications.step4.text':
@@ -233,7 +247,7 @@ export const help = {
 		'Der Verlauf soll auch später noch zeigen, wer was geändert hat. Deshalb kann ihn niemand ändern oder löschen, auch kein Admin.',
 	'help.hint.notifications.label': 'Worüber benachrichtigt mich WEGweiser?',
 	'help.hint.notifications.text':
-		'Du bekommst eine Benachrichtigung, wenn dich jemand für eine Aufgabe verantwortlich macht, auch über eine deiner Rollen, wenn eine offene Aufgabe, für die du verantwortlich bist, heute fällig ist und wenn jemand deine Rollen ändert.',
+		'Du bekommst eine Benachrichtigung, wenn dich jemand für eine Aufgabe verantwortlich macht, auch über eine deiner Rollen, wenn eine offene Aufgabe, für die du verantwortlich bist, heute fällig ist, wenn es einen neuen Kommentar zu einer Aufgabe gibt, für die du verantwortlich bist, an der du beteiligt bist oder die du kommentiert hast, und wenn jemand deine Rollen ändert.',
 	'help.hint.passkey.label': 'Was ist ein Passkey?',
 	'help.hint.passkey.text':
 		'Ein Passkey ersetzt das Passwort. Du bestätigst die Anmeldung auf deinem Gerät mit Fingerabdruck, Gesicht oder der PIN des Geräts.',
@@ -242,7 +256,7 @@ export const help = {
 		'Du lädst eine Person mit Namen, E-Mail-Adresse und Rolle ein. Die Person bekommt einen Link, der nur einmal funktioniert und 7 Tage gültig ist. Gib ihn nur der Person selbst.',
 	'help.hint.projectRights.label': 'Was bedeuten die Rechte?',
 	'help.hint.projectRights.text':
-		'»Lesen« heißt ansehen (»Kommentieren« erlaubt zurzeit nicht mehr), »Bearbeiten« Aufgaben anlegen und ändern, »Löschen« auch Aufgaben löschen und Abschnitte verwalten, »Verwalten« auch Name, Rechte und Archiv. Wer mehrere Rollen hat, bekommt das höchste Recht.',
+		'»Lesen« heißt ansehen, »Kommentieren« auch Kommentare schreiben, »Bearbeiten« Aufgaben anlegen und ändern, »Löschen« auch Aufgaben löschen und Abschnitte verwalten, »Verwalten« auch Name, Rechte und Archiv. Wer mehrere Rollen hat, bekommt das höchste Recht.',
 	'help.hint.securityAccess.label': 'Warum brauche ich einen zweiten Zugang?',
 	'help.hint.securityAccess.text':
 		'Mit einem zweiten Anmeldeweg kommst du auch dann hinein, wenn du ein Gerät verlierst. Richte dafür zum Beispiel einen weiteren Passkey oder eine Authenticator-App ein.',

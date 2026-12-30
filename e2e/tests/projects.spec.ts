@@ -2,6 +2,7 @@ import { API_PATHS } from '@wegweiser/shared';
 
 import { expectNoViolations } from '#support/axe';
 import { exampleEmail, expect, test } from '#support/fixtures';
+import { tabTo } from '#support/keyboard';
 import { expectFitsNarrow, useNarrowLargeText } from '#support/narrow';
 import { writeHeaders } from '#support/people';
 import { dragTask, member, region, seedProject, seedTask, taskItem } from '#support/projects';
@@ -140,6 +141,125 @@ test('a board member works on a task in a project the admin created', async ({
 	await board.context.close();
 	await management.context.close();
 	await staff.context.close();
+});
+
+test('a comment is written, edited and deleted with the keyboard, and others see it', async ({
+	baseURL,
+	browser,
+	request,
+}, testInfo) => {
+	const run = `${testInfo.project.name}-${testInfo.repeatEachIndex}-${testInfo.retry}`;
+	const task = `Angebot vergleichen ${run}`;
+	const { taskId } = await seedProject(request, baseURL, { project: `Fassade ${run}`, task });
+	const taskPath = `/aufgaben/${taskId}`;
+	const authorName = `Erika Muster ${run}`;
+	const author = await member({
+		baseURL,
+		browser,
+		email: exampleEmail(testInfo, 'erika.muster', 'comments'),
+		name: authorName,
+		request,
+		role: 'board',
+	});
+	const reader = await member({
+		baseURL,
+		browser,
+		email: exampleEmail(testInfo, 'max.beispiel', 'comments'),
+		name: `Max Beispiel ${run}`,
+		request,
+		role: 'property_management',
+	});
+	const { page } = author;
+	await page.goto(taskPath);
+	const panel = region(page, task);
+	const comments = region(page, 'Kommentare');
+	const write = comments.getByRole('textbox', { name: 'Neuer Kommentar' });
+	const entries = comments.getByRole('listitem').filter({ hasText: authorName });
+
+	await expect(comments.getByText('Noch keine Kommentare.')).toBeVisible();
+
+	await tabTo(page, write);
+	await page.keyboard.type('Bitte ');
+	await page.keyboard.press('ControlOrMeta+b');
+	await page.keyboard.type('bis Freitag');
+	await page.keyboard.press('ControlOrMeta+b');
+	await page.keyboard.press('Enter');
+	await page.keyboard.press('ControlOrMeta+Shift+8');
+	await page.keyboard.type('Angebot A');
+	await page.keyboard.press('Enter');
+	await page.keyboard.type('Angebot B');
+	await page.keyboard.press('ControlOrMeta+Enter');
+
+	await expect(entries).toHaveCount(1);
+	await expect(entries.locator('strong').filter({ hasText: 'bis Freitag' })).toBeVisible();
+	await expect(entries.locator('ul > li')).toHaveText(['Angebot A', 'Angebot B']);
+	// The box is empty again, and whoever wrote can go on writing.
+	await expect(write).toHaveText('');
+	await expect(write).toBeFocused();
+	await expect(entries.getByText('bearbeitet', { exact: true })).toHaveCount(0);
+
+	const { page: readerPage } = reader;
+	await readerPage.goto(taskPath);
+	const seen = region(readerPage, 'Kommentare').getByRole('listitem');
+
+	await expect(seen.locator('strong').filter({ hasText: 'bis Freitag' })).toBeVisible();
+	await expect(seen.locator('ul > li')).toHaveText(['Angebot A', 'Angebot B']);
+	await expect(seen.getByRole('button', { name: 'Bearbeiten' })).toHaveCount(0);
+	await expect(seen.getByRole('button', { name: 'Löschen' })).toHaveCount(0);
+
+	// Half written, then the task is closed and opened again without loading the page anew.
+	await page.keyboard.type('Halb geschrieben');
+	await tabTo(page, panel.getByRole('button', { name: 'Schließen' }), 'Shift+Tab');
+	await page.keyboard.press('Enter');
+
+	await expect(panel).toHaveCount(0);
+
+	await tabTo(page, page.getByRole('link', { name: task }));
+	await page.keyboard.press('Enter');
+
+	await expect(write).toHaveText('Halb geschrieben');
+
+	const edit = entries.getByRole('button', { name: 'Bearbeiten' });
+	await tabTo(page, edit);
+	await page.keyboard.press('Enter');
+	const editing = comments.getByRole('textbox', { name: 'Kommentar bearbeiten' });
+
+	await expect(editing).toBeFocused();
+
+	await page.keyboard.press('ControlOrMeta+a');
+	await page.keyboard.type('Bitte bis Montag');
+	await page.keyboard.press('ControlOrMeta+Enter');
+
+	await expect(editing).toHaveCount(0);
+	await expect(entries).toContainText('Bitte bis Montag');
+	await expect(entries.getByText('bearbeitet', { exact: true })).toBeVisible();
+	await expect(edit).toBeFocused();
+	await expect(write).toHaveText('Halb geschrieben');
+
+	await readerPage.reload();
+
+	await expect(seen).toContainText('Bitte bis Montag');
+	await expect(seen.getByText('bearbeitet', { exact: true })).toBeVisible();
+
+	await tabTo(page, entries.getByRole('button', { name: 'Löschen' }));
+	await page.keyboard.press('Enter');
+	const confirm = page.getByRole('dialog', { name: 'Kommentar löschen?' });
+
+	await expect(confirm).toBeVisible();
+
+	await tabTo(page, confirm.getByRole('button', { name: 'Löschen' }));
+	await page.keyboard.press('Enter');
+
+	await expect(comments.getByText('Noch keine Kommentare.')).toBeVisible();
+	await expect(comments.getByRole('heading', { name: 'Kommentare' })).toBeFocused();
+	await expect(panel.getByText(`hat einen Kommentar von ${authorName} gelöscht.`)).toBeVisible();
+
+	await readerPage.reload();
+
+	await expect(region(readerPage, 'Kommentare').getByText('Noch keine Kommentare.')).toBeVisible();
+
+	await author.context.close();
+	await reader.context.close();
 });
 
 test('no axe violations on the list, the task panel and the settings in light and dark', async ({

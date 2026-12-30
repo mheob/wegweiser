@@ -139,14 +139,14 @@ async function notifyCommented(tx: Db, commenting: Commenting): Promise<string[]
 	const { actorId, now, task } = commenting;
 	const responsible = await responsiblePeople(tx, task);
 	const involved = await createTasksRepository(tx).participants(task.id);
-	const commenters = await createCommentsRepository(tx).authorsOf(task.id);
+	const authors = await createCommentsRepository(tx).authorsOf(task.id);
 	const assignable = await assignablePeople(tx, task.projectId);
 	return notify(tx, {
 		actorId,
 		data: { name: task.name, taskId: task.id },
 		kind: 'task.commented',
 		now,
-		recipients: [...responsible, ...involved, ...commenters].filter((id) => assignable.has(id)),
+		recipients: [...responsible, ...involved, ...authors].filter((id) => assignable.has(id)),
 		subject: { id: task.id, type: 'task' },
 	});
 }
