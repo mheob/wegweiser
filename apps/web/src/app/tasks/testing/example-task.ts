@@ -1,5 +1,5 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- test data is mutable */
-import type { TaskDetail } from '@wegweiser/shared';
+import { plainTextToRichText, type TaskDetail } from '@wegweiser/shared';
 
 import { BOARD_ME } from '#/auth/testing/example-people';
 import { EXAMPLE_PROJECT, exampleTask, SECTIONS, TASKS } from '#/projects/testing/example-project';
@@ -22,7 +22,7 @@ function exampleDetail(changes: Partial<TaskDetail> = {}): TaskDetail {
 		completedBy: null,
 		createdAt: '2027-01-04T10:00:00.000Z',
 		createdBy: ERIKA,
-		description: 'Vor dem Winter.\nAngebot: https://example.org/angebot.',
+		description: plainTextToRichText('Vor dem Winter.\nAngebot: https://example.org/angebot.'),
 		due: '2027-01-15',
 		history: [
 			{ actor: ERIKA, at: '2027-01-04T10:00:00.000Z', id: '1', kind: 'created' },

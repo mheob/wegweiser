@@ -26,9 +26,9 @@ import {
 } from 'zod/mini';
 
 import { accessLevelSchema } from '#/access';
+import { richTextSchema, richTextShapeSchema } from '#/rich-text';
 
 const MAX_TASK_NAME_LENGTH = 200;
-const MAX_DESCRIPTION_LENGTH = 10_000;
 
 /** A person as tasks and projects show them. */
 const personRefSchema = object({
@@ -117,7 +117,8 @@ const taskDetailSchema = extend(taskSummarySchema, {
 	completedBy: nullable(personRefSchema),
 	createdAt: timestampSchema,
 	createdBy: personRefSchema,
-	description: string(),
+	/** Without the write limits: what is stored is always readable. */
+	description: nullable(richTextShapeSchema),
 	history: array(taskEventSchema),
 	involved: array(personRefSchema),
 	level: accessLevelSchema,
@@ -186,7 +187,8 @@ const distinctIds = refine<string[]>(areDistinct, 'involved must not repeat');
 
 const responsibleChangeSchema = array(assigneeSchema).check(distinctAssignees);
 const involvedChangeSchema = array(personIdSchema).check(distinctIds);
-const descriptionSchema = string().check(maxLength(MAX_DESCRIPTION_LENGTH), withoutNull);
+/** Null removes the description. */
+const descriptionSchema = nullable(richTextSchema);
 // Postgres has no year 0, which ISO 8601 allows.
 const afterYearZero = refine<string>(
 	(date: string) => !date.startsWith('0000'),

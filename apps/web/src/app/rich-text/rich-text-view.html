@@ -8,36 +8,41 @@
 				</p>
 			}
 			@case ('heading') {
-				@switch (headingLevel(block.attrs.level)) {
-					@case (1) {
-						<h1>
-							<ng-container *ngTemplateOutlet="inlines; context: { $implicit: block.content }" />
-						</h1>
-					}
-					@case (2) {
-						<h2>
-							<ng-container *ngTemplateOutlet="inlines; context: { $implicit: block.content }" />
-						</h2>
-					}
-					@case (3) {
-						<h3>
-							<ng-container *ngTemplateOutlet="inlines; context: { $implicit: block.content }" />
-						</h3>
-					}
-					@case (4) {
-						<h4>
-							<ng-container *ngTemplateOutlet="inlines; context: { $implicit: block.content }" />
-						</h4>
-					}
-					@case (5) {
-						<h5>
-							<ng-container *ngTemplateOutlet="inlines; context: { $implicit: block.content }" />
-						</h5>
-					}
-					@default {
-						<h6>
-							<ng-container *ngTemplateOutlet="inlines; context: { $implicit: block.content }" />
-						</h6>
+				<!-- A heading without text would be announced without a name: it is an empty line. -->
+				@if (!saysSomething(block.content)) {
+					<p><br /></p>
+				} @else {
+					@switch (headingLevel(block.attrs.level)) {
+						@case (1) {
+							<h1>
+								<ng-container *ngTemplateOutlet="inlines; context: { $implicit: block.content }" />
+							</h1>
+						}
+						@case (2) {
+							<h2>
+								<ng-container *ngTemplateOutlet="inlines; context: { $implicit: block.content }" />
+							</h2>
+						}
+						@case (3) {
+							<h3>
+								<ng-container *ngTemplateOutlet="inlines; context: { $implicit: block.content }" />
+							</h3>
+						}
+						@case (4) {
+							<h4>
+								<ng-container *ngTemplateOutlet="inlines; context: { $implicit: block.content }" />
+							</h4>
+						}
+						@case (5) {
+							<h5>
+								<ng-container *ngTemplateOutlet="inlines; context: { $implicit: block.content }" />
+							</h5>
+						}
+						@default {
+							<h6>
+								<ng-container *ngTemplateOutlet="inlines; context: { $implicit: block.content }" />
+							</h6>
+						}
 					}
 				}
 			}

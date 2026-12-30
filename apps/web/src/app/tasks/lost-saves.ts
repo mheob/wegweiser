@@ -10,6 +10,8 @@ interface LostSave {
 	readonly name: string;
 	readonly field: MessageKey;
 	readonly code: ApiErrorCode;
+	/** Why, where the code does not say it. */
+	readonly reason?: MessageKey;
 	/** What was typed, so it is not gone; empty for a choice. */
 	readonly text: string;
 }

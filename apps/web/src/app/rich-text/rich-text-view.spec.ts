@@ -110,6 +110,18 @@ describe(RichTextViewComponent, () => {
 	});
 
 	it.each([
+		{ content: undefined, name: 'no content' },
+		{ content: [], name: 'an empty list' },
+		{ content: [{ type: 'hardBreak' as const }], name: 'only a line break' },
+		{ content: [{ text: '  ', type: 'text' as const }], name: 'only space' },
+	])('renders a heading with $name as a paragraph, not a heading', async ({ content }) => {
+		const host = await render([{ attrs: { level: 1 }, content, type: 'heading' }]);
+
+		expect(host.querySelector('h1, h2, h3, h4, h5, h6')).toBeNull();
+		expect(host.querySelector('p br')).not.toBeNull();
+	});
+
+	it.each([
 		['bold', 'strong'],
 		['italic', 'em'],
 		['underline', 'u'],

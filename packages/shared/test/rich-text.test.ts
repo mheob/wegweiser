@@ -1,6 +1,6 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the document types are mutable */
 /* oxlint-disable eslint/no-script-url -- the addresses the schema has to refuse */
-import { describe, expect, it } from 'vite-plus/test';
+import { assert, describe, expect, it } from 'vite-plus/test';
 
 import {
 	hasText,
@@ -12,6 +12,7 @@ import {
 	plainTextToRichText,
 	richTextSchema,
 	richTextShapeSchema,
+	richTextToPlainText,
 	sameRichText,
 	type RichBlock,
 	type RichText,
@@ -399,5 +400,39 @@ describe(isLinkAddress, () => {
 
 		expect(allowed.filter((href) => !isLinkAddress(href))).toStrictEqual([]);
 		expect(refused.filter((href) => isLinkAddress(href))).toStrictEqual([]);
+	});
+});
+
+describe(richTextToPlainText, () => {
+	it('gives the text with a line per block and line break, without formatting', () => {
+		const document = doc(
+			{ attrs: { level: 1 }, content: [{ text: 'Titel', type: 'text' }], type: 'heading' },
+			{
+				content: [
+					{ text: 'Ein ', type: 'text' },
+					{ marks: [{ type: 'bold' }], text: 'Wort', type: 'text' },
+					{ type: 'hardBreak' },
+					{ text: 'weiter', type: 'text' },
+				],
+				type: 'paragraph',
+			},
+			{
+				content: [{ content: [paragraph('Punkt'), paragraph('Zwei')], type: 'listItem' }],
+				type: 'bulletList',
+			},
+			{ type: 'paragraph' },
+			{ content: [{ text: 'a\nb', type: 'text' }], type: 'codeBlock' },
+		);
+
+		expect(richTextToPlainText(document)).toBe('Titel\nEin Wort\nweiter\nPunkt\nZwei\n\na\nb');
+	});
+
+	it('is the text that was converted', () => {
+		const text = 'Siehe https://example.org/a.\n\nDanke';
+		const converted = plainTextToRichText(text);
+
+		assert(converted);
+
+		expect(richTextToPlainText(converted)).toBe(text);
 	});
 });

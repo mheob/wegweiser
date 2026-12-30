@@ -60,6 +60,7 @@ export class TaskSaves {
 		readonly code: ApiErrorCode;
 		readonly field: MessageKey;
 		readonly name: string;
+		readonly reason?: MessageKey;
 		readonly text: string;
 	}): void {
 		const account = this.session.me()?.id;

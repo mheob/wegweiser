@@ -53,11 +53,12 @@ async function copyTask(
 	{ place, position, source }: Copy,
 ): Promise<Copied> {
 	const repository = createTasksRepository(tx);
-	const { description, id, name, priority, projectId } = source;
+	const { description, descriptionDoc, id, name, priority, projectId } = source;
 	const taskId = await repository.create({
 		...place,
 		createdBy: actorId,
 		description,
+		descriptionDoc,
 		name,
 		position,
 		priority,

@@ -19,6 +19,7 @@ import {
 	type IdParam,
 	type MoveTaskRequest,
 	type Priority,
+	type RichText,
 	type TaskDetail,
 	createTaskSchema,
 	duplicateTaskSchema,
@@ -37,7 +38,7 @@ const TASKS = API_PATHS.tasks.replace(/^\/api\//u, '');
 
 /** The changes of a task as their schema parses them, to read only. */
 interface UpdateBody {
-	readonly description?: string;
+	readonly description?: Readonly<RichText> | null;
 	readonly due?: string | null;
 	readonly involved?: readonly string[];
 	readonly name?: string;
@@ -75,6 +76,7 @@ export class TasksController {
 	public async update(
 		@CurrentPrincipal() principal: Principal,
 		@Param({ schema: idParamSchema }) params: IdParam,
+		// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the document types are mutable arrays
 		@Body({ schema: updateTaskSchema }) body: UpdateBody,
 	): Promise<void> {
 		await this.tasks.update(principal, params.id, body);

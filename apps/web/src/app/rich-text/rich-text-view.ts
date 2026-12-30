@@ -1,7 +1,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the document types are mutable arrays */
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
-import type { RichText } from '@wegweiser/shared';
+import type { RichInline, RichText } from '@wegweiser/shared';
 
 const DEFAULT_HEADING_OFFSET = 3;
 const LOWEST_HEADING = 6;
@@ -24,6 +24,10 @@ export class RichTextViewComponent {
 
 	protected headingLevel(level: number): number {
 		return Math.min(level + this.headingOffset(), LOWEST_HEADING);
+	}
+
+	protected saysSomething(content: readonly RichInline[] = []): boolean {
+		return content.some((inline) => inline.type === 'text' && inline.text.trim() !== '');
 	}
 
 	/**

@@ -1,6 +1,8 @@
 import {
 	ASSIGNEE_ROLES,
 	type PersonRef,
+	plainTextToRichText,
+	type RichText,
 	type TaskDetail,
 	type TaskSummary,
 } from '@wegweiser/shared';
@@ -210,7 +212,7 @@ async function historyOf(
  */
 async function taskDetail(db: Db, task: TaskRecord, access: Access): Promise<TaskDetail> {
 	const repository = createTasksRepository(db);
-	const { description, projectId } = task;
+	const { description, descriptionDoc, projectId } = task;
 	const children = await repository.siblings(projectId, { parentId: task.id });
 	const involved = await repository.participants(task.id);
 	const shown = await load(db, projectId, [task, ...children], involved);
@@ -220,7 +222,9 @@ async function taskDetail(db: Db, task: TaskRecord, access: Access): Promise<Tas
 		...(await actorsOf(repository, task)),
 		children: children.map((child: TaskRecord) => summaryOf(child, shown)),
 		createdAt: task.createdAt.toISOString(),
-		description,
+		// The column holds only what the schema of the request accepted.
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see above
+		description: (descriptionDoc as RichText | null) ?? plainTextToRichText(description),
 		history: await historyOf(repository, task.id),
 		involved: peopleOf(involved, shown.people),
 		projectId,

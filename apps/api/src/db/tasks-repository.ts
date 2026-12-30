@@ -26,6 +26,7 @@ type NewTask = TaskPlace & {
 	readonly position: number;
 	readonly createdBy: string;
 	readonly description?: string;
+	readonly descriptionDoc?: unknown;
 	readonly priority?: Priority;
 };
 
@@ -33,6 +34,7 @@ type NewTask = TaskPlace & {
 interface TaskChanges {
 	readonly name?: string;
 	readonly description?: string;
+	readonly descriptionDoc?: unknown;
 	readonly due?: string | null;
 	readonly priority?: Priority;
 	readonly completedAt?: Readonly<Date> | null;

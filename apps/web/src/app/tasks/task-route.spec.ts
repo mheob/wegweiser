@@ -5,7 +5,8 @@ import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { API_PATHS, type TaskDetail } from '@wegweiser/shared';
+import type { Editor } from '@tiptap/core';
+import { API_PATHS, plainTextToRichText, type TaskDetail } from '@wegweiser/shared';
 import { afterEach, assert, beforeEach, describe, expect, it } from 'vite-plus/test';
 
 import { SessionStore } from '#/auth/session-store';
@@ -28,7 +29,7 @@ const NO_CONTENT = { status: 204, statusText: 'No Content' };
 const NOT_FOUND = { status: 404, statusText: 'Not Found' };
 
 const other = (): TaskDetail =>
-	exampleDetail({ children: [], description: '', id: TASKS.hedge, name: 'Hecke schneiden' });
+	exampleDetail({ children: [], description: null, id: TASKS.hedge, name: 'Hecke schneiden' });
 
 /* The test DOM has no modal dialogs. */
 function showModal(this: HTMLDialogElement): void {
@@ -157,6 +158,32 @@ describe(TaskRoute, () => {
 		return field;
 	}
 
+	/** @returns The editor of the description. */
+	function editor(): Editor {
+		const textbox = host.querySelector<HTMLElement & { editor?: Editor }>(
+			'#task-description .ProseMirror',
+		);
+		assert(textbox?.editor);
+		return textbox.editor;
+	}
+
+	/**
+	 * Replaces the whole description, as typing over it does.
+	 *
+	 * @param text - The new text.
+	 */
+	function write(text: string): void {
+		editor()
+			.chain()
+			.selectAll()
+			.insertContent({ content: [{ text, type: 'text' }], type: 'paragraph' })
+			.run();
+	}
+
+	function leaveEditor(): void {
+		editor().view.dom.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+	}
+
 	function deletion(url: string): ReturnType<HttpTestingController['expectOne']> {
 		return http.expectOne({ method: 'DELETE', url });
 	}
@@ -171,8 +198,8 @@ describe(TaskRoute, () => {
 		expect(host.querySelector('app-task-list')).not.toBeNull();
 		expect(control('#task-name').value).toBe('Dachrinne reinigen');
 		expect(control('#task-due').value).toBe('2027-01-15');
-		expect(find('#task-description', HTMLTextAreaElement).value).toContain('\n');
-		expect(find('.task-links a', HTMLAnchorElement).href).toBe('https://example.org/angebot');
+		expect(editor().state.doc.childCount).toBe(2);
+		expect(find('#task-description a', HTMLAnchorElement).href).toBe('https://example.org/angebot');
 	});
 
 	it('shows the links and the history in words and takes the focus', async () => {
@@ -185,7 +212,6 @@ describe(TaskRoute, () => {
 
 	it.each([
 		{ body: { name: 'Rinne' }, field: '#task-name', value: '  Rinne  ' },
-		{ body: { description: 'a\nb' }, field: '#task-description', value: 'a\nb' },
 		{ body: { due: '2027-02-01' }, field: '#task-due', value: '2027-02-01' },
 		{ body: { due: null }, field: '#task-due', value: '' },
 	])('saves $body when the field is left', async ({ body, field, value }) => {
@@ -202,6 +228,97 @@ describe(TaskRoute, () => {
 		element(field).blur();
 		await turn();
 		http.expectNone(URL);
+	});
+
+	it('saves the description when the editor is left, and only a change of it', async () => {
+		await open();
+		leaveEditor();
+		await turn();
+		http.expectNone(URL);
+
+		write('Neu');
+		leaveEditor();
+		await turn();
+		const request = patch();
+		const description = plainTextToRichText('Neu');
+
+		expect(request.request.body).toStrictEqual({ description });
+
+		request.flush(null, NO_CONTENT);
+		await answer(exampleDetail({ description }));
+		leaveEditor();
+		await turn();
+		http.expectNone(URL);
+	});
+
+	it('saves an emptied description as none', async () => {
+		await open();
+		editor().commands.clearContent(true);
+		leaveEditor();
+		await turn();
+
+		expect(patch().request.body).toStrictEqual({ description: null });
+	});
+
+	it('keeps the typed description through a load and the answer to an earlier save', async () => {
+		await open();
+		write('Eins');
+		leaveEditor();
+		await turn();
+		const request = patch();
+		write('Eins und zwei');
+		request.flush(null, NO_CONTENT);
+		await answer(exampleDetail({ description: plainTextToRichText('Eins') }));
+
+		expect(editor().state.doc.textContent).toBe('Eins und zwei');
+	});
+
+	it('says that a description is too long and keeps it, without sending it', async () => {
+		await open();
+		write('a'.repeat(10_001));
+		leaveEditor();
+		await turn();
+
+		http.expectNone(URL);
+
+		expect(element('#task-description-error').textContent).toContain('Der Text ist zu lang.');
+		expect(editor().state.doc.textContent).toHaveLength(10_001);
+		expect(editor().view.dom.getAttribute('aria-invalid')).toBe('true');
+		expect(editor().view.dom.getAttribute('aria-describedby')).toBe('task-description-error');
+	});
+
+	it('keeps a refused description in the editor', async () => {
+		await open();
+		write('Neu');
+		leaveEditor();
+		await turn();
+		patch().flush({ error: 'request_failed' }, { status: 500, statusText: 'Error' });
+		await answer();
+
+		expect(editor().state.doc.textContent).toBe('Neu');
+		expect(element('#task-description-error').textContent).toContain('nicht geklappt');
+	});
+
+	it.each([
+		{ reason: 'Dafür fehlt dir das Recht', text: 'Neue Notiz' },
+		{ reason: 'Der Text ist zu lang.', text: 'a'.repeat(10_001) },
+	])('gives the plain text when it is lost with the panel: $reason', async ({ reason, text }) => {
+		await open();
+		write(text);
+		await harness.navigateByUrl(`/projekte/${EXAMPLE_PROJECT.id}`);
+		await turn();
+		// Over the limit nothing is sent.
+		for (const request of http.match((sent) => sent.method === 'PATCH')) {
+			request.flush(...refusal('forbidden', 403));
+		}
+		await answer();
+
+		expect(host.textContent).toContain(`Deine Eingabe: ${text}`);
+
+		const alert = host.querySelector('[role="alert"]')?.textContent;
+
+		expect(alert).toContain('Beschreibung');
+		expect(alert).toContain(reason);
 	});
 
 	it('saves the priority and a new responsible role when changed', async () => {
@@ -440,11 +557,11 @@ describe(TaskRoute, () => {
 		await open(undefined, exampleDetail({ level: 'read' }));
 		const panel = find('app-task-panel', HTMLElement);
 
-		expect(panel.querySelectorAll('input, select, textarea')).toHaveLength(0);
+		expect(panel.querySelectorAll('input, select, textarea, app-rich-text-editor')).toHaveLength(0);
 		expect(panel.textContent).toContain('Vor dem Winter.');
 		expect(panel.textContent).toContain('Max Muster');
 		expect(panel.textContent).toContain('Laub entfernen');
-		expect(panel.querySelector<HTMLAnchorElement>('.task-description a')?.href).toBe(
+		expect(panel.querySelector<HTMLAnchorElement>('app-rich-text-view a')?.href).toBe(
 			'https://example.org/angebot',
 		);
 	});

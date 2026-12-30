@@ -251,7 +251,12 @@ describe('notifications about tasks', () => {
 		const setup = await start();
 		const max = await addPerson(setup, { name: 'Max Muster' });
 		const taskId = await addTask(setup, 'Dach prüfen');
-		await update(setup, taskId, { description: 'Geheime Notiz' });
+		await update(setup, taskId, {
+			description: {
+				content: [{ content: [{ text: 'Geheime Notiz', type: 'text' }], type: 'paragraph' }],
+				type: 'doc',
+			},
+		});
 		await update(setup, taskId, { responsible: [person(max)] });
 
 		expect(addressees(setup)).toStrictEqual(['max@example.org']);

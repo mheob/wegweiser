@@ -5,7 +5,9 @@ import {
 	type AssigneeRole,
 	type CreateTaskRequest,
 	type DuplicateTaskRequest,
+	hasText,
 	type MoveTaskRequest,
+	type RichText,
 	type TaskDetail,
 	type UpdateTaskRequest,
 } from '@wegweiser/shared';
@@ -185,6 +187,21 @@ async function recordDue({ actorId, task, tx }: PeopleChange, due: string | null
 		projectId: task.projectId,
 		taskId: task.id,
 	});
+}
+
+/**
+ * @param description - The new formatted text; null removes it, `undefined` changes nothing.
+ * @returns The columns it sets. The old plain text goes with the first write, and a document without
+ *   text is no description.
+ */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the document types are mutable arrays
+function descriptionColumns(description: Readonly<RichText> | null | undefined): {
+	readonly description?: string;
+	readonly descriptionDoc?: Readonly<RichText> | null;
+} {
+	if (description === undefined) return {};
+	const written = description !== null && hasText(description) ? description : null;
+	return { description: '', descriptionDoc: written };
 }
 
 /** Where a new task goes and what it is called. */
@@ -371,13 +388,16 @@ export class TasksService {
 	 * @param changes - The fields.
 	 * @throws {ApiCodeException} 409 `not_assignable` for a newly chosen person without access.
 	 */
+	// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the document types are mutable arrays
 	public async update(principal: Principal, taskId: string, changes: TaskUpdate): Promise<void> {
+		// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the document types are mutable arrays
 		const ids = await this.change(principal, taskId, 'write', async (task, repository, tx) => {
 			const { description, due, involved, name, priority, responsible } = changes;
 			const people = { actorId: principal.userId, task, tx };
 			const added = responsible === undefined ? [] : await setResponsible(people, responsible);
 			if (involved !== undefined) await setInvolved(people, involved);
-			const columns = { description, due, name, priority };
+			const columns = { ...descriptionColumns(description), due, name, priority };
+			// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- holds the document
 			if (Object.values(columns).some((value) => value !== undefined)) {
 				await repository.update(taskId, columns);
 			}

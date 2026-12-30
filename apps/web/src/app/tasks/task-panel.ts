@@ -20,6 +20,7 @@ import type {
 	MessageKey,
 	PersonRef,
 	Priority,
+	RichText,
 	TaskDetail,
 	TaskEvent,
 	Translator,
@@ -29,9 +30,10 @@ import {
 	ASSIGNEE_ROLES,
 	formatBerlinDate,
 	hasLevel,
-	linkedText,
 	PRIORITIES,
+	richTextToPlainText,
 	roleLabelKey,
+	sameRichText,
 	updateTaskSchema,
 } from '@wegweiser/shared';
 
@@ -41,6 +43,8 @@ import { I18n } from '#/i18n/i18n';
 import { TPipe } from '#/i18n/t-pipe';
 import { ProjectsApi } from '#/projects/projects-api';
 import { projectsProblemText } from '#/projects/projects-problem-text';
+import { RichTextEditorComponent } from '#/rich-text/rich-text-editor';
+import { RichTextViewComponent } from '#/rich-text/rich-text-view';
 import { formatDue } from '#/tasks/due-date';
 import { DuplicateDialogComponent } from '#/tasks/duplicate-dialog';
 import { type Draft, FieldDraft } from '#/tasks/field-draft';
@@ -76,6 +80,7 @@ const FIELDS: readonly FieldName[] = [
 
 /** The text for what a field refused before sending. */
 const INVALID: Readonly<Partial<Record<FieldName, MessageKey>>> = {
+	description: 'tasks.panel.textTooLong',
 	due: 'tasks.panel.dateError',
 	name: 'tasks.list.nameError',
 };
@@ -107,21 +112,23 @@ function assigneesOf(keys: readonly string[]): Assignee[] {
 /** What a lost change says beside its field and reason. */
 interface Said {
 	readonly name?: string;
+	readonly reason?: MessageKey;
 	readonly text?: string;
 }
+
+/** The fields a person types in. */
+const TYPED = ['name', 'description', 'due'] as const;
+type TypedField = (typeof TYPED)[number];
 
 /**
  * @param field - A field of the panel.
  * @returns Whether a person types in it, so that a refused value stays.
  */
-const isTyped = (field: FieldName): boolean =>
+const isTyped = (field: FieldName): field is TypedField =>
 	field === 'name' || field === 'description' || field === 'due';
 
 /** As in `task-route.css` and `bundle.css`. */
 const NARROW = '(max-width: 960px)';
-
-/** The fields a person types in. */
-const TYPED = ['name', 'description', 'due'] as const;
 
 /**
  * @param control - The date field.
@@ -145,6 +152,9 @@ const isUnfinished = ({ validity, value }: HTMLInputElement): boolean =>
 		IconComponent,
 		PersonPickerComponent,
 		ProblemAlertComponent,
+		// Used only inside `@defer`, so the editor is a chunk of its own.
+		RichTextEditorComponent,
+		RichTextViewComponent,
 		RouterLink,
 		TaskSubtasksComponent,
 		TPipe,
@@ -175,7 +185,7 @@ export class TaskPanelComponent {
 	protected readonly narrow = signal(false);
 
 	protected readonly fields = {
-		description: new FieldDraft<string>(sameText),
+		description: new FieldDraft<RichText | null>(sameRichText),
 		done: new FieldDraft<boolean>((first, second) => first === second, { keepsRefused: false }),
 		due: new FieldDraft<string>(sameText),
 		involved: new FieldDraft<readonly string[]>(sameSet, { keepsRefused: false }),
@@ -223,10 +233,8 @@ export class TaskPanelComponent {
 	protected readonly description = computed(() =>
 		this.fields.description.shown(this.task().description),
 	);
-	protected readonly parts = computed(() => linkedText(this.task().description));
-	protected readonly links = computed(() =>
-		linkedText(this.description()).filter((part) => part.link),
-	);
+	/** Headings of the description go below the panel's "Beschreibung". */
+	protected readonly headingOffset = computed(() => (this.narrow() ? 2 : 3));
 	protected readonly priorityKey = computed(
 		() => `tasks.priority.${this.task().priority}` as const,
 	);
@@ -271,7 +279,7 @@ export class TaskPanelComponent {
 	/** What could not be saved, for when the fields are gone because the rights are. */
 	protected readonly unsaved = computed(() =>
 		FIELDS.flatMap((field) => {
-			const typed = field === 'name' || field === 'description' || field === 'due';
+			const typed = isTyped(field);
 			// Typed and never sent: the rights, or the archive, took the field away.
 			const left = typed && !this.canWrite() && this.fields[field].unsent() !== null;
 			const reason =
@@ -290,7 +298,7 @@ export class TaskPanelComponent {
 						field: this.i18n.translate(LABELS[field]),
 						reason,
 					}),
-					typed: typed ? this.typedText(field, this.fields[field].shown('')) : '',
+					typed: isTyped(field) ? this.typedText(field, this.typedValue(field)) : '',
 				},
 			];
 		}),
@@ -331,10 +339,8 @@ export class TaskPanelComponent {
 		return this.i18n.translate(INVALID[field] ?? 'projects.problem.other');
 	}
 
-	protected typeText(field: 'description' | 'name', control: EventTarget | null): void {
-		if (control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement) {
-			this.fields[field].edit(control.value);
-		}
+	protected typeName(control: EventTarget | null): void {
+		if (control instanceof HTMLInputElement) this.fields.name.edit(control.value);
 	}
 
 	protected saveName(): void {
@@ -607,6 +613,7 @@ export class TaskPanelComponent {
 	/** Typed text that was refused goes on to the page around, so it is not gone with the panel. */
 	private keepRefused(): void {
 		if (this.removed) return;
+		this.keepTooLong();
 		for (const field of TYPED) {
 			const refused = this.fields[field].rejected();
 			if (refused !== null) {
@@ -619,7 +626,35 @@ export class TaskPanelComponent {
 		}
 	}
 
-	private typedText(field: FieldName, value: string): string {
+	/** A text over the limit was never sent, so it is not among the refused ones. */
+	private keepTooLong(): void {
+		const field = this.fields.description;
+		if (field.problem() !== 'invalid') return;
+		const text = this.typedText('description', field.shown(null));
+		this.report('description', 'invalid_request', { reason: 'tasks.panel.textTooLong', text });
+	}
+
+	/**
+	 * @param field - A field a person types in.
+	 * @returns What was typed there.
+	 */
+	private typedValue(field: TypedField): unknown {
+		return field === 'description'
+			? this.fields.description.shown(null)
+			: this.fields[field].shown('');
+	}
+
+	/**
+	 * @param field - The field.
+	 * @param value - What it holds.
+	 * @returns What the person typed there, as words; empty for a choice.
+	 */
+	private typedText(field: FieldName, value: unknown): string {
+		if (!isTyped(field) || value === null) return '';
+		if (typeof value !== 'string') {
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the only object a typed field holds
+			return richTextToPlainText(value as RichText);
+		}
 		return field === 'due' && value !== '' ? (this.date(value) ?? '') : value;
 	}
 
@@ -656,7 +691,7 @@ export class TaskPanelComponent {
 		taskId: string,
 		changes: UpdateTaskRequest,
 	): void {
-		const typed = typeof sent.value === 'string' ? this.typedText(name, sent.value) : '';
+		const typed = this.typedText(name, sent.value);
 		this.saves.queue(async () => {
 			this.settle(name, field, sent, await this.api.update(taskId, changes), { text: typed });
 		});
@@ -687,11 +722,13 @@ export class TaskPanelComponent {
 	 * @param field - The field.
 	 * @param code - Why.
 	 * @param said - The typed text, and the name where it is not this task's.
+	 * @param said.reason - Why, where the code does not say it.
 	 * @param said.name - The name of another task, such as a sub-task.
 	 * @param said.text - The typed text.
 	 */
-	private report(field: FieldName, code: ApiErrorCode, { name, text = '' }: Said): void {
-		this.saves.report({ code, field: LABELS[field], name: name ?? this.task().name, text });
+	private report(field: FieldName, code: ApiErrorCode, { name, reason, text = '' }: Said): void {
+		const lost = { code, field: LABELS[field], name: name ?? this.task().name, reason, text };
+		this.saves.report(lost);
 	}
 
 	private watchWidth(destroyRef: DestroyRef): void {

@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import {
 	API_PATHS,
 	createdResponseSchema,
+	type RichText,
 	type TaskDetail,
 	taskDetailSchema,
 } from '@wegweiser/shared';
@@ -17,6 +18,14 @@ import { createTestApp, type TestApp } from '#test/test-app';
 import { type SignedIn, answerOf, signedIn, write, writeRequest } from '#test/users';
 
 const EVIL_ORIGIN = 'https://evil.example';
+
+/**
+ * @param text - One line.
+ * @returns It as formatted text.
+ */
+function richText(text: string): RichText {
+	return { content: [{ content: [{ text, type: 'text' }], type: 'paragraph' }], type: 'doc' };
+}
 
 const UNAUTHENTICATED = { body: { error: 'unauthenticated' }, status: 401 };
 const FORBIDDEN = { body: { error: 'forbidden' }, status: 403 };
@@ -209,7 +218,7 @@ async function checklist(setup: Setup): Promise<string> {
 	const order = await add(setup, 'Auftrag erteilen', { parentId: id });
 	await add(setup, 'B', { sectionId: setup.second });
 	await update(setup, id, {
-		description: 'Nach Liste',
+		description: richText('Nach Liste'),
 		due: '2027-03-01',
 		involved: [setup.board.id],
 		priority: 'high',
@@ -219,7 +228,7 @@ async function checklist(setup: Setup): Promise<string> {
 		],
 	});
 	await update(setup, offer, {
-		description: 'Drei Stück',
+		description: richText('Drei Stück'),
 		due: '2027-02-01',
 		involved: [setup.management.id],
 		priority: 'low',
@@ -267,7 +276,7 @@ describe('duplicating a task', () => {
 		expect(copy).toMatchObject({
 			completedAt: null,
 			completedBy: null,
-			description: 'Nach Liste',
+			description: richText('Nach Liste'),
 			due: null,
 			involved: before.involved,
 			name: 'Handwerker beauftragen',
@@ -291,6 +300,20 @@ describe('duplicating a task', () => {
 		expect(stored).toContainEqual({ id: copy.id, position: 1 });
 	});
 
+	it('copies an old plain description as formatted text', async () => {
+		const setup = await start();
+		const id = await add(setup, 'A');
+		await setup.app
+			.get<Db>(DB)
+			.update(tasks)
+			.set({ description: 'Alte Notiz' })
+			.where(eq(tasks.id, id));
+
+		const copy = await copyOf(setup, id, { sectionId: setup.first });
+
+		expect(copy.description).toStrictEqual(richText('Alte Notiz'));
+	});
+
 	it('copies the sub-tasks in order, open and without due dates', async () => {
 		const setup = await start();
 		const id = await checklist(setup);
@@ -304,7 +327,7 @@ describe('duplicating a task', () => {
 
 		expect(first).toMatchObject({
 			completedAt: null,
-			description: 'Drei Stück',
+			description: richText('Drei Stück'),
 			due: null,
 			parentId: copy.id,
 			priority: 'low',

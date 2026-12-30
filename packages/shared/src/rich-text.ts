@@ -130,6 +130,7 @@ const topBlocks = [
 interface AnyNode {
 	readonly text?: unknown;
 	readonly content?: unknown;
+	readonly type?: unknown;
 }
 
 interface Visit {
@@ -255,6 +256,29 @@ function plainTextToRichText(text: string): RichText | null {
 }
 
 /**
+ * @param node - A node.
+ * @returns Its text alone: a line per block that holds text, and per line break.
+ */
+function plainTextOf(node: AnyNode): string {
+	const { content, text, type } = node;
+	if (typeof text === 'string') return text;
+	if (type === 'hardBreak') return '\n';
+	if (!Array.isArray(content)) return '';
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- as `nodes` takes them
+	const children = content as AnyNode[];
+	const holdsText = type === 'paragraph' || type === 'heading' || type === 'codeBlock';
+	return children.map((child) => plainTextOf(child)).join(holdsText ? '' : '\n');
+}
+
+/**
+ * @param doc - A document, within the depth of the shape.
+ * @returns What it says without its formatting.
+ */
+function richTextToPlainText(doc: RichText): string {
+	return plainTextOf(doc);
+}
+
+/**
  * @param _key - Unused.
  * @param value - A value on its way into JSON.
  * @returns The same, an object with its keys in order.
@@ -285,6 +309,7 @@ export {
 	plainTextToRichText,
 	richTextSchema,
 	richTextShapeSchema,
+	richTextToPlainText,
 	sameRichText,
 };
 export type { RichBlock, RichInline, RichMark, RichText };
