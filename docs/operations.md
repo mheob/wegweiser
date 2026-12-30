@@ -218,7 +218,7 @@ The job `retention` applies the rules in `apps/api/src/retention/retention-rules
 | Expired sessions and other expired sign-in data | 1 day |
 | Job runs | 90 days |
 | Personal data of deactivated people | 3 years after the deactivation, then anonymized (to be confirmed, [issue 50](https://github.com/mheob/wegweiser/issues/50)) |
-| Files of tasks and sub-tasks | 10 years after the completion of the task; a sub-task counts from its own completion, else from its parent's. A task that is not completed, or reopened, keeps its files |
+| Files of tasks and sub-tasks | 10 years after the completion of the task; a sub-task counts from its own completion, else, if it was never ticked off, from its parent's (one reopened after the parent's completion keeps its files). A task that is not completed, or reopened, keeps its files |
 | Uploads that were announced and never confirmed | 1 day |
 | Files in the storage that no row of `task_attachments` points to | 1 day; at most 100 per run |
 | History of rights | never deleted; it names an anonymized person no more |

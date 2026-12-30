@@ -57,11 +57,13 @@ function daysBefore(now: Readonly<Date>, days: number): Date {
 /**
  * @param now - The time.
  * @param years - A number of calendar years.
- * @returns That long before.
+ * @returns That long before; for 29 February in a year without it, 28 February.
  */
 function yearsBefore(now: Readonly<Date>, years: number): Date {
 	const date = new Date(now);
 	date.setUTCFullYear(date.getUTCFullYear() - years);
+	// 29 February rolled into March: day 0 is the last day of the month before.
+	if (date.getUTCMonth() !== now.getUTCMonth()) date.setUTCDate(0);
 	return date;
 }
 

@@ -20,6 +20,7 @@ import {
 	sections,
 	sessions,
 	taskAttachments,
+	taskEvents,
 	tasks,
 	users,
 	verifications,
@@ -360,14 +361,48 @@ async function addOrphans(files: Files, count: number, age = 2): Promise<string[
 	return Promise.all(Array.from({ length: count }, async () => addFile(files, age)));
 }
 
+/**
+ * @param files - The app.
+ * @param taskId - The task.
+ * @param at - When it was reopened.
+ */
+async function addReopening(files: Files, taskId: string, at: Date): Promise<void> {
+	await files.db.insert(taskEvents).values({
+		actorId: files.userId,
+		kind: 'reopened',
+		occurredAt: at,
+		projectId: files.projectId,
+		taskId,
+	});
+}
+
+/**
+ * Makes the storage list these files in two pages, all of them old.
+ *
+ * @param files - The app.
+ * @param first - The keys of the first page.
+ * @param second - The keys of the second page.
+ */
+function listInPages(files: Files, first: string[], second: string[]): void {
+	const storedAt = daysAgo(2);
+	vi.spyOn(files.storage, 'list').mockImplementation(
+		// oxlint-disable-next-line typescript/require-await -- the interface is asynchronous
+		async (cursor) => {
+			const keys = cursor === 'next' ? second : first;
+			const page = { files: keys.map((key) => ({ key, storedAt })) };
+			return cursor === 'next' ? page : { ...page, cursor: 'next' };
+		},
+	);
+}
+
 describe('retention of attachments', () => {
 	let app: TestApp | undefined;
 	const folders: string[] = [];
 
-	async function start(): Promise<Files> {
+	async function start(now: Date = NOW): Promise<Files> {
 		const folder = await mkdtemp(path.join(tmpdir(), 'wegweiser-retention-'));
 		folders.push(folder);
-		app = await createTestApp({ clock: { now: () => NOW }, config: { fileStorageDir: folder } });
+		app = await createTestApp({ clock: { now: () => now }, config: { fileStorageDir: folder } });
 		const admin = await signedIn(app);
 		const projectId = await createProject(app, admin.cookie, 'Dach');
 		const db = app.get<Db>(DB);
@@ -437,6 +472,31 @@ describe('retention of attachments', () => {
 		await expect(files.retention.run()).resolves.toMatchObject({ attachments: 2 });
 		await expect(rowKeys(files)).resolves.toStrictEqual(kept.toSorted());
 		await expect(storedKeys(files)).resolves.toStrictEqual(kept.toSorted());
+	});
+
+	it('stops the clock of a sub-task that was reopened after its parent was completed', async () => {
+		const files = await start();
+		const parent = await addTask(files, yearsAgo(11));
+		const reopenedAfter = await addTask(files, null, parent);
+		const reopenedBefore = await addTask(files, null, parent);
+		await addReopening(files, reopenedAfter, yearsAgo(10, 180));
+		// The parent was completed after this one, so its date counts again.
+		await addReopening(files, reopenedBefore, yearsAgo(12));
+		const kept = await addAttachment(files, reopenedAfter);
+		await addAttachment(files, reopenedBefore);
+
+		await expect(files.retention.run()).resolves.toMatchObject({ attachments: 1 });
+		await expect(rowKeys(files)).resolves.toStrictEqual([kept]);
+		await expect(storedKeys(files)).resolves.toStrictEqual([kept]);
+	});
+
+	it('counts ten years back from 29 February to 28 February', async () => {
+		const files = await start(new Date('2028-02-29T03:00:00Z'));
+		const kept = await addAttachment(files, await addTask(files, new Date('2018-02-28T12:00:00Z')));
+		await addAttachment(files, await addTask(files, new Date('2018-02-27T12:00:00Z')));
+
+		await expect(files.retention.run()).resolves.toMatchObject({ attachments: 1 });
+		await expect(rowKeys(files)).resolves.toStrictEqual([kept]);
 	});
 
 	it('deletes unconfirmed uploads after 24 hours', async () => {
@@ -527,6 +587,32 @@ describe('retention of attachments', () => {
 
 		await expect(files.retention.run()).resolves.toMatchObject({ orphanedFiles: 20 });
 		await expect(storedKeys(files)).resolves.toStrictEqual([known]);
+	});
+
+	it('removes an orphan on a later page, and compares with the files of all pages', async () => {
+		const files = await start();
+		const taskId = await addTask(files, null);
+		const known: string[] = [];
+		for (let index = 0; index < 21; index += 1) {
+			// oxlint-disable-next-line no-await-in-loop -- one row after the other
+			known.push(await addAttachment(files, taskId));
+		}
+		// Alone, the second page would be all unknown, and more than 20.
+		listInPages(files, known, await addOrphans(files, 21));
+
+		await expect(files.retention.run()).resolves.toMatchObject({ orphanedFiles: 21 });
+		await expect(storedKeys(files)).resolves.toStrictEqual(known.toSorted());
+	});
+
+	it('stops when only all pages together hold too many unknown files', async () => {
+		const files = await start();
+		const known = await addAttachment(files, await addTask(files, null));
+		const orphans = await addOrphans(files, 22);
+		listInPages(files, orphans.slice(0, 11), [known, ...orphans.slice(11)]);
+		captureLogs();
+
+		await expect(files.retention.run()).rejects.toThrow('orphanedFiles');
+		await expect(storedKeys(files)).resolves.toHaveLength(23);
 	});
 
 	it('removes at most 100 per run, the oldest first', async () => {
