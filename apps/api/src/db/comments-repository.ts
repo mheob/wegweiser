@@ -6,10 +6,11 @@ import type { Db } from '#/db/client';
 import { PERSON_COLUMNS, type PersonRow, personRef } from '#/db/projects-repository';
 import { taskComments, users } from '#/db/schema';
 
-/** Whose a comment is and on which task. */
+/** A comment as far as a change of it goes. */
 interface CommentRecord {
 	readonly taskId: string;
 	readonly authorId: string;
+	readonly body: RichText;
 }
 
 /** A comment with its author, as stored. */
@@ -21,9 +22,7 @@ interface ListedComment {
 	readonly editedAt: Readonly<Date> | null;
 }
 
-interface NewComment extends CommentRecord {
-	readonly body: Readonly<RichText>;
-}
+type NewComment = Readonly<CommentRecord>;
 
 /** The data access of comments. */
 interface CommentsRepository {
@@ -33,6 +32,8 @@ interface CommentsRepository {
 	readonly ofTask: (taskId: string) => Promise<ListedComment[]>;
 	/** @returns How many comments each of these tasks has; a task without any is left out. */
 	readonly countByTask: (taskIds: readonly string[]) => Promise<Map<string, number>>;
+	/** @returns The ids of the people who have a comment on the task, each once. */
+	readonly authorsOf: (taskId: string) => Promise<string[]>;
 	/** @returns The new comment's id. */
 	readonly create: (comment: NewComment) => Promise<string>;
 	readonly update: (
@@ -88,6 +89,14 @@ async function listComments(db: Db, taskId: string): Promise<ListedComment[]> {
  */
 function createCommentsRepository(db: Db): CommentsRepository {
 	return {
+		async authorsOf(taskId) {
+			const rows = await db
+				.selectDistinct({ authorId: taskComments.authorId })
+				.from(taskComments)
+				.where(eq(taskComments.taskId, taskId));
+			return rows.map((row: Readonly<{ authorId: string }>) => row.authorId);
+		},
+
 		async countByTask(taskIds) {
 			const rows = await db
 				.select({ comments: count(), taskId: taskComments.taskId })
@@ -112,10 +121,18 @@ function createCommentsRepository(db: Db): CommentsRepository {
 
 		async findById(commentId) {
 			const rows = await db
-				.select({ authorId: taskComments.authorId, taskId: taskComments.taskId })
+				.select({
+					authorId: taskComments.authorId,
+					body: taskComments.body,
+					taskId: taskComments.taskId,
+				})
 				.from(taskComments)
 				.where(eq(taskComments.id, commentId));
-			return rows.at(0) ?? null;
+			const found = rows.at(0);
+			if (found === undefined) return null;
+			// The column holds only what the schema of the request accepted.
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see above
+			return { ...found, body: found.body as RichText };
 		},
 
 		async ofTask(taskId) {

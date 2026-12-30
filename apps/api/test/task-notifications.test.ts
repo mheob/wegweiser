@@ -4,6 +4,7 @@ import {
 	API_PATHS,
 	createdResponseSchema,
 	type NotificationMode,
+	type RichText,
 	type Role,
 } from '@wegweiser/shared';
 import { asc, eq } from 'drizzle-orm';
@@ -146,6 +147,70 @@ async function waiting(
 		: notify(db, { ...input, data: { due, name: 'Dach', taskId }, kind: 'task.due' });
 }
 
+/**
+ * @param text - What it says.
+ * @returns It as formatted text.
+ */
+function richText(text: string): RichText {
+	return { content: [{ content: [{ text, type: 'text' }], type: 'paragraph' }], type: 'doc' };
+}
+
+/**
+ * @param setup - The app.
+ * @param name - The name; the person hears at once, at `<first name>@example.org`.
+ * @param roles - The roles.
+ * @returns The person, signed in.
+ */
+async function member(
+	setup: Setup,
+	name: string,
+	roles: readonly Role[] = ['property_management'],
+): Promise<SignedIn> {
+	const email = `${name.split(' ')[0]}@example.org`;
+	const found = await signedIn(setup.app, { email, name, roles });
+	await setNotificationMode(setup.app.get<Db>(DB), found.id, 'immediate');
+	return found;
+}
+
+/**
+ * @param setup - The app.
+ * @param taskId - The task.
+ * @param as - Who writes.
+ * @returns The new comment's id.
+ */
+async function comment(setup: Setup, taskId: string, as: SignedIn = setup.actor): Promise<string> {
+	const res = await write(setup.app, as.cookie, [
+		'post',
+		`${API_PATHS.tasks}/${taskId}/comments`,
+	]).send({ body: richText('Geheimer Kommentar') });
+
+	expect(res.status).toBe(201);
+
+	return createdResponseSchema.parse(res.body).id;
+}
+
+/**
+ * @param setup - The app.
+ * @returns Who was told of a comment, by name, sorted, one entry each.
+ */
+async function toldOfComments(setup: Setup): Promise<string[]> {
+	const rows = await setup.app
+		.get<Db>(DB)
+		.select({ name: users.name })
+		.from(notifications)
+		.innerJoin(users, eq(users.id, notifications.recipientId))
+		.where(eq(notifications.kind, 'task.commented'));
+	return rows.map((row) => row.name).toSorted();
+}
+
+/**
+ * @param setup - The app.
+ * @returns The mails about comments.
+ */
+function commentMails(setup: Setup): OutgoingMail[] {
+	return setup.sent.filter((mail) => mail.subject.startsWith('Neuer Kommentar'));
+}
+
 /** What a change applies to. */
 interface Affected {
 	readonly setup: Setup;
@@ -189,6 +254,12 @@ const CHANGES: readonly (readonly [string, (at: Affected) => Promise<unknown>])[
 	],
 ];
 /* oxlint-enable jsdoc/require-param, jsdoc/require-returns */
+
+/** The changes that matter to a comment, with how many mails still go out. */
+const COMMENT_CHANGES = CHANGES.filter(([name]) => !name.includes('responsible')).map(
+	// A done task can still be talked about.
+	([name, happen]) => [name, name === 'the task is done' ? 1 : 0, happen] as const,
+);
 
 /**
  * @param setup - The app.
@@ -343,6 +414,121 @@ describe('notifications about tasks', () => {
 		expect(setup.sent).toStrictEqual([]);
 		await expect(storedDeliveries(setup.app)).resolves.toMatchObject([{ status: 'skipped' }]);
 	});
+
+	it('tells responsible, involved and earlier commenters of a comment, each once', async () => {
+		const setup = await start();
+		const max = await member(setup, 'Max Muster', ['board']);
+		await member(setup, 'Erika Beispiel', ['board']);
+		const ida = await member(setup, 'Ida Idee');
+		const carl = await member(setup, 'Carl Klee');
+		await member(setup, 'Nora Niemand');
+		const taskId = await addTask(setup, 'Dach');
+		// Max by person, role, involvement and comment; Erika by role; the author by involvement.
+		await update(setup, taskId, {
+			involved: [max.id, ida.id, setup.actor.id],
+			responsible: [person(max.id), role('board')],
+		});
+		await comment(setup, taskId, carl);
+		await comment(setup, taskId, max);
+		await dbOf(setup).delete(notifications);
+
+		await comment(setup, taskId);
+
+		await expect(toldOfComments(setup)).resolves.toStrictEqual([
+			'Carl Klee',
+			'Erika Beispiel',
+			'Ida Idee',
+			'Max Muster',
+		]);
+	});
+
+	it('mails the task name and link of a comment, never its text', async () => {
+		const setup = await start();
+		const max = await member(setup, 'Max Muster');
+		const taskId = await addTask(setup, 'Dach');
+		await update(setup, taskId, { involved: [max.id] });
+
+		await comment(setup, taskId);
+
+		expect(addressees(setup)).toStrictEqual(['max@example.org']);
+
+		const [{ subject, text }] = setup.sent;
+
+		expect(subject).toBe('Neuer Kommentar: Dach');
+		expect(text).toContain(
+			`Zur Aufgabe „Dach“ gibt es einen neuen Kommentar.\n${TEST_CONFIG.appOrigin}/aufgaben/${taskId}`,
+		);
+		expect(text).not.toContain('Geheimer Kommentar');
+		expect(text).not.toContain('Dachsanierung');
+	});
+
+	it('tells nobody who has no access or is deactivated of a comment', async () => {
+		const setup = await start();
+		const max = await member(setup, 'Max Muster');
+		const erika = await member(setup, 'Erika Beispiel');
+		const taskId = await addTask(setup, 'Dach');
+		await update(setup, taskId, { involved: [max.id, erika.id] });
+		await comment(setup, taskId, max);
+		await comment(setup, taskId, erika);
+		await dbOf(setup).delete(notifications);
+		await dbOf(setup).delete(userRoles).where(eq(userRoles.userId, max.id));
+		await dbOf(setup)
+			.update(users)
+			.set({ deactivatedAt: new Date() })
+			.where(eq(users.id, erika.id));
+
+		await comment(setup, taskId);
+
+		await expect(toldOfComments(setup)).resolves.toStrictEqual([]);
+	});
+
+	it('tells nobody of an edited or deleted comment, and forgets a deleted commenter', async () => {
+		const setup = await start();
+		const max = await member(setup, 'Max Muster');
+		const taskId = await addTask(setup, 'Dach');
+		const own = await comment(setup, taskId, max);
+		const actors = await comment(setup, taskId);
+		await dbOf(setup).delete(notifications);
+
+		const edited = await write(setup.app, setup.actor.cookie, [
+			'patch',
+			`${API_PATHS.comments}/${actors}`,
+		]).send({ body: richText('Anders') });
+		const deleted = await write(setup.app, max.cookie, [
+			'delete',
+			`${API_PATHS.comments}/${own}`,
+		]).send({});
+
+		expect([edited.status, deleted.status]).toStrictEqual([204, 204]);
+		await expect(toldOfComments(setup)).resolves.toStrictEqual([]);
+
+		await comment(setup, taskId);
+
+		await expect(toldOfComments(setup)).resolves.toStrictEqual([]);
+	});
+
+	it.each(COMMENT_CHANGES)(
+		'keeps a comment mail only while task, project and access last: %s',
+		async (_name, mails, happen) => {
+			const setup = await start();
+			const max = await addPerson(setup, { name: 'Max Muster' });
+			const taskId = await addTask(setup, 'Dach');
+			const ids = await notify(dbOf(setup), {
+				actorId: null,
+				data: { name: 'Dach', taskId },
+				kind: 'task.commented',
+				now: setup.now(),
+				recipients: [max],
+				subject: { id: taskId, type: 'task' },
+			});
+			await happen({ recipientId: max, setup, taskId });
+
+			await setup.app.get(NotificationDispatcher).sendNow(ids);
+
+			expect(commentMails(setup)).toHaveLength(mails);
+			await expect(pendingOf(dbOf(setup), ids)).resolves.toStrictEqual([]);
+		},
+	);
 
 	it('writes the daily summary with a task that still counts', async () => {
 		const setup = await start();

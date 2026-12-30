@@ -1,6 +1,6 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the document types are mutable arrays */
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import { type AccessLevel, hasLevel, type RichText } from '@wegweiser/shared';
+import { type AccessLevel, hasLevel, type RichText, sameRichText } from '@wegweiser/shared';
 
 import type { Principal } from '#/auth/principal';
 import { ApiCodeException } from '#/common/api-error';
@@ -9,7 +9,9 @@ import { DB, type Db } from '#/db/client';
 import { type CommentRecord, createCommentsRepository } from '#/db/comments-repository';
 import { createProjectsRepository } from '#/db/projects-repository';
 import { createTasksRepository, type TaskRecord } from '#/db/tasks-repository';
+import { NotificationDispatcher } from '#/notifications/notification-dispatcher';
 import { ProjectAccess } from '#/projects/project-access';
+import { notifyCommented } from '#/tasks/task-notifications';
 
 /**
  * @returns The answer for what does not exist, and for what the person must not learn of.
@@ -43,9 +45,12 @@ export class CommentsService {
 		@Inject(DB) private readonly db: Db,
 		@Inject(CLOCK) private readonly clock: Clock,
 		@Inject(ProjectAccess) private readonly access: ProjectAccess,
+		@Inject(NotificationDispatcher) private readonly dispatcher: NotificationDispatcher,
 	) {}
 
 	/**
+	 * Stores a comment. The people the task concerns hear about it.
+	 *
 	 * @param principal - Someone with `comment`.
 	 * @param taskId - The task or sub-task.
 	 * @param body - What the comment says.
@@ -53,17 +58,23 @@ export class CommentsService {
 	 */
 	// oxlint-disable-next-line max-params -- who, where and what
 	public async create(principal: Principal, taskId: string, body: RichText): Promise<string> {
-		return this.db.transaction(async (tx) => {
+		const { commentId, ids } = await this.db.transaction(async (tx) => {
 			const { task } = await this.lockedTask(tx, principal, taskId);
-			return createCommentsRepository(tx).create({
+			const created = await createCommentsRepository(tx).create({
 				authorId: principal.userId,
 				body,
 				taskId: task.id,
 			});
+			const commenting = { actorId: principal.userId, now: this.clock.now(), task };
+			return { commentId: created, ids: await notifyCommented(tx, commenting) };
 		});
+		await this.dispatcher.sendNow(ids);
+		return commentId;
 	}
 
 	/**
+	 * Changes a comment and marks it as edited. The same text again changes nothing.
+	 *
 	 * @param principal - The author, still with `comment`.
 	 * @param commentId - The comment.
 	 * @param body - What it says now.
@@ -74,6 +85,7 @@ export class CommentsService {
 		await this.db.transaction(async (tx) => {
 			const { comment } = await this.lockedComment(tx, principal, commentId);
 			if (comment.authorId !== principal.userId) throw forbidden();
+			if (sameRichText(comment.body, body)) return;
 			await createCommentsRepository(tx).update(commentId, { body, editedAt: this.clock.now() });
 		});
 	}

@@ -433,6 +433,33 @@ describe('comments', () => {
 		]);
 	});
 
+	it('records that the author deleted their own comment', async () => {
+		const setup = await start();
+		const id = await add(setup, 'Hallo');
+
+		await expect(remove(setup, id, setup.management)).resolves.toMatchObject({ status: 204 });
+
+		const { history } = await detail(setup);
+
+		expect(history.at(-1)).toMatchObject({
+			actor: { id: setup.management.id },
+			author: { id: setup.management.id },
+			kind: 'commentDeleted',
+		});
+	});
+
+	it('does not mark a comment as edited when its text stays the same', async () => {
+		const setup = await start();
+		const id = await add(setup, 'Hallo');
+
+		const res = await edit(setup, id, setup.management, { body: richText('Hallo') });
+
+		expect(res.status).toBe(204);
+		await expect(detail(setup)).resolves.toMatchObject({
+			comments: [{ body: richText('Hallo'), editedAt: null }],
+		});
+	});
+
 	it('counts the comments in the project, the task and my tasks', async () => {
 		const setup = await start();
 		const other = await addTask(setup, 'Fenster');

@@ -1,19 +1,26 @@
 import type { Db } from '#/db/client';
 import type { PendingDelivery } from '#/db/notification-delivery';
-import { createProjectsRepository } from '#/db/projects-repository';
+import { type CandidateRecord, createProjectsRepository } from '#/db/projects-repository';
 import { type TaskRecord, createTasksRepository } from '#/db/tasks-repository';
-import { taskAssignedSchema, taskDueSchema } from '#/notifications/notification-kinds';
-import { responsibleFor } from '#/tasks/task-notifications';
+import {
+	taskAssignedSchema,
+	taskCommentedSchema,
+	taskDueSchema,
+} from '#/notifications/notification-kinds';
+import { assignableIn, responsibleFor } from '#/tasks/task-notifications';
 
 // Whether a notification still concerns its recipient when it is sent.
 
 /** What the check needs of a delivery. */
 type Checked = Pick<PendingDelivery, 'data' | 'id' | 'kind' | 'recipientId'>;
 
-/** A task that is still to be done, as it is now. */
-interface OpenTask {
+/** A task in a project that is not archived, as it is now. */
+interface LiveTask {
+	readonly done: boolean;
 	readonly due: string | null;
 	readonly responsible: ReadonlySet<string>;
+	/** Who has access to its project. */
+	readonly access: ReadonlySet<string>;
 }
 
 /**
@@ -23,6 +30,9 @@ interface OpenTask {
  *   attempt for its recipient only, instead of stopping the run for everyone.
  */
 function aboutOf(delivery: Checked): { taskId: string; due?: string } | null {
+	if (delivery.kind === 'task.commented') {
+		return taskCommentedSchema.safeParse(delivery.data).data ?? null;
+	}
 	if (delivery.kind === 'task.assigned') {
 		return taskAssignedSchema.safeParse(delivery.data).data ?? null;
 	}
@@ -49,22 +59,32 @@ async function activeAmong(db: Db, projectIds: readonly string[]): Promise<Set<s
 /**
  * @param db - The database.
  * @param deliveries - Deliveries about to be sent.
- * @returns The tasks they are about that are still to be done, each read once: neither deleted nor
- *   done, in a project that is not archived.
+ * @returns The tasks they are about, each read once: not deleted, in a project that is not archived.
  */
-async function openTasks(db: Db, deliveries: readonly Checked[]): Promise<Map<string, OpenTask>> {
+async function liveTasks(db: Db, deliveries: readonly Checked[]): Promise<Map<string, LiveTask>> {
 	const ids = deliveries.flatMap((delivery: Checked) => aboutOf(delivery)?.taskId ?? []);
 	if (ids.length === 0) return new Map();
 	const found = await createTasksRepository(db).findByIds([...new Set(ids)]);
-	const open = found.filter((task: TaskRecord) => task.completedAt === null);
-	const projectIds = new Set(open.map((task: TaskRecord) => task.projectId));
+	const projectIds = new Set(found.map((task: TaskRecord) => task.projectId));
 	const active = await activeAmong(db, [...projectIds]);
-	const pending = open.filter((task: TaskRecord) => active.has(task.projectId));
-	const responsible = await responsibleFor(db, pending);
+	const live = found.filter((task: TaskRecord) => active.has(task.projectId));
+	const responsible = await responsibleFor(db, live);
+	const candidates = await assignableIn(db, [...active]);
+	const access = new Map(
+		[...candidates].map(([projectId, entries]: readonly [string, readonly CandidateRecord[]]) => [
+			projectId,
+			new Set(entries.map((entry: Readonly<CandidateRecord>) => entry.person.id)),
+		]),
+	);
 	return new Map(
-		pending.map(({ due, id }: TaskRecord) => [
+		live.map(({ completedAt, due, id, projectId }: TaskRecord) => [
 			id,
-			{ due, responsible: new Set(responsible.get(id)) },
+			{
+				access: access.get(projectId) ?? new Set<string>(),
+				done: completedAt !== null,
+				due,
+				responsible: new Set(responsible.get(id)),
+			},
 		]),
 	);
 }
@@ -74,25 +94,29 @@ async function openTasks(db: Db, deliveries: readonly Checked[]): Promise<Map<st
  * @param tasks - The tasks of the deliveries.
  * @returns Whether it no longer concerns its recipient.
  */
-function isIrrelevant(delivery: Checked, tasks: ReadonlyMap<string, OpenTask>): boolean {
+function isIrrelevant(delivery: Checked, tasks: ReadonlyMap<string, LiveTask>): boolean {
 	const about = aboutOf(delivery);
 	if (about === null) return false;
 	const task = tasks.get(about.taskId);
-	if (task?.responsible.has(delivery.recipientId) !== true) return true;
+	if (task === undefined) return true;
+	// A comment concerns everyone who can still read it, even on a task that is done.
+	if (delivery.kind === 'task.commented') return !task.access.has(delivery.recipientId);
+	if (task.done || !task.responsible.has(delivery.recipientId)) return true;
 	return about.due !== undefined && about.due !== task.due;
 }
 
 /**
- * A delivery about a task is irrelevant when the task is deleted or done, its project is archived,
- * the recipient has no access or is no longer responsible, or a reminder's date is not the task's
- * any more. Other kinds are always relevant.
+ * A delivery about a task is irrelevant when the task is deleted, its project is archived or the
+ * recipient has no access. One about an assignment or a due date is also irrelevant when the task is
+ * done, the recipient is no longer responsible, or a reminder's date is not the task's any more.
+ * Other kinds are always relevant.
  *
  * @param db - The database.
  * @param deliveries - Deliveries about to be sent.
  * @returns The ids of the irrelevant ones.
  */
 async function irrelevantDeliveries(db: Db, deliveries: readonly Checked[]): Promise<Set<string>> {
-	const tasks = await openTasks(db, deliveries);
+	const tasks = await liveTasks(db, deliveries);
 	const irrelevant = deliveries.filter((delivery: Checked) => isIrrelevant(delivery, tasks));
 	return new Set(irrelevant.map(({ id }: Checked) => id));
 }

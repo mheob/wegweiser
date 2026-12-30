@@ -10,6 +10,7 @@ import { z } from 'zod';
 const rolesChangedSchema = z.object({ roles: z.array(roleSchema) });
 
 const taskAssignedSchema = z.object({ name: z.string(), taskId: z.uuid() });
+const taskCommentedSchema = taskAssignedSchema;
 const taskDueSchema = taskAssignedSchema.extend({ due: z.iso.date() });
 
 /**
@@ -59,6 +60,17 @@ const NOTIFICATION_KINDS = {
 			};
 		},
 	},
+	'task.commented': {
+		dataSchema: taskCommentedSchema,
+		render(data: unknown, { t }: RenderContext): RenderedNotification {
+			const { name, taskId } = taskCommentedSchema.parse(data);
+			return {
+				path: taskPath(taskId),
+				subject: t('notification.task.commented.subject', { name }),
+				text: t('notification.task.commented.text', { name }),
+			};
+		},
+	},
 	'task.due': {
 		dataSchema: taskDueSchema,
 		render(data: unknown, { locale, t }: RenderContext): RenderedNotification {
@@ -80,4 +92,4 @@ type NotificationData<K extends NotificationKind> = z.infer<
 >;
 
 export type { NotificationData, NotificationKind, RenderedNotification };
-export { NOTIFICATION_KINDS, taskAssignedSchema, taskDueSchema };
+export { NOTIFICATION_KINDS, taskAssignedSchema, taskCommentedSchema, taskDueSchema };

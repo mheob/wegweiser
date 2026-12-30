@@ -96,6 +96,20 @@ describe(notificationMail, () => {
 		expect(mail.subject).toBe('WEGweiser: Summary of 28 March 2027');
 	});
 
+	it('writes a new comment in both languages', async () => {
+		const items = [{ data: TASK, kind: 'task.commented' }] as const;
+
+		const german = await notificationMail(input({ items }));
+		const english = await notificationMail(input({ items, locale: 'en' }));
+
+		expect(german.subject).toBe('Neuer Kommentar: a');
+		expect(german.text).toContain(
+			`Zur Aufgabe „a“ gibt es einen neuen Kommentar.\nhttp://localhost:3000/aufgaben/${TASK.taskId}`,
+		);
+		expect(english.subject).toBe('New comment: a');
+		expect(english.text).toContain('There is a new comment on the task “a”.');
+	});
+
 	// Scaleway refuses shorter subjects.
 	it.each<Locale>(['de', 'en'])('every subject has at least 10 characters (%s)', async (locale) => {
 		const t = await getTranslator(locale);
@@ -106,6 +120,7 @@ describe(notificationMail, () => {
 			// The shortest task name there is.
 			NOTIFICATION_KINDS['task.assigned'].render(TASK, { locale, t }).subject,
 			NOTIFICATION_KINDS['task.due'].render({ ...TASK, due: '2027-01-15' }, { locale, t }).subject,
+			NOTIFICATION_KINDS['task.commented'].render(TASK, { locale, t }).subject,
 		];
 
 		expect(subjects).toHaveLength(Object.keys(NOTIFICATION_KINDS).length + 2);
