@@ -7,8 +7,8 @@ packages:
 catalogMode: strict
 
 catalog:
-  "@analogjs/vite-plugin-angular": ^3.2.0
-  "@angular-eslint/eslint-plugin": ^22.8.0
+  "@analogjs/vite-plugin-angular": ^3.2.1
+  "@angular-eslint/eslint-plugin": ^22.9.0
   "@angular/build": ^22.3.2
   "@angular/cli": ^22.3.2
   "@angular/common": ^22.3.4
@@ -22,28 +22,28 @@ catalog:
   # Exact, and the same version for all three Better Auth packages: `better-auth` depends on its
   # adapters and its core at its own exact version, and the passkey plugin must match them, so a
   # range here could install a second version. Renovate moves them together (group "better-auth").
-  "@better-auth/drizzle-adapter": 1.7.30
-  "@better-auth/passkey": 1.7.30
+  "@better-auth/drizzle-adapter": 1.7.32
+  "@better-auth/passkey": 1.7.32
   "@changesets/cli": ^3.2.0
   "@commitlint/cli": ^21.3.0
   "@commitlint/lint": ^21.3.0
   "@commitlint/load": ^21.3.0
   "@cspell/dict-de-de": ^4.1.5
-  "@electric-sql/pglite": ^0.6.3
+  "@electric-sql/pglite": ^0.6.4
   # Parses the messages in the catalog guard test. `intl-messageformat` depends on it at an exact
   # version, so keep this range on that version.
   "@formatjs/icu-messageformat-parser": ^3.5.23
   "@mheob/changeset-changelog": ^3.0.3
-  "@mheob/commitlint-config": ^3.0.0
-  "@mheob/oxfmt-config": ^1.3.3
-  "@mheob/oxlint-config": ^4.1.3
-  "@nestjs/cli": ^12.0.15
-  "@nestjs/common": ^12.7.3
-  "@nestjs/core": ^12.7.3
-  "@nestjs/platform-express": ^12.7.3
-  "@nestjs/schematics": ^12.0.17
-  "@nestjs/serve-static": ^12.1.1
-  "@nestjs/testing": ^12.7.3
+  "@mheob/commitlint-config": ^3.0.2
+  "@mheob/oxfmt-config": ^1.3.4
+  "@mheob/oxlint-config": ^5.0.0
+  "@nestjs/cli": ^12.1.0
+  "@nestjs/common": ^12.7.6
+  "@nestjs/core": ^12.7.6
+  "@nestjs/platform-express": ^12.7.6
+  "@nestjs/schematics": ^12.1.0
+  "@nestjs/serve-static": ^12.1.2
+  "@nestjs/testing": ^12.7.6
   # A root devDependency that nothing imports. jsdom's `@exodus/bytes` has it as an optional peer
   # (for runtimes without Node's crypto), and pnpm resolves that peer from the root's dependencies,
   # so every project gets the same jsdom and with it the same vite-plus. Without it, an incremental
@@ -52,9 +52,9 @@ catalog:
   "@noble/hashes": ^2.5.1
   "@playwright/test": ^1.66.1
   "@resvg/resvg-js": ^2.6.2
-  "@storybook/addon-a11y": ^11.0.7
-  "@storybook/addon-vitest": ^11.0.7
-  "@storybook/angular-vite": ^11.0.7
+  "@storybook/addon-a11y": ^11.1.2
+  "@storybook/addon-vitest": ^11.1.2
+  "@storybook/angular-vite": ^11.1.2
   "@types/express": ^5.0.6
   "@types/node": ^26.6.12
   "@types/pg": ^8.23.1
@@ -64,20 +64,20 @@ catalog:
   "@vitest/browser-playwright": 5.1.2
   # Pinned to `vitest` below: the coverage provider must be the Vitest it measures for.
   "@vitest/coverage-v8": 5.1.2
-  angular-eslint: ^22.8.0
+  angular-eslint: ^22.9.0
   # See `@better-auth/drizzle-adapter` above.
-  better-auth: 1.7.30
-  croner: ^11.2.0
+  better-auth: 1.7.32
+  croner: ^11.2.1
   cspell: ^10.7.0
-  cve-lite-cli: ^1.49.0
-  czg: ^1.14.1
+  cve-lite-cli: ^1.50.0
+  czg: ^1.14.2
   drizzle-kit: ^0.31.11
   drizzle-orm: ^0.45.4
   eslint: ^10.17.0
   # Peer dependency of `@mheob/oxlint-config`: its base rules use it.
   eslint-plugin-regexp: ^3.3.3
   helmet: ^9.0.0
-  intl-messageformat: ^12.2.1
+  intl-messageformat: ^13.0.0
   jsdom: ^31.3.0
   # TOTP codes in the API tests only.
   otpauth: ^9.6.0
@@ -88,8 +88,8 @@ catalog:
   reflect-metadata: ^0.2.2
   rxjs: ^7.8.2
   smol-toml: ^1.9.1
-  storybook: ^11.0.7
-  stylelint: ^18.2.0
+  storybook: ^11.1.2
+  stylelint: ^18.3.0
   supertest: ^7.3.2
   tslib: ^2.9.1
   # Angular 22 (`@angular/compiler-cli`, `@angular/build`: peer `>=6.0 <6.1`), `@nestjs/schematics`
@@ -98,15 +98,15 @@ catalog:
   # TypeScript and break "one version". `vp check` type-checks with its own tsrs (TypeScript 7) regardless.
   typescript: ~6.0.3
   # Only `angular-eslint` imports it (ESLint for the templates).
-  typescript-eslint: ^8.76.0
+  typescript-eslint: ^8.79.0
   # QR code of the authenticator setup, as a data matrix the template draws (no dependencies).
   uqr: ^0.1.3
   # vite-plus pins vite, vitest and its tools; the overrides below force these versions on every
   # package, and `pnpm check:vite-plus` checks that they still match vite-plus.
-  vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.5000
   # Exact, so a lockfile refresh cannot move it away from the `vite` and `vitest` pins it declares.
   # `pnpm check:vite-plus` also checks that every project gets one copy (see `@noble/hashes`).
-  vite-plus: 1.11.1
+  vite-plus: 1.12.0
   # Pinned to the Vitest that vite-plus bundles (`vp toolchain`).
   vitest: 5.1.2
   zod: ^4.6.7
