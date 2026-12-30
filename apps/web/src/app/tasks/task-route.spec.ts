@@ -210,6 +210,19 @@ describe(TaskRoute, () => {
 		expect(document.activeElement?.id).toBe('task-panel-title');
 	});
 
+	it('says in the history whose comment was deleted', async () => {
+		const event = { actor: ERIKA, at: '2027-01-08T10:00:00.000Z', kind: 'commentDeleted' } as const;
+		const history = [
+			{ ...event, author: ERIKA, id: '5' },
+			{ ...event, author: { ...ERIKA, name: null }, id: '6' },
+		];
+		await open(undefined, exampleDetail({ history }));
+		const shown = host.querySelector('.task-history')?.textContent;
+
+		expect(shown).toContain('Erika Beispiel hat einen Kommentar von Erika Beispiel gelöscht.');
+		expect(shown).toContain('Erika Beispiel hat einen Kommentar von Gelöschte Person gelöscht.');
+	});
+
 	it.each([
 		{ body: { name: 'Rinne' }, field: '#task-name', value: '  Rinne  ' },
 		{ body: { due: '2027-02-01' }, field: '#task-due', value: '2027-02-01' },

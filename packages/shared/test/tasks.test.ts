@@ -180,6 +180,7 @@ describe('move task schema', () => {
 describe('task detail schema', () => {
 	const person = { active: false, id: ID, name: null };
 	const summary = {
+		commentCount: 1,
 		completedAt: null,
 		due: '2027-03-01',
 		id: OTHER_ID,
@@ -197,12 +198,31 @@ describe('task detail schema', () => {
 		...summary,
 		archived: false,
 		children: [summary],
+		comments: [
+			{
+				author: person,
+				// Over the write limits too.
+				body: richText('a'.repeat(10_001)),
+				createdAt: '2027-02-03T10:00:00.000Z',
+				editedAt: null,
+				id: OTHER_ID,
+			},
+		],
 		completedBy: null,
 		createdAt: '2027-02-03T10:00:00.000Z',
 		createdBy: person,
 		// Over the write limits, which reading does not have.
 		description: richText('a'.repeat(10_001)),
-		history: [{ actor: person, at: '2027-02-03T10:00:00.000Z', id: '1', kind: 'created' }],
+		history: [
+			{ actor: person, at: '2027-02-03T10:00:00.000Z', id: '1', kind: 'created' },
+			{
+				actor: person,
+				at: '2027-02-03T11:00:00.000Z',
+				author: person,
+				id: '2',
+				kind: 'commentDeleted',
+			},
+		],
 		involved: [person],
 		level: 'write',
 		projectId: ID,

@@ -18,6 +18,7 @@ export const tasks = {
 	'tasks.duplicate.text': 'The copy is open and has no date. Sub-tasks are copied too.',
 	'tasks.duplicate.title': 'Duplicate “{name}”',
 	'tasks.duplicate.unsaved': 'Not copied: {field} is not saved yet.',
+	'tasks.history.commentDeleted': '{date}: {actor} deleted a comment by {author}.',
 	'tasks.history.completed': '{date}: {actor} completed the task.',
 	'tasks.history.created': '{date}: {actor} created the task.',
 	'tasks.history.dueRemoved': '{date}: {actor} removed the due date.',

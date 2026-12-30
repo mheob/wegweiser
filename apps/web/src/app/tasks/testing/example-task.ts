@@ -18,6 +18,8 @@ function exampleDetail(changes: Partial<TaskDetail> = {}): TaskDetail {
 		children: [
 			exampleTask(CHILD_ID, 'Laub entfernen', { parentId: TASKS.gutter, sectionId: null }),
 		],
+		commentCount: 0,
+		comments: [],
 		completedAt: null,
 		completedBy: null,
 		createdAt: '2027-01-04T10:00:00.000Z',

@@ -41,14 +41,20 @@ interface TaskChanges {
 	readonly completedBy?: string | null;
 }
 
+/** What an entry of a task's history stores beyond its kind: values and ids, never names of people. */
+type EventData = Pick<TaskEvent, 'due' | 'section'> & { readonly author?: string };
+
 /** An entry in a task's history, or the `deleted` entry of the project's. */
 interface NewTaskEvent {
 	readonly projectId: string;
 	readonly taskId: string;
 	readonly actorId: string;
 	readonly kind: TaskEvent['kind'] | 'deleted';
-	/** What the entry shows beyond its kind: the new `due` date or `section` name, or the `name`. */
-	readonly data?: Readonly<Pick<TaskEvent, 'due' | 'section'> & { readonly name?: string }>;
+	/**
+	 * What the entry shows beyond its kind: the new `due` date or `section` name, the id of a deleted
+	 * comment's `author`, or the `name`.
+	 */
+	readonly data?: Readonly<EventData & { readonly name?: string }>;
 }
 
 /** An entry in a task's history, as stored. */
@@ -57,7 +63,7 @@ interface TaskEventRecord {
 	readonly at: Readonly<Date>;
 	readonly actor: PersonRef;
 	readonly kind: TaskEvent['kind'];
-	readonly data: Readonly<Pick<TaskEvent, 'due' | 'section'>>;
+	readonly data: Readonly<EventData>;
 }
 
 /** The data access of tasks. */

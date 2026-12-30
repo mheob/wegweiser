@@ -798,6 +798,13 @@ export class TaskPanelComponent {
 				section: event.section ?? '',
 			});
 		}
+		// The API names the author of every deleted comment.
+		if (event.kind === 'commentDeleted' && event.author !== undefined) {
+			return this.i18n.translate('tasks.history.commentDeleted', {
+				...params,
+				author: this.personName(event.author),
+			});
+		}
 		return this.i18n.translate(`tasks.history.${event.kind}`, params);
 	}
 }

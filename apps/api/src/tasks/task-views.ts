@@ -9,6 +9,7 @@ import {
 
 import { byName } from '#/common/by-name';
 import type { Db } from '#/db/client';
+import { createCommentsRepository, type ListedComment } from '#/db/comments-repository';
 import {
 	type CandidateRecord,
 	type RoleLevels,
@@ -30,6 +31,8 @@ interface Shown {
 	/** Every task that is shown or counted. */
 	readonly all: readonly TaskRecord[];
 	readonly assignees: readonly AssigneeRecord[];
+	/** How many comments each task has; a task without any is left out. */
+	readonly commentCounts: ReadonlyMap<string, number>;
 	/** The people by id; `active` says whether they may still be chosen in this project. */
 	readonly people: ReadonlyMap<string, Readonly<PersonRef>>;
 }
@@ -105,6 +108,7 @@ function summaryOf(task: TaskRecord, shown: Shown): TaskSummary {
 	);
 	const children = shown.all.filter((child: TaskRecord) => child.parentId === task.id);
 	return {
+		commentCount: shown.commentCounts.get(task.id) ?? 0,
 		completedAt: task.completedAt?.toISOString() ?? null,
 		due: task.due,
 		id: task.id,
@@ -138,13 +142,15 @@ async function load(
 	others: readonly string[] = [],
 ): Promise<Shown> {
 	const repository = createTasksRepository(db);
-	const assignees = await repository.assignees(all.map((task: TaskRecord) => task.id));
+	const ids = all.map((task: TaskRecord) => task.id);
+	const assignees = await repository.assignees(ids);
+	const commentCounts = await createCommentsRepository(db).countByTask(ids);
 	const assigned = assignees.flatMap((entry: AssigneeRecord) =>
 		entry.userId === null ? [] : [entry.userId],
 	);
 	const found = await repository.people([...new Set([...assigned, ...others])]);
 	const people = asSeen(found, await assignablePeople(db, projectId));
-	return { all, assignees, people };
+	return { all, assignees, commentCounts, people };
 }
 
 /**
@@ -194,9 +200,14 @@ async function historyOf(
 	taskId: string,
 ): Promise<TaskDetail['history']> {
 	const events = await repository.events(taskId);
+	const authorIds = events.flatMap(({ data }: TaskEventRecord) =>
+		data.author === undefined ? [] : [data.author],
+	);
+	const authors = await repository.people([...new Set(authorIds)]);
 	return events.map(({ actor, at, data, id, kind }: TaskEventRecord) => ({
 		actor,
 		at: at.toISOString(),
+		author: authors.find((person: Readonly<PersonRef>) => person.id === data.author),
 		due: data.due,
 		id,
 		kind,
@@ -206,9 +217,26 @@ async function historyOf(
 
 /**
  * @param db - The database.
+ * @param taskId - The task.
+ * @returns Its comments, oldest first. Their authors are shown as they are, like the actors.
+ */
+async function commentsOf(db: Db, taskId: string): Promise<TaskDetail['comments']> {
+	const comments = await createCommentsRepository(db).ofTask(taskId);
+	// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- holds the document
+	return comments.map(({ author, body, createdAt, editedAt, id }: ListedComment) => ({
+		author,
+		body,
+		createdAt: createdAt.toISOString(),
+		editedAt: editedAt?.toISOString() ?? null,
+		id,
+	}));
+}
+
+/**
+ * @param db - The database.
  * @param task - The task.
  * @param access - What the person may do in its project.
- * @returns The task with its sub-tasks and history.
+ * @returns The task with its sub-tasks, comments and history.
  */
 async function taskDetail(db: Db, task: TaskRecord, access: Access): Promise<TaskDetail> {
 	const repository = createTasksRepository(db);
@@ -221,6 +249,7 @@ async function taskDetail(db: Db, task: TaskRecord, access: Access): Promise<Tas
 		...access,
 		...(await actorsOf(repository, task)),
 		children: children.map((child: TaskRecord) => summaryOf(child, shown)),
+		comments: await commentsOf(db, task.id),
 		createdAt: task.createdAt.toISOString(),
 		// The column holds only what the schema of the request accepted.
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see above

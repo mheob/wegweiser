@@ -18,6 +18,7 @@ export const tasks = {
 		'Die Kopie ist offen und ohne Datum. Auch die Unteraufgaben werden kopiert.',
 	'tasks.duplicate.title': '„{name}“ duplizieren',
 	'tasks.duplicate.unsaved': 'Nicht kopiert: {field} ist noch nicht gespeichert.',
+	'tasks.history.commentDeleted': '{date}: {actor} hat einen Kommentar von {author} gelöscht.',
 	'tasks.history.completed': '{date}: {actor} hat die Aufgabe erledigt.',
 	'tasks.history.created': '{date}: {actor} hat die Aufgabe angelegt.',
 	'tasks.history.dueRemoved': '{date}: {actor} hat die Fälligkeit entfernt.',
