@@ -1,4 +1,4 @@
-import { inject, provideAppInitializer, signal } from '@angular/core';
+import { Component, inject, provideAppInitializer, signal } from '@angular/core';
 import { provideRouter, Router, withHashLocation } from '@angular/router';
 import { applicationConfig } from '@storybook/angular-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -31,6 +31,10 @@ const EXAMPLE_IDENTITY = {
 	address: 'Musterstraße 1, 12345 Musterstadt',
 	contactEmail: 'beirat@example.org',
 };
+
+/** A page without content, so that the shell is shorter than the screen. */
+@Component({ template: '' })
+class EmptyPage {}
 
 /** @returns The footer line of the example identity, in the language of the story. */
 function footerLine(): string {
@@ -121,6 +125,22 @@ export const Wide = meta.story({
 		await expect(
 			within(canvas.getByRole('contentinfo')).getByText(t('shell.version', { version: 'abc1234' })),
 		).toBeVisible();
+	},
+});
+
+/** A page with next to no content: the footer still ends at the bottom edge of the screen. */
+export const ShortPage = meta.story({
+	decorators: [
+		applicationConfig({
+			providers: [provideRouter([{ component: EmptyPage, path: '' }], hashLocation)],
+		}),
+	],
+	async play({ canvas }) {
+		const footer = await canvas.findByRole('contentinfo');
+		await expect(document.documentElement.scrollHeight).toBeLessThanOrEqual(window.innerHeight);
+		await expect(
+			Math.abs(footer.getBoundingClientRect().bottom - window.innerHeight),
+		).toBeLessThanOrEqual(1);
 	},
 });
 
