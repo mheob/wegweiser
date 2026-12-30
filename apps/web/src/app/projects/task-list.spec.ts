@@ -69,6 +69,12 @@ describe(TaskListComponent, () => {
 		expect(host.querySelectorAll('table.wg-table.wg-table--stack')).toHaveLength(2);
 	});
 
+	it('shows no comment mark for a task without comments', async () => {
+		const { host } = await render();
+
+		expect(host.querySelector('.task-comment-count')).toBeNull();
+	});
+
 	it('marks an overdue open task with icon and word, not one due today', async () => {
 		// Shortly after midnight in Berlin, still the day before in UTC.
 		vi.useFakeTimers({ now: new Date('2027-01-07T23:30:00Z'), toFake: ['Date'] });

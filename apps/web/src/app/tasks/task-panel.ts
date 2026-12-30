@@ -1,4 +1,5 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- DOM and router types are mutable */
+/* oxlint-disable import/max-dependencies -- the panel puts the blocks of a task together */
 import type { ElementRef } from '@angular/core';
 import {
 	afterNextRender,
@@ -45,10 +46,12 @@ import { ProjectsApi } from '#/projects/projects-api';
 import { projectsProblemText } from '#/projects/projects-problem-text';
 import { RichTextEditorComponent } from '#/rich-text/rich-text-editor';
 import { RichTextViewComponent } from '#/rich-text/rich-text-view';
+import { CommentDrafts } from '#/tasks/comment-drafts';
 import { formatDue } from '#/tasks/due-date';
 import { DuplicateDialogComponent } from '#/tasks/duplicate-dialog';
 import { type Draft, FieldDraft } from '#/tasks/field-draft';
 import { type PickerChange, type PickerOption, PersonPickerComponent } from '#/tasks/person-picker';
+import { TaskComments } from '#/tasks/task-comments';
 import { TaskRouteState } from '#/tasks/task-route-state';
 import { TaskSaves } from '#/tasks/task-saves';
 import { TaskSubtasksComponent } from '#/tasks/task-subtasks';
@@ -156,6 +159,7 @@ const isUnfinished = ({ validity, value }: HTMLInputElement): boolean =>
 		RichTextEditorComponent,
 		RichTextViewComponent,
 		RouterLink,
+		TaskComments,
 		TaskSubtasksComponent,
 		TPipe,
 	],
@@ -168,6 +172,7 @@ export class TaskPanelComponent {
 	public readonly task = input.required<TaskDetail>();
 
 	private readonly api = inject(TasksApi);
+	private readonly drafts = inject(CommentDrafts);
 	private readonly i18n = inject(I18n);
 	private readonly projects = inject(ProjectsApi);
 	private readonly router = inject(Router);
@@ -542,6 +547,7 @@ export class TaskPanelComponent {
 	private async leaveDeleted(parentId: string | null, projectId: string): Promise<void> {
 		const { id } = this.task();
 		this.removed = true;
+		this.drafts.discard(id);
 		if (!this.destroyed) this.dialog()?.nativeElement.close();
 		// Not the address of this panel any more: the person has gone elsewhere.
 		if (this.router.url === `/aufgaben/${id}`) {

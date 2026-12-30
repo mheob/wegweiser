@@ -6,6 +6,7 @@ import type {
 	CreateTaskRequest,
 	DuplicateTaskRequest,
 	MoveTaskRequest,
+	RichText,
 	ProjectPeopleResponse,
 	TaskDetail,
 	UpdateTaskRequest,
@@ -113,6 +114,18 @@ export class TasksApi {
 
 	public async move(taskId: string, move: Readonly<MoveTaskRequest>): Promise<ApiResult> {
 		return this.change(this.http.post(`${API_PATHS.tasks}/${taskId}/move`, move));
+	}
+
+	public async addComment(taskId: string, body: RichText): Promise<ApiResult> {
+		return this.change(this.http.post(`${API_PATHS.tasks}/${taskId}/comments`, { body }));
+	}
+
+	public async updateComment(id: string, body: RichText): Promise<ApiResult> {
+		return this.change(this.http.patch(`${API_PATHS.comments}/${id}`, { body }));
+	}
+
+	public async deleteComment(id: string): Promise<ApiResult> {
+		return this.change(this.http.delete(`${API_PATHS.comments}/${id}`));
 	}
 
 	private async created(request: Observable<unknown>): Promise<ApiResult<CreatedResponse>> {

@@ -1,0 +1,40 @@
+:host {
+	display: block;
+}
+
+.comments {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.comment {
+	padding-block: var(--space-3);
+	border-block-end: thin solid var(--line);
+}
+
+/* Long names and words without spaces wrap instead of widening the page. */
+.comment,
+.comment__write,
+.comment__typed {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.comment__head {
+	margin: 0 0 var(--space-2);
+}
+
+.comment__typed {
+	white-space: pre-wrap;
+}
+
+.comment__write {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--space-2);
+}
+
+.comments + .comment__write {
+	margin-block-start: var(--space-4);
+}

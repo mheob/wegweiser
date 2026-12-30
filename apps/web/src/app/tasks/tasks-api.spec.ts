@@ -61,6 +61,38 @@ describe(TasksApi, () => {
 	});
 
 	it.each([
+		{
+			body: { body: { content: [], type: 'doc' } },
+			call: async () => api.addComment(TASK_ID, { content: [], type: 'doc' }),
+			method: 'POST',
+			url: `${URL}/comments`,
+		},
+		{
+			body: { body: { content: [], type: 'doc' } },
+			call: async () => api.updateComment('c1', { content: [], type: 'doc' }),
+			method: 'PATCH',
+			url: `${API_PATHS.comments}/c1`,
+		},
+		{
+			body: null,
+			call: async () => api.deleteComment('c1'),
+			method: 'DELETE',
+			url: `${API_PATHS.comments}/c1`,
+		},
+	])('sends $method $url and reloads', async ({ body, call, method, url }) => {
+		const result = call();
+		const request = http.expectOne(url);
+
+		expect(request.request.method).toBe(method);
+		expect(request.request.body).toStrictEqual(body);
+
+		request.flush(null, NO_CONTENT);
+
+		await expect(result).resolves.toStrictEqual({ ok: true, value: undefined });
+		expect(reloads).toBe(1);
+	});
+
+	it.each([
 		{ body: null, call: async () => api.complete(TASK_ID), url: `${URL}/complete` },
 		{ body: null, call: async () => api.reopen(TASK_ID), url: `${URL}/reopen` },
 		{

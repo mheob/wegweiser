@@ -18,3 +18,9 @@
 	min-height: var(--touch-min);
 	overflow-wrap: anywhere;
 }
+
+.task-comment-count {
+	display: inline-flex;
+	gap: var(--space-1);
+	align-items: center;
+}

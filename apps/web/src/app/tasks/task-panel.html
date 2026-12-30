@@ -231,6 +231,12 @@
 		/>
 	}
 
+	<app-task-comments
+		[task]="task()"
+		[headingLevel]="narrow() ? 2 : null"
+		[headingOffset]="headingOffset()"
+	/>
+
 	<section aria-labelledby="task-history-title">
 		<h3 id="task-history-title" [attr.aria-level]="narrow() ? 2 : null">
 			{{ 'tasks.panel.history' | t }}

@@ -22,4 +22,11 @@
 	@if (task().subtasks.total > 0) {
 		<span class="wg-small">{{ 'tasks.list.subtasks' | t: task().subtasks }}</span>
 	}
+	@if (task().commentCount; as count) {
+		<span class="wg-small task-comment-count">
+			<wg-icon name="message" />
+			<span aria-hidden="true">{{ count }}</span>
+			<span class="wg-sr">{{ 'tasks.comments.count' | t: { count } }}</span>
+		</span>
+	}
 </div>

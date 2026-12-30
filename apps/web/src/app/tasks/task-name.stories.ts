@@ -1,13 +1,13 @@
 import { applicationConfig } from '@storybook/angular-vite';
 import { expect } from 'storybook/test';
 
-import { EXAMPLE_PROJECT } from '#/projects/testing/example-project';
+import { EXAMPLE_PROJECT, exampleTask, TASKS } from '#/projects/testing/example-project';
 import { projectPageProviders } from '#/projects/testing/project-page-providers';
 import { TaskNameComponent } from '#/tasks/task-name';
 import preview from '#storybook/preview';
 import { t } from '#storybook/translate';
 
-const [task] = EXAMPLE_PROJECT.tasks;
+const [task = exampleTask(TASKS.gutter, 'Dachrinne reinigen')] = EXAMPLE_PROJECT.tasks;
 
 const meta = preview.meta({
 	args: { done: false, movable: true, task, writable: true },
@@ -30,5 +30,13 @@ export const Reader = meta.story({
 	async play({ canvas }) {
 		await expect(canvas.getByRole('link', { name: 'Dachrinne reinigen' })).toBeVisible();
 		await expect(canvas.queryByRole('checkbox')).toBeNull();
+	},
+});
+
+export const Commented = meta.story({
+	args: { task: { ...task, commentCount: 2 } },
+	async play({ canvas }) {
+		await expect(canvas.getByText('2')).toBeVisible();
+		await expect(canvas.getByText(t('tasks.comments.count', { count: 2 }))).toBeInTheDocument();
 	},
 });
