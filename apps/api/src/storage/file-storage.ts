@@ -1,6 +1,6 @@
 import type { Readable } from 'node:stream';
 
-import { attachmentType } from '@wegweiser/shared';
+import { attachmentType, MAX_ATTACHMENT_BYTES } from '@wegweiser/shared';
 
 /** How long an upload address is good for. */
 const UPLOAD_VALIDITY_MS = 3_600_000;
@@ -28,14 +28,24 @@ function assertStorageKey(key: string): void {
 	if (!isStorageKey(key)) throw new Error('Invalid storage key');
 }
 
+/**
+ * @param size - The size of an upload, in bytes.
+ * @throws {Error} When no file may have it.
+ */
+function assertUploadSize(size: number): void {
+	if (!Number.isInteger(size) || size < 1 || size > MAX_ATTACHMENT_BYTES) {
+		throw new Error('Invalid upload size');
+	}
+}
+
 /** A file that is about to be uploaded. */
 interface UploadFile {
 	readonly key: string;
-	/** In bytes, exactly. */
+	/** In bytes. A storage refuses more; fewer may only show in `stat`. */
 	readonly size: number;
 	readonly contentType: string;
 	readonly validUntil: Date;
-	/** The only person who may send it. */
+	/** Who sends it. Only the disk storage can check it when the bytes arrive. */
 	readonly userId: string;
 }
 
@@ -74,4 +84,4 @@ interface FileStorage {
 const FILE_STORAGE = Symbol('FILE_STORAGE');
 
 export type { FilePage, FileStorage, StoredFile, UploadFile, UploadTarget };
-export { FILE_STORAGE, UPLOAD_VALIDITY_MS, assertStorageKey, isStorageKey };
+export { FILE_STORAGE, UPLOAD_VALIDITY_MS, assertStorageKey, assertUploadSize, isStorageKey };

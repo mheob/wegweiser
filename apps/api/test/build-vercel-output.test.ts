@@ -115,6 +115,7 @@ describe(functionConfig, () => {
 			runtime: 'nodejs26.x',
 			shouldAddHelpers: false,
 			shouldAddSourcemapSupport: true,
+			supportsResponseStreaming: true,
 		});
 	});
 });

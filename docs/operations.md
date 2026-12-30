@@ -69,10 +69,14 @@ Run these from the repository root:
 | `SCHEDULER` | `internal` runs the scheduled jobs inside the app, for a host without a scheduler of its own. Default `off`, as on Vercel. |
 | `PORT` | Port the API listens on. Default 3000, 8080 in the Docker image. |
 | `WEB_DIST_DIR` | Folder with the web build that the API serves itself, as in the Docker image (`/app/web`). Unset, the API serves no files. |
-| `FILE_STORAGE_DIR` | Folder of the file storage on disk, `/app/files` in the Docker image. Optional: unset, attachments are switched off. Leave it unset on Vercel, whose functions have no disk that lasts. |
+| `FILE_STORAGE_DIR` | Folder of the file storage on disk, `/app/files` in the Docker image. Leave it unset on Vercel, whose functions have no disk that lasts. |
+| `BLOB_STORE_ID` | The id of the Vercel Blob store, for production on Vercel. The function signs in to it with a short-lived token that Vercel gives it (OIDC), so this works only there. |
+| `BLOB_READ_WRITE_TOKEN` | A secret token that names a Vercel Blob store and opens it, for a place without that sign-in: previews and local development. |
 | `APP_VERSION` | Build time only: `pnpm run gen` writes it into `apps/api/src/version.ts`. Default `dev`; the deploy workflow sets the first 7 characters of the commit. |
 
 For a database that is not local, the app and the migrations set `sslmode=verify-full` on both URLs, so its certificate must be valid for its host name; local are `localhost`, the loopback addresses, a Unix socket and the Compose service `db`.
+
+Set only one of `FILE_STORAGE_DIR`, `BLOB_STORE_ID` and `BLOB_READ_WRITE_TOKEN`; two of them stop the start. Without any of them, attachments are switched off (see [File storage](#file-storage)).
 
 A missing or invalid variable stops the start; the error names the variable, never its value. It fails the app start (the Vercel function, the Docker container), not `db:migrate`, which needs only `DATABASE_URL`.
 
@@ -125,7 +129,7 @@ Fix a real typo instead of adding it to the list.
 
 ## Deployment
 
-The app has two delivery paths with the same code: Vercel for production, and the Docker image, which keeps it ready to move to an EU host. Business logic uses no Vercel-specific API. Vercel specifics live only in the function's entry `apps/api/src/vercel.ts`, the build output script `apps/api/scripts/build-vercel-output.ts`, `apps/api/vercel.json` and the workflows.
+The app has two delivery paths with the same code: Vercel for production, and the Docker image, which keeps it ready to move to an EU host. Business logic uses no Vercel-specific API. Vercel specifics live only in the function's entry `apps/api/src/vercel.ts`, the adapter of the file storage `apps/api/src/storage/blob-storage.ts`, the build output script `apps/api/scripts/build-vercel-output.ts`, `apps/api/vercel.json` and the workflows.
 
 ### Vercel
 
@@ -148,8 +152,8 @@ The app has two delivery paths with the same code: Vercel for production, and th
 - When the smoke tests fail, the deploy is red. `vercel rollback` (or Instant Rollback in the Vercel dashboard) restores the previous production deployment.
 - Setup by the owner (Settings, Secrets and variables, Actions): the secrets `VERCEL_TOKEN` and `DATABASE_URL_UNPOOLED` (the direct connection string from the Neon console), and the variables `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `VERCEL_STORYBOOK_PROJECT_ID`, `APP_URL` (the production URL of `wegweiser`) and `STORYBOOK_URL`. The Neon integration of the Vercel project also sets `DATABASE_URL`, which the app does not read.
 - Variables of the app project `wegweiser` (Settings, Environment Variables), set by the owner (see [Environment variables](#environment-variables)):
-  - Production: `APP_DATABASE_URL` (see [Database roles and connections](#database-roles-and-connections)), a `CRON_SECRET` of its own, the three mail variables once the mail service is set up, `APP_ORIGIN=https://beirat.weg-ths.de`, an `AUTH_SECRET` of its own (`openssl rand -base64 32`, kept in the password manager), the two `WEG_*` variables with the real values, and the Google and Microsoft pairs. The Google OAuth client and the Microsoft Entra app list the redirect URIs `https://beirat.weg-ths.de/api/auth/callback/google` and `https://beirat.weg-ths.de/api/auth/callback/microsoft`.
-  - Preview: `APP_DATABASE_URL`, an `AUTH_SECRET` of its own, the same `APP_ORIGIN` and the two `WEG_*` variables.
+  - Production: `APP_DATABASE_URL` (see [Database roles and connections](#database-roles-and-connections)), `BLOB_STORE_ID` (see [File storage](#file-storage)), a `CRON_SECRET` of its own, the three mail variables once the mail service is set up, `APP_ORIGIN=https://beirat.weg-ths.de`, an `AUTH_SECRET` of its own (`openssl rand -base64 32`, kept in the password manager), the two `WEG_*` variables with the real values, and the Google and Microsoft pairs. The Google OAuth client and the Microsoft Entra app list the redirect URIs `https://beirat.weg-ths.de/api/auth/callback/google` and `https://beirat.weg-ths.de/api/auth/callback/microsoft`.
+  - Preview: `APP_DATABASE_URL`, `BLOB_READ_WRITE_TOKEN` of the development store, an `AUTH_SECRET` of its own, the same `APP_ORIGIN` and the two `WEG_*` variables.
 
 ### Preview deployments
 
@@ -157,6 +161,22 @@ The deploy workflow deploys production only. A preview is a deploy without `--pr
 
 - Nobody can sign in on a preview. `APP_ORIGIN` is the production origin, so Better Auth refuses requests from the preview's origin, and a passkey belongs to the production host. A preview shows the sign-in page, and `/api/me` answers 401.
 - Vercel's preview toolbar loads a script from Vercel, which the Content Security Policy blocks (`script-src 'self'`). Switch the toolbar off for the project instead of loosening the policy.
+
+### File storage
+
+Attachments are stored behind one interface (`apps/api/src/storage/file-storage.ts`) in a folder on disk or in a private [Vercel Blob](https://vercel.com/docs/vercel-blob) store.
+
+| Where the app runs | Variable | Storage |
+| --- | --- | --- |
+| Vercel, Production | `BLOB_STORE_ID` | the production store |
+| Vercel, Preview and Development | `BLOB_READ_WRITE_TOKEN` | the development store |
+| Local `dev` of the API | `FILE_STORAGE_DIR`, or the token of the development store | a folder, or the development store |
+| Docker image | `FILE_STORAGE_DIR` (`/app/files`) | the volume mounted there |
+
+- There are two stores, both private and in Frankfurt (`fra1`). Region and access are chosen when a store is created and cannot be changed later: a wrong one needs a new store. Connect the production store only to Production and the development store only to Preview and Development, so that each environment has exactly one of the two variables.
+- **Upload:** the browser sends a file straight to `https://vercel.com/api/blob/`, with an address that the API signs for one hour, one key, one type and one largest size. The bytes pass through that address of Vercel and are stored in Frankfurt. It is the only foreign address in the Content Security Policy.
+- **Download:** only through the API, after the rights check. The function streams the file (`supportsResponseStreaming` in the build output). The address of a file in the store answers 403 without the credentials.
+- **Never point another database at the production store**, or the production database at another store. The daily job removes files that no row of the database points to (see [Retention](#retention)); its safety stop only catches a database that knows no files at all, or not even half of the stored ones.
 
 ### The first admin
 

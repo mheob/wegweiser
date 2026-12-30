@@ -94,6 +94,7 @@ interface FunctionConfig {
 	readonly runtime: string;
 	readonly shouldAddHelpers: boolean;
 	readonly shouldAddSourcemapSupport: boolean;
+	readonly supportsResponseStreaming: boolean;
 }
 
 /**
@@ -135,7 +136,8 @@ function outputConfig(headers: Readonly<Record<string, string>>): {
  *
  * @param runtime - The Node runtime, from `functionRuntime`.
  * @returns The content of `.vc-config.json`. `shouldAddHelpers` is off: Express parses the request
- *   itself.
+ *   itself. `supportsResponseStreaming` lets a download of 25 MB through, which is more than Vercel
+ *   takes in one piece.
  */
 function functionConfig(runtime: string): FunctionConfig {
 	return {
@@ -145,6 +147,7 @@ function functionConfig(runtime: string): FunctionConfig {
 		runtime,
 		shouldAddHelpers: false,
 		shouldAddSourcemapSupport: true,
+		supportsResponseStreaming: true,
 	};
 }
 

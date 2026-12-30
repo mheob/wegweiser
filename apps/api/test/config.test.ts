@@ -24,6 +24,7 @@ describe(readConfig, () => {
 				appOrigin: 'https://beirat.example.org',
 				appVersion: 'abc1234',
 				authSecret: AUTH_ENV.AUTH_SECRET,
+				blobStore: null,
 				cronSecret: null,
 				databaseUrl: 'postgres://u:p@localhost:5432/d',
 				fileStorageDir: undefined,
@@ -194,6 +195,44 @@ describe('the file storage configuration', () => {
 
 	it('rejects an empty folder', () => {
 		expect(() => readConfig({ ...ENV, FILE_STORAGE_DIR: '' })).toThrow('FILE_STORAGE_DIR');
+	});
+
+	// Invented example values.
+	const folder = { FILE_STORAGE_DIR: '/app/files' };
+	const store = { BLOB_STORE_ID: 'store_beispiel' };
+	const token = { BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_beispiel_geheim' };
+
+	it('reads the Blob store by its id or its token', () => {
+		expect(readConfig({ ...ENV, ...store }).blobStore).toStrictEqual({ storeId: 'store_beispiel' });
+		expect(readConfig({ ...ENV, ...token }).blobStore).toStrictEqual({
+			token: 'vercel_blob_rw_beispiel_geheim',
+		});
+		expect(readConfig(ENV).blobStore).toBeNull();
+		expect(readConfig({ ...ENV, ...folder }).blobStore).toBeNull();
+	});
+
+	it.each(['BLOB_STORE_ID', 'BLOB_READ_WRITE_TOKEN'])('rejects an empty %s', (name) => {
+		expect(() => readConfig({ ...ENV, [name]: '' })).toThrow(name);
+	});
+
+	// It becomes part of a host name that gets the sign-in token.
+	it.each(['example.org/', ' ', 'store_a b'])('refuses the store id "%s"', (id) => {
+		expect(() => readConfig({ ...ENV, BLOB_STORE_ID: id })).toThrow('BLOB_STORE_ID');
+	});
+
+	it.each([
+		['FILE_STORAGE_DIR, BLOB_STORE_ID', { ...folder, ...store }],
+		['FILE_STORAGE_DIR, BLOB_READ_WRITE_TOKEN', { ...folder, ...token }],
+		// With both, the SDK would use the token's store whenever it finds no sign-in for the other.
+		['BLOB_STORE_ID, BLOB_READ_WRITE_TOKEN', { ...store, ...token }],
+		['FILE_STORAGE_DIR, BLOB_STORE_ID, BLOB_READ_WRITE_TOKEN', { ...folder, ...store, ...token }],
+	])('refuses %s together, without a value', (names, storage: Readonly<Record<string, string>>) => {
+		const read = (): unknown => readConfig({ ...ENV, ...storage });
+
+		expect(read).toThrow(
+			`Invalid configuration: ${names} (set only one of FILE_STORAGE_DIR, BLOB_STORE_ID and BLOB_READ_WRITE_TOKEN)`,
+		);
+		expect(read).not.toThrow(/beispiel|geheim|\/app\/files/u);
 	});
 });
 

@@ -21,6 +21,7 @@ class FakeRequest extends EventTarget {
 	public opened: readonly string[] = [];
 	public body: unknown = null;
 	public status = 0;
+	public withCredentials = false;
 
 	public constructor() {
 		super();
@@ -138,15 +139,38 @@ describe(AttachmentsApi, () => {
 		expect(progress.mock.calls).toStrictEqual([[0.25]]);
 	});
 
-	it.each([0, 403, 413])('answers that the upload failed for status %i', async (status) => {
-		const result = api.send({ headers: {}, url: '/api/uploads/t' }, exampleFile('a.pdf'), {
+	// The storage may be another service: it gets no cookies and no header of the app.
+	it('sends another host nothing but the file and the headers of the ticket', async () => {
+		const file = exampleFile('a.pdf');
+		const headers = { 'x-content-type': 'application/pdf' };
+		const url = 'https://vercel.com/api/blob/?pathname=beispiel';
+		const result = api.send({ headers, url }, file, {
 			progress: vi.fn<() => void>(),
 			signal: new AbortController().signal,
 		});
-		request().end(status);
 
-		await expect(result).resolves.toStrictEqual({ error: 'upload_failed', ok: false });
+		expect(request().opened).toStrictEqual(['PUT', url]);
+		expect(request().headers).toStrictEqual(headers);
+		expect(request().withCredentials).toBe(false);
+		expect(request().body).toBe(file);
+
+		request().end(200);
+
+		await expect(result).resolves.toStrictEqual({ ok: true, value: undefined });
 	});
+
+	it.each([0, 400, 403, 409, 413])(
+		'answers that the upload failed for status %i',
+		async (status) => {
+			const result = api.send({ headers: {}, url: '/api/uploads/t' }, exampleFile('a.pdf'), {
+				progress: vi.fn<() => void>(),
+				signal: new AbortController().signal,
+			});
+			request().end(status);
+
+			await expect(result).resolves.toStrictEqual({ error: 'upload_failed', ok: false });
+		},
+	);
 
 	it.each(['open', 'setRequestHeader'] as const)(
 		'answers that the upload failed when %s throws',

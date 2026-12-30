@@ -70,7 +70,7 @@
 					"options": {
 						"proxyConfig": "proxy.conf.json",
 						"headers": {
-							"Content-Security-Policy-Report-Only": "base-uri 'self'; connect-src 'self'; default-src 'self'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; img-src 'self'; object-src 'none'; require-trusted-types-for 'script'; script-src 'self'; style-src 'self' 'unsafe-inline'; trusted-types angular angular#bundler ProseMirrorClipboard"
+							"Content-Security-Policy-Report-Only": "base-uri 'self'; connect-src 'self' https://vercel.com/api/blob/; default-src 'self'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; img-src 'self'; object-src 'none'; require-trusted-types-for 'script'; script-src 'self'; style-src 'self' 'unsafe-inline'; trusted-types angular angular#bundler ProseMirrorClipboard"
 						}
 					},
 					"defaultConfiguration": "development"

@@ -7,9 +7,9 @@ import type { Express } from 'express';
 import { AppModule } from '#/app.module';
 import { configureApp } from '#/configure-app';
 
-// The entry of the Vercel Function, the only Vercel-specific code of the app. Vercel's Node launcher
-// imports `dist/vercel.js` from our own build output (`scripts/build-vercel-output.ts`) and calls its
-// default export for every request; the Docker image and `pnpm dev` start `main.ts` instead.
+// The entry of the Vercel Function. Only this file and `storage/blob-storage.ts` know Vercel. Its Node
+// launcher imports `dist/vercel.js` from our own build output (`scripts/build-vercel-output.ts`) and
+// calls its default export for every request; the Docker image and `pnpm dev` start `main.ts` instead.
 
 /**
  * Creates the app like `main.ts` does, but initializes it instead of listening: Vercel owns the

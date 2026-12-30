@@ -7,7 +7,7 @@ Read this before you touch headers, cookies, sign-in, sessions, roles, rights, u
 - `SECURITY_HEADERS` in `apps/api/src/security-headers.ts` is the one source of every header that does not depend on the request. The app sends it (Docker image and Vercel Function), and the routes of `apps/api/scripts/build-vercel-output.ts` send it with the static files. A new header goes into the constant and into its pin test (`apps/api/test/security-headers.test.ts`, and the literals in `e2e/tests/security-headers.spec.ts`), never into `configure-app.ts` or the build script alone. Every value has a pin test.
 - `Strict-Transport-Security` has no `includeSubDomains` and no `preload`: the public site `weg-ths.de` comes later.
 - API answers are never cacheable: `API_RESPONSE_HEADERS` (`Cache-Control: no-store`) covers every response below `/api`, errors included, in the app and in the CDN routes.
-- The Content Security Policy (`apps/api/src/security/content-security-policy.ts`) is part of `SECURITY_HEADERS` and changes only there. It allows only the app's own origin and Trusted Types. No inline scripts (`index.html` loads `boot-theme.js`), no `innerHTML` or other string sinks for scripts, and no new third-party host without Alex's decision. The dev server (`apps/web/angular.json`) repeats the policy as a report-only header; `security-headers.test.ts` compares the two.
+- The Content Security Policy (`apps/api/src/security/content-security-policy.ts`) is part of `SECURITY_HEADERS` and changes only there. It allows only the app's own origin, Trusted Types and one foreign address: `connect-src` names `https://vercel.com/api/blob/`, where the browser uploads attachments. Only that path, never all of `vercel.com`. No inline scripts (`index.html` loads `boot-theme.js`), no `innerHTML` or other string sinks for scripts, and no new third-party host without Alex's decision. The dev server (`apps/web/angular.json`) repeats the policy as a report-only header; `security-headers.test.ts` compares the two.
 - No CORS and no wildcard origins: the app never calls `enableCors`. The origin guard refuses writes from other sites on every Nest route, `@Public()` ones included; Better Auth checks the origin of its own routes.
 - Every route validates its input with a schema from `packages/shared`.
 - Rate limits are stored in the database (memory does not reach across serverless instances) and key on the client address. Better Auth reads that address itself from `X-Forwarded-For` (Express sets no `trust proxy`, and the app sets no trusted proxies) and trusts only a header with a single address: a missing header or a comma chain gives no address, and all such requests share one bucket per route. Vercel overwrites the header with the client's address. A reverse proxy in front of the Docker image must set it to the single client address (overwrite, never append); a directly exposed container would let a client choose its own address.
@@ -53,7 +53,15 @@ Read this before you touch headers, cookies, sign-in, sessions, roles, rights, u
 - **Amounts** in history entries and notifications are readable only with `amounts.read`, as everywhere.
 - **Retention:** a feature that stores data with a period adds its rule to `RETENTION_RULES` (`apps/api/src/retention/retention-rules.ts`) and to the table in [docs/operations.md](../operations.md#retention).
 
+## Files
+
+- **Download only through the API**, after the rights check, with `Content-Disposition: attachment` and `nosniff`. The Blob store is private; no answer holds the address of a stored file.
+- **Allowed types and a maximum size** come from `packages/shared`. The API decides the type from the name and the declared type. A storage key is `attachments/<uuid>.<extension>`, never the file's name, and every storage refuses any other (`assertStorageKey`).
+- **Upload addresses** are signed for one key, type, largest size and hour, and never replace a file. The disk storage also checks the person. An address of the Blob store does not: whoever holds it can use it, so it goes only to the person who announced the file, and never into a log.
+- **A file counts only after its confirmation:** the Blob store accepts fewer bytes than announced, so `confirm` compares the stored size. Until then nobody sees or downloads the file.
+- The upload sends no cookies and no headers of the app to the store, only those of the ticket.
+- `BLOB_READ_WRITE_TOKEN` is a secret. `readConfig` refuses it together with `BLOB_STORE_ID`: the SDK would fall back to the token's store when the other sign-in fails.
+
 ## Later stages
 
-- Files (stage 2): no public Blob URLs, download only through the API after the rights check, `Content-Disposition: attachment`, a list of allowed types and a maximum size.
 - The iCal feed (stage 3) is a secret URL: a long random value, renewable.

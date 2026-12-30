@@ -39,11 +39,21 @@ const ENV_GROUPS = [
 	['MAIL_FROM', 'SCALEWAY_PROJECT_ID', 'SCALEWAY_SECRET_KEY'],
 ] as const;
 
+// Where the files are stored: one of them, or none.
+const STORAGE_NAMES = ['FILE_STORAGE_DIR', 'BLOB_STORE_ID', 'BLOB_READ_WRITE_TOKEN'] as const;
+const ONE_STORAGE = 'set only one of FILE_STORAGE_DIR, BLOB_STORE_ID and BLOB_READ_WRITE_TOKEN';
+
 const envSchema = z
 	.object({
 		APP_DATABASE_URL: databaseUrlSchema,
 		APP_ORIGIN: z.string().refine(isAppOrigin),
 		AUTH_SECRET: z.string().min(MIN_AUTH_SECRET_LENGTH),
+		BLOB_READ_WRITE_TOKEN: optionalValue,
+		// Part of the host name that the app signs in to.
+		BLOB_STORE_ID: z
+			.string()
+			.regex(/^[\w-]+$/u)
+			.optional(),
 		CRON_SECRET: z.string().min(MIN_CRON_SECRET_LENGTH).optional(),
 		FILE_STORAGE_DIR: z.string().min(1).optional(),
 		GOOGLE_CLIENT_ID: optionalValue,
@@ -69,6 +79,11 @@ const envSchema = z
 						context.addIssue({ code: 'custom', message: 'all or none', path: [name] });
 				}
 			}
+			const storages = STORAGE_NAMES.filter((name) => env[name] !== undefined);
+			if (storages.length > 1) {
+				for (const name of storages)
+					context.addIssue({ code: 'custom', message: ONE_STORAGE, path: [name] });
+			}
 		},
 		// Also when another variable failed, so that one error names every problem.
 		{ when: () => true },
@@ -76,7 +91,11 @@ const envSchema = z
 
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- only reads the Zod error
 function invalidNames(error: z.ZodError): string {
-	return Object.keys(z.flattenError(error).fieldErrors).join(', ');
+	const { fieldErrors } = z.flattenError(error);
+	const names = Object.keys(fieldErrors).join(', ');
+	// Each of these is fine by itself, so the names alone would not tell what is wrong.
+	const twoStorages = Object.values(fieldErrors).flat().includes(ONE_STORAGE);
+	return twoStorages ? `${names} (${ONE_STORAGE})` : names;
 }
 
 /**
@@ -111,6 +130,19 @@ function mailConfig(
 	return { from, scaleway: { projectId, secretKey } };
 }
 
+/**
+ * @param storeId - The id of the store, if set.
+ * @param token - Its token, if set. The schema has checked that not both are set.
+ * @returns The store, or `null` without one.
+ */
+function blobStoreConfig(
+	storeId: string | undefined,
+	token: string | undefined,
+): BlobStoreConfig | null {
+	if (storeId !== undefined) return { storeId };
+	return token === undefined ? null : { token };
+}
+
 /** The identity of the WEG. Not secret: it appears in the app's footer. */
 export interface WegIdentityConfig {
 	readonly address: string;
@@ -136,12 +168,20 @@ export interface MailConfig {
 	readonly scaleway: { readonly projectId: string; readonly secretKey: string };
 }
 
+/**
+ * The Vercel Blob store: its id on Vercel, where the function signs in with a short-lived token of
+ * its own, or a token that also names the store. The token is secret: never logged.
+ */
+export type BlobStoreConfig = { readonly storeId: string } | { readonly token: string };
+
 export interface AppConfig {
+	/** The store of the files, or null: then `fileStorageDir` decides. */
+	readonly blobStore: BlobStoreConfig | null;
 	/** What the caller of `GET /api/jobs/:name` must send, or null: no job over HTTP. Never logged. */
 	readonly cronSecret: string | null;
 	/** The connection of the role `wegweiser_app`, which cannot change the history. */
 	readonly databaseUrl: string;
-	/** The folder of the disk storage. Without it, no files are stored there. */
+	/** The folder of the disk storage. Never set together with `blobStore`. */
 	readonly fileStorageDir: string | undefined;
 	readonly identity: WegIdentityConfig;
 	readonly appVersion: string;
@@ -201,6 +241,7 @@ export function readConfig(
 		appOrigin: data.APP_ORIGIN,
 		appVersion,
 		authSecret: data.AUTH_SECRET,
+		blobStore: blobStoreConfig(data.BLOB_STORE_ID, data.BLOB_READ_WRITE_TOKEN),
 		cronSecret: data.CRON_SECRET ?? null,
 		databaseUrl: data.APP_DATABASE_URL,
 		fileStorageDir: data.FILE_STORAGE_DIR,

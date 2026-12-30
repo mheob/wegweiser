@@ -14,6 +14,9 @@ function serialize(directives: Readonly<Record<string, readonly string[]>>): str
  * - `require-trusted-types-for` with `trusted-types angular angular#bundler ProseMirrorClipboard`:
  *   the browser refuses any string sink for scripts except through Angular's own policies and the one
  *   the text editor reads pasted HTML with (into a document of its own, then through its schema).
+ * - `connect-src` names the one foreign address the app sends to: the browser uploads attachments
+ *   straight to the Vercel Blob API (`BlobStorage`). Only that path, not all of `vercel.com`.
+ *   Downloads come through the app.
  * - Left out on purpose: `upgrade-insecure-requests` (it breaks the Docker stack on
  *   `http://localhost`, and Vercel serves only HTTPS) and provider hosts (Better Auth's SSO start is
  *   a `fetch` followed by a top-level navigation, which needs neither `connect-src` nor
@@ -26,7 +29,7 @@ function serialize(directives: Readonly<Record<string, readonly string[]>>): str
  */
 export const CSP_DIRECTIVES: Readonly<Record<string, readonly string[]>> = {
 	'base-uri': ["'self'"],
-	'connect-src': ["'self'"],
+	'connect-src': ["'self'", 'https://vercel.com/api/blob/'],
 	'default-src': ["'self'"],
 	'font-src': ["'self'"],
 	'form-action': ["'self'"],

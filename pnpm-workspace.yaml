@@ -63,6 +63,8 @@ catalog:
   "@types/node": ^26.6.12
   "@types/pg": ^8.23.1
   "@types/supertest": ^7.2.1
+  # The files in production. Only `apps/api/src/storage/blob-storage.ts` imports it.
+  "@vercel/blob": ^3.0.1
   # Pinned to `vitest` below: vite-plus declares it as a peer at exactly that version, and Vitest's
   # browser mode (Storybook's tests) must run with the Vitest it belongs to.
   "@vitest/browser-playwright": 5.1.2
