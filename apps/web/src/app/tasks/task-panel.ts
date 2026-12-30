@@ -29,6 +29,7 @@ import {
 	ASSIGNEE_ROLES,
 	formatBerlinDate,
 	hasLevel,
+	linkedText,
 	PRIORITIES,
 	roleLabelKey,
 	updateTaskSchema,
@@ -43,7 +44,6 @@ import { projectsProblemText } from '#/projects/projects-problem-text';
 import { formatDue } from '#/tasks/due-date';
 import { DuplicateDialogComponent } from '#/tasks/duplicate-dialog';
 import { type Draft, FieldDraft } from '#/tasks/field-draft';
-import { linkedText } from '#/tasks/linked-text';
 import { type PickerChange, type PickerOption, PersonPickerComponent } from '#/tasks/person-picker';
 import { TaskRouteState } from '#/tasks/task-route-state';
 import { TaskSaves } from '#/tasks/task-saves';

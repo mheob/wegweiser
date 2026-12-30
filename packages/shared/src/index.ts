@@ -11,6 +11,8 @@ export * from '#/help/registry';
 export * from '#/i18n/format';
 export * from '#/i18n/locales';
 export * from '#/i18n/translator';
+export * from '#/linked-text';
 export * from '#/notifications';
 export * from '#/projects';
+export * from '#/rich-text';
 export * from '#/tasks';
