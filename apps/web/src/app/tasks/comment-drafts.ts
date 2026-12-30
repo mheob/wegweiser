@@ -17,6 +17,8 @@ interface CommentDraft {
 	/** What is on its way to the server. */
 	readonly sending: RichText | null;
 	readonly problem: CommentProblem | null;
+	/** It cannot be written on any more, and was shown as unsent text: leaving does not ask for it. */
+	readonly locked: boolean;
 	/** Changes when the editor of the new comment has to be made anew to show `body`. */
 	readonly generation: number;
 }
@@ -24,6 +26,7 @@ interface CommentDraft {
 const EMPTY: CommentDraft = {
 	body: null,
 	generation: 0,
+	locked: false,
 	original: null,
 	problem: null,
 	sending: null,
@@ -51,7 +54,7 @@ function joined(first: RichText | null, then: RichText | null): RichText | null 
  * The comments being written. They live as long as the app, so that closing a task does not lose them,
  * and belong to the account and the task they were typed in. A key is made once, where the writing
  * starts: an answer that arrives after the account changed still goes to the one who typed. While
- * anything is written or on its way, leaving the page asks first.
+ * anything is on its way, or written and not locked, leaving the page asks first.
  */
 @Injectable({ providedIn: 'root' })
 class CommentDrafts {
@@ -90,8 +93,16 @@ class CommentDrafts {
 		this.put(key, { ...EMPTY, body, original: body });
 	}
 
+	/**
+	 * What a problem said no longer holds once the text changes.
+	 *
+	 * @param key - The draft.
+	 * @param body - What the editor holds.
+	 */
 	public set(key: string, body: RichText | null): void {
-		this.put(key, { ...(this.get(key) ?? EMPTY), body });
+		const draft = this.get(key) ?? EMPTY;
+		const problem = sameRichText(draft.body, body) ? draft.problem : null;
+		this.put(key, { ...draft, body, problem });
 	}
 
 	public clear(key: string): void {
@@ -157,10 +168,31 @@ class CommentDrafts {
 		this.all.update((all) => new Map([...all].filter(([key]) => !key.startsWith(prefix))));
 	}
 
+	/**
+	 * @param key - The draft.
+	 * @param locked - Whether it can no longer be written on.
+	 */
+	public lock(key: string, locked: boolean): void {
+		if (this.get(key)?.locked === !locked) this.change(key, () => ({ locked }));
+	}
+
+	/**
+	 * Closes the edits that changed nothing: kept, one could later replace a newer text.
+	 *
+	 * @param prefix - The key of the new comment of the task.
+	 */
+	public closeUnchanged(prefix: string): void {
+		for (const [key, { body, original, sending }] of this.all()) {
+			const edit = key !== prefix && key.startsWith(prefix);
+			if (edit && sending === null && sameRichText(body, original)) this.clear(key);
+		}
+	}
+
 	/** @returns Whether anything would be lost with the page. */
 	public any(): boolean {
-		return [...this.all()].some(([key, { body, original, sending }]) => {
+		return [...this.all()].some(([key, { body, locked, original, sending }]) => {
 			if (sending !== null) return true;
+			if (locked) return false;
 			return isNew(key) ? body !== null : !sameRichText(body, original);
 		});
 	}

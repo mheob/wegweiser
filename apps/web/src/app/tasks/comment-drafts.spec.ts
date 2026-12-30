@@ -137,4 +137,34 @@ describe(CommentDrafts, () => {
 		expect(drafts.any()).toBe(false);
 		expect(drafts.editsOf('one')).toStrictEqual([]);
 	});
+
+	it('forgets the problem once the text changes', () => {
+		const drafts = create();
+		const key = drafts.key('one');
+		drafts.set(key, text('Lang'));
+		drafts.invalid(key);
+
+		drafts.set(key, text('Lang'));
+
+		expect(drafts.get(key)?.problem).toBe('invalid');
+
+		drafts.set(key, text('Kurz'));
+
+		expect(drafts.get(key)?.problem).toBeNull();
+	});
+
+	it('does not ask for a locked draft, until it can be written on again', () => {
+		const drafts = create();
+		const key = drafts.key('one');
+		drafts.set(key, text('Halb'));
+
+		drafts.lock(key, true);
+
+		expect(drafts.any()).toBe(false);
+		expect(drafts.get(key)?.body).toStrictEqual(text('Halb'));
+
+		drafts.lock(key, false);
+
+		expect(drafts.any()).toBe(true);
+	});
 });

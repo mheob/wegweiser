@@ -547,7 +547,10 @@ export class TaskPanelComponent {
 	private async leaveDeleted(parentId: string | null, projectId: string): Promise<void> {
 		const { id } = this.task();
 		this.removed = true;
-		this.drafts.discard(id);
+		// Its sub-tasks are deleted with it.
+		for (const taskId of [id, ...this.task().children.map((child) => child.id)]) {
+			this.drafts.discard(taskId);
+		}
 		if (!this.destroyed) this.dialog()?.nativeElement.close();
 		// Not the address of this panel any more: the person has gone elsewhere.
 		if (this.router.url === `/aufgaben/${id}`) {

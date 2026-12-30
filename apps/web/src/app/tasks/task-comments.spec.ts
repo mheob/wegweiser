@@ -5,10 +5,12 @@ import type { Editor } from '@tiptap/core';
 import { plainTextToRichText, type RichText, type TaskDetail } from '@wegweiser/shared';
 import { assert, beforeEach, describe, expect, it, onTestFinished, vi } from 'vite-plus/test';
 
+import { SessionStore } from '#/auth/session-store';
 import { BOARD_ME } from '#/auth/testing/example-people';
-import { provideFakeSession } from '#/auth/testing/fake-session-store';
+import { FakeSession, provideFakeSession } from '#/auth/testing/fake-session-store';
 import { provideProjects } from '#/projects/testing/fake-projects-api';
 import { CommentDrafts } from '#/tasks/comment-drafts';
+import { LostSaves } from '#/tasks/lost-saves';
 import { TaskComments } from '#/tasks/task-comments';
 import { TaskRouteState } from '#/tasks/task-route-state';
 import { TaskSaves } from '#/tasks/task-saves';
@@ -107,6 +109,25 @@ const focusedIn = (id: string): boolean =>
 	document.querySelector(`#${id}`)?.contains(document.activeElement) === true;
 
 const send = (host: HTMLElement): HTMLElement => find(host, '#comment-send');
+
+async function openEdit(rendered: Rendered, value: string): Promise<void> {
+	const { fixture, host } = rendered;
+	find(host, '[data-edit="c1"]').click();
+	await fixture.whenStable();
+	write(await editorIn(host, 'comment-editor-c1'), value);
+	await fixture.whenStable();
+}
+
+async function writeNew(rendered: Rendered, value: string): Promise<void> {
+	write(await editorIn(rendered.host, 'comment-editor-new'), value);
+	await rendered.fixture.whenStable();
+}
+
+function changeAccount(me: typeof BOARD_ME | null): void {
+	const session: unknown = TestBed.inject(SessionStore);
+	assert(session instanceof FakeSession);
+	session.set(me);
+}
 
 /* The test DOM has no modal dialogs. */
 function showModal(this: HTMLDialogElement): void {
@@ -367,5 +388,185 @@ describe(TaskComments, () => {
 		await fixture.whenStable();
 
 		expect(host.textContent).toContain('Deine Eingabe: Halb');
+	});
+
+	it('takes back a new comment that was not sent because the account changed', async () => {
+		const rendered = await render({}, { hold: true });
+		await openEdit(rendered, 'Neu ');
+		find(rendered.host, '#comment-save-c1').click();
+		await writeNew(rendered, 'Wartet');
+		send(rendered.host).click();
+		const drafts = TestBed.inject(CommentDrafts);
+		const key = drafts.key(exampleDetail().id);
+
+		changeAccount(null);
+		// oxlint-disable-next-line unicorn/no-useless-undefined -- no refusal: the call succeeds
+		rendered.api().calls[0]?.answer(undefined);
+
+		await vi.waitFor(() => {
+			expect(drafts.get(key)?.body).toStrictEqual(text('Wartet'));
+		});
+
+		expect(drafts.get(key)?.sending).toBeNull();
+		expect(rendered.api().calls).toHaveLength(1);
+	});
+
+	it('takes back an edit that was not sent because the account changed', async () => {
+		const rendered = await render({}, { hold: true });
+		await writeNew(rendered, 'Zuerst');
+		send(rendered.host).click();
+		await openEdit(rendered, 'Neu ');
+		find(rendered.host, '#comment-save-c1').click();
+		const drafts = TestBed.inject(CommentDrafts);
+		const key = drafts.key(exampleDetail().id, 'c1');
+
+		changeAccount(null);
+		// oxlint-disable-next-line unicorn/no-useless-undefined -- no refusal: the call succeeds
+		rendered.api().calls[0]?.answer(undefined);
+
+		await vi.waitFor(() => {
+			expect(drafts.get(key)?.sending).toBeNull();
+		});
+
+		expect(drafts.get(key)?.body).toStrictEqual(text('Neu Erster'));
+		expect(rendered.api().calls).toHaveLength(1);
+	});
+
+	it('opens a saved text again, and a newer one once it was changed elsewhere', async () => {
+		const rendered = await render();
+		const { fixture, host } = rendered;
+		await openEdit(rendered, 'Neu ');
+		find(host, '#comment-save-c1').click();
+		await vi.waitFor(() => {
+			expect(host.querySelector('[data-edit="c1"]')).not.toBeNull();
+		});
+
+		find(host, '[data-edit="c1"]').click();
+		await fixture.whenStable();
+		await editorIn(host, 'comment-editor-c1');
+
+		expect(written(host, 'comment-editor-c1')).toBe('Neu Erster');
+
+		find(host, '[data-cancel="c1"]').click();
+		await fixture.whenStable();
+
+		const newer = exampleComment('c1', 'Woanders', { editedAt: '2027-01-10T10:00:00.000Z' });
+		fixture.componentRef.setInput('task', exampleDetail({ comments: [newer] }));
+		await fixture.whenStable();
+		find(host, '[data-edit="c1"]').click();
+		await fixture.whenStable();
+		await editorIn(host, 'comment-editor-c1');
+
+		expect(written(host, 'comment-editor-c1')).toBe('Woanders');
+	});
+
+	it('does not keep an edit that changed nothing', async () => {
+		const { fixture, host } = await render();
+		find(host, '[data-edit="c1"]').click();
+		await fixture.whenStable();
+
+		fixture.destroy();
+
+		const drafts = TestBed.inject(CommentDrafts);
+
+		expect(drafts.editsOf(exampleDetail().id)).toStrictEqual([]);
+	});
+
+	it('hands on what was typed for a comment that was deleted elsewhere', async () => {
+		const rendered = await render();
+		await openEdit(rendered, 'Neu ');
+
+		rendered.fixture.componentRef.setInput('task', exampleDetail({ comments: [OTHERS] }));
+		await rendered.fixture.whenStable();
+
+		expect(
+			TestBed.inject(LostSaves)
+				.own()
+				.map((lost) => lost.text),
+		).toStrictEqual(['Neu Erster']);
+		expect(TestBed.inject(CommentDrafts).any()).toBe(false);
+	});
+
+	it('says nothing of an unchanged edit of a comment that was deleted elsewhere', async () => {
+		const { fixture, host } = await render();
+		find(host, '[data-edit="c1"]').click();
+		await fixture.whenStable();
+		const drafts = TestBed.inject(CommentDrafts);
+		drafts.set(drafts.key(exampleDetail().id, 'c1'), text('Erster'));
+
+		fixture.componentRef.setInput('task', exampleDetail({ comments: [OTHERS] }));
+		await fixture.whenStable();
+
+		expect(TestBed.inject(LostSaves).own()).toStrictEqual([]);
+		expect(drafts.editsOf(exampleDetail().id)).toStrictEqual([]);
+	});
+
+	it('tells of a refusal that arrives after the task was closed, and keeps the text', async () => {
+		const rendered = await render({}, { hold: true });
+		await writeNew(rendered, 'Neu');
+		send(rendered.host).click();
+		await vi.waitFor(() => {
+			expect(rendered.api().calls).toHaveLength(1);
+		});
+		const drafts = TestBed.inject(CommentDrafts);
+
+		rendered.fixture.destroy();
+		rendered.api().calls[0]?.answer('forbidden');
+
+		await vi.waitFor(() => {
+			expect(
+				TestBed.inject(LostSaves)
+					.own()
+					.map((lost) => lost.text),
+			).toStrictEqual(['Neu']);
+		});
+
+		const key = drafts.key(exampleDetail().id);
+
+		expect(drafts.get(key)?.body).toStrictEqual(text('Neu'));
+	});
+
+	it('says why a comment was not deleted', async () => {
+		const { fixture, host } = await render({}, { refuse: 'forbidden' });
+		find(host, '[data-delete="c1"]').click();
+		await fixture.whenStable();
+
+		find(host, '#comment-delete-confirm').click();
+
+		await vi.waitFor(() => {
+			expect(host.querySelector('[role="alert"]')).not.toBeNull();
+		});
+
+		expect(host.textContent).toContain('Erster');
+	});
+
+	it('does not delete a comment twice while the first deletion is on its way', async () => {
+		const { api, fixture, host } = await render({}, { hold: true });
+		find(host, '[data-delete="c1"]').click();
+		await fixture.whenStable();
+		find(host, '#comment-delete-confirm').click();
+		await fixture.whenStable();
+
+		find(host, '[data-delete="c1"]').click();
+		await fixture.whenStable();
+
+		expect(host.querySelector('dialog')).toBeNull();
+		expect(api().calls).toHaveLength(1);
+	});
+
+	it.each([
+		{ changes: { archived: true }, name: 'an archived project' },
+		{ changes: { level: 'read' as const }, name: 'the level read' },
+	])('shows what was typed in $name and lets the page be left', async ({ changes }) => {
+		const rendered = await render();
+		await writeNew(rendered, 'Halb');
+		await openEdit(rendered, 'Neu ');
+
+		rendered.fixture.componentRef.setInput('task', exampleDetail({ comments: [OWN], ...changes }));
+		await rendered.fixture.whenStable();
+
+		expect(rendered.host.textContent).toContain('Deine Eingabe: Halb');
+		expect(rendered.host.textContent).toContain('Deine Eingabe: Neu Erster');
+		expect(TestBed.inject(CommentDrafts).any()).toBe(false);
 	});
 });

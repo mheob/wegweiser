@@ -1,14 +1,22 @@
+/* oxlint-disable typescript/prefer-readonly-parameter-types -- DOM types are mutable */
 import { DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { assert, describe, expect, it } from 'vite-plus/test';
+import { plainTextToRichText } from '@wegweiser/shared';
+import { assert, describe, expect, it, vi } from 'vite-plus/test';
 
 import { BOARD_ME } from '#/auth/testing/example-people';
 import { provideFakeSession } from '#/auth/testing/fake-session-store';
 import { provideProjects } from '#/projects/testing/fake-projects-api';
+import { CommentDrafts } from '#/tasks/comment-drafts';
 import { TaskPanelComponent } from '#/tasks/task-panel';
 import { TaskRouteState } from '#/tasks/task-route-state';
-import { exampleDetail } from '#/tasks/testing/example-task';
+import { CHILD_ID, exampleDetail } from '#/tasks/testing/example-task';
 import { provideTasks } from '#/tasks/testing/fake-tasks-api';
+
+/* The test DOM has no modal dialogs. */
+function close(this: HTMLDialogElement): void {
+	this.open = false;
+}
 
 describe(TaskPanelComponent, () => {
 	it('still shows the description when the editor cannot be loaded', async () => {
@@ -36,5 +44,32 @@ describe(TaskPanelComponent, () => {
 			'Der Editor konnte nicht geladen werden.',
 		);
 		expect(host.querySelector('app-rich-text-view')?.textContent).toContain('Vor dem Winter.');
+	});
+
+	it('forgets the comment drafts of the deleted task and of its sub-tasks', async () => {
+		HTMLDialogElement.prototype.close = close;
+		TestBed.configureTestingModule({
+			providers: [
+				provideProjects(),
+				provideTasks(),
+				provideFakeSession(BOARD_ME),
+				provideRouter([]),
+				TaskRouteState,
+			],
+		});
+		const fixture = TestBed.createComponent(TaskPanelComponent);
+		fixture.componentRef.setInput('task', exampleDetail());
+		await fixture.whenStable();
+		const drafts = TestBed.inject(CommentDrafts);
+		drafts.set(drafts.key(exampleDetail().id), plainTextToRichText('Halb'));
+		drafts.set(drafts.key(CHILD_ID), plainTextToRichText('Auch halb'));
+		const host: unknown = fixture.nativeElement;
+		assert(host instanceof HTMLElement);
+
+		host.querySelector<HTMLButtonElement>('#task-delete-confirm')?.click();
+
+		await vi.waitFor(() => {
+			expect(drafts.any()).toBe(false);
+		});
 	});
 });

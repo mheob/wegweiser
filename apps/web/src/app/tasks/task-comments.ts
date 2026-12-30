@@ -17,6 +17,7 @@ import {
 } from '@angular/core';
 import {
 	type ApiErrorCode,
+	type Comment,
 	createCommentSchema,
 	formatBerlinDate,
 	hasLevel,
@@ -51,6 +52,15 @@ interface Saved {
 	readonly body: RichText;
 	/** `editedAt` of the comment that was loaded when it was saved. */
 	readonly before: string | null;
+}
+
+/**
+ * @param comment - A loaded comment.
+ * @param saved - What was last saved for it here.
+ * @returns What it says now: the saved text until a load brings a change.
+ */
+function shownBody(comment: Comment, saved: Saved | undefined): RichText {
+	return saved !== undefined && saved.before === comment.editedAt ? saved.body : comment.body;
 }
 
 /**
@@ -90,6 +100,9 @@ export class TaskComments {
 	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 	private readonly translator: Translator = (key, params) => this.i18n.translate(key, params);
 	private destroyed = false;
+	/** The key of the new comment, for when the account may have changed. */
+	private writtenOn: string | null = null;
+	private readonly deleting = new Set<string>();
 
 	private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
 	private readonly dialog = viewChild<ElementRef<HTMLDialogElement>>('dialog');
@@ -133,7 +146,7 @@ export class TaskComments {
 			const mine = comment.author.id === own;
 			const body = draft?.body ?? null;
 			return {
-				body: saved?.before === comment.editedAt ? saved.body : comment.body,
+				body: shownBody(comment, saved),
 				date: formatBerlinDate(new Date(comment.createdAt), this.i18n.locale()),
 				deletable: canWrite && (mine || manages),
 				edit:
@@ -189,11 +202,20 @@ export class TaskComments {
 		effect(() => {
 			const task = this.task();
 			untracked(() => {
+				this.writtenOn ??= this.newKey();
 				this.keepOrphans(task);
 			});
 		});
+		// Without the right to write, what was typed is only shown.
+		effect(() => {
+			const locked = !this.canWrite();
+			const { id } = this.task();
+			const edits = this.drafts.editsOf(id).map((commentId) => this.drafts.key(id, commentId));
+			for (const key of [this.newKey(), ...edits]) this.drafts.lock(key, locked);
+		});
 		inject(DestroyRef).onDestroy(() => {
 			this.destroyed = true;
+			if (this.writtenOn !== null) this.drafts.closeUnchanged(this.writtenOn);
 		});
 	}
 
@@ -224,7 +246,7 @@ export class TaskComments {
 	protected edit(commentId: string): void {
 		const comment = this.task().comments.find((other) => other.id === commentId);
 		if (comment === undefined) return;
-		const body = this.saved().get(commentId)?.body ?? comment.body;
+		const body = shownBody(comment, this.saved().get(commentId));
 		this.drafts.open(this.drafts.key(this.task().id, commentId), body);
 		this.wanted.set(commentId);
 	}
@@ -257,6 +279,7 @@ export class TaskComments {
 	}
 
 	protected askDelete(commentId: string): void {
+		if (this.deleting.has(commentId)) return;
 		this.deleteProblem.set(null);
 		this.confirming.set(commentId);
 	}
@@ -273,8 +296,13 @@ export class TaskComments {
 		this.closeDialog();
 		const key = this.drafts.key(this.task().id, commentId);
 		const { name } = this.task();
+		const over = (): void => {
+			this.deleting.delete(commentId);
+		};
+		this.deleting.add(commentId);
 		this.saves.queue(async () => {
 			const result = await this.api.deleteComment(commentId);
+			over();
 			if (result.ok) {
 				this.focusHeading(commentId);
 				this.drafts.clear(key);
@@ -283,7 +311,7 @@ export class TaskComments {
 			this.projects.reload();
 			this.deleteProblem.set(projectsProblemText(result.error, this.translator));
 			if (this.destroyed) this.report(result.error, name, '');
-		});
+		}, over);
 	}
 
 	/**
@@ -321,15 +349,21 @@ export class TaskComments {
 		request: () => Promise<ApiResult>,
 		done?: () => void,
 	): void {
-		this.saves.queue(async () => {
-			const result = await request();
-			if (result.ok) {
-				this.drafts.succeeded(key);
-				done?.();
-				return;
-			}
-			this.sendRefused(key, name, result.error);
-		});
+		this.saves.queue(
+			async () => {
+				const result = await request();
+				if (result.ok) {
+					this.drafts.succeeded(key);
+					done?.();
+					return;
+				}
+				this.sendRefused(key, name, result.error);
+			},
+			// Another account is signed in, or none: the text comes back to the one who typed it.
+			() => {
+				this.sendRefused(key, name, 'unauthenticated');
+			},
+		);
 	}
 
 	// oxlint-disable-next-line max-params -- the draft, the task and why
@@ -359,7 +393,7 @@ export class TaskComments {
 		const draft = this.drafts.get(key);
 		if (draft === undefined || draft.sending !== null) return;
 		this.drafts.clear(key);
-		if (draft.body !== null && draft.body !== draft.original) {
+		if (draft.body !== null && !sameRichText(draft.body, draft.original)) {
 			this.report('not_found', name, richTextToPlainText(draft.body));
 		}
 	}
