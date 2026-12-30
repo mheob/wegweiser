@@ -61,6 +61,11 @@ app-rich-text-editor .ProseMirror pre {
 	padding: var(--space-3);
 }
 
+/* A link alone in its line is a target too: 24px high (WCAG 2.5.8). Lines stay where they are. */
+app-rich-text-editor .ProseMirror a {
+	padding-block: var(--space-1);
+}
+
 /* The few rules ProseMirror needs, which `injectCSS: false` leaves to the app. */
 app-rich-text-editor .ProseMirror .ProseMirror-separator {
 	display: inline;

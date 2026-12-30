@@ -1,13 +1,18 @@
 import type { Page } from '@playwright/test';
+import type { RichBlock } from '@wegweiser/shared';
 
 import { expectNoViolations } from '#support/axe';
 import { exampleEmail, expect, newPersonContext, test } from '#support/fixtures';
 import { acceptInvitation, invitePerson } from '#support/people';
+import { region, seedComment, seedProject } from '#support/projects';
 import { SIGNED_OUT } from '#support/stack';
 
 const schemes = ['light', 'dark'] as const;
 // A well-formed invitation token (43 characters), invented. The tests never click.
 const TOKEN = 'abcdefghijklmnopqrstuvwxyz0123456789_-ABCDE';
+
+const text = (value: string): { text: string; type: 'text' } => ({ text: value, type: 'text' });
+const paragraph = (value: string): RichBlock => ({ content: [text(value)], type: 'paragraph' });
 
 /** A page to check and the main heading that shows it has rendered. */
 interface Target {
@@ -50,6 +55,72 @@ test('no axe violations on the signed-in pages in light and dark', async ({ page
 		{ heading: 'Eine Person einladen', path: '/hilfe/admin-invite' },
 		{ heading: 'Begriffe', path: '/hilfe/begriffe' },
 	]);
+});
+
+test('no axe violations in the task panel with its editors and comments', async ({
+	baseURL,
+	page,
+	request,
+}, testInfo) => {
+	const run = `${testInfo.project.name}-${testInfo.repeatEachIndex}-${testInfo.retry}`;
+	const task = `Keller entrümpeln ${run}`;
+	const { taskId } = await seedProject(request, baseURL, { project: `Ordnung ${run}`, task });
+	await seedComment(request, baseURL, {
+		body: {
+			content: [
+				{ attrs: { level: 1 }, content: [text('Stand')], type: 'heading' },
+				{ content: [{ content: [paragraph('Container')], type: 'listItem' }], type: 'bulletList' },
+				{ content: [paragraph('So war es vereinbart.')], type: 'blockquote' },
+				{ content: [text('1 Container')], type: 'codeBlock' },
+				{
+					content: [
+						{
+							marks: [{ attrs: { href: 'https://example.org/' }, type: 'link' }],
+							text: 'Angebot',
+							type: 'text',
+						},
+					],
+					type: 'paragraph',
+				},
+			],
+			type: 'doc',
+		},
+		taskId,
+	});
+	const comments = region(page, 'Kommentare');
+
+	for (const colorScheme of schemes) {
+		const label = (state: string): string => `${state} (${colorScheme})`;
+		await page.emulateMedia({ colorScheme });
+		await page.goto(`/aufgaben/${taskId}`);
+
+		await expect(page.locator(`html[data-theme="${colorScheme}"]`)).toHaveCount(1);
+		await expect(page.getByRole('textbox', { name: 'Beschreibung' })).toBeVisible();
+		await expect(comments.getByRole('textbox', { name: 'Neuer Kommentar' })).toBeVisible();
+		await expect(comments.getByRole('link', { name: 'Angebot' })).toBeVisible();
+
+		await page.waitForLoadState('networkidle');
+		await expectNoViolations(page, label('task panel'));
+
+		await comments.getByRole('button', { name: 'Bearbeiten' }).click();
+		const editing = comments.getByRole('textbox', { name: 'Kommentar bearbeiten' });
+
+		await expect(editing).toBeFocused();
+
+		await comments.getByText('Tastenkürzel').first().click();
+		await comments.getByRole('button', { exact: true, name: 'Link' }).first().click();
+
+		await expect(comments.getByLabel('Adresse des Links')).toBeFocused();
+
+		await expectNoViolations(page, label('editing a comment'));
+
+		await comments.getByRole('button', { name: 'Abbrechen' }).last().click();
+		await comments.getByRole('button', { name: 'Löschen' }).click();
+
+		await expect(page.getByRole('dialog', { name: 'Kommentar löschen?' })).toBeVisible();
+
+		await expectNoViolations(page, label('deleting a comment'));
+	}
 });
 
 test.describe('signed out', () => {

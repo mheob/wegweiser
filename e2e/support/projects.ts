@@ -10,6 +10,7 @@ import {
 	API_PATHS,
 	createdResponseSchema,
 	projectDetailSchema,
+	type RichText,
 	type Role,
 	type UpdateTaskRequest,
 } from '@wegweiser/shared';
@@ -87,6 +88,27 @@ async function seedTask(
 	});
 	expect(created.status()).toBe(CREATED);
 	return createdResponseSchema.parse(await created.json()).id;
+}
+
+/**
+ * Comments on a task through the API, as the admin.
+ *
+ * @param request - The API client of the admin.
+ * @param baseURL - The `baseURL` fixture.
+ * @param comment - The task and what is said.
+ * @param comment.taskId - The task.
+ * @param comment.body - The formatted text.
+ */
+async function seedComment(
+	request: APIRequestContext,
+	baseURL: string | undefined,
+	comment: { readonly taskId: string; readonly body: RichText },
+): Promise<void> {
+	const created = await request.post(`${API_PATHS.tasks}/${comment.taskId}/comments`, {
+		data: { body: comment.body },
+		headers: writeHeaders(baseURL),
+	});
+	expect(created.status()).toBe(CREATED);
 }
 
 /**
@@ -180,4 +202,4 @@ async function dragTask(page: Page, item: Locator, drop: DropPoint): Promise<voi
 	await page.mouse.up();
 }
 
-export { changeTask, dragTask, member, region, seedProject, seedTask, taskItem };
+export { changeTask, dragTask, member, region, seedComment, seedProject, seedTask, taskItem };
