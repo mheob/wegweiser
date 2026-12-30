@@ -10,6 +10,7 @@ import {
 	MAX_RICH_TEXT_NODES,
 	plainTextToRichText,
 	richTextSchema,
+	richTextShapeSchema,
 	sameRichText,
 	type RichBlock,
 	type RichText,
@@ -45,6 +46,16 @@ function list(text: string): RichBlock {
 
 function accepts(value: unknown): boolean {
 	return richTextSchema.safeParse(value).success;
+}
+
+function acceptsShape(value: unknown): boolean {
+	return richTextShapeSchema.safeParse(value).success;
+}
+
+function marked(...types: string[]): unknown {
+	const marks = types.map((type) => ({ type }));
+	const content = [{ marks, text: 'x', type: 'text' }];
+	return { content: [{ content, type: 'paragraph' }], type: 'doc' };
 }
 
 /**
@@ -113,6 +124,57 @@ describe('richTextSchema', () => {
 		);
 
 		expect(richTextSchema.parse(document)).toStrictEqual(document);
+	});
+
+	it('takes what Tiptap writes and drops what it does not keep', () => {
+		const attrs = {
+			class: null,
+			href: 'https://example.org',
+			rel: 'nofollow',
+			target: '_blank',
+			title: null,
+		};
+		const item = { content: [paragraph('a')], type: 'listItem' };
+		const code = [{ text: 'b', type: 'text' }];
+		const linkText = { marks: [{ attrs, type: 'link' }], text: 'x', type: 'text' };
+		const parsed = richTextSchema.parse({
+			content: [
+				{ attrs: { start: 1, type: null }, content: [item], type: 'orderedList' },
+				{ attrs: { language: null }, content: code, type: 'codeBlock' },
+				{ content: [linkText], type: 'paragraph' },
+			],
+			type: 'doc',
+		});
+
+		expect(parsed).toStrictEqual(
+			doc(
+				{
+					attrs: { start: 1 },
+					content: [{ content: [paragraph('a')], type: 'listItem' }],
+					type: 'orderedList',
+				},
+				{ content: [{ text: 'b', type: 'text' }], type: 'codeBlock' },
+				linkParagraph('https://example.org'),
+			),
+		);
+	});
+
+	it('refuses a repeated mark and more marks than there are', () => {
+		const all = marked('bold', 'italic', 'underline', 'strike', 'code');
+		const twice = marked('bold', 'bold');
+		const seven = marked('bold', 'italic', 'underline', 'strike', 'code', 'bold', 'italic');
+
+		expect(accepts(all)).toBe(true);
+		expect(accepts(twice)).toBe(false);
+		expect(accepts(seven)).toBe(false);
+	});
+
+	it('counts content entries that are no nodes', () => {
+		const content = Array.from({ length: MAX_RICH_TEXT_NODES }, () => 1);
+		const result = richTextSchema.safeParse({ content, type: 'doc' });
+
+		// One issue for the whole document: the limit stops it before the schema looks at each entry.
+		expect(result.error?.issues).toHaveLength(1);
 	});
 
 	it('strips link attributes other than href', () => {
@@ -213,6 +275,34 @@ describe('richTextSchema', () => {
 	});
 });
 
+// oxlint-disable-next-line vitest/prefer-describe-function-title -- the schema is an object, not a function
+describe('richTextShapeSchema', () => {
+	it('takes a text over the limits of length, nodes, bytes and depth', () => {
+		const long = paragraph('a'.repeat(MAX_RICH_TEXT_LENGTH + 1));
+		const many = emptyParagraphs(MAX_RICH_TEXT_NODES);
+		const large = sized(MAX_RICH_TEXT_BYTES + 1);
+		const deeper = nested(MAX_RICH_TEXT_DEPTH + 1);
+
+		expect(acceptsShape(doc(long))).toBe(true);
+		expect(acceptsShape(doc(...many))).toBe(true);
+		expect(acceptsShape(large)).toBe(true);
+		expect(acceptsShape(deeper)).toBe(true);
+	});
+
+	it('keeps the checks of structure and links', () => {
+		const script = linked('javascript:alert(1)');
+
+		expect(acceptsShape(script)).toBe(false);
+		expect(acceptsShape({ content: [{ type: 'table' }], type: 'doc' })).toBe(false);
+	});
+
+	it('refuses a very deep nesting without overflowing', () => {
+		const deepest = nested(100_000);
+
+		expect(acceptsShape(deepest)).toBe(false);
+	});
+});
+
 describe(hasText, () => {
 	it('is false for empty paragraphs, spaces and hard breaks', () => {
 		expect(
@@ -252,6 +342,21 @@ describe(plainTextToRichText, () => {
 				},
 			),
 		);
+	});
+
+	it('leaves an address the schema refuses as text', () => {
+		const address = 'https://example.org/a\u0001b';
+		const document = plainTextToRichText(address);
+
+		expect(document).toStrictEqual(doc(paragraph(address)));
+		expect(accepts(document)).toBe(true);
+	});
+
+	it('keeps a text too long to be written again readable', () => {
+		const document = plainTextToRichText(Array.from({ length: 600 }, () => 'a').join('\n'));
+
+		expect(acceptsShape(document)).toBe(true);
+		expect(accepts(document)).toBe(false);
 	});
 
 	it('takes Windows line breaks', () => {

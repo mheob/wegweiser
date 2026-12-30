@@ -8,6 +8,7 @@ import {
 	int,
 	lazy,
 	literal,
+	maxLength,
 	minLength,
 	object,
 	optional,
@@ -22,7 +23,12 @@ import { linkedText } from '#/linked-text';
 const MAX_RICH_TEXT_LENGTH = 10_000;
 /** The document counts as a node, and as the first level of the depth. */
 const MAX_RICH_TEXT_NODES = 1000;
-const MAX_RICH_TEXT_DEPTH = 10;
+/** A list level takes two nodes of depth. */
+const MAX_RICH_TEXT_DEPTH = 20;
+/** Only so that reading cannot overflow the stack; far beyond what can be written. */
+const MAX_SHAPE_DEPTH = 100;
+/** One of each. */
+const MAX_MARKS = 6;
 /** Of the document as JSON; the API takes bodies up to 100 KiB. */
 const MAX_RICH_TEXT_BYTES = 80_000;
 
@@ -74,7 +80,10 @@ const plainMarkSchema = object({
 const linkAttributes = object({ href: hrefSchema });
 const linkMarkSchema = object({ attrs: linkAttributes, type: literal('link') });
 const markSchema = discriminatedUnion('type', [plainMarkSchema, linkMarkSchema]);
-const marksSchema = array(markSchema);
+const areDistinct = refine<RichMark[]>(
+	(marks) => new Set(marks.map(({ type }) => type)).size === marks.length,
+);
+const marksSchema = array(markSchema).check(maxLength(MAX_MARKS), areDistinct);
 
 const textNodeSchema = object({
 	marks: optional(marksSchema),
@@ -124,18 +133,17 @@ interface Visit {
  * Walks without recursion, so that no nesting can overflow the stack.
  *
  * @param root - A document, or anything claiming to be one.
- * @yields {Visit} Each node with its depth.
+ * @yields {Visit} The root and each `content` entry with its depth, what is no object as an empty one.
  */
 function* nodes(root: unknown): Generator<Visit> {
-	const open = [{ depth: 1, node: root }];
+	const open = [{ depth: 1, value: root }];
 	for (let next = open.pop(); next; next = open.pop()) {
-		const { depth, node } = next;
-		if (typeof node === 'object' && node !== null) {
-			yield { depth, node };
-			const { content } = node as AnyNode;
-			if (Array.isArray(content)) {
-				for (const child of content) open.push({ depth: depth + 1, node: child });
-			}
+		const { depth, value } = next;
+		const node: AnyNode = typeof value === 'object' && value !== null ? value : {};
+		yield { depth, node };
+		const { content } = node;
+		if (Array.isArray(content)) {
+			for (const child of content) open.push({ depth: depth + 1, value: child });
 		}
 	}
 }
@@ -151,6 +159,17 @@ function isSmallTree(value: unknown): boolean {
 	for (const { depth } of nodes(value)) {
 		count += 1;
 		if (depth > MAX_RICH_TEXT_DEPTH || count > MAX_RICH_TEXT_NODES) return false;
+	}
+	return true;
+}
+
+/**
+ * @param value - What claims to be a document.
+ * @returns Whether the schema can follow its nesting.
+ */
+function isShallow(value: unknown): boolean {
+	for (const { depth } of nodes(value)) {
+		if (depth > MAX_SHAPE_DEPTH) return false;
 	}
 	return true;
 }
@@ -182,13 +201,16 @@ function isShortEnough(doc: RichText): boolean {
 
 const blocksSchema = array(childBlockSchema);
 const documentShape = object({ content: blocksSchema, type: literal('doc') });
-const documentSchema = documentShape.check(refine(isShortEnough));
-
 /**
- * Formatted text as the editor writes it. Unknown attributes are dropped, unknown nodes and marks
- * are refused.
+ * Formatted text whatever its size, for reading what is stored. Unknown attributes are dropped,
+ * unknown nodes and marks are refused.
  */
-const richTextSchema: ZodMiniType<RichText> = pipe(custom(isSmallTree), documentSchema);
+const richTextShapeSchema: ZodMiniType<RichText> = pipe(custom(isShallow), documentShape);
+
+const limitedShapeSchema = richTextShapeSchema.check(refine(isShortEnough));
+
+/** Formatted text as it may be written: the shape, within the limits. */
+const richTextSchema: ZodMiniType<RichText> = pipe(custom(isSmallTree), limitedShapeSchema);
 
 /**
  * @param doc - A document.
@@ -208,7 +230,7 @@ function hasText(doc: RichText): boolean {
 function paragraphOf(line: string): RichBlock {
 	if (line === '') return { type: 'paragraph' };
 	const content = linkedText(line).map(({ link, text }): RichInline =>
-		link
+		link && LINK.test(text)
 			? { marks: [{ attrs: { href: text }, type: 'link' }], text, type: 'text' }
 			: { text, type: 'text' },
 	);
@@ -253,6 +275,7 @@ export {
 	MAX_RICH_TEXT_NODES,
 	plainTextToRichText,
 	richTextSchema,
+	richTextShapeSchema,
 	sameRichText,
 };
 export type { RichBlock, RichInline, RichMark, RichText };
