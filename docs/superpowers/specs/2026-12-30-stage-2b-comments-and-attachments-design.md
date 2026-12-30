@@ -37,7 +37,7 @@ The board uses comments and attachments on its tasks in Asana all the time. With
 
 ## 4. Text
 
-- Formats: three heading levels, bulleted and numbered list, bold, italic, underline, strikethrough, link, quote, inline code, code block. Line breaks as typed.
+- Formats: three heading levels, bulleted and numbered list, bold, italic, underline, struck-through text, link, quote, inline code, code block. Line breaks as typed.
 - The toolbar shows these; common keyboard shortcuts and typing shortcuts (such as `- ` for a list) work. Every button has a name, shows whether it is active, and is usable with the keyboard.
 - Stored and sent as a structure (the editor's JSON), never as HTML. The API accepts only the known node and mark types, only `http`, `https` and `mailto` links, and limits length and nesting. The web app renders only what passed this check.
 - Pasted text keeps the supported formats and drops the rest.
