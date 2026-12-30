@@ -1,0 +1,19 @@
+:host {
+	display: block;
+}
+
+.tools {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-1);
+}
+
+.tools__text {
+	width: auto;
+	padding-inline: var(--space-3);
+}
+
+/* A line under a pressed button, so the state shows without telling two grays apart. */
+.wg-iconbtn[aria-pressed='true'] {
+	box-shadow: inset 0 calc(-1 * var(--space-1)) 0 var(--text-brand);
+}

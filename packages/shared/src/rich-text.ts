@@ -70,7 +70,15 @@ function isStorable(text: string): boolean {
 	return !text.includes('\u0000') && !/\p{Cs}/u.test(text);
 }
 
-const isLink = refine<string>((href) => LINK.test(href) && isStorable(href));
+/**
+ * @param href - An address.
+ * @returns Whether a link in formatted text may point there.
+ */
+function isLinkAddress(href: string): boolean {
+	return LINK.test(href) && isStorable(href);
+}
+
+const isLink = refine<string>(isLinkAddress);
 const hrefSchema = string().check(isLink);
 const textSchema = string().check(minLength(1), refine(isStorable));
 
@@ -269,6 +277,7 @@ function sameRichText(first: RichText | null, second: RichText | null): boolean 
 
 export {
 	hasText,
+	isLinkAddress,
 	MAX_RICH_TEXT_BYTES,
 	MAX_RICH_TEXT_DEPTH,
 	MAX_RICH_TEXT_LENGTH,

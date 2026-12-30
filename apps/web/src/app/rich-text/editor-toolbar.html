@@ -1,0 +1,23 @@
+<div class="tools" role="toolbar" [attr.aria-label]="'editor.toolbar.label' | t">
+	@for (tool of tools; track tool.id; let at = $index) {
+		<button
+			#button
+			type="button"
+			class="wg-iconbtn"
+			[class.tools__text]="!tool.icon"
+			[attr.data-tool]="tool.id"
+			[attr.aria-label]="tool.icon ? (tool.key | t) : null"
+			[attr.title]="tool.icon ? (tool.key | t) : null"
+			[attr.aria-pressed]="pressed().has(tool.id)"
+			[tabindex]="current() === at ? 0 : -1"
+			(focus)="current.set(at)"
+			(click)="chosen.emit(tool.id)"
+		>
+			@if (tool.icon) {
+				<wg-icon [name]="tool.icon" />
+			} @else {
+				{{ tool.key | t }}
+			}
+		</button>
+	}
+</div>

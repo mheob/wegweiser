@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vite-plus/test';
 
 import {
 	hasText,
+	isLinkAddress,
 	MAX_RICH_TEXT_BYTES,
 	MAX_RICH_TEXT_DEPTH,
 	MAX_RICH_TEXT_LENGTH,
@@ -388,5 +389,15 @@ describe(sameRichText, () => {
 		expect(sameRichText(one, other)).toBe(false);
 		expect(sameRichText(one, null)).toBe(false);
 		expect(sameRichText(null, null)).toBe(true);
+	});
+});
+
+describe(isLinkAddress, () => {
+	it('allows http, https and mailto and nothing else', () => {
+		const allowed = ['http://example.org', 'HTTPS://example.org/a', 'mailto:a@example.org'];
+		const refused = ['javascript:alert(1)', 'data:text/html,a', 'ftp://example.org', 'example.org'];
+
+		expect(allowed.filter((href) => !isLinkAddress(href))).toStrictEqual([]);
+		expect(refused.filter((href) => isLinkAddress(href))).toStrictEqual([]);
 	});
 });

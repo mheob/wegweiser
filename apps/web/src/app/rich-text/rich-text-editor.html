@@ -1,0 +1,74 @@
+<div #frame class="editor" (focusout)="focusOut($event)">
+	<app-editor-toolbar [pressed]="pressed()" (chosen)="use($event)" />
+
+	@if (link(); as open) {
+		<div
+			class="editor__link wg-field"
+			[class.wg-field--error]="refused()"
+			(mousedown)="keepFocus($event)"
+		>
+			<label class="wg-label" [for]="id + '-address'">{{ 'editor.link.address' | t }}</label>
+			<input
+				#address
+				class="wg-input"
+				type="text"
+				inputmode="url"
+				autocomplete="off"
+				[id]="id + '-address'"
+				[value]="open.href"
+				[attr.aria-describedby]="refused() ? id + '-refused' : null"
+				[attr.aria-invalid]="refused()"
+				(keydown.enter)="applyLink($event, address)"
+			/>
+			@if (refused()) {
+				<p class="wg-error" role="alert" [id]="id + '-refused'">{{ 'editor.link.refused' | t }}</p>
+			}
+			<div class="wg-btnrow">
+				<button
+					type="button"
+					class="wg-btn wg-btn--secondary wg-btn--sm"
+					data-link="apply"
+					(click)="applyLink($event, address)"
+				>
+					{{ 'editor.link.apply' | t }}
+				</button>
+				@if (open.linked) {
+					<button
+						type="button"
+						class="wg-btn wg-btn--tertiary wg-btn--sm"
+						data-link="remove"
+						(click)="removeLink()"
+					>
+						{{ 'editor.link.remove' | t }}
+					</button>
+				}
+				<button
+					type="button"
+					class="wg-btn wg-btn--tertiary wg-btn--sm"
+					data-link="cancel"
+					(click)="closeLink()"
+				>
+					{{ 'editor.link.cancel' | t }}
+				</button>
+			</div>
+		</div>
+	}
+
+	<div #area class="editor__area" [class.wg-field--error]="invalid()"></div>
+
+	<details class="editor__keys">
+		<summary>{{ 'editor.shortcuts.title' | t }}</summary>
+		<dl>
+			@for (shortcut of shortcuts; track shortcut.text) {
+				<div>
+					<dt>{{ shortcut.text | t }}</dt>
+					<dd>
+						@for (part of shortcut.keys; track part.key) {
+							<kbd>{{ part.name ? (part.name | t) : part.key }}</kbd>
+						}
+					</dd>
+				</div>
+			}
+		</dl>
+	</details>
+</div>
