@@ -1,6 +1,6 @@
 # Stage 2b: Comments and Attachments – Design
 
-Status: 2026-12-30. Written in a brainstorming with Alex for the stage 2b epic (#167). Points marked **(Alex)** are Alex's decisions; everything else is the builder's call and can be corrected when Alex reviews this document. The main design is `2026-12-01-wegweiser-design.md` (the spec); this document details its stage 2 and builds on `2026-12-28-stage-2a-projects-and-tasks-design.md`.
+Status: 2026-12-30, approved by Alex. Written in a brainstorming with Alex for the stage 2b epic (#167). Points marked **(Alex)** are Alex's decisions; everything else is the builder's call and can be corrected when Alex reviews this document. The main design is `2026-12-01-wegweiser-design.md` (the spec); this document details its stage 2 and builds on `2026-12-28-stage-2a-projects-and-tasks-design.md`.
 
 ## 1. Intent
 
@@ -55,7 +55,7 @@ The board uses comments and attachments on its tasks in Asana all the time. With
 
 ## 6. Attachments
 
-- Adding needs level `write`; downloading needs `read`; deleting needs `write` (spec §6: whoever may edit may delete). Read-only in archived projects. The project rights alone decide, also for files that show amounts, such as quotes and invoices (open, section 12).
+- Adding needs level `write`; downloading needs `read`; deleting needs `write` (spec §6: whoever may edit may delete). Read-only in archived projects. The project rights alone decide, also for files that show amounts, such as quotes and invoices **(Alex)**.
 - Choose or drop files in the task panel; each shows its progress and can be cancelled. The list shows name, size, person and date.
 - Allowed: PDF, JPEG, PNG, WebP, HEIC, Word, Excel, PowerPoint, OpenDocument, plain text and CSV. At most 25 MB per file. The API decides the type from name and declared type and rejects the rest.
 - Download only through the API after the rights check, streamed, with `Content-Disposition: attachment` and `nosniff`; no public or permanent file address. The file name is never used as a path.
@@ -98,9 +98,9 @@ Where the app-wide design sets other keys, it wins.
 
 Two plans, each with its own issue and pull request: **2b-1** editor and comments (nothing to set up), then **2b-2** attachments and retention. Before 2b-2 goes live, the owner creates the private Blob store in Frankfurt and sets its token.
 
-## 12. Open for Alex
+## 12. Change to the spec
 
-- Files can show amounts, which the spec makes visible to Beirat and HV only. Proposed: project rights are enough, because whoever must not see amounts gets no access to a project that holds invoices.
+The spec shows amounts to Beirat and HV only. For attached files the project rights decide instead **(Alex)**: whoever must not see amounts gets no access to a project that holds quotes or invoices.
 
 ## 13. Left to the builder
 
