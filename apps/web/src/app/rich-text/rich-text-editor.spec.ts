@@ -491,6 +491,35 @@ describe(RichTextEditorComponent, () => {
 		expect(changes.at(-1)).toStrictEqual(doc(paragraph('Text')));
 	});
 
+	it('opens the link at the cursor in a new tab', async () => {
+		const href = 'https://example.org/a';
+		const linked = doc({
+			content: [{ marks: [{ attrs: { href }, type: 'link' }], text: 'Angebot', type: 'text' }],
+			type: 'paragraph',
+		});
+		const { editor, fixture, host } = await render(linked);
+		editor.commands.setTextSelection(3);
+		tool(host, 'link').click();
+		await fixture.whenStable();
+
+		const open = host.querySelector<HTMLAnchorElement>('[data-link="open"]');
+
+		expect(open?.textContent.trim()).toBe('Öffnen');
+		expect(open?.getAttribute('href')).toBe(href);
+		expect(open?.target).toBe('_blank');
+		// cspell:disable-next-line
+		expect(open?.rel).toBe('noopener noreferrer');
+	});
+
+	it('offers nothing to open where there is no link', async () => {
+		const { editor, fixture, host } = await render(doc(paragraph('Text')));
+		editor.commands.selectAll();
+		tool(host, 'link').click();
+		await fixture.whenStable();
+
+		expect(host.querySelector('[data-link="open"]')).toBeNull();
+	});
+
 	it('writes the address as the text when nothing is selected', async () => {
 		const { editor, fixture, host } = await render();
 		tool(host, 'link').click();

@@ -19,7 +19,7 @@ import {
 	type ApiErrorCode,
 	type Comment,
 	createCommentSchema,
-	formatBerlinDate,
+	formatBerlinDateTime,
 	hasLevel,
 	type PersonRef,
 	type RichText,
@@ -147,7 +147,7 @@ export class TaskComments {
 			const body = draft?.body ?? null;
 			return {
 				body: shownBody(comment, saved),
-				date: formatBerlinDate(new Date(comment.createdAt), this.i18n.locale()),
+				date: formatBerlinDateTime(new Date(comment.createdAt), this.i18n.locale()),
 				deletable: canWrite && (mine || manages),
 				edit:
 					canWrite && draft

@@ -90,7 +90,7 @@ export const help = {
 	'help.guide.adminResetAccess.title': 'Einen Zugang zurücksetzen',
 	'help.guide.projectsComments.lead': 'Unter einer Aufgabe besprichst du alles, was zu ihr gehört.',
 	'help.guide.projectsComments.step1.text':
-		'Öffne eine Aufgabe. Unter »Kommentare« stehen alle Kommentare, der älteste zuerst, mit Name und Datum. In der Liste und auf der Karte zeigt eine Zahl, wie viele es sind. Schreiben darfst du mit dem Recht »Kommentieren« oder höher. In einem archivierten Projekt kannst du nur lesen.',
+		'Öffne eine Aufgabe. Unter »Kommentare« stehen alle Kommentare, der älteste zuerst, mit Name, Datum und Uhrzeit. In der Liste und auf der Karte zeigt eine Zahl, wie viele es sind. Schreiben darfst du mit dem Recht »Kommentieren« oder höher. In einem archivierten Projekt kannst du nur lesen.',
 	'help.guide.projectsComments.step2.text':
 		'Schreib deinen Text in das Feld »Neuer Kommentar« und wähle »Senden«, oder drücke Strg/⌘ + Eingabe. Schließt du die Aufgabe vorher, steht der Text beim nächsten Öffnen noch da. Lädst du die Seite neu oder verlässt du WEGweiser, geht er verloren; der Browser fragt vorher nach.',
 	'help.guide.projectsComments.step3.text':
@@ -146,7 +146,7 @@ export const help = {
 	'help.guide.projectsTasks.step3.text':
 		'Trage in einem Abschnitt bei »Aufgabe hinzufügen« den Namen ein und wähle »Hinzufügen«. Dafür brauchst du das Recht »Bearbeiten«.',
 	'help.guide.projectsTasks.step4.text':
-		'Wähle den Namen einer Aufgabe, um sie zu öffnen. Dort änderst du Name, Fälligkeit, Priorität und Beschreibung. Die Beschreibung formatierst du mit der Leiste darüber, zum Beispiel mit Überschriften, Listen und Links; unter »Tastenkürzel« stehen die Tasten dafür. Gespeichert wird ohne Schaltfläche, sobald du etwas auswählst oder das Feld verlässt.',
+		'Wähle den Namen einer Aufgabe, um sie zu öffnen. Dort änderst du Name, Fälligkeit, Priorität und Beschreibung. Die Beschreibung formatierst du mit der Leiste darüber, zum Beispiel mit Überschriften, Listen und Links; unter »Tastenkürzel« stehen die Tasten dafür. Einen Link in der Beschreibung öffnest du, indem du hineinklickst, »Link« und dann »Öffnen« wählst. Gespeichert wird ohne Schaltfläche, sobald du etwas auswählst oder das Feld verlässt.',
 	'help.guide.projectsTasks.step5.text':
 		'Öffne »Verantwortlich« und setze Haken bei Personen oder Rollen. Unter »Beteiligt« wählst du, wer sonst noch mitmacht.',
 	'help.guide.projectsTasks.step6.text':

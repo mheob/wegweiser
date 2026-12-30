@@ -51,6 +51,26 @@ function joined(first: RichText | null, then: RichText | null): RichText | null 
 }
 
 /**
+ * @param key - The key of the draft.
+ * @param draft - The draft.
+ * @returns What was typed and is neither saved nor on its way; `null` without.
+ */
+function unsentText(key: string, draft: CommentDraft): RichText | null {
+	const { body, original, sending } = draft;
+	const known = isNew(key) ? null : (sending ?? original);
+	return sameRichText(body, known) ? null : body;
+}
+
+/**
+ * @param key - The key of the draft.
+ * @param draft - A draft on its way, whose unsent text was taken.
+ * @returns What is left of it until its answer.
+ */
+function onItsWay(key: string, draft: CommentDraft): CommentDraft {
+	return { ...draft, body: isNew(key) ? null : draft.sending, locked: true };
+}
+
+/**
  * The comments being written. They live as long as the app, so that closing a task does not lose them,
  * and belong to the account and the task they were typed in. A key is made once, where the writing
  * starts: an answer that arrives after the account changed still goes to the one who typed. While
@@ -156,6 +176,23 @@ class CommentDrafts {
 		return [...this.all().keys()]
 			.filter((key) => key.startsWith(prefix) && key !== prefix)
 			.map((key) => key.slice(prefix.length));
+	}
+
+	/**
+	 * Takes what was written on a task that is gone, or out of reach. A draft on its way stays until
+	 * its answer, so that a refusal still says what was sent, but leaving no longer asks for it.
+	 *
+	 * @param taskId - The task.
+	 * @returns The texts that nothing else would show any more.
+	 */
+	public takeUnsent(taskId: string): RichText[] {
+		const prefix = this.key(taskId);
+		const found = [...this.all()].filter(([key]) => key.startsWith(prefix));
+		this.discard(taskId);
+		for (const [key, draft] of found) {
+			if (draft.sending !== null) this.put(key, onItsWay(key, draft));
+		}
+		return found.flatMap(([key, draft]) => unsentText(key, draft) ?? []);
 	}
 
 	/**

@@ -10,6 +10,7 @@ export const editor = {
 	'editor.link.address': 'Link address',
 	'editor.link.apply': 'Apply link',
 	'editor.link.cancel': 'Cancel',
+	'editor.link.open': 'Open',
 	'editor.link.refused': 'Please enter an address that starts with https://, http:// or mailto:.',
 	'editor.link.remove': 'Remove link',
 	'editor.shortcuts.indent': 'Indent list',

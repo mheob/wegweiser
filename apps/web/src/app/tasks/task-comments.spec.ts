@@ -144,13 +144,13 @@ describe(TaskComments, () => {
 		HTMLDialogElement.prototype.close = close;
 	});
 
-	it('shows the comments oldest first with name, date and the mark of an edit', async () => {
+	it('shows the comments oldest first with name, date, time and the mark of an edit', async () => {
 		const { host } = await render();
 
 		const items = [...host.querySelectorAll('li.comment')].map((item) => item.textContent);
 
 		expect(find(host, 'h3').textContent).toContain('Kommentare');
-		expect(items[0]).toMatch(/Erika Beispiel.*08\.01\.2027/su);
+		expect(items[0]).toMatch(/Erika Beispiel.*08\.01\.2027, \d{2}:\d{2}/su);
 		expect(items[0]).toContain('Erster');
 		expect(items[1]).toContain('Gelöschte Person');
 		// Only the second one was changed.

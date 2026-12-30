@@ -9,6 +9,7 @@ export const editor = {
 	'editor.link.address': 'Adresse des Links',
 	'editor.link.apply': 'Link übernehmen',
 	'editor.link.cancel': 'Abbrechen',
+	'editor.link.open': 'Öffnen',
 	'editor.link.refused':
 		'Bitte gib eine Adresse ein, die mit https://, http:// oder mailto: beginnt.',
 	'editor.link.remove': 'Link entfernen',

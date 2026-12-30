@@ -16,6 +16,7 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
+import { richTextToPlainText, type TaskDetail } from '@wegweiser/shared';
 import { filter, scan, startWith } from 'rxjs';
 
 import { isMissing, lastLoaded } from '#/api/last-loaded';
@@ -25,6 +26,7 @@ import { TPipe } from '#/i18n/t-pipe';
 import { NotFoundPage } from '#/pages/not-found-page';
 import { ProjectPage } from '#/projects/project-page';
 import { ProjectsApi } from '#/projects/projects-api';
+import { CommentDrafts } from '#/tasks/comment-drafts';
 import { LostSaves } from '#/tasks/lost-saves';
 import { LostSavesComponent } from '#/tasks/lost-saves-list';
 import { originOf, type TaskOrigin, TaskReturn } from '#/tasks/task-origin';
@@ -72,7 +74,10 @@ export class TaskRoute {
 	private readonly route = inject(ActivatedRoute);
 	private readonly router = inject(Router);
 	private readonly session = inject(SessionStore);
+	private readonly drafts = inject(CommentDrafts);
 	private readonly lostSaves = inject(LostSaves);
+	/** The task that was loaded last: a gone one no longer tells its name and sub-tasks. */
+	private loaded: TaskDetail | null = null;
 	private readonly state = inject(TaskRouteState);
 	private readonly taskReturn = inject(TaskReturn);
 
@@ -136,8 +141,10 @@ export class TaskRoute {
 			const missing = this.missing();
 			const projectId = this.projectId();
 			const deleting = this.state.deleting();
-			if (taskId === null || !missing || projectId === null || deleting === taskId) return;
+			if (taskId === null || !missing || deleting === taskId) return;
 			untracked(() => {
+				this.reportComments(taskId);
+				if (projectId === null) return;
 				this.goneIn.set(projectId);
 				// oxlint-disable-next-line eslint/no-void -- the router reports its own failures
 				void this.router.navigate(['/projekte', projectId], { replaceUrl: true });
@@ -158,7 +165,7 @@ export class TaskRoute {
 						this.goneIn.set(null);
 						this.lostSaves.removeSeen();
 					}
-					if (task?.id === taskId) row = task.parentId ?? task.id;
+					if (task?.id === taskId) row = this.remember(task);
 					else if (taskId !== open) row ??= taskId;
 				} else if (open !== null) {
 					this.returnFocus(row ?? open);
@@ -177,6 +184,34 @@ export class TaskRoute {
 
 	protected retry(): void {
 		this.projects.reload();
+	}
+
+	/**
+	 * @param task - The loaded task of the address.
+	 * @returns The id of the row that stands for it: its own, or its parent's.
+	 */
+	private remember(task: TaskDetail): string {
+		this.loaded = task;
+		return task.parentId ?? task.id;
+	}
+
+	/**
+	 * Hands on what was written in the comments of a task that is gone, and of its sub-tasks.
+	 *
+	 * @param taskId - The task.
+	 */
+	private reportComments(taskId: string): void {
+		const account = this.session.me()?.id;
+		if (account === undefined) return;
+		const loaded = this.loaded?.id === taskId ? this.loaded : null;
+		const tasks = [{ id: taskId, name: loaded?.name ?? '' }, ...(loaded?.children ?? [])];
+		for (const { id, name } of tasks) {
+			for (const body of this.drafts.takeUnsent(id)) {
+				const text = richTextToPlainText(body);
+				const field = 'tasks.comments.heading';
+				this.lostSaves.add({ account, code: 'not_found', field, name, text });
+			}
+		}
 	}
 
 	/**

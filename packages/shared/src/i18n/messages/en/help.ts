@@ -84,7 +84,7 @@ export const help = {
 	'help.guide.adminResetAccess.title': 'Reset an access',
 	'help.guide.projectsComments.lead': 'Under a task you discuss everything that belongs to it.',
 	'help.guide.projectsComments.step1.text':
-		'Open a task. "Comments" lists all of them, the oldest first, with name and date. In the list and on the card a number shows how many there are. You can write with the right "Comment" or higher. In an archived project you can only read.',
+		'Open a task. "Comments" lists all of them, the oldest first, with name, date and time. In the list and on the card a number shows how many there are. You can write with the right "Comment" or higher. In an archived project you can only read.',
 	'help.guide.projectsComments.step2.text':
 		'Write your text in the field "New comment" and choose "Send", or press Ctrl/⌘ + Enter. If you close the task before that, the text is still there when you open it again. If you reload the page or leave WEGweiser, it is lost; the browser asks first.',
 	'help.guide.projectsComments.step3.text':
@@ -138,7 +138,7 @@ export const help = {
 	'help.guide.projectsTasks.step3.text':
 		'Enter a name under "Add task" in a section and choose "Add". You need the right "Edit" for this.',
 	'help.guide.projectsTasks.step4.text':
-		'Choose the name of a task to open it. There you change name, due date, priority and description. The bar above the description formats it, for example with headings, lists and links; "Keyboard shortcuts" lists the keys. There is no save button: a change is saved when you pick it or leave the field.',
+		'Choose the name of a task to open it. There you change name, due date, priority and description. The bar above the description formats it, for example with headings, lists and links; "Keyboard shortcuts" lists the keys. To open a link in the description, click into it, choose "Link" and then "Open". There is no save button: a change is saved when you pick it or leave the field.',
 	'help.guide.projectsTasks.step5.text':
 		'Open "Responsible" and tick people or roles. Under "Involved" you choose who else takes part.',
 	'help.guide.projectsTasks.step6.text':

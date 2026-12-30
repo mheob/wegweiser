@@ -182,6 +182,8 @@ export class RichTextEditorComponent {
 		};
 	});
 
+	protected readonly isLinkAddress = isLinkAddress;
+
 	protected readonly shortcuts = SHORTCUTS.map(({ keys, text }) => ({
 		keys: keys.map((key) => ({ key, name: isNamedKey(key) ? KEY_NAMES[key] : null })),
 		text,

@@ -28,6 +28,17 @@
 				>
 					{{ 'editor.link.apply' | t }}
 				</button>
+				@if (open.linked && isLinkAddress(open.href)) {
+					<a
+						class="wg-btn wg-btn--tertiary wg-btn--sm"
+						data-link="open"
+						target="_blank"
+						rel="noopener noreferrer"
+						[href]="open.href"
+					>
+						{{ 'editor.link.open' | t }}
+					</a>
+				}
 				@if (open.linked) {
 					<button
 						type="button"
