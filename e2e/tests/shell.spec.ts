@@ -220,12 +220,37 @@ test('the tab bar sits at the bottom edge of the screen', async ({ page }, testI
 
 	expect(overflow).toBeLessThanOrEqual(0);
 
+	// The footer ends where the tab bar starts, with no gap between them.
+	const barBox = await tabBar.boundingBox();
+	const footerBox = await page.getByRole('contentinfo').boundingBox();
+
+	expect(
+		Math.abs((barBox?.y ?? 0) - (footerBox?.y ?? 0) - (footerBox?.height ?? 0)),
+	).toBeLessThanOrEqual(1);
+
 	await page.goto('/einstellungen');
 
 	await expect(page.getByRole('heading', { level: 1, name: 'Einstellungen' })).toBeVisible();
 	await expect(tabBar).toBeVisible();
 
 	expect(Math.abs(await distanceToEdge())).toBeLessThanOrEqual(1);
+});
+
+test('the footer of a short page sits at the bottom edge on a desktop', async ({
+	page,
+}, testInfo) => {
+	test.skip(testInfo.project.name !== 'desktop', 'On a phone the tab bar is at the edge.');
+
+	await page.goto(SHORT_PAGE);
+
+	await expect(page.getByRole('heading', { name: 'Seite nicht gefunden' })).toBeVisible();
+
+	const footer = page.getByRole('contentinfo');
+	const distance = await footer.evaluate(
+		(element) => window.innerHeight - element.getBoundingClientRect().bottom,
+	);
+
+	expect(Math.abs(distance)).toBeLessThanOrEqual(1);
 });
 
 test('focus stays clear of the sticky bars on a phone', async ({ page }, testInfo) => {

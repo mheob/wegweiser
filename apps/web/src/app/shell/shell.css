@@ -40,6 +40,12 @@
 	font-size: var(--tabbar-text);
 }
 
+/* A short page: `main` takes the rest of the column, so the footer ends at the bottom edge of the
+   screen. It stays in the flow and never covers content. */
+.wg-content {
+	flex: 1 0 auto;
+}
+
 /* The footer sits after `main`, not in it: it keeps the side spacing of `.wg-content` (bundle.css). */
 .wg-footer {
 	margin-inline: var(--space-6);
