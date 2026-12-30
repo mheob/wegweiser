@@ -1,0 +1,131 @@
+/* Not scoped by Angular: every selector starts at the element of the component. */
+app-rich-text-editor {
+	display: block;
+	min-width: 0;
+}
+
+app-rich-text-editor .editor {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--space-2);
+}
+
+app-rich-text-editor .ProseMirror {
+	position: relative;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	font-variant-ligatures: none;
+}
+
+app-rich-text-editor .ProseMirror :is(p, ul, ol, blockquote, pre) {
+	margin: 0 0 var(--space-3);
+}
+
+app-rich-text-editor .ProseMirror h1 {
+	margin: var(--space-4) 0 var(--space-2);
+	font: var(--text-t-h2);
+}
+
+app-rich-text-editor .ProseMirror > :first-child {
+	margin-block-start: 0;
+}
+
+app-rich-text-editor .ProseMirror :is(:last-child, li > :last-child) {
+	margin-block-end: 0;
+}
+
+app-rich-text-editor .ProseMirror :is(ul, ol) {
+	padding-inline-start: var(--space-5);
+}
+
+app-rich-text-editor .ProseMirror blockquote {
+	padding-inline-start: var(--space-3);
+	border-inline-start: var(--space-1) solid var(--border-strong);
+}
+
+app-rich-text-editor .ProseMirror :is(code, pre) {
+	background: var(--surface);
+	border-radius: var(--radius-s);
+}
+
+app-rich-text-editor .ProseMirror pre {
+	padding: var(--space-3);
+}
+
+/* A link alone in its line is a target too: 24px high (WCAG 2.5.8). Lines stay where they are. */
+app-rich-text-editor .ProseMirror a {
+	padding-block: var(--space-1);
+}
+
+/* The few rules ProseMirror needs, which `injectCSS: false` leaves to the app. */
+app-rich-text-editor .ProseMirror .ProseMirror-separator {
+	display: inline;
+	width: 0;
+	height: 0;
+}
+
+app-rich-text-editor .ProseMirror .ProseMirror-gapcursor {
+	position: absolute;
+	display: none;
+	pointer-events: none;
+}
+
+app-rich-text-editor .ProseMirror-focused .ProseMirror-gapcursor {
+	display: block;
+}
+
+app-rich-text-editor .ProseMirror-gapcursor::after {
+	content: '';
+	position: absolute;
+	top: -0.125rem;
+	display: block;
+	width: var(--space-5);
+	border-block-start: thin solid var(--text);
+}
+
+/* While ProseMirror selects a node itself, the browser's own selection stays unseen. */
+app-rich-text-editor .ProseMirror-hideselection {
+	caret-color: transparent;
+}
+
+app-rich-text-editor .ProseMirror-hideselection *::selection {
+	background: transparent;
+}
+
+app-rich-text-editor .ProseMirror-selectednode {
+	outline: 0.125rem solid var(--focus);
+}
+
+app-rich-text-editor .editor__keys summary {
+	display: flex;
+	align-items: center;
+	min-height: var(--touch-min);
+	cursor: pointer;
+}
+
+app-rich-text-editor .editor__keys dl {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+	gap: var(--space-1) var(--space-4);
+	margin: 0;
+}
+
+app-rich-text-editor .editor__keys dl > div {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: var(--space-2);
+}
+
+app-rich-text-editor .editor__keys dd {
+	display: flex;
+	gap: var(--space-1);
+	margin: 0;
+}
+
+app-rich-text-editor .editor__keys kbd {
+	padding-inline: var(--space-2);
+	border: thin solid var(--line);
+	border-radius: var(--radius-s);
+	font: inherit;
+}

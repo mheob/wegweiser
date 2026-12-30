@@ -24,6 +24,7 @@ const TASKS = {
  */
 function exampleTask(id: string, name: string, changes: Partial<TaskSummary> = {}): TaskSummary {
 	return {
+		commentCount: 0,
 		completedAt: null,
 		due: null,
 		id,

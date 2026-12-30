@@ -5,7 +5,7 @@ import { SIGNED_OUT } from '#support/stack';
 // `apps/api/src/security-headers.ts`, so a changed value fails here as well as in the API's pin test.
 const SECURITY_HEADERS: Readonly<Record<string, string>> = {
 	'Content-Security-Policy':
-		"base-uri 'self'; connect-src 'self'; default-src 'self'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; img-src 'self'; object-src 'none'; require-trusted-types-for 'script'; script-src 'self'; style-src 'self' 'unsafe-inline'; trusted-types angular angular#bundler",
+		"base-uri 'self'; connect-src 'self'; default-src 'self'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; img-src 'self'; object-src 'none'; require-trusted-types-for 'script'; script-src 'self'; style-src 'self' 'unsafe-inline'; trusted-types angular angular#bundler ProseMirrorClipboard",
 	'Cross-Origin-Opener-Policy': 'same-origin',
 	'Cross-Origin-Resource-Policy': 'same-origin',
 	'Permissions-Policy':

@@ -12,6 +12,10 @@ import {
 const ID = '0b1f6c1e-3f3a-4f43-9a58-6f2f1d0a1a11';
 const OTHER_ID = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
 
+function richText(text: string): object {
+	return { content: [{ content: [{ text, type: 'text' }], type: 'paragraph' }], type: 'doc' };
+}
+
 describe('duplicate task schema', () => {
 	it('takes a section, lowercased, or nothing', () => {
 		expect(duplicateTaskSchema.parse({ sectionId: ID.toUpperCase() })).toStrictEqual({
@@ -74,7 +78,7 @@ describe('ids and texts the database takes', () => {
 	it.each([
 		['the year 0000', { due: '0000-01-01' }],
 		['a null character in the name', { name: 'a\u0000b' }],
-		['a null character in the description', { description: 'a\u0000b' }],
+		['a null character in the description', { description: richText('a\u0000b') }],
 	])('rejects %s', (_case, body) => {
 		expect(updateTaskSchema.safeParse(body).success).toBe(false);
 	});
@@ -94,7 +98,7 @@ describe('update task schema', () => {
 
 	it('takes every field', () => {
 		const body = {
-			description: 'Zeile 1\nZeile 2',
+			description: richText('Zeile 1'),
 			due: '2028-02-29',
 			involved: [ID],
 			name: 'a'.repeat(200),
@@ -114,7 +118,8 @@ describe('update task schema', () => {
 		['a day that does not exist', { due: '2027-02-30' }],
 		['a 201-character name', { name: 'a'.repeat(201) }],
 		['an empty name', { name: ' ' }],
-		['a too long description', { description: 'a'.repeat(10_001) }],
+		['a too long description', { description: richText('a'.repeat(10_001)) }],
+		['a description as plain text', { description: 'a' }],
 		['an unknown priority', { priority: 'urgent' }],
 		['a role that cannot be assigned', { responsible: [{ kind: 'role', role: 'admin' }] }],
 		[
@@ -175,6 +180,7 @@ describe('move task schema', () => {
 describe('task detail schema', () => {
 	const person = { active: false, id: ID, name: null };
 	const summary = {
+		commentCount: 1,
 		completedAt: null,
 		due: '2027-03-01',
 		id: OTHER_ID,
@@ -192,11 +198,31 @@ describe('task detail schema', () => {
 		...summary,
 		archived: false,
 		children: [summary],
+		comments: [
+			{
+				author: person,
+				// Over the write limits too.
+				body: richText('a'.repeat(10_001)),
+				createdAt: '2027-02-03T10:00:00.000Z',
+				editedAt: null,
+				id: OTHER_ID,
+			},
+		],
 		completedBy: null,
 		createdAt: '2027-02-03T10:00:00.000Z',
 		createdBy: person,
-		description: '',
-		history: [{ actor: person, at: '2027-02-03T10:00:00.000Z', id: '1', kind: 'created' }],
+		// Over the write limits, which reading does not have.
+		description: richText('a'.repeat(10_001)),
+		history: [
+			{ actor: person, at: '2027-02-03T10:00:00.000Z', id: '1', kind: 'created' },
+			{
+				actor: person,
+				at: '2027-02-03T11:00:00.000Z',
+				author: person,
+				id: '2',
+				kind: 'commentDeleted',
+			},
+		],
 		involved: [person],
 		level: 'write',
 		projectId: ID,

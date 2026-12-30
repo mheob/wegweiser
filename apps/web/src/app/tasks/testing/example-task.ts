@@ -1,5 +1,5 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- test data is mutable */
-import type { TaskDetail } from '@wegweiser/shared';
+import { type Comment, plainTextToRichText, type TaskDetail } from '@wegweiser/shared';
 
 import { BOARD_ME } from '#/auth/testing/example-people';
 import { EXAMPLE_PROJECT, exampleTask, SECTIONS, TASKS } from '#/projects/testing/example-project';
@@ -7,6 +7,25 @@ import { EXAMPLE_PROJECT, exampleTask, SECTIONS, TASKS } from '#/projects/testin
 const ERIKA = { active: true, id: BOARD_ME.id, name: 'Erika Beispiel' };
 const GONE = { active: false, id: 'bbbbbbbb-0000-4000-8000-000000000001', name: 'Max Muster' };
 const CHILD_ID = 'aaaaaaaa-0000-4000-8000-000000000011';
+
+/**
+ * @param id - The id of the comment.
+ * @param text - What it says.
+ * @param changes - What differs from a comment of the signed-in person.
+ * @returns An invented comment.
+ */
+function exampleComment(id: string, text: string, changes: Partial<Comment> = {}): Comment {
+	const body = plainTextToRichText(text);
+	if (body === null) throw new Error('a comment has text');
+	return {
+		author: ERIKA,
+		body,
+		createdAt: '2027-01-08T10:00:00.000Z',
+		editedAt: null,
+		id,
+		...changes,
+	};
+}
 
 /**
  * @param changes - What differs from the example.
@@ -18,11 +37,13 @@ function exampleDetail(changes: Partial<TaskDetail> = {}): TaskDetail {
 		children: [
 			exampleTask(CHILD_ID, 'Laub entfernen', { parentId: TASKS.gutter, sectionId: null }),
 		],
+		commentCount: 0,
+		comments: [],
 		completedAt: null,
 		completedBy: null,
 		createdAt: '2027-01-04T10:00:00.000Z',
 		createdBy: ERIKA,
-		description: 'Vor dem Winter.\nAngebot: https://example.org/angebot.',
+		description: plainTextToRichText('Vor dem Winter.\nAngebot: https://example.org/angebot.'),
 		due: '2027-01-15',
 		history: [
 			{ actor: ERIKA, at: '2027-01-04T10:00:00.000Z', id: '1', kind: 'created' },
@@ -59,4 +80,4 @@ function exampleDetail(changes: Partial<TaskDetail> = {}): TaskDetail {
 	};
 }
 
-export { CHILD_ID, ERIKA, exampleDetail, GONE };
+export { CHILD_ID, ERIKA, exampleComment, exampleDetail, GONE };

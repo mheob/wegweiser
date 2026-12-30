@@ -55,6 +55,10 @@ catalog:
   "@storybook/addon-a11y": ^11.1.2
   "@storybook/addon-vitest": ^11.1.2
   "@storybook/angular-vite": ^11.1.2
+  # The editor of the web app; all three at the same version.
+  "@tiptap/core": ^3.35.3
+  "@tiptap/pm": ^3.35.3
+  "@tiptap/starter-kit": ^3.35.3
   "@types/express": ^5.0.6
   "@types/node": ^26.6.12
   "@types/pg": ^8.23.1

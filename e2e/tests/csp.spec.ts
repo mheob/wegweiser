@@ -2,8 +2,18 @@ import type { BrowserContext, Page, Response } from '@playwright/test';
 
 import { exampleEmail, expect, newPersonContext, test } from '#support/fixtures';
 import { acceptInvitation, invitePerson, setUpPasskey } from '#support/people';
+import { region, seedProject } from '#support/projects';
 import { SIGNED_OUT } from '#support/stack';
 import { addVirtualAuthenticator } from '#support/virtual-authenticator';
+
+// What a page or a word processor puts on the clipboard: formats that stay, and what has to go.
+const PASTED = [
+	'<h2>Angebot</h2>',
+	'<p style="color: red"><b>Frist</b> beachten</p>',
+	'<table><tr><td>Zelle</td></tr></table>',
+	'<img src="https://example.org/bild.png" alt="Bild">',
+	'<p><a href="javascript:alert(1)">Verweis</a></p>',
+].join('');
 
 declare global {
 	interface Window {
@@ -131,4 +141,45 @@ test('no violations while a person adds a passkey and an authenticator app', asy
 	expect(await violations(second), 'passkey').toStrictEqual([]);
 
 	await context.close();
+});
+
+// The editor reads pasted HTML through its Trusted Types policy.
+test('no violations while formatted text is pasted into a task, saved and shown again', async ({
+	baseURL,
+	page,
+	request,
+}, testInfo) => {
+	const run = `${testInfo.project.name}-${testInfo.repeatEachIndex}-${testInfo.retry}`;
+	const task = `Text einfügen ${run}`;
+	const { taskId } = await seedProject(request, baseURL, { project: `Richtlinie ${run}`, task });
+	expectPolicy(await page.goto(`/aufgaben/${taskId}`));
+	const panel = region(page, task);
+	const description = panel.getByRole('textbox', { name: 'Beschreibung' });
+	await description.click();
+	await description.evaluate((element, html) => {
+		const clipboardData = new DataTransfer();
+		clipboardData.setData('text/html', html);
+		element.dispatchEvent(
+			new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData }),
+		);
+	}, PASTED);
+
+	await expect(description.locator('h1')).toHaveText('Angebot');
+
+	const saved = page.waitForResponse((response) => response.request().method() === 'PATCH');
+	await panel.getByLabel('Name', { exact: true }).click();
+
+	const answer = await saved;
+
+	expect(answer.status()).toBe(204);
+	expect(await violations(page), 'paste and save').toStrictEqual([]);
+
+	await page.reload();
+
+	await expect(description.locator('h1')).toHaveText('Angebot');
+	await expect(description.locator('strong')).toHaveText('Frist');
+	await expect(description).toContainText('Zelle');
+	await expect(description).toContainText('Verweis');
+	await expect(description.locator('table, img:not(.ProseMirror-separator), a')).toHaveCount(0);
+	expect(await violations(page), 'shown again').toStrictEqual([]);
 });

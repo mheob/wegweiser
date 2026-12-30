@@ -1,0 +1,128 @@
+<!-- Texts are bound with `textContent`: an interpolation would bring the space around it along. -->
+<ng-template #blocks let-list>
+	@for (block of list; track $index) {
+		@switch (block.type) {
+			@case ('paragraph') {
+				<p>
+					<ng-container *ngTemplateOutlet="inlines; context: { $implicit: block.content }" />
+				</p>
+			}
+			@case ('heading') {
+				<!-- A heading without text would be announced without a name: it is an empty line. -->
+				@if (!saysSomething(block.content)) {
+					<p><br /></p>
+				} @else {
+					@switch (headingLevel(block.attrs.level)) {
+						@case (1) {
+							<h1>
+								<ng-container *ngTemplateOutlet="inlines; context: { $implicit: block.content }" />
+							</h1>
+						}
+						@case (2) {
+							<h2>
+								<ng-container *ngTemplateOutlet="inlines; context: { $implicit: block.content }" />
+							</h2>
+						}
+						@case (3) {
+							<h3>
+								<ng-container *ngTemplateOutlet="inlines; context: { $implicit: block.content }" />
+							</h3>
+						}
+						@case (4) {
+							<h4>
+								<ng-container *ngTemplateOutlet="inlines; context: { $implicit: block.content }" />
+							</h4>
+						}
+						@case (5) {
+							<h5>
+								<ng-container *ngTemplateOutlet="inlines; context: { $implicit: block.content }" />
+							</h5>
+						}
+						@default {
+							<h6>
+								<ng-container *ngTemplateOutlet="inlines; context: { $implicit: block.content }" />
+							</h6>
+						}
+					}
+				}
+			}
+			@case ('bulletList') {
+				<ul>
+					<ng-container *ngTemplateOutlet="blocks; context: { $implicit: block.content }" />
+				</ul>
+			}
+			@case ('orderedList') {
+				<ol [attr.start]="block.attrs.start">
+					<ng-container *ngTemplateOutlet="blocks; context: { $implicit: block.content }" />
+				</ol>
+			}
+			@case ('listItem') {
+				<li>
+					<ng-container *ngTemplateOutlet="blocks; context: { $implicit: block.content }" />
+				</li>
+			}
+			@case ('blockquote') {
+				<blockquote>
+					<ng-container *ngTemplateOutlet="blocks; context: { $implicit: block.content }" />
+				</blockquote>
+			}
+			@case ('codeBlock') {
+				<pre><code [textContent]="codeOf(block.content)"></code></pre>
+			}
+		}
+	}
+</ng-template>
+
+<ng-template #inlines let-list>
+	@for (inline of list; track $index) {
+		@if (inline.type === 'hardBreak') {
+			<br />
+		} @else {
+			<ng-container
+				*ngTemplateOutlet="
+					marked;
+					context: { $implicit: inline.text, marks: inline.marks ?? [], at: 0 }
+				"
+			/>
+		}
+	} @empty {
+		<!-- An empty line keeps its height. -->
+		<br />
+	}
+</ng-template>
+
+<!-- One element per mark, each around the next; the text is innermost. -->
+<ng-template #marked let-text let-marks="marks" let-at="at">
+	@switch (marks[at]?.type) {
+		@case ('link') {
+			<a [href]="marks[at].attrs.href" target="_blank" rel="noopener noreferrer">
+				<ng-container *ngTemplateOutlet="marked; context: { $implicit: text, marks, at: at + 1 }" />
+			</a>
+		}
+		@case ('bold') {
+			<strong>
+				<ng-container *ngTemplateOutlet="marked; context: { $implicit: text, marks, at: at + 1 }" />
+			</strong>
+		}
+		@case ('italic') {
+			<em>
+				<ng-container *ngTemplateOutlet="marked; context: { $implicit: text, marks, at: at + 1 }" />
+			</em>
+		}
+		@case ('strike') {
+			<s>
+				<ng-container *ngTemplateOutlet="marked; context: { $implicit: text, marks, at: at + 1 }" />
+			</s>
+		}
+		@case ('code') {
+			<code>
+				<ng-container *ngTemplateOutlet="marked; context: { $implicit: text, marks, at: at + 1 }" />
+			</code>
+		}
+		@default {
+			<span [textContent]="text"></span>
+		}
+	}
+</ng-template>
+
+<ng-container *ngTemplateOutlet="blocks; context: { $implicit: value().content }" />

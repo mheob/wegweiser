@@ -90,7 +90,7 @@ describe('the security headers', () => {
 				"require-trusted-types-for 'script'",
 				"script-src 'self'",
 				"style-src 'self' 'unsafe-inline'",
-				'trusted-types angular angular#bundler',
+				'trusted-types angular angular#bundler ProseMirrorClipboard',
 			].join('; '),
 		);
 		expect(PERMISSIONS_POLICY).toBe(

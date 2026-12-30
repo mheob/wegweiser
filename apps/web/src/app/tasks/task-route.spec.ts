@@ -5,7 +5,8 @@ import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { API_PATHS, type TaskDetail } from '@wegweiser/shared';
+import type { Editor } from '@tiptap/core';
+import { API_PATHS, plainTextToRichText, type TaskDetail } from '@wegweiser/shared';
 import { afterEach, assert, beforeEach, describe, expect, it } from 'vite-plus/test';
 
 import { SessionStore } from '#/auth/session-store';
@@ -14,6 +15,7 @@ import { FakeSession } from '#/auth/testing/fake-session-store';
 import { ProjectsApi } from '#/projects/projects-api';
 import { EXAMPLE_PROJECT, SECTIONS, TASKS } from '#/projects/testing/example-project';
 import { SETTINGS_STORAGE } from '#/settings/settings-store';
+import { CommentDrafts } from '#/tasks/comment-drafts';
 import { TaskRoute } from '#/tasks/task-route';
 import { CHILD_ID, ERIKA, exampleDetail } from '#/tasks/testing/example-task';
 import { settled } from '#/tasks/testing/settled';
@@ -28,7 +30,7 @@ const NO_CONTENT = { status: 204, statusText: 'No Content' };
 const NOT_FOUND = { status: 404, statusText: 'Not Found' };
 
 const other = (): TaskDetail =>
-	exampleDetail({ children: [], description: '', id: TASKS.hedge, name: 'Hecke schneiden' });
+	exampleDetail({ children: [], description: null, id: TASKS.hedge, name: 'Hecke schneiden' });
 
 /* The test DOM has no modal dialogs. */
 function showModal(this: HTMLDialogElement): void {
@@ -157,6 +159,32 @@ describe(TaskRoute, () => {
 		return field;
 	}
 
+	/** @returns The editor of the description. */
+	function editor(): Editor {
+		const textbox = host.querySelector<HTMLElement & { editor?: Editor }>(
+			'#task-description .ProseMirror',
+		);
+		assert(textbox?.editor);
+		return textbox.editor;
+	}
+
+	/**
+	 * Replaces the whole description, as typing over it does.
+	 *
+	 * @param text - The new text.
+	 */
+	function write(text: string): void {
+		editor()
+			.chain()
+			.selectAll()
+			.insertContent({ content: [{ text, type: 'text' }], type: 'paragraph' })
+			.run();
+	}
+
+	function leaveEditor(): void {
+		editor().view.dom.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+	}
+
 	function deletion(url: string): ReturnType<HttpTestingController['expectOne']> {
 		return http.expectOne({ method: 'DELETE', url });
 	}
@@ -171,8 +199,8 @@ describe(TaskRoute, () => {
 		expect(host.querySelector('app-task-list')).not.toBeNull();
 		expect(control('#task-name').value).toBe('Dachrinne reinigen');
 		expect(control('#task-due').value).toBe('2027-01-15');
-		expect(find('#task-description', HTMLTextAreaElement).value).toContain('\n');
-		expect(find('.task-links a', HTMLAnchorElement).href).toBe('https://example.org/angebot');
+		expect(editor().state.doc.childCount).toBe(2);
+		expect(find('#task-description a', HTMLAnchorElement).href).toBe('https://example.org/angebot');
 	});
 
 	it('shows the links and the history in words and takes the focus', async () => {
@@ -183,9 +211,21 @@ describe(TaskRoute, () => {
 		expect(document.activeElement?.id).toBe('task-panel-title');
 	});
 
+	it('says in the history whose comment was deleted', async () => {
+		const event = { actor: ERIKA, at: '2027-01-08T10:00:00.000Z', kind: 'commentDeleted' } as const;
+		const history = [
+			{ ...event, author: ERIKA, id: '5' },
+			{ ...event, author: { ...ERIKA, name: null }, id: '6' },
+		];
+		await open(undefined, exampleDetail({ history }));
+		const shown = host.querySelector('.task-history')?.textContent;
+
+		expect(shown).toContain('Erika Beispiel hat einen Kommentar von Erika Beispiel gelöscht.');
+		expect(shown).toContain('Erika Beispiel hat einen Kommentar von Gelöschte Person gelöscht.');
+	});
+
 	it.each([
 		{ body: { name: 'Rinne' }, field: '#task-name', value: '  Rinne  ' },
-		{ body: { description: 'a\nb' }, field: '#task-description', value: 'a\nb' },
 		{ body: { due: '2027-02-01' }, field: '#task-due', value: '2027-02-01' },
 		{ body: { due: null }, field: '#task-due', value: '' },
 	])('saves $body when the field is left', async ({ body, field, value }) => {
@@ -202,6 +242,99 @@ describe(TaskRoute, () => {
 		element(field).blur();
 		await turn();
 		http.expectNone(URL);
+	});
+
+	it('saves the description when the editor is left, and only a change of it', async () => {
+		await open();
+		leaveEditor();
+		await turn();
+		http.expectNone(URL);
+
+		write('Neu');
+		leaveEditor();
+		await turn();
+		const request = patch();
+		const description = plainTextToRichText('Neu');
+
+		expect(request.request.body).toStrictEqual({ description });
+
+		request.flush(null, NO_CONTENT);
+		await answer(exampleDetail({ description }));
+		leaveEditor();
+		await turn();
+		http.expectNone(URL);
+	});
+
+	it('saves an emptied description as none', async () => {
+		await open();
+		editor().commands.clearContent(true);
+		leaveEditor();
+		await turn();
+
+		expect(patch().request.body).toStrictEqual({ description: null });
+	});
+
+	it('keeps the typed description through a load and the answer to an earlier save', async () => {
+		await open();
+		write('Eins');
+		leaveEditor();
+		await turn();
+		const request = patch();
+		write('Eins und zwei');
+		request.flush(null, NO_CONTENT);
+		await answer(exampleDetail({ description: plainTextToRichText('Eins') }));
+
+		expect(editor().state.doc.textContent).toBe('Eins und zwei');
+	});
+
+	it('says that a description is too long and keeps it, without sending it', async () => {
+		await open();
+		write('a'.repeat(10_001));
+		leaveEditor();
+		await turn();
+
+		http.expectNone(URL);
+
+		expect(element('#task-description-error').textContent).toContain(
+			'Der Text ist zu lang oder zu stark gegliedert.',
+		);
+		expect(editor().state.doc.textContent).toHaveLength(10_001);
+		expect(editor().view.dom.getAttribute('aria-invalid')).toBe('true');
+		expect(editor().view.dom.getAttribute('aria-describedby')).toBe('task-description-error');
+	});
+
+	it('keeps a refused description in the editor', async () => {
+		await open();
+		write('Neu');
+		leaveEditor();
+		await turn();
+		patch().flush({ error: 'request_failed' }, { status: 500, statusText: 'Error' });
+		await answer();
+
+		expect(editor().state.doc.textContent).toBe('Neu');
+		expect(element('#task-description-error').textContent).toContain('nicht geklappt');
+	});
+
+	it.each([
+		{ reason: 'Dafür fehlt dir das Recht', text: 'Neue Notiz' },
+		{ reason: 'Der Text ist zu lang oder zu stark gegliedert.', text: 'a'.repeat(10_001) },
+	])('gives the plain text when it is lost with the panel: $reason', async ({ reason, text }) => {
+		await open();
+		write(text);
+		await harness.navigateByUrl(`/projekte/${EXAMPLE_PROJECT.id}`);
+		await turn();
+		// Over the limit nothing is sent.
+		for (const request of http.match((sent) => sent.method === 'PATCH')) {
+			request.flush(...refusal('forbidden', 403));
+		}
+		await answer();
+
+		expect(host.textContent).toContain(`Deine Eingabe: ${text}`);
+
+		const alert = host.querySelector('[role="alert"]')?.textContent;
+
+		expect(alert).toContain('Beschreibung');
+		expect(alert).toContain(reason);
 	});
 
 	it('saves the priority and a new responsible role when changed', async () => {
@@ -371,6 +504,75 @@ describe(TaskRoute, () => {
 		expect(host.textContent).toContain('Die Aufgabe ist nicht mehr da');
 	});
 
+	const alerts = (): string =>
+		[...host.querySelectorAll('[role="alert"]')].map((alert) => alert.textContent).join(' ');
+
+	/** @returns The editor of the new comment. */
+	function commentEditor(): Editor {
+		const textbox = host.querySelector<HTMLElement & { editor?: Editor }>(
+			'#comment-editor-new .ProseMirror',
+		);
+		assert(textbox?.editor);
+		return textbox.editor;
+	}
+
+	const write404 = async (): Promise<void> => {
+		TestBed.inject(ProjectsApi).reload();
+		await turn();
+		http.expectOne(URL).flush({ error: 'not_found' }, NOT_FOUND);
+		await answer();
+	};
+
+	it('shows a half-written comment on a task deleted elsewhere and forgets it', async () => {
+		await open();
+		commentEditor().commands.insertContent('Halber Kommentar');
+		await turn();
+		await write404();
+
+		expect(host.querySelector('app-task-panel')).toBeNull();
+		expect(alerts()).toContain('Kommentare');
+		expect(host.textContent).toContain('Deine Eingabe: Halber Kommentar');
+		expect(TestBed.inject(CommentDrafts).any()).toBe(false);
+	});
+
+	it('shows open edits and what was written on known sub-tasks of a gone task', async () => {
+		await open();
+		const drafts = TestBed.inject(CommentDrafts);
+		const edit = drafts.key(TASKS.gutter, 'c1');
+		const before = plainTextToRichText('Alt');
+		assert(before);
+		drafts.open(edit, before);
+		drafts.set(edit, plainTextToRichText('Halbe Änderung'));
+		drafts.open(drafts.key(TASKS.gutter, 'c2'), before);
+		drafts.set(drafts.key(CHILD_ID), plainTextToRichText('Zum Laub'));
+		await write404();
+
+		expect(host.textContent).toContain('Deine Eingabe: Halbe Änderung');
+		expect(host.textContent).toContain('Deine Eingabe: Zum Laub');
+		expect(host.textContent).not.toContain('Deine Eingabe: Alt');
+		expect(drafts.any()).toBe(false);
+	});
+
+	it('reports a comment on its way once, and does not ask before leaving afterwards', async () => {
+		await open();
+		commentEditor().commands.insertContent('Unterwegs');
+		await turn();
+		element('#comment-send').click();
+		await turn();
+		const sent = http.expectOne({ method: 'POST', url: `${URL}/comments` });
+		commentEditor().commands.insertContent('Noch getippt');
+		await turn();
+		await write404();
+
+		expect(host.textContent).toContain('Deine Eingabe: Noch getippt');
+
+		sent.flush(...refusal('not_found', 404));
+		await answer();
+
+		expect(host.textContent.split('Deine Eingabe: Unterwegs')).toHaveLength(2);
+		expect(TestBed.inject(CommentDrafts).any()).toBe(false);
+	});
+
 	it('shows the not-found page for a task that does not exist', async () => {
 		harness = await RouterTestingHarness.create();
 		await harness.navigateByUrl(`/aufgaben/${TASKS.gutter}`, TaskRoute);
@@ -440,11 +642,11 @@ describe(TaskRoute, () => {
 		await open(undefined, exampleDetail({ level: 'read' }));
 		const panel = find('app-task-panel', HTMLElement);
 
-		expect(panel.querySelectorAll('input, select, textarea')).toHaveLength(0);
+		expect(panel.querySelectorAll('input, select, textarea, app-rich-text-editor')).toHaveLength(0);
 		expect(panel.textContent).toContain('Vor dem Winter.');
 		expect(panel.textContent).toContain('Max Muster');
 		expect(panel.textContent).toContain('Laub entfernen');
-		expect(panel.querySelector<HTMLAnchorElement>('.task-description a')?.href).toBe(
+		expect(panel.querySelector<HTMLAnchorElement>('app-rich-text-view a')?.href).toBe(
 			'https://example.org/angebot',
 		);
 	});
@@ -480,9 +682,6 @@ describe(TaskRoute, () => {
 	function escape(selector: string): void {
 		element(selector).dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }));
 	}
-
-	const alerts = (): string =>
-		[...host.querySelectorAll('[role="alert"]')].map((alert) => alert.textContent).join(' ');
 
 	it('replaces the address of a deleted task and leads away when it is visited again', async () => {
 		await open();

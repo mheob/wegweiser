@@ -37,7 +37,10 @@ export const tasks = pgTable(
 		sectionId: uuid('section_id').references(() => sections.id),
 		parentId: uuid('parent_id').references((): AnyPgColumn => tasks.id, { onDelete: 'cascade' }),
 		name: text('name').notNull(),
+		// The plain text of before; emptied by the first write. To be dropped in a later release.
 		description: text('description').notNull().default(''),
+		// A `RichText`: only requests that its schema checked are written.
+		descriptionDoc: jsonb('description_doc'),
 		due: date('due', { mode: 'string' }),
 		priority: text('priority', { enum: PRIORITIES }).notNull().default('none'),
 		// From 0 within the section, or within the parent. Not unique, as for sections.

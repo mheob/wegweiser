@@ -15,8 +15,7 @@
 .panel-title,
 .panel-person,
 .task-history,
-.task-links,
-.task-description,
+.panel-description,
 .panel-typed,
 .wg-kv dd,
 .wg-dialog h2 {
@@ -42,13 +41,11 @@
 	display: block;
 }
 
-.task-description,
 .panel-typed {
 	white-space: pre-wrap;
 }
 
-.task-history,
-.task-links {
+.task-history {
 	margin: 0;
 	padding: 0;
 	list-style: none;

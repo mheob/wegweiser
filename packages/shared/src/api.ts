@@ -60,6 +60,7 @@ export const API_PATHS = {
 	accountPassword: '/api/account/password',
 	auditPeople: '/api/audit/people',
 	authOptions: '/api/auth-options',
+	comments: '/api/comments',
 	contact: '/api/contact',
 	health: '/api/health',
 	identity: '/api/identity',

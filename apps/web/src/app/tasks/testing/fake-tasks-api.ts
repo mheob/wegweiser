@@ -10,7 +10,17 @@ import { deferred } from '#/tasks/testing/settled';
 /** One call of the fake. */
 interface TaskCall {
 	readonly args: readonly unknown[];
-	readonly method: 'complete' | 'create' | 'delete' | 'duplicate' | 'move' | 'reopen' | 'update';
+	readonly method:
+		| 'addComment'
+		| 'complete'
+		| 'create'
+		| 'delete'
+		| 'deleteComment'
+		| 'duplicate'
+		| 'move'
+		| 'reopen'
+		| 'update'
+		| 'updateComment';
 	/** Answers a held call. */
 	readonly answer: (refusal: ApiErrorCode | undefined) => void;
 }
@@ -69,6 +79,18 @@ class FakeTasksApi {
 
 	public async delete(...args: readonly unknown[]): Promise<ApiResult> {
 		return this.call('delete', args);
+	}
+
+	public async addComment(...args: readonly unknown[]): Promise<ApiResult> {
+		return this.call('addComment', args);
+	}
+
+	public async updateComment(...args: readonly unknown[]): Promise<ApiResult> {
+		return this.call('updateComment', args);
+	}
+
+	public async deleteComment(...args: readonly unknown[]): Promise<ApiResult> {
+		return this.call('deleteComment', args);
 	}
 
 	private async call(method: TaskCall['method'], args: readonly unknown[]): Promise<ApiResult> {

@@ -82,6 +82,20 @@ export const help = {
 	'help.guide.adminResetAccess.step3.text':
 		'Give the person the new link, as with an invitation only to them. It is valid for 7 days and works only once.',
 	'help.guide.adminResetAccess.title': 'Reset an access',
+	'help.guide.projectsComments.lead': 'Under a task you discuss everything that belongs to it.',
+	'help.guide.projectsComments.step1.text':
+		'Open a task. "Comments" lists all of them, the oldest first, with name, date and time. In the list and on the card a number shows how many there are. You can write with the right "Comment" or higher. In an archived project you can only read.',
+	'help.guide.projectsComments.step2.text':
+		'Write your text in the field "New comment" and choose "Send", or press Ctrl/⌘ + Enter. If you close the task before that, the text is still there when you open it again. If you reload the page or leave WEGweiser, it is lost; the browser asks first.',
+	'help.guide.projectsComments.step3.text':
+		'The bar above the field formats the text: in the first menu you choose "Text" or "Heading", next to it are lists, bold, italic, struck through, link, quote and code. "Clear formatting" removes the formatting of the selected text, or of the whole field without a selection; links stay. What does not fit into the row is behind the three dots. With the keyboard: Ctrl/⌘ + B for bold, I for italic, K for a link, Ctrl/⌘ + Shift + 8 for a bulleted list. "Keyboard shortcuts" lists them all. Esc leaves the field.',
+	'help.guide.projectsComments.step4.text':
+		'Change your own comment with "Edit" and "Save". It then says "edited". Nobody can change the comments of others.',
+	'help.guide.projectsComments.step5.text':
+		'"Delete" and a confirmation remove your comment for good. With the right "Manage" this works for the comments of others too. The history of the task then says who deleted whose comment, not the text.',
+	'help.guide.projectsComments.step6.text':
+		'A new comment sends an e-mail to those responsible, also through their roles, to those involved and to everyone who has already commented there, as far as they may see the project. You get none for your own, and changes or deletions send nothing. Whether and when you get e-mails is set under "Settings".',
+	'help.guide.projectsComments.title': 'Comments',
 	'help.guide.projectsMyTasks.lead':
 		'Here you see at a glance what you have to do, across all projects.',
 	'help.guide.projectsMyTasks.step1.alt':
@@ -109,7 +123,7 @@ export const help = {
 	'help.guide.projectsRights.step3.text':
 		'Open the project and choose "Project settings". You see the link with the right "Delete" or "Manage". Under "Sections" you add, rename, move and delete sections. Tasks of a deleted section move to another one.',
 	'help.guide.projectsRights.step4.text':
-		'With the right "Manage" you change the name and, under "Rights per role", the right of each role: "Read" to look, "Comment" (allows no more than "Read" at the moment), "Edit" for tasks, "Delete" also to delete and for sections, "Manage" for everything. Then choose "Save rights".',
+		'With the right "Manage" you change the name and, under "Rights per role", the right of each role: "Read" to look, "Comment" to look and to comment, "Edit" for tasks, "Delete" also to delete and for sections, "Manage" for everything. Then choose "Save rights".',
 	'help.guide.projectsRights.step5.text':
 		'Under "Exceptions for people" you give one person a higher right. It never gives them less than their role does.',
 	'help.guide.projectsRights.step6.text':
@@ -124,7 +138,7 @@ export const help = {
 	'help.guide.projectsTasks.step3.text':
 		'Enter a name under "Add task" in a section and choose "Add". You need the right "Edit" for this.',
 	'help.guide.projectsTasks.step4.text':
-		'Choose the name of a task to open it. There you change name, due date, priority and description. There is no save button: a change is saved when you pick it or leave the field.',
+		'Choose the name of a task to open it. There you change name, due date, priority and description. The bar above the description formats it, for example with a heading, lists and links; "Keyboard shortcuts" lists the keys. To open a link in the description, click into it, choose "Link" and then "Open". There is no save button: a change is saved when you pick it or leave the field.',
 	'help.guide.projectsTasks.step5.text':
 		'Open "Responsible" and tick people or roles. Under "Involved" you choose who else takes part.',
 	'help.guide.projectsTasks.step6.text':
@@ -160,7 +174,7 @@ export const help = {
 	'help.guide.settingsNotifications.step1.text':
 		'Open "Settings" and go to "Notifications by e-mail".',
 	'help.guide.settingsNotifications.step2.text':
-		'WEGweiser writes to you when someone makes you responsible for a task and when one of your open tasks is due today. This also applies when one of your roles is responsible. You are also told when someone changes your roles.',
+		'WEGweiser writes to you when someone makes you responsible for a task and when one of your open tasks is due today. This also applies when one of your roles is responsible. You are told about new comments on tasks you are responsible for, involved in or have commented on yourself. You are also told when someone changes your roles.',
 	'help.guide.settingsNotifications.step3.text':
 		'Choose "At once", "Once a day at 7 a.m." or "Off". The summary only comes when there is something new.',
 	'help.guide.settingsNotifications.step4.text':
@@ -225,7 +239,7 @@ export const help = {
 		'The history should still show later on who changed what. That is why nobody can change or delete it, not even an admin.',
 	'help.hint.notifications.label': 'What does WEGweiser notify me about?',
 	'help.hint.notifications.text':
-		'You get a notification when someone makes you responsible for a task, also through one of your roles, when an open task you are responsible for is due today and when someone changes your roles.',
+		'You get a notification when someone makes you responsible for a task, also through one of your roles, when an open task you are responsible for is due today, when there is a new comment on a task you are responsible for, involved in or have commented on, and when someone changes your roles.',
 	'help.hint.passkey.label': 'What is a passkey?',
 	'help.hint.passkey.text':
 		'A passkey replaces the password. You confirm the sign-in on your device with your fingerprint, your face or the device PIN.',
@@ -234,7 +248,7 @@ export const help = {
 		'You invite a person with a name, an e-mail address and a role. They get a link that works only once and is valid for 7 days. Give it only to the person it is for.',
 	'help.hint.projectRights.label': 'What do the rights mean?',
 	'help.hint.projectRights.text':
-		'"Read" means looking ("Comment" allows no more at the moment), "Edit" adding and changing tasks, "Delete" also deleting tasks and managing sections, "Manage" also name, rights and archive. With several roles, the highest right counts.',
+		'"Read" means looking, "Comment" also writing comments, "Edit" adding and changing tasks, "Delete" also deleting tasks and managing sections, "Manage" also name, rights and archive. With several roles, the highest right counts.',
 	'help.hint.securityAccess.label': 'Why do I need a second way in?',
 	'help.hint.securityAccess.text':
 		'With a second way to sign in you still get in when you lose a device. For example, set up another passkey or an authenticator app.',

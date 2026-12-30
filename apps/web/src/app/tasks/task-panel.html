@@ -58,7 +58,7 @@
 					[value]="name()"
 					[attr.aria-invalid]="problemText('name') !== null"
 					[attr.aria-describedby]="problemText('name') === null ? null : 'task-name-error'"
-					(input)="typeText('name', $event.target)"
+					(input)="typeName($event.target)"
 					(blur)="saveName()"
 					(keydown.enter)="saveName()"
 				/>
@@ -131,20 +131,29 @@
 				<app-problem-alert [text]="'tasks.panel.peopleError' | t" />
 			}
 
-			<div class="wg-field" [class.wg-field--error]="problemText('description') !== null">
-				<label class="wg-label" for="task-description">{{ 'tasks.panel.description' | t }}</label>
-				<textarea
-					id="task-description"
-					class="wg-textarea"
-					maxlength="10000"
-					[value]="description()"
-					[attr.aria-invalid]="problemText('description') !== null"
-					[attr.aria-describedby]="
-						problemText('description') === null ? null : 'task-description-error'
-					"
-					(input)="typeText('description', $event.target)"
-					(blur)="saveDescription()"
-				></textarea>
+			<div class="wg-field panel-description">
+				<span class="wg-label">{{ 'tasks.panel.description' | t }}</span>
+				@defer (on immediate) {
+					<app-rich-text-editor
+						id="task-description"
+						[value]="description()"
+						[label]="'tasks.panel.description' | t"
+						[describedBy]="problemText('description') === null ? null : 'task-description-error'"
+						[invalid]="problemText('description') !== null"
+						(changed)="fields.description.edit($event)"
+						(left)="saveDescription()"
+						(submitted)="saveDescription()"
+					/>
+				} @placeholder {
+					@if (description(); as text) {
+						<app-rich-text-view [value]="text" [headingOffset]="headingOffset()" />
+					}
+				} @error {
+					<app-problem-alert [text]="'tasks.panel.editorError' | t" />
+					@if (description(); as text) {
+						<app-rich-text-view [value]="text" [headingOffset]="headingOffset()" />
+					}
+				}
 				@if (problemText('description'); as text) {
 					<p id="task-description-error" class="wg-error" role="alert">
 						<wg-icon name="x-circle" />
@@ -152,23 +161,6 @@
 					</p>
 				}
 			</div>
-			@if (links().length > 0) {
-				<div>
-					<p class="wg-small" id="task-links-label">{{ 'tasks.panel.links' | t }}</p>
-					<ul class="task-links" aria-labelledby="task-links-label">
-						@for (link of links(); track $index) {
-							<li>
-								<a
-									[href]="link.text"
-									target="_blank"
-									rel="noopener noreferrer"
-									[textContent]="link.text"
-								></a>
-							</li>
-						}
-					</ul>
-				</div>
-			}
 		</div>
 	} @else {
 		@for (entry of unsaved(); track entry.field) {
@@ -224,23 +216,10 @@
 			</dd>
 		</dl>
 		<h3 [attr.aria-level]="narrow() ? 2 : null">{{ 'tasks.panel.description' | t }}</h3>
-		@if (parts().length === 0) {
-			<p class="wg-small">{{ 'tasks.panel.noDescription' | t }}</p>
+		@if (task().description; as text) {
+			<app-rich-text-view [value]="text" [headingOffset]="headingOffset()" />
 		} @else {
-			<p class="task-description">
-				@for (part of parts(); track $index) {
-					@if (part.link) {
-						<a
-							[href]="part.text"
-							target="_blank"
-							rel="noopener noreferrer"
-							[textContent]="part.text"
-						></a>
-					} @else {
-						<span [textContent]="part.text"></span>
-					}
-				}
-			</p>
+			<p class="wg-small">{{ 'tasks.panel.noDescription' | t }}</p>
 		}
 	}
 
@@ -251,6 +230,12 @@
 			[headingLevel]="narrow() ? 2 : null"
 		/>
 	}
+
+	<app-task-comments
+		[task]="task()"
+		[headingLevel]="narrow() ? 2 : null"
+		[headingOffset]="headingOffset()"
+	/>
 
 	<section aria-labelledby="task-history-title">
 		<h3 id="task-history-title" [attr.aria-level]="narrow() ? 2 : null">

@@ -1,10 +1,11 @@
 import { ASSIGNEE_ROLES } from '@wegweiser/shared';
 
 import type { Db } from '#/db/client';
+import { createCommentsRepository } from '#/db/comments-repository';
 import { notify } from '#/db/notifications';
 import { type CandidateRecord, createProjectsRepository } from '#/db/projects-repository';
 import { type AssigneeRecord, type TaskRecord, createTasksRepository } from '#/db/tasks-repository';
-import { withAccess } from '#/tasks/task-views';
+import { assignablePeople, withAccess } from '#/tasks/task-views';
 
 // Who is responsible for a task, and telling them.
 
@@ -118,6 +119,38 @@ async function notifyAssigned(tx: Db, assignment: Assignment): Promise<string[]>
 	});
 }
 
+/** Who commented on which task. */
+interface Commenting {
+	readonly actorId: string;
+	readonly task: Readonly<Pick<TaskRecord, 'id' | 'name' | 'projectId'>>;
+	/** The time of the app's `CLOCK`. */
+	readonly now: Readonly<Date>;
+}
+
+/**
+ * Tells the people a task concerns that it has a new comment: those responsible, those involved and
+ * those who have a comment on it, as far as they have access to the project.
+ *
+ * @param tx - The transaction of the comment.
+ * @param commenting - Who commented on which task; they hear nothing.
+ * @returns The ids of the notifications, for `NotificationDispatcher.sendNow` after the commit.
+ */
+async function notifyCommented(tx: Db, commenting: Commenting): Promise<string[]> {
+	const { actorId, now, task } = commenting;
+	const responsible = await responsiblePeople(tx, task);
+	const involved = await createTasksRepository(tx).participants(task.id);
+	const authors = await createCommentsRepository(tx).authorsOf(task.id);
+	const assignable = await assignablePeople(tx, task.projectId);
+	return notify(tx, {
+		actorId,
+		data: { name: task.name, taskId: task.id },
+		kind: 'task.commented',
+		now,
+		recipients: [...responsible, ...involved, ...authors].filter((id) => assignable.has(id)),
+		subject: { id: task.id, type: 'task' },
+	});
+}
+
 /**
  * Tells the people who are responsible for the copies of a duplication.
  *
@@ -156,4 +189,11 @@ async function notifyCopies(
 	return ids;
 }
 
-export { notifyAssigned, notifyCopies, responsibleFor, responsiblePeople };
+export {
+	assignableIn,
+	notifyAssigned,
+	notifyCommented,
+	notifyCopies,
+	responsibleFor,
+	responsiblePeople,
+};

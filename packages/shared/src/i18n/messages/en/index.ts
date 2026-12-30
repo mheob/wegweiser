@@ -2,6 +2,7 @@ import { access } from '#/i18n/messages/en/access';
 import { audit } from '#/i18n/messages/en/audit';
 import { auth } from '#/i18n/messages/en/auth';
 import { common } from '#/i18n/messages/en/common';
+import { editor } from '#/i18n/messages/en/editor';
 import { help } from '#/i18n/messages/en/help';
 import { mail } from '#/i18n/messages/en/mail';
 import { notification } from '#/i18n/messages/en/notification';
@@ -26,6 +27,7 @@ export const en: Messages = {
 	...audit,
 	...auth,
 	...common,
+	...editor,
 	...help,
 	...mail,
 	...notification,

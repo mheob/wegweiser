@@ -7,6 +7,7 @@ import {
 	projectHistoryResponseSchema,
 	projectListResponseSchema,
 	type PersonRef,
+	type RichText,
 	type TaskDetail,
 	taskDetailSchema,
 } from '@wegweiser/shared';
@@ -22,6 +23,21 @@ import { createTestApp, type TestApp } from '#test/test-app';
 import { type Route, type SignedIn, answerOf, signedIn, write, writeRequest } from '#test/users';
 
 const EVIL_ORIGIN = 'https://evil.example';
+
+/**
+ * @param lines - One paragraph each; an empty one stays empty.
+ * @returns The formatted text of these lines.
+ */
+function richText(...lines: readonly string[]): RichText {
+	return {
+		content: lines.map((text) =>
+			text === ''
+				? { type: 'paragraph' }
+				: { content: [{ text, type: 'text' }], type: 'paragraph' },
+		),
+		type: 'doc',
+	};
+}
 
 const UNAUTHENTICATED = { body: { error: 'unauthenticated' }, status: 401 };
 const FORBIDDEN = { body: { error: 'forbidden' }, status: 403 };
@@ -47,6 +63,22 @@ interface Setup {
 	readonly first: string;
 	readonly second: string;
 	readonly third: string;
+}
+
+/**
+ * @param href - An address.
+ * @returns Formatted text with a link to it.
+ */
+function linked(href: string): object {
+	return {
+		content: [
+			{
+				content: [{ marks: [{ attrs: { href }, type: 'link' }], text: 'x', type: 'text' }],
+				type: 'paragraph',
+			},
+		],
+		type: 'doc',
+	};
 }
 
 /**
@@ -304,7 +336,7 @@ describe('the tasks api', () => {
 			completedAt: null,
 			completedBy: null,
 			createdBy: { active: true, id: setup.management.id, name: 'Hans Verwalter' },
-			description: '',
+			description: null,
 			due: null,
 			history: [{ actor: { id: setup.management.id }, kind: 'created' }],
 			id: b,
@@ -399,20 +431,122 @@ describe('the tasks api', () => {
 		const id = await add(setup, 'A');
 
 		await expect(
-			update(setup, id, { description: 'Zeile 1\nZeile 2', priority: 'high' }),
+			update(setup, id, { description: richText('Zeile 1', 'Zeile 2'), priority: 'high' }),
 		).resolves.toMatchObject({ status: 204 });
 		await expect(update(setup, id, { name: 'B' })).resolves.toMatchObject({ status: 204 });
 
 		const task = await detail(setup, id);
 
 		expect(task).toMatchObject({
-			description: 'Zeile 1\nZeile 2',
+			description: richText('Zeile 1', 'Zeile 2'),
 			due: null,
 			name: 'B',
 			priority: 'high',
 		});
 		// Name, description and priority write no event.
 		expect(task.history.map((event: Event) => event.kind)).toStrictEqual(['created']);
+	});
+
+	it('reads an old plain description as formatted text, whatever its length', async () => {
+		const setup = await start();
+		const id = await add(setup, 'A');
+		const lines = Array.from({ length: 700 }, (_, index) => `Zeile ${index}`);
+		await setup.app
+			.get<Db>(DB)
+			.update(tasks)
+			.set({ description: ['Siehe https://example.org/a.', '', ...lines].join('\r\n') })
+			.where(eq(tasks.id, id));
+
+		const { description } = await detail(setup, id);
+
+		expect(description?.content).toHaveLength(702);
+		expect(description?.content.slice(0, 2)).toStrictEqual([
+			{
+				content: [
+					{ text: 'Siehe ', type: 'text' },
+					{
+						marks: [{ attrs: { href: 'https://example.org/a' }, type: 'link' }],
+						text: 'https://example.org/a',
+						type: 'text',
+					},
+					{ text: '.', type: 'text' },
+				],
+				type: 'paragraph',
+			},
+			{ type: 'paragraph' },
+		]);
+	});
+
+	it('leaves an old plain description when a change does not name it', async () => {
+		const setup = await start();
+		const id = await add(setup, 'A');
+		await setup.app.get<Db>(DB).update(tasks).set({ description: 'Alt' }).where(eq(tasks.id, id));
+
+		await expect(update(setup, id, { name: 'B' })).resolves.toMatchObject({ status: 204 });
+
+		await expect(detail(setup, id)).resolves.toMatchObject({ description: richText('Alt') });
+		await expect(
+			setup.app.get<Db>(DB).select({ old: tasks.description }).from(tasks).where(eq(tasks.id, id)),
+		).resolves.toStrictEqual([{ old: 'Alt' }]);
+	});
+
+	it('stores a description as sent and removes it with null or without text', async () => {
+		const setup = await start();
+		const id = await add(setup, 'A');
+		await setup.app.get<Db>(DB).update(tasks).set({ description: 'Alt' }).where(eq(tasks.id, id));
+		const document: RichText = {
+			content: [
+				{ attrs: { level: 1 }, content: [{ text: 'Angebot', type: 'text' }], type: 'heading' },
+				{
+					content: [
+						{
+							marks: [{ type: 'bold' }, { attrs: { href: 'mailto:a@example.org' }, type: 'link' }],
+							text: 'Schreiben',
+							type: 'text',
+						},
+					],
+					type: 'paragraph',
+				},
+			],
+			type: 'doc',
+		};
+
+		for (const [sent, shown] of [
+			[document, document],
+			[null, null],
+			[document, document],
+			[richText('', '  '), null],
+		] as const) {
+			// oxlint-disable-next-line no-await-in-loop -- one after another
+			await expect(update(setup, id, { description: sent })).resolves.toMatchObject({
+				status: 204,
+			});
+			// oxlint-disable-next-line no-await-in-loop -- one after another
+			await expect(detail(setup, id)).resolves.toMatchObject({ description: shown });
+		}
+
+		// The old column is emptied, so that nothing of it comes back.
+		await expect(
+			setup.app.get<Db>(DB).select({ old: tasks.description }).from(tasks).where(eq(tasks.id, id)),
+		).resolves.toStrictEqual([{ old: '' }]);
+	});
+
+	it('refuses a description that is not allowed formatted text', async () => {
+		const setup = await start();
+		const id = await add(setup, 'A');
+		for (const description of [
+			'Nur Text',
+			// oxlint-disable-next-line eslint/no-script-url -- an address the schema has to refuse
+			linked('javascript:alert(1)'),
+			linked('data:text/html,x'),
+			{ content: [{ attrs: { src: 'https://example.org/a.png' }, type: 'image' }], type: 'doc' },
+			richText('a'.repeat(10_001)),
+		]) {
+			// oxlint-disable-next-line no-await-in-loop -- one after another
+			expect(answerOf(await update(setup, id, { description }))).toStrictEqual(INVALID);
+		}
+
+		await expect(detail(setup, id)).resolves.toMatchObject({ description: null });
 	});
 
 	it('writes one event per changed responsible or due', async () => {
@@ -459,7 +593,7 @@ describe('the tasks api', () => {
 			{},
 			{ due: '0000-01-01' },
 			{ name: 'a\u0000b' },
-			{ description: 'a\u0000b' },
+			{ description: richText('a\u0000b') },
 		]) {
 			// oxlint-disable-next-line no-await-in-loop -- one after another
 			expect(answerOf(await update(setup, id, body))).toStrictEqual(INVALID);

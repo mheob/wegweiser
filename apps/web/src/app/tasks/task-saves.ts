@@ -26,12 +26,17 @@ export class TaskSaves {
 		return this.session.me()?.id === this.account;
 	}
 
-	public queue(send: () => Promise<void>): void {
+	/**
+	 * @param send - Sends one change, after those before it.
+	 * @param skipped - Takes the change back where it is not sent.
+	 */
+	public queue(send: () => Promise<void>, skipped?: () => void): void {
 		const previous = this.last;
 		this.last = (async () => {
 			await previous;
 			// Another account meanwhile: what this one typed is not sent in its name.
 			if (this.isSameAccount()) await send();
+			else skipped?.();
 		})();
 	}
 
@@ -60,6 +65,7 @@ export class TaskSaves {
 		readonly code: ApiErrorCode;
 		readonly field: MessageKey;
 		readonly name: string;
+		readonly reason?: MessageKey;
 		readonly text: string;
 	}): void {
 		const account = this.session.me()?.id;

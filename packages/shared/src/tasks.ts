@@ -26,19 +26,11 @@ import {
 } from 'zod/mini';
 
 import { accessLevelSchema } from '#/access';
+import { commentSchema } from '#/comments';
+import { personRefSchema } from '#/person-ref';
+import { richTextSchema, richTextShapeSchema } from '#/rich-text';
 
 const MAX_TASK_NAME_LENGTH = 200;
-const MAX_DESCRIPTION_LENGTH = 10_000;
-
-/** A person as tasks and projects show them. */
-const personRefSchema = object({
-	/** Whether the person may still be chosen. */
-	active: boolean(),
-	id: uuid(),
-	/** Null for an anonymized person. */
-	name: nullable(string()),
-});
-type PersonRef = Infer<typeof personRefSchema>;
 
 const PRIORITIES = ['none', 'low', 'medium', 'high'] as const;
 type Priority = (typeof PRIORITIES)[number];
@@ -74,6 +66,7 @@ const dateSchema = iso.date();
 const timestampSchema = iso.datetime();
 
 const taskSummarySchema = object({
+	commentCount: countSchema,
 	completedAt: nullable(timestampSchema),
 	due: nullable(dateSchema),
 	id: uuid(),
@@ -95,6 +88,7 @@ const TASK_EVENT_KINDS = [
 	'section',
 	'completed',
 	'reopened',
+	'commentDeleted',
 ] as const;
 
 /** The new due date of a `due` event, null when it was removed. */
@@ -103,6 +97,8 @@ const eventDueSchema = nullable(dateSchema);
 const taskEventSchema = object({
 	actor: personRefSchema,
 	at: timestampSchema,
+	/** Whose comment a `commentDeleted` event removed. */
+	author: optional(personRefSchema),
 	due: optional(eventDueSchema),
 	id: string(),
 	kind: zodEnum(TASK_EVENT_KINDS),
@@ -114,10 +110,13 @@ type TaskEvent = Infer<typeof taskEventSchema>;
 const taskDetailSchema = extend(taskSummarySchema, {
 	archived: boolean(),
 	children: array(taskSummarySchema),
+	/** Oldest first. */
+	comments: array(commentSchema),
 	completedBy: nullable(personRefSchema),
 	createdAt: timestampSchema,
 	createdBy: personRefSchema,
-	description: string(),
+	/** Without the write limits: what is stored is always readable. */
+	description: nullable(richTextShapeSchema),
 	history: array(taskEventSchema),
 	involved: array(personRefSchema),
 	level: accessLevelSchema,
@@ -186,7 +185,8 @@ const distinctIds = refine<string[]>(areDistinct, 'involved must not repeat');
 
 const responsibleChangeSchema = array(assigneeSchema).check(distinctAssignees);
 const involvedChangeSchema = array(personIdSchema).check(distinctIds);
-const descriptionSchema = string().check(maxLength(MAX_DESCRIPTION_LENGTH), withoutNull);
+/** Null removes the description. */
+const descriptionSchema = nullable(richTextSchema);
 // Postgres has no year 0, which ISO 8601 allows.
 const afterYearZero = refine<string>(
 	(date: string) => !date.startsWith('0000'),
@@ -223,7 +223,6 @@ export type {
 	MyTask,
 	MyTasksQuery,
 	MyTasksResponse,
-	PersonRef,
 	Priority,
 	TaskDetail,
 	TaskEvent,
@@ -240,7 +239,6 @@ export {
 	myTasksQuerySchema,
 	myTasksResponseSchema,
 	personIdSchema,
-	personRefSchema,
 	positionSchema,
 	PRIORITIES,
 	somethingToChange,

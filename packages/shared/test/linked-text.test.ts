@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 
-import { linkedText } from '#/tasks/linked-text';
+import { linkedText } from '#/linked-text';
 
 describe(linkedText, () => {
 	it('makes https addresses links and leaves the rest and the line breaks', () => {

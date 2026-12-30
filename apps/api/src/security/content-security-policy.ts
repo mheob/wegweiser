@@ -11,8 +11,9 @@ function serialize(directives: Readonly<Record<string, readonly string[]>>): str
  *
  * - `style-src` keeps `'unsafe-inline'`: Angular inserts component styles at run time, and a static
  *   SPA has no nonce per response. Angular's security guide recommends this.
- * - `require-trusted-types-for` with `trusted-types angular angular#bundler`: the browser refuses any
- *   string sink for scripts except through Angular's own policies.
+ * - `require-trusted-types-for` with `trusted-types angular angular#bundler ProseMirrorClipboard`:
+ *   the browser refuses any string sink for scripts except through Angular's own policies and the one
+ *   the text editor reads pasted HTML with (into a document of its own, then through its schema).
  * - Left out on purpose: `upgrade-insecure-requests` (it breaks the Docker stack on
  *   `http://localhost`, and Vercel serves only HTTPS) and provider hosts (Better Auth's SSO start is
  *   a `fetch` followed by a top-level navigation, which needs neither `connect-src` nor
@@ -35,7 +36,7 @@ export const CSP_DIRECTIVES: Readonly<Record<string, readonly string[]>> = {
 	'require-trusted-types-for': ["'script'"],
 	'script-src': ["'self'"],
 	'style-src': ["'self'", "'unsafe-inline'"],
-	'trusted-types': ['angular', 'angular#bundler'],
+	'trusted-types': ['angular', 'angular#bundler', 'ProseMirrorClipboard'],
 };
 
 /** `CSP_DIRECTIVES` as the header value: `name value; name value`. */

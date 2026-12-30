@@ -17,6 +17,8 @@ export const notification = {
 	'notification.roles.changed.text': 'Deine Rollen sind jetzt: {labels}.',
 	'notification.task.assigned.subject': 'Du bist verantwortlich: {name}',
 	'notification.task.assigned.text': 'Du bist jetzt für die Aufgabe „{name}“ verantwortlich.',
+	'notification.task.commented.subject': 'Neuer Kommentar: {name}',
+	'notification.task.commented.text': 'Zur Aufgabe „{name}“ gibt es einen neuen Kommentar.',
 	'notification.task.due.subject': 'Aufgabe fällig: {name}',
 	'notification.task.due.text': 'Die Aufgabe „{name}“ ist am {date} fällig.',
 	'notification.test.subject': 'WEGweiser: Testnachricht',

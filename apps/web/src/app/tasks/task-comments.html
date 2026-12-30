@@ -1,0 +1,186 @@
+<section aria-labelledby="task-comments-title">
+	<h3 #heading id="task-comments-title" tabindex="-1" [attr.aria-level]="headingLevel()">
+		{{ 'tasks.comments.heading' | t }}
+	</h3>
+	@if (deleteProblem(); as text) {
+		<app-problem-alert [text]="text" />
+	}
+
+	@if (rows().length === 0) {
+		<p class="wg-small">{{ 'tasks.comments.none' | t }}</p>
+	} @else {
+		<ol class="comments">
+			@for (row of rows(); track row.id) {
+				<li class="comment" [id]="'comment-' + row.id">
+					<p class="wg-small comment__head" [id]="'comment-head-' + row.id">
+						<strong>{{ row.name }}</strong>
+						&ngsp;
+						<span>{{ row.date }}</span>
+						@if (row.edited) {
+							&ngsp;
+							<span>{{ 'tasks.comments.edited' | t }}</span>
+						}
+					</p>
+
+					@if (row.edit; as edit) {
+						<div class="comment__write" [id]="'comment-edit-' + row.id">
+							@defer (on immediate) {
+								<app-rich-text-editor
+									#editor
+									[id]="'comment-editor-' + row.id"
+									[value]="edit.body"
+									[label]="'tasks.comments.editLabel' | t"
+									[describedBy]="edit.problem === null ? null : 'comment-error-' + row.id"
+									[invalid]="edit.problem !== null"
+									(changed)="type($event, row.id)"
+									(submitted)="save(row.id)"
+								/>
+							} @placeholder {
+								<app-rich-text-view [value]="row.body" [headingOffset]="headingOffset()" />
+							} @error {
+								<app-problem-alert [text]="'tasks.panel.editorError' | t" />
+								<app-rich-text-view [value]="row.body" [headingOffset]="headingOffset()" />
+							}
+							@if (edit.problem; as text) {
+								<p class="wg-error" role="alert" [id]="'comment-error-' + row.id">
+									<wg-icon name="x-circle" />
+									{{ text }}
+								</p>
+							}
+							<div class="wg-btnrow">
+								<button
+									type="button"
+									class="wg-btn wg-btn--secondary wg-btn--sm"
+									[id]="'comment-save-' + row.id"
+									[attr.aria-disabled]="edit.idle"
+									(click)="save(row.id)"
+								>
+									{{ 'tasks.comments.save' | t }}
+								</button>
+								<button
+									type="button"
+									class="wg-btn wg-btn--tertiary wg-btn--sm"
+									[attr.data-cancel]="row.id"
+									[attr.aria-disabled]="edit.sending"
+									(click)="cancel(row.id)"
+								>
+									{{ 'tasks.panel.deleteCancel' | t }}
+								</button>
+							</div>
+						</div>
+					} @else {
+						<app-rich-text-view [value]="row.body" [headingOffset]="headingOffset()" />
+						@if (row.stranded !== null) {
+							<app-problem-alert
+								[text]="
+									'tasks.panel.unsaved'
+										| t: { field: 'tasks.comments.heading' | t, reason: lockedText() }
+								"
+							/>
+							<p class="comment__typed">{{ 'tasks.panel.typed' | t: { text: row.stranded } }}</p>
+						}
+						@if (row.editable || row.deletable) {
+							<div class="wg-btnrow">
+								@if (row.editable) {
+									<button
+										type="button"
+										class="wg-btn wg-btn--tertiary wg-btn--sm"
+										[attr.data-edit]="row.id"
+										[attr.aria-describedby]="'comment-head-' + row.id"
+										(click)="edit(row.id)"
+									>
+										<wg-icon name="edit" />
+										{{ 'tasks.comments.edit' | t }}
+									</button>
+								}
+								@if (row.deletable) {
+									<button
+										type="button"
+										class="wg-btn wg-btn--tertiary wg-btn--sm"
+										[attr.data-delete]="row.id"
+										[attr.aria-describedby]="'comment-head-' + row.id"
+										(click)="askDelete(row.id)"
+									>
+										{{ 'tasks.panel.delete' | t }}
+									</button>
+								}
+							</div>
+						}
+					}
+				</li>
+			}
+		</ol>
+	}
+
+	@if (canWrite()) {
+		<div class="comment__write">
+			<span class="wg-label">{{ 'tasks.comments.new' | t }}</span>
+			@defer (on immediate) {
+				@for (generation of [fresh().generation]; track generation) {
+					<app-rich-text-editor
+						#editor
+						id="comment-editor-new"
+						[value]="fresh().body"
+						[label]="'tasks.comments.new' | t"
+						[describedBy]="fresh().problem === null ? null : 'comment-error-new'"
+						[invalid]="fresh().problem !== null"
+						(changed)="type($event)"
+						(submitted)="send()"
+					/>
+				}
+			} @error {
+				<app-problem-alert [text]="'tasks.panel.editorError' | t" />
+			}
+			@if (fresh().problem; as text) {
+				<p id="comment-error-new" class="wg-error" role="alert">
+					<wg-icon name="x-circle" />
+					{{ text }}
+				</p>
+			}
+			<div class="wg-btnrow">
+				<button
+					id="comment-send"
+					type="button"
+					class="wg-btn wg-btn--secondary"
+					[attr.aria-disabled]="fresh().idle"
+					(click)="send()"
+				>
+					<wg-icon name="send" />
+					{{ 'tasks.comments.send' | t }}
+				</button>
+			</div>
+		</div>
+	} @else if (fresh().typed) {
+		<app-problem-alert
+			[text]="
+				'tasks.panel.unsaved' | t: { field: 'tasks.comments.heading' | t, reason: lockedText() }
+			"
+		/>
+		<p class="comment__typed">{{ 'tasks.panel.typed' | t: { text: fresh().typed } }}</p>
+	}
+
+	@if (confirming() !== null) {
+		<dialog
+			#dialog
+			class="wg-dialog"
+			aria-labelledby="comment-delete-title"
+			(close)="confirming.set(null)"
+		>
+			<h2 id="comment-delete-title">{{ 'tasks.comments.deleteTitle' | t }}</h2>
+			<p>{{ 'tasks.panel.deleteSubtaskText' | t }}</p>
+			<div class="wg-dialog__actions">
+				<button type="button" class="wg-btn wg-btn--secondary" (click)="closeDialog()">
+					{{ 'tasks.panel.deleteCancel' | t }}
+				</button>
+				<button
+					id="comment-delete-confirm"
+					type="button"
+					class="wg-btn wg-btn--danger"
+					(click)="confirmDelete()"
+				>
+					{{ 'tasks.panel.delete' | t }}
+				</button>
+			</div>
+		</dialog>
+	}
+</section>

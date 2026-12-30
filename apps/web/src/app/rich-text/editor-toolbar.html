@@ -1,0 +1,109 @@
+<div #bar class="tools" role="toolbar" [attr.aria-label]="'editor.toolbar.label' | t">
+	<button
+		#trigger
+		type="button"
+		class="wg-iconbtn tools__style"
+		data-tool="style"
+		aria-haspopup="menu"
+		[attr.aria-controls]="id + '-style'"
+		[attr.aria-expanded]="open() === 'style'"
+		[attr.aria-label]="'editor.style.label' | t: { style: (style().key | t) }"
+		[tabindex]="stop() === 'style' ? 0 : -1"
+		(focus)="current.set('style')"
+		(click)="toggle('style', $event)"
+	>
+		<!-- All names on top of each other: the width stays when the style changes. -->
+		<span class="tools__names">
+			@for (option of styles; track option.id) {
+				<span [class.tools__other]="option.id !== style().id">{{ option.key | t }}</span>
+			}
+		</span>
+		<wg-icon name="chevron-down" />
+	</button>
+	<div
+		#styleMenu
+		class="tools__menu"
+		role="menu"
+		[id]="id + '-style'"
+		[attr.aria-label]="'editor.style.menu' | t"
+		[hidden]="open() !== 'style'"
+	>
+		@for (option of styles; track option.id) {
+			<button
+				type="button"
+				class="tools__item"
+				role="menuitemradio"
+				tabindex="-1"
+				[attr.data-tool]="option.id"
+				[attr.aria-checked]="option.id === style().id"
+				(click)="pick(option.id)"
+			>
+				<wg-icon [name]="option.icon" />
+				{{ option.key | t }}
+				<span class="tools__check"><wg-icon name="check" /></span>
+			</button>
+		}
+	</div>
+
+	@for (tool of buttons; track tool.id; let at = $index) {
+		<button
+			#button
+			type="button"
+			class="wg-iconbtn"
+			[hidden]="at >= visible()"
+			[attr.data-tool]="tool.id"
+			[attr.aria-label]="tool.key | t"
+			[attr.title]="tool.key | t"
+			[attr.aria-pressed]="tool.toggles ? pressed().has(tool.id) : null"
+			[attr.aria-disabled]="unavailable().has(tool.id) ? true : null"
+			[tabindex]="stop() === tool.id ? 0 : -1"
+			(focus)="current.set(tool.id)"
+			(click)="choose(tool.id)"
+		>
+			<wg-icon [name]="tool.icon" />
+		</button>
+	}
+
+	<button
+		#more
+		type="button"
+		class="wg-iconbtn"
+		data-tool="more"
+		aria-haspopup="menu"
+		[hidden]="visible() >= buttons.length"
+		[attr.aria-controls]="id + '-more'"
+		[attr.aria-expanded]="open() === 'more'"
+		[attr.aria-label]="'editor.toolbar.more' | t"
+		[attr.title]="'editor.toolbar.more' | t"
+		[tabindex]="stop() === 'more' ? 0 : -1"
+		(focus)="current.set('more')"
+		(click)="toggle('more', $event)"
+	>
+		<wg-icon name="more" />
+	</button>
+	<div
+		#moreMenu
+		class="tools__menu tools__menu--end"
+		role="menu"
+		[id]="id + '-more'"
+		[attr.aria-label]="'editor.toolbar.more' | t"
+		[hidden]="open() !== 'more'"
+	>
+		@for (tool of buttons.slice(visible()); track tool.id) {
+			<button
+				type="button"
+				class="tools__item"
+				tabindex="-1"
+				[attr.role]="tool.toggles ? 'menuitemcheckbox' : 'menuitem'"
+				[attr.data-more]="tool.id"
+				[attr.aria-checked]="tool.toggles ? pressed().has(tool.id) : null"
+				[attr.aria-disabled]="unavailable().has(tool.id) ? true : null"
+				(click)="pick(tool.id)"
+			>
+				<wg-icon [name]="tool.icon" />
+				{{ tool.key | t }}
+				<span class="tools__check"><wg-icon name="check" /></span>
+			</button>
+		}
+	</div>
+</div>

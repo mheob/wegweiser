@@ -8,7 +8,7 @@ import { IconComponent } from '#/ui/icon';
 
 /**
  * The head of a task wherever tasks are listed: its grip, its tick box, its name as a link and
- * the number of its sub-tasks. The grip belongs to the `appDragTask` around it.
+ * the numbers of its sub-tasks and comments. The grip belongs to the `appDragTask` around it.
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,

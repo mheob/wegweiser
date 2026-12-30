@@ -22,10 +22,10 @@ import {
 } from 'zod/mini';
 
 import { type AccessLevel, accessLevelSchema } from '#/access';
+import { personRefSchema } from '#/person-ref';
 import { type Role, roleSchema } from '#/roles';
 import {
 	personIdSchema,
-	personRefSchema,
 	positionSchema,
 	somethingToChange,
 	taskSummarySchema,
