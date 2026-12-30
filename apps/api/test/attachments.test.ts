@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { EventEmitter, once } from 'node:events';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -361,6 +362,64 @@ async function arrive(
 	await send(setup, ticket);
 	// The upload itself refuses another size, so the row stands for a store that does not.
 	await setup.app.get<Db>(DB).update(taskAttachments).set({ size: announced });
+}
+
+/**
+ * Puts a row in by hand, for an app that has no storage to upload to.
+ *
+ * @param setup - The app.
+ * @param confirmedAt - When it was confirmed, or null.
+ * @returns The attachment's id.
+ */
+async function storedRow(
+	setup: Setup,
+	// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a date
+	confirmedAt: Date | null,
+): Promise<string> {
+	const [{ id }] = await setup.app
+		.get<Db>(DB)
+		.insert(taskAttachments)
+		.values({
+			confirmedAt,
+			contentType: 'application/pdf',
+			name: FILE.name,
+			size: FILE.size,
+			storageKey: `attachments/${randomUUID()}.pdf`,
+			taskId: setup.task,
+			uploaderId: setup.management.id,
+		})
+		.returning({ id: taskAttachments.id });
+	return id;
+}
+
+/**
+ * @param parties - How many are to meet.
+ * @returns A function whose calls resolve only when that many have called it.
+ */
+function meetingOf(parties: number): () => Promise<void> {
+	const gate = new EventEmitter();
+	const opened = once(gate, 'open');
+	let missing = parties;
+	return async () => {
+		missing -= 1;
+		if (missing === 0) gate.emit('open');
+		await opened;
+	};
+}
+
+/**
+ * Runs something of its own before each answer of the storage's `stat`.
+ *
+ * @param setup - The app.
+ * @param first - What to do.
+ */
+function beforeStat(setup: Setup, first: () => Promise<unknown>): void {
+	const storage = setup.app.get<FileStorage>(FILE_STORAGE);
+	const stat = storage.stat.bind(storage);
+	vi.spyOn(storage, 'stat').mockImplementation(async (key) => {
+		await first();
+		return stat(key);
+	});
 }
 
 /**
@@ -739,5 +798,75 @@ describe('attachment routes', () => {
 		expect(answerOf(await announce(setup, FILE, setup.staff))).toStrictEqual(NOT_FOUND);
 		await expect(rows(setup)).resolves.toBe(0);
 		await expect(detail(setup)).resolves.toMatchObject({ attachmentsEnabled: false });
+	});
+
+	// The storage may be a service on the network: the project must not stay locked meanwhile. A
+	// query inside the lock would never answer here, as the test database has one connection.
+	it('asks the storage while no transaction is open', async () => {
+		const setup = await start();
+		const ticket = await ticketFor(setup);
+		await send(setup, ticket);
+		beforeStat(setup, async () => rows(setup));
+
+		await expect(confirm(setup, ticket.id)).resolves.toMatchObject({ status: 204 });
+	});
+
+	it('records one entry for two confirms at once', async () => {
+		const setup = await start();
+		const ticket = await ticketFor(setup);
+		await send(setup, ticket);
+		// Both have seen the file unconfirmed before either goes on.
+		beforeStat(setup, meetingOf(2));
+
+		const answers = await Promise.all([confirm(setup, ticket.id), confirm(setup, ticket.id)]);
+
+		expect(answers).toMatchObject([{ status: 204 }, { status: 204 }]);
+		await expect(kinds(setup)).resolves.toStrictEqual(['created', 'attachmentAdded']);
+	});
+
+	it('checks the rights again after it asked the storage', async () => {
+		const setup = await start();
+		const ticket = await ticketFor(setup);
+		await send(setup, ticket);
+		beforeStat(setup, async () => archive(setup));
+
+		expect(answerOf(await confirm(setup, ticket.id))).toStrictEqual(ARCHIVED);
+		await expect(kinds(setup)).resolves.toStrictEqual(['created']);
+	});
+
+	it('keeps row and file when the storage fails to answer, so a retry works', async () => {
+		const setup = await start();
+		const ticket = await ticketFor(setup);
+		await send(setup, ticket);
+		captureLogs();
+		vi.spyOn(setup.app.get<FileStorage>(FILE_STORAGE), 'stat').mockRejectedValueOnce(
+			new Error('unreachable'),
+		);
+
+		await expect(confirm(setup, ticket.id)).resolves.toMatchObject({ status: 500 });
+		await expect(rows(setup)).resolves.toBe(1);
+		await expect(files(setup)).resolves.toHaveLength(1);
+		await expect(confirm(setup, ticket.id)).resolves.toMatchObject({ status: 204 });
+	});
+
+	it('keeps the row of a confirm without a storage, and serves nothing', async () => {
+		const setup = await start({ storage: false });
+		const announced = await storedRow(setup, null);
+		const confirmed = await storedRow(setup, NOW);
+
+		expect(answerOf(await confirm(setup, announced))).toStrictEqual(STORAGE_OFF);
+		expect(answerOf(await download(setup, confirmed))).toStrictEqual(NOT_FOUND);
+		await expect(rows(setup)).resolves.toBe(2);
+	});
+
+	it('deletes a row without a storage, and logs how many files stay', async () => {
+		const setup = await start({ storage: false });
+		const id = await storedRow(setup, NOW);
+		const logs = captureLogs();
+
+		await expect(remove(setup, id)).resolves.toMatchObject({ status: 204 });
+
+		await expect(rows(setup)).resolves.toBe(0);
+		expect(logs()).toContain('No file storage: 1 attachment file(s) not removed');
 	});
 });

@@ -24,6 +24,20 @@ function notFound(): ApiCodeException {
 	return new ApiCodeException(HttpStatus.NOT_FOUND, 'not_found');
 }
 
+/** What the storage says about a file, or null without one. */
+type StoredSize = Awaited<ReturnType<FileStorage['stat']>>;
+
+/**
+ * @param principal - The signed-in person.
+ * @param attachment - An attachment.
+ * @throws {ApiCodeException} 403 `forbidden` when someone else announced it.
+ */
+function requireUploader(principal: Principal, attachment: AttachmentRecord): void {
+	if (attachment.uploaderId !== principal.userId) {
+		throw new ApiCodeException(HttpStatus.FORBIDDEN, 'forbidden');
+	}
+}
+
 /** A file as it is sent to someone. */
 interface Download {
 	readonly name: string;
@@ -131,18 +145,24 @@ export class AttachmentsService {
 	 * Checks that the announced file arrived, and shows it from now on. A confirmed one stays as it
 	 * is.
 	 *
+	 * The storage is asked between two checks, outside the transaction: it may be a service on the
+	 * network, and the project must not stay locked, nor a connection held, while it answers.
+	 *
 	 * @param principal - Who announced it, still with `write`.
 	 * @param attachmentId - The attachment.
 	 * @throws {ApiCodeException} 403 `forbidden` for another person's upload, 400 `upload_failed`
 	 *   when the stored size is not the announced one; file and row are gone then.
 	 */
 	public async confirm(principal: Principal, attachmentId: string): Promise<void> {
+		const announced = await this.uploadedBy(principal, attachmentId);
+		if (announced.confirmedAt !== null) return;
+		const stored = await this.requireStorage().stat(announced.storageKey);
 		const refused = await this.db.transaction(async (tx) => {
+			// Again, after the lock: all of it may have changed while the storage answered.
 			const found = await this.lockedAttachment(tx, principal, attachmentId);
-			if (found.attachment.uploaderId !== principal.userId) {
-				throw new ApiCodeException(HttpStatus.FORBIDDEN, 'forbidden');
-			}
-			return found.attachment.confirmedAt === null ? this.check(tx, found) : null;
+			requireUploader(principal, found.attachment);
+			if (found.attachment.confirmedAt !== null) return null;
+			return this.apply(tx, found, stored);
 		});
 		if (refused === null) return;
 		// Thrown after the commit, which would otherwise keep the row.
@@ -151,15 +171,34 @@ export class AttachmentsService {
 	}
 
 	/**
+	 * The checks of `confirm` before it asks the storage, without a lock.
+	 *
+	 * @param principal - The signed-in person.
+	 * @param attachmentId - The attachment.
+	 * @returns The attachment.
+	 * @throws {ApiCodeException} As `ProjectAccess.require`, 404 for an unknown attachment and 403
+	 *   for another person's.
+	 */
+	private async uploadedBy(principal: Principal, attachmentId: string): Promise<AttachmentRecord> {
+		const attachment = await createAttachmentsRepository(this.db).findById(attachmentId);
+		if (attachment === null) throw notFound();
+		const task = await createTasksRepository(this.db).findById(attachment.taskId);
+		if (task === null) throw notFound();
+		await this.access.require(principal, task.projectId, 'write', { write: true });
+		requireUploader(principal, attachment);
+		return attachment;
+	}
+
+	/**
 	 * Shows the file and records it when the stored size is the announced one, else removes its row.
 	 *
 	 * @param tx - The transaction of the change.
 	 * @param found - The unconfirmed file of the uploader and its task.
+	 * @param stored - What the storage holds under its key.
 	 * @returns The storage key of a refused file, whose row is gone; null for a confirmed one.
 	 */
-	private async check(tx: Db, found: Found): Promise<string | null> {
+	private async apply(tx: Db, found: Found, stored: StoredSize): Promise<string | null> {
 		const { attachment } = found;
-		const stored = await this.requireStorage().stat(attachment.storageKey);
 		const repository = createAttachmentsRepository(tx);
 		if (stored?.size !== attachment.size) {
 			await repository.remove(attachment.id);
