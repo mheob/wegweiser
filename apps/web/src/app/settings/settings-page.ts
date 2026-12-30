@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import type { MessageKey } from '@wegweiser/shared';
 
 import { SessionStore } from '#/auth/session-store';
+import { SignOut } from '#/auth/sign-out';
 import { LanguageSwitch } from '#/i18n/language-switch';
 import { TPipe } from '#/i18n/t-pipe';
 import { NotificationSettings } from '#/settings/notification-settings';
@@ -17,6 +18,7 @@ import { SettingsStore, type TextSize, type ThemePreference } from '#/settings/s
 	templateUrl: './settings-page.html',
 })
 export class SettingsPage {
+	private readonly leaving = inject(SignOut);
 	protected readonly session = inject(SessionStore);
 
 	protected readonly settings = inject(SettingsStore);
@@ -33,6 +35,6 @@ export class SettingsPage {
 	];
 
 	protected async signOut(): Promise<void> {
-		await this.session.signOut();
+		await this.leaving.request();
 	}
 }

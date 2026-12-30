@@ -104,10 +104,11 @@
 	}
 	<p class="wg-sr" role="status">{{ arrived() }}</p>
 
+	<!-- For the browser's choice of files only: the button opens it. Always there, because the choice
+	     may still be open when adding is switched off. -->
+	<input #chooser hidden multiple type="file" (change)="choose(chooser)" />
 	@if (canAdd()) {
 		<div class="drop" [class.drop--over]="over()">
-			<!-- For the browser's choice of files only: the button opens it. -->
-			<input #chooser hidden multiple type="file" (change)="choose(chooser)" />
 			<button
 				#add
 				id="file-add"

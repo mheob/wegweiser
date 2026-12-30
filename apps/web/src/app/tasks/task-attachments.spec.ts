@@ -8,6 +8,7 @@ import { ADMIN_ME, BOARD_ME } from '#/auth/testing/example-people';
 import { FakeSession, provideFakeSession } from '#/auth/testing/fake-session-store';
 import { TASKS } from '#/projects/testing/example-project';
 import { provideProjects } from '#/projects/testing/fake-projects-api';
+import { guardFileDrops } from '#/shell/file-drop-guard';
 import { LostSaves } from '#/tasks/lost-saves';
 import { TaskAttachments } from '#/tasks/task-attachments';
 import { TaskRouteState } from '#/tasks/task-route-state';
@@ -153,12 +154,15 @@ describe(TaskAttachments, () => {
 		const { api, fixture, host } = await render(changes);
 
 		expect(host.querySelectorAll('a')).toHaveLength(2);
-		expect(host.querySelector('button, input')).toBeNull();
+		expect(host.querySelector('button, input:not([hidden])')).toBeNull();
 
+		// The page around keeps the browser from opening the file.
+		onTestFinished(guardFileDrops(globalThis));
 		const drop = dragged('drop', ['Files'], [exampleFile('a.pdf')]);
 		find(host, 'section').dispatchEvent(drop);
 		await through(fixture);
 
+		expect(drop.defaultPrevented).toBe(true);
 		expect(api.calls).toStrictEqual([]);
 	});
 
@@ -167,7 +171,7 @@ describe(TaskAttachments, () => {
 
 		expect(host.textContent).toContain('weder angehängt noch geöffnet');
 		expect(host.textContent).toContain('Angebot.pdf');
-		expect(host.querySelector('a, input, #file-add')).toBeNull();
+		expect(host.querySelector('a, input:not([hidden]), #file-add')).toBeNull();
 	});
 
 	it('does not tell a reader without files that they are switched off', async () => {
@@ -225,6 +229,23 @@ describe(TaskAttachments, () => {
 
 		expect(alert).toContain(`„${file.name}“`);
 		expect(alert).toContain(reason);
+		expect(rendered.host.querySelector('[data-retry]')).toBeNull();
+		expect(rendered.api.calls).toStrictEqual([]);
+	});
+
+	it.each([
+		{ changes: { archived: true }, reason: 'archiviert' },
+		{ changes: { level: 'read' as const }, reason: 'Recht' },
+		{ changes: { attachmentsEnabled: false }, reason: 'gerade nicht angehängt' },
+	])('names files chosen after adding was switched off: $reason', async ({ changes, reason }) => {
+		const rendered = await render();
+		rendered.fixture.componentRef.setInput('task', withFiles([], changes));
+		await rendered.fixture.whenStable();
+
+		await choose(rendered, exampleFile('a.pdf'));
+
+		expect(rows(rendered.host)[0]).toContain('„a.pdf“');
+		expect(rows(rendered.host)[0]).toContain(reason);
 		expect(rendered.host.querySelector('[data-retry]')).toBeNull();
 		expect(rendered.api.calls).toStrictEqual([]);
 	});

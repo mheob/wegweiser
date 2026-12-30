@@ -18,6 +18,8 @@ import { roleLabelKey } from '@wegweiser/shared';
 import { AppVersion } from '#/api/app-version';
 import { WegIdentity } from '#/api/weg-identity';
 import { SessionStore } from '#/auth/session-store';
+import { SignOut } from '#/auth/sign-out';
+import { SignOutDialog } from '#/auth/sign-out-dialog';
 import { I18n } from '#/i18n/i18n';
 import { TPipe } from '#/i18n/t-pipe';
 import { EffectiveTheme } from '#/settings/effective-theme';
@@ -54,6 +56,7 @@ async function loadTourPopover(): Promise<Type<TourPopover> | null> {
 		RouterLink,
 		RouterLinkActive,
 		RouterOutlet,
+		SignOutDialog,
 		TPipe,
 		WegLogoComponent,
 		WordmarkComponent,
@@ -69,6 +72,7 @@ export class Shell {
 	protected readonly settings = inject(SettingsStore);
 	protected readonly dark = inject(EffectiveTheme).dark;
 	protected readonly version = inject(AppVersion).version;
+	protected readonly leaving = inject(SignOut);
 	private readonly tour = inject(Tour);
 
 	/** The groups with the entries the person may use. */
@@ -140,7 +144,7 @@ export class Shell {
 	}
 
 	protected async signOut(): Promise<void> {
-		await this.session.signOut();
+		await this.leaving.request();
 	}
 
 	/**

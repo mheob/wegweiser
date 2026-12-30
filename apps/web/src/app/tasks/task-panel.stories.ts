@@ -127,7 +127,9 @@ export const Reader = meta.story({
 	args: { task: exampleDetail({ level: 'read' }) },
 	decorators: [setup()],
 	async play({ canvas, canvasElement }) {
-		await expect(canvasElement.querySelectorAll('input, select, textarea')).toHaveLength(0);
+		await expect(
+			canvasElement.querySelectorAll('input:not([hidden]), select, textarea'),
+		).toHaveLength(0);
 		await expect(canvas.getByText('Laub entfernen')).toBeVisible();
 		await expect(canvas.queryByRole('textbox')).not.toBeInTheDocument();
 		await expect(canvas.getByRole('link', { name: 'https://example.org/angebot' })).toBeVisible();

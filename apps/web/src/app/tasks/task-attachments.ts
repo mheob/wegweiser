@@ -91,7 +91,13 @@ export class TaskAttachments {
 	protected readonly canWrite = computed(
 		() => !this.task().archived && hasLevel(this.task().level, 'write'),
 	);
-	protected readonly canAdd = computed(() => this.canWrite() && this.task().attachmentsEnabled);
+	/** Why nothing can be attached, `null` where it can. */
+	private readonly refusal = computed<ApiErrorCode | null>(() => {
+		if (this.task().archived) return 'project_archived';
+		if (!this.canWrite()) return 'forbidden';
+		return this.task().attachmentsEnabled ? null : 'storage_off';
+	});
+	protected readonly canAdd = computed(() => this.refusal() === null);
 	/** Whether to say that there is no storage: only to whom it makes a difference. */
 	protected readonly off = computed(
 		() => !this.task().attachmentsEnabled && (this.canWrite() || this.files().length > 0),
@@ -244,7 +250,8 @@ export class TaskAttachments {
 
 	private upload(files: readonly File[]): void {
 		this.arrived.set('');
-		this.service.add(this.task().id, files);
+		// Adding may have been switched off while the browser's choice of files was open.
+		this.service.add(this.task().id, files, this.refusal());
 	}
 
 	/**

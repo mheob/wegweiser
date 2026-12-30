@@ -1,5 +1,5 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- DOM types are mutable */
-import { signal } from '@angular/core';
+import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import type { IdentityResponse, MeResponse } from '@wegweiser/shared';
@@ -7,7 +7,9 @@ import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vite-pl
 
 import { AppVersion } from '#/api/app-version';
 import { WegIdentity } from '#/api/weg-identity';
+import { PendingWork } from '#/auth/pending-work';
 import { SessionStore } from '#/auth/session-store';
+import { SignOut } from '#/auth/sign-out';
 import { ADMIN_ME, BOARD_ME } from '#/auth/testing/example-people';
 import { provideFakeSession } from '#/auth/testing/fake-session-store';
 import { I18n } from '#/i18n/i18n';
@@ -65,6 +67,15 @@ function topbarButton(host: HTMLElement, label: string): HTMLButtonElement {
 function themeState(button: HTMLButtonElement): { icon?: string; pressed?: string } {
 	const icon = button.querySelector('use')?.getAttribute('href')?.split('#')[1];
 	return { icon, pressed: button.getAttribute('aria-pressed') ?? undefined };
+}
+
+// The test DOM knows the element, but not how to open it.
+function showModal(this: HTMLDialogElement): void {
+	this.open = true;
+}
+
+function close(this: HTMLDialogElement): void {
+	this.open = false;
 }
 
 describe(Shell, () => {
@@ -267,6 +278,46 @@ describe(Shell, () => {
 		expect(host.querySelector('.wg-sidebar__user small')?.textContent).toBe('Beirat');
 		expect(host.querySelector('.wg-sidebar__user .wg-avatar')?.textContent).toBe('EB');
 		expect(signOut).toHaveBeenCalledOnce();
+	});
+
+	it('asks in a dialog before it signs out while something is sending', async () => {
+		HTMLDialogElement.prototype.showModal = showModal;
+		HTMLDialogElement.prototype.close = close;
+		const host = await render();
+		TestBed.inject(PendingWork).watch(() => true);
+		const signOut = vi.spyOn(TestBed.inject(SessionStore), 'signOut');
+		const button = host.querySelector<HTMLElement>('.wg-sidebar__user [aria-label="Abmelden"]');
+
+		button?.click();
+		await TestBed.inject(ApplicationRef).whenStable();
+
+		expect(host.querySelector('dialog')?.open).toBe(true);
+		expect(signOut).not.toHaveBeenCalled();
+
+		host.querySelector<HTMLElement>('#sign-out-stay')?.click();
+		await TestBed.inject(ApplicationRef).whenStable();
+
+		expect(host.querySelector('dialog')).toBeNull();
+
+		button?.click();
+		await TestBed.inject(ApplicationRef).whenStable();
+		host.querySelector<HTMLElement>('#sign-out-confirm')?.click();
+
+		expect(signOut).toHaveBeenCalledOnce();
+	});
+
+	it('forgets the question when the session ends meanwhile', async () => {
+		HTMLDialogElement.prototype.showModal = showModal;
+		await render();
+		TestBed.inject(PendingWork).watch(() => true);
+		const leaving = TestBed.inject(SignOut);
+		await leaving.request();
+		const fixture = TestBed.createComponent(Shell);
+		await fixture.whenStable();
+
+		fixture.destroy();
+
+		expect(leaving.asking()).toBe(false);
 	});
 
 	it('lists every role of the person', async () => {

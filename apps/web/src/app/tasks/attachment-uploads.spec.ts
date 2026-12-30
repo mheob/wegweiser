@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { MAX_ATTACHMENT_BYTES } from '@wegweiser/shared';
 import { assert, describe, expect, it } from 'vite-plus/test';
 
+import { PendingWork } from '#/auth/pending-work';
 import { SessionStore } from '#/auth/session-store';
 import { ADMIN_ME, BOARD_ME } from '#/auth/testing/example-people';
 import { FakeSession, provideFakeSession } from '#/auth/testing/fake-session-store';
@@ -176,12 +177,135 @@ describe(AttachmentUploads, () => {
 		},
 	);
 
-	it('removes what a failed upload left, so that a second try is not a second file', async () => {
-		const { api, uploads } = create({ refuse: { confirm: 'request_failed' } });
+	it('removes what a file left that did not arrive', async () => {
+		const { api, uploads } = create({ refuse: { send: 'upload_failed' } });
 		uploads.add('one', [exampleFile('a.pdf')]);
 		await settled();
 
 		expect(api.of('remove').map(({ args }) => args)).toStrictEqual([['file-1']]);
+	});
+
+	it('confirms again when the answer was lost, without a second file', async () => {
+		const { api, uploads } = create({ hold: ['confirm'] });
+		uploads.add('one', [exampleFile('a.pdf')]);
+		await settled();
+		api.of('confirm')[0]?.answer('request_failed');
+		await settled();
+
+		expect(uploads.uploads('one')()).toMatchObject([{ problem: 'request_failed' }]);
+
+		for (const { id } of uploads.uploads('one')()) uploads.retry(id);
+		await settled();
+		api.of('confirm')[1]?.answer();
+		await settled();
+
+		expect(uploads.uploads('one')()).toStrictEqual([]);
+		expect(api.calls.map(({ method }) => method)).toStrictEqual([
+			'announce',
+			'send',
+			'confirm',
+			'confirm',
+		]);
+		expect(api.of('confirm').map(({ args }) => args)).toStrictEqual([['file-1'], ['file-1']]);
+	});
+
+	it('starts over when the second confirmation is refused', async () => {
+		const { api, uploads } = create({ hold: ['confirm'] });
+		uploads.add('one', [exampleFile('a.pdf')]);
+		await settled();
+		api.of('confirm')[0]?.answer('request_failed');
+		await settled();
+		for (const { id } of uploads.uploads('one')()) uploads.retry(id);
+		await settled();
+
+		api.of('confirm')[1]?.answer('not_found');
+		await settled();
+		api.of('confirm')[2]?.answer();
+		await settled();
+
+		expect(api.of('confirm').map(({ args }) => args)).toStrictEqual([
+			['file-1'],
+			['file-1'],
+			['file-2'],
+		]);
+		expect(uploads.uploads('one')()).toStrictEqual([]);
+	});
+
+	it('tells when a file that was cancelled while it was confirmed stays', async () => {
+		const { api, uploads } = create({
+			hold: ['confirm'],
+			refuse: { remove: 'request_failed' },
+		});
+		uploads.open({}, TASK);
+		uploads.add('one', [exampleFile('a.pdf')]);
+		await settled();
+		for (const { id } of uploads.uploads('one')()) uploads.cancel(id);
+
+		api.of('confirm')[0]?.answer();
+		await settled();
+
+		expect(TestBed.inject(LostSaves).own()).toMatchObject([
+			{ reason: 'tasks.attachments.notRemoved', text: 'a.pdf' },
+		]);
+	});
+
+	it.each([
+		{ confirm: 'upload_failed' as const, name: 'was refused', remove: 'request_failed' as const },
+		{ confirm: undefined, name: 'is gone already', remove: 'not_found' as const },
+	])('says nothing when a cancelled file $name', async ({ confirm, remove }) => {
+		const { api, uploads } = create({
+			hold: ['confirm'],
+			refuse: { remove },
+		});
+		uploads.add('one', [exampleFile('a.pdf')]);
+		await settled();
+		for (const { id } of uploads.uploads('one')()) uploads.cancel(id);
+
+		api.of('confirm')[0]?.answer(confirm);
+		await settled();
+
+		expect(lost()).toStrictEqual([]);
+	});
+
+	it('takes back a file whose confirmation had no answer when it is given up', async () => {
+		const { api, uploads } = create({ refuse: { confirm: 'request_failed' } });
+		uploads.add('one', [exampleFile('a.pdf')]);
+		await settled();
+
+		expect(api.of('remove')).toStrictEqual([]);
+
+		for (const { id } of uploads.uploads('one')()) uploads.cancel(id);
+		await settled();
+
+		expect(api.of('remove').map(({ args }) => args)).toStrictEqual([['file-1']]);
+	});
+
+	it('asks before the tab is closed when a file failed after its task was closed', async () => {
+		const { api, uploads } = create({ hold: ['send'] });
+		const panel = {};
+		uploads.open(panel, TASK);
+		uploads.add('one', [exampleFile('a.pdf')]);
+		await settled();
+		uploads.close(panel);
+
+		api.of('send')[0]?.answer('upload_failed');
+		await settled();
+
+		expect(asksBeforeLeaving()).toBe(true);
+	});
+
+	it('counts as pending work while it sends, for the sign-out', async () => {
+		const { api, uploads } = create({ hold: ['send'] });
+		const pending = TestBed.inject(PendingWork);
+		uploads.add('one', [exampleFile('a.pdf')]);
+		await settled();
+
+		expect(pending.any()).toBe(true);
+
+		api.of('send')[0]?.answer();
+		await settled();
+
+		expect(pending.any()).toBe(false);
 	});
 
 	it('asks before the page is left only while something is sending', async () => {
@@ -189,6 +313,7 @@ describe(AttachmentUploads, () => {
 
 		expect(asksBeforeLeaving()).toBe(false);
 
+		uploads.open({}, TASK);
 		uploads.add('one', [exampleFile('a.pdf')]);
 		await settled();
 
@@ -255,7 +380,8 @@ describe(AttachmentUploads, () => {
 		expect([uploads.uploads('one')(), lost()]).toStrictEqual([[], []]);
 		// Nothing goes out in the name of the other one.
 		expect(api.calls.map(({ method }) => method)).toStrictEqual(['announce', 'send']);
-		expect(asksBeforeLeaving()).toBe(false);
+		// Its owner has not seen it.
+		expect(asksBeforeLeaving()).toBe(true);
 
 		changeAccount(BOARD_ME);
 

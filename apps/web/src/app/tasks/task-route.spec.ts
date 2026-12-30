@@ -671,7 +671,10 @@ describe(TaskRoute, () => {
 		await open(undefined, exampleDetail({ level: 'read' }));
 		const panel = find('app-task-panel', HTMLElement);
 
-		expect(panel.querySelectorAll('input, select, textarea, app-rich-text-editor')).toHaveLength(0);
+		// The input for the browser's choice of files is always there, and hidden.
+		expect(
+			panel.querySelectorAll('input:not([hidden]), select, textarea, app-rich-text-editor'),
+		).toHaveLength(0);
 		expect(panel.textContent).toContain('Vor dem Winter.');
 		expect(panel.textContent).toContain('Max Muster');
 		expect(panel.textContent).toContain('Laub entfernen');

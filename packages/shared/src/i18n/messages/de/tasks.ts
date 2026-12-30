@@ -8,6 +8,8 @@ export const tasks = {
 	'tasks.attachments.hint':
 		'PDF, Bilder, Word, Excel, PowerPoint, OpenDocument, Text und CSV, höchstens {max} je Datei.',
 	'tasks.attachments.none': 'Keine Dateien.',
+	'tasks.attachments.notRemoved':
+		'Das Entfernen hat nicht geklappt. Prüfe, ob die Datei noch an der Aufgabe hängt.',
 	'tasks.attachments.off': 'Dateien können gerade weder angehängt noch geöffnet werden.',
 	'tasks.attachments.remove': 'Entfernen',
 	'tasks.attachments.retry': 'Erneut hochladen',

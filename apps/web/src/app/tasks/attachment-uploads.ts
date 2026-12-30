@@ -15,10 +15,12 @@ import {
 	attachmentType,
 	cleanFileName,
 	MAX_ATTACHMENT_BYTES,
+	type MessageKey,
 	type UploadTicket,
 } from '@wegweiser/shared';
 
 import type { ApiResult } from '#/api/api-result';
+import { PendingWork } from '#/auth/pending-work';
 import { SessionStore } from '#/auth/session-store';
 import { ProjectsApi } from '#/projects/projects-api';
 import { AttachmentsApi } from '#/tasks/attachments-api';
@@ -45,6 +47,8 @@ interface Entry extends Upload {
 	readonly account: string;
 	readonly file: File;
 	readonly taskId: string;
+	/** The announced file that may be attached already: its confirmation was sent and not refused. */
+	readonly confirming: string | null;
 }
 
 /** A task that was shown. */
@@ -55,6 +59,14 @@ interface Shown {
 }
 
 const SIGNED_OUT: ApiResult<never> = { error: 'unauthenticated', ok: false };
+
+/** After these a confirmation may have worked, or may work later; the others refuse it. */
+const UNCLEAR: ReadonlySet<ApiErrorCode> = new Set([
+	'internal_error',
+	'request_failed',
+	'storage_off',
+	'unauthenticated',
+]);
 
 /**
  * @param file - A chosen file.
@@ -89,9 +101,11 @@ class AttachmentUploads {
 
 	public constructor() {
 		const view = inject(DOCUMENT).defaultView;
+		const sending = (): boolean => this.all().some(({ state }) => state === 'sending');
 		const ask = (event: Readonly<Event>): void => {
-			if (this.all().some(({ state }) => state === 'sending')) event.preventDefault();
+			if (sending()) event.preventDefault();
 		};
+		inject(PendingWork).watch(sending);
 		view?.addEventListener('beforeunload', ask);
 		inject(DestroyRef).onDestroy(() => view?.removeEventListener('beforeunload', ask));
 		// Another account is signed in, or none: nothing goes on in its name.
@@ -121,14 +135,16 @@ class AttachmentUploads {
 	 *
 	 * @param taskId - The task.
 	 * @param files - What the person chose.
+	 * @param refusal - Why nothing can be attached any more: the files are only named with it.
 	 */
-	public add(taskId: string, files: readonly File[]): void {
+	public add(taskId: string, files: readonly File[], refusal: ApiErrorCode | null = null): void {
 		const entries = files.map((file): Entry => {
 			this.added += 1;
 			const name = cleanFileName(file.name);
-			const problem = problemOf(file, name);
+			const problem = refusal ?? problemOf(file, name);
 			return {
 				account: this.account(),
+				confirming: null,
 				file,
 				id: `upload-${this.added}`,
 				name,
@@ -144,24 +160,29 @@ class AttachmentUploads {
 	}
 
 	/**
-	 * Stops an upload and forgets it, or forgets a failed one.
+	 * Stops an upload and forgets it, or forgets a failed one. What arrived of it is removed.
 	 *
 	 * @param id - The upload.
 	 */
 	public cancel(id: string): void {
-		this.stop(id);
-		this.all.update((all) => all.filter((entry) => entry.id !== id));
+		const entry = this.all().find((other) => other.id === id);
+		// One on its way removes its file itself, once it knows what became of it.
+		const waits = this.running.has(id);
+		this.forget(id);
+		if (entry === undefined || waits || entry.confirming === null) return;
+		// oxlint-disable-next-line eslint/no-void -- it reports its own failure
+		void this.takeBack(entry, entry.confirming);
 	}
 
 	/**
-	 * Sends a failed file again, from its start.
+	 * Tries a failed file again: only its confirmation when that had no clear answer.
 	 *
 	 * @param id - The upload.
 	 */
 	public retry(id: string): void {
 		const entry = this.all().find((other) => other.id === id);
 		if (entry?.state !== 'failed' || !entry.retryable || !this.isOwn(entry)) return;
-		this.change(id, { problem: null, progress: 0, state: 'sending' });
+		this.change(id, { problem: null, state: 'sending' });
 		this.start(entry);
 	}
 
@@ -197,7 +218,7 @@ class AttachmentUploads {
 	 * @param taskId - The task.
 	 */
 	public discard(taskId: string): void {
-		for (const { id } of this.uploads(taskId)()) this.cancel(id);
+		for (const { id } of this.uploads(taskId)()) this.forget(id);
 	}
 
 	/**
@@ -208,10 +229,15 @@ class AttachmentUploads {
 	public giveUp(taskId: string): void {
 		for (const entry of this.all()) {
 			if (this.isOwn(entry, taskId)) {
-				this.cancel(entry.id);
+				this.forget(entry.id);
 				if (entry.retryable) this.report(entry, 'not_found');
 			}
 		}
+	}
+
+	private forget(id: string): void {
+		this.stop(id);
+		this.all.update((all) => all.filter((entry) => entry.id !== id));
 	}
 
 	private start(entry: Entry): void {
@@ -231,37 +257,81 @@ class AttachmentUploads {
 		// Whoever stopped it has said what becomes of it.
 		if (stop.aborted) return;
 		this.running.delete(entry.id);
-		if (result.ok) this.cancel(entry.id);
+		if (result.ok) this.forget(entry.id);
 		else this.fail(entry, result.error);
 	}
 
 	private async transfer(entry: Entry, stop: AbortSignal): Promise<ApiResult> {
+		if (entry.confirming !== null) {
+			const result = await this.confirm(entry, entry.confirming, stop);
+			// Only a refused one starts over: otherwise there could be a second file.
+			if (result.ok || UNCLEAR.has(result.error) || stop.aborted) return result;
+		}
+		return this.upload(entry, stop);
+	}
+
+	private async upload(entry: Entry, stop: AbortSignal): Promise<ApiResult> {
 		const { file, name, taskId } = entry;
 		const { size, type } = file;
 		const ticket = await this.api.announce(taskId, { name, size, type });
 		if (!ticket.ok) return ticket;
-		const result = await this.deliver(entry, ticket.value, stop);
-		if (result.ok && !stop.aborted) return result;
-		// Also after a confirmation whose answer was lost: trying again must not make a second file.
-		// What stays behind without a connection is removed by the daily job.
+		const { id } = ticket.value;
+		const sent = await this.deliver(entry, ticket.value, stop);
+		if (sent.ok && !stop.aborted) return this.confirm(entry, id, stop);
+		// Never confirmed: if this does not get through, the daily job removes it.
 		// oxlint-disable-next-line eslint/no-void -- nobody waits for it, and it does not throw
-		if (this.isOwn(entry)) void this.api.remove(ticket.value.id);
-		return result;
+		if (this.isOwn(entry)) void this.api.remove(id);
+		return sent;
 	}
 
 	private async deliver(
 		entry: Entry,
-		{ id, upload }: UploadTicket,
+		{ upload }: UploadTicket,
 		stop: AbortSignal,
 	): Promise<ApiResult> {
-		// Asked before each request: the account may have changed before the effect saw it.
+		// The account may have changed before the effect saw it.
 		if (stop.aborted || !this.isOwn(entry)) return SIGNED_OUT;
 		const progress = (share: number): void => {
 			this.change(entry.id, { progress: share });
 		};
-		const sent = await this.api.send(upload, entry.file, { progress, signal: stop });
-		if (!sent.ok) return sent;
-		return this.isOwn(entry) ? this.api.confirm(id) : SIGNED_OUT;
+		progress(0);
+		return this.api.send(upload, entry.file, { progress, signal: stop });
+	}
+
+	/**
+	 * Confirming twice is harmless. Without a clear answer the file may be attached, and the daily job
+	 * removes only what was never confirmed: so its id is kept, for another try or to take it back.
+	 *
+	 * @param entry - The upload.
+	 * @param id - The announced file.
+	 * @param stop - Whether it was cancelled meanwhile.
+	 * @returns The answer.
+	 */
+	private async confirm(entry: Entry, id: string, stop: AbortSignal): Promise<ApiResult> {
+		if (stop.aborted || !this.isOwn(entry)) return SIGNED_OUT;
+		this.change(entry.id, { confirming: id });
+		const result = await this.api.confirm(id);
+		if (!result.ok && !UNCLEAR.has(result.error)) {
+			this.change(entry.id, { confirming: null });
+			return result;
+		}
+		// Cancelled meanwhile. One that only stopped because the account changed is still in the list.
+		const cancelled = !this.all().some((other) => other.id === entry.id);
+		if (cancelled) await this.takeBack(entry, id);
+		return result;
+	}
+
+	/**
+	 * Removes the file of a cancelled upload that may be attached.
+	 *
+	 * @param entry - The upload.
+	 * @param id - The announced file.
+	 */
+	private async takeBack(entry: Entry, id: string): Promise<void> {
+		if (!this.isOwn(entry)) return;
+		const removed = await this.api.remove(id);
+		if (removed.ok || removed.error === 'not_found') return;
+		this.report(entry, removed.error, 'tasks.attachments.notRemoved');
 	}
 
 	private fail(entry: Entry, code: ApiErrorCode): void {
@@ -273,9 +343,14 @@ class AttachmentUploads {
 		this.projects.reload();
 	}
 
-	private report({ account, name: text, taskId }: Entry, code: ApiErrorCode): void {
+	private report(
+		{ account, name: text, taskId }: Entry,
+		code: ApiErrorCode,
+		reason?: MessageKey,
+	): void {
 		const name = this.tasks.get(this.key(account, taskId))?.name ?? '';
-		this.lostSaves.add({ account, code, field: 'tasks.attachments.heading', name, text });
+		const field = 'tasks.attachments.heading';
+		this.lostSaves.add({ account, code, field, name, reason, text });
 	}
 
 	private isOwn(entry: Entry, taskId = entry.taskId): boolean {
@@ -286,7 +361,7 @@ class AttachmentUploads {
 		return `${account}/${taskId}`;
 	}
 
-	private change(id: string, changes: Partial<Upload>): void {
+	private change(id: string, changes: Partial<Entry>): void {
 		this.all.update((all) =>
 			all.map((entry) => (entry.id === id ? { ...entry, ...changes } : entry)),
 		);

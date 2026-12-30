@@ -76,6 +76,7 @@ describe(AttachmentsApi, () => {
 
 	afterEach(() => {
 		vi.unstubAllGlobals();
+		vi.restoreAllMocks();
 		http.verify();
 	});
 
@@ -146,6 +147,22 @@ describe(AttachmentsApi, () => {
 
 		await expect(result).resolves.toStrictEqual({ error: 'upload_failed', ok: false });
 	});
+
+	it.each(['open', 'setRequestHeader'] as const)(
+		'answers that the upload failed when %s throws',
+		async (method) => {
+			vi.spyOn(FakeRequest.prototype, method).mockImplementation(() => {
+				throw new SyntaxError('invalid');
+			});
+			const target = { headers: { 'X-A': 'b' }, url: 'https://' };
+			const result = api.send(target, exampleFile('a.pdf'), {
+				progress: vi.fn<() => void>(),
+				signal: new AbortController().signal,
+			});
+
+			await expect(result).resolves.toStrictEqual({ error: 'upload_failed', ok: false });
+		},
+	);
 
 	it('ends the request when the upload is given up', async () => {
 		const controller = new AbortController();

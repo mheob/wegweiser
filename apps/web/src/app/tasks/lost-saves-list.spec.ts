@@ -25,6 +25,13 @@ async function show(): Promise<ComponentFixture<LostSavesComponent>> {
 	return fixture;
 }
 
+/** @returns Whether the browser would ask before it leaves the page. */
+function asks(): boolean {
+	const event = new Event('beforeunload', { cancelable: true });
+	globalThis.dispatchEvent(event);
+	return event.defaultPrevented;
+}
+
 describe(LostSavesComponent, () => {
 	let session: FakeSession;
 
@@ -33,6 +40,20 @@ describe(LostSavesComponent, () => {
 		TestBed.configureTestingModule({
 			providers: [{ provide: SessionStore, useValue: session }],
 		});
+	});
+
+	it('asks before the page is left until the owner has seen everything, also signed out', async () => {
+		TestBed.inject(LostSaves).add(entry(BOARD_ME.id, 'Rinne'));
+		session.set(null);
+		await show();
+		const signedOut = asks();
+		session.set(ADMIN_ME);
+		await show();
+		const other = asks();
+		session.set(BOARD_ME);
+		await show();
+
+		expect([signedOut, other, asks()]).toStrictEqual([true, true, false]);
 	});
 
 	it('does not show again what was seen before the person signed out', async () => {
