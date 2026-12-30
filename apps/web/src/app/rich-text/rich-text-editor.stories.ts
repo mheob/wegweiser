@@ -9,8 +9,6 @@ import { t } from '#storybook/translate';
 const FILLED: RichText = {
 	content: [
 		{ attrs: { level: 1 }, content: [{ text: 'Dachrinne', type: 'text' }], type: 'heading' },
-		{ attrs: { level: 2 }, content: [{ text: 'Angebote', type: 'text' }], type: 'heading' },
-		{ attrs: { level: 3 }, content: [{ text: 'Termin', type: 'text' }], type: 'heading' },
 		{
 			content: [
 				{ text: 'Bitte ', type: 'text' },
@@ -99,7 +97,21 @@ export const LinkRefused = meta.story({
 	},
 });
 
-/* The keys and the toolbar wrap: nothing scrolls sideways. */
+/* What "clear formatting" leaves: the text, with its links. */
+export const Cleared = meta.story({
+	args: { value: FILLED },
+	async play({ canvas, canvasElement, userEvent }) {
+		await userEvent.click(await canvas.findByRole('button', { name: t('editor.tool.clear') }));
+
+		await expect(
+			canvasElement.querySelector('.ProseMirror :is(h1, ul, blockquote, pre)'),
+		).toBeNull();
+		await expect(canvasElement.querySelector('.ProseMirror a')).not.toBeNull();
+		await expect(canvas.getByRole('textbox')).toHaveTextContent('Angebot holen');
+	},
+});
+
+/* The toolbar stays one row, the keys wrap: nothing scrolls sideways. */
 export const Narrow = meta.story({
 	args: { value: FILLED },
 	globals: { viewport: { isRotated: false, value: 'mobile1' } },
@@ -107,5 +119,12 @@ export const Narrow = meta.story({
 		await userEvent.click(canvas.getByText(t('editor.shortcuts.title')));
 		const page = document.documentElement;
 		await expect(page.scrollWidth).toBeLessThanOrEqual(page.clientWidth);
+
+		// A button of the menu works on the text like one of the row.
+		const textbox = canvas.getByRole('textbox');
+		await userEvent.click(canvas.getByRole('button', { name: t('editor.toolbar.more') }));
+		await userEvent.click(canvas.getByRole('menuitem', { name: t('editor.tool.clear') }));
+		await expect(textbox).toHaveFocus();
+		await expect(textbox.querySelector('h1')).toBeNull();
 	},
 });

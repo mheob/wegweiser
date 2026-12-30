@@ -109,11 +109,6 @@
 				<ng-container *ngTemplateOutlet="marked; context: { $implicit: text, marks, at: at + 1 }" />
 			</em>
 		}
-		@case ('underline') {
-			<u>
-				<ng-container *ngTemplateOutlet="marked; context: { $implicit: text, marks, at: at + 1 }" />
-			</u>
-		}
 		@case ('strike') {
 			<s>
 				<ng-container *ngTemplateOutlet="marked; context: { $implicit: text, marks, at: at + 1 }" />

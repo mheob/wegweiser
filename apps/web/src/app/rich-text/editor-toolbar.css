@@ -1,16 +1,39 @@
+/* The row takes the width it gets and asks for none, so the buttons can be counted into it. */
 :host {
 	display: block;
+	contain: inline-size;
 }
 
+/* The menus hang below the row: at its start and at its end, so neither leaves the editor. */
 .tools {
+	position: relative;
 	display: flex;
-	flex-wrap: wrap;
 	gap: var(--space-1);
 }
 
-.tools__text {
+.wg-iconbtn[hidden],
+.tools__menu[hidden] {
+	display: none;
+}
+
+.tools__style {
+	grid-auto-flow: column;
+	gap: var(--space-1);
 	width: auto;
 	padding-inline: var(--space-3);
+}
+
+.tools__names {
+	display: grid;
+	text-align: start;
+}
+
+.tools__names > span {
+	grid-area: 1 / 1;
+}
+
+.tools__other {
+	visibility: hidden;
 }
 
 /* A line under a pressed button, so the state shows without telling two grays apart. */
@@ -18,7 +41,63 @@
 	box-shadow: inset 0 calc(-1 * var(--space-1)) 0 var(--text-brand);
 }
 
-.wg-iconbtn[aria-disabled='true'] {
+.tools__menu {
+	position: absolute;
+	top: calc(100% + var(--space-1));
+	left: 0;
+	z-index: 10;
+	display: grid;
+	min-width: min(14rem, 100%);
+	max-width: 100%;
+	max-height: 70vh;
+	overflow-y: auto;
+	padding: var(--space-1);
+	background: var(--bg);
+	border: thin solid var(--border-strong);
+	border-radius: var(--radius-m);
+	box-shadow: var(--shadow-dialog);
+}
+
+.tools__menu--end {
+	right: 0;
+	left: auto;
+}
+
+.tools__item {
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+	min-height: var(--touch-min);
+	padding: 0 var(--space-3);
+	background: transparent;
+	border: 0;
+	border-radius: var(--radius-s);
+	color: var(--text);
+	font: var(--text-t-body);
+	text-align: start;
+	cursor: pointer;
+}
+
+.tools__item:hover {
+	background: var(--surface-strong);
+}
+
+/* Inside the menu, which would cut off a ring around the item. */
+.tools__item:focus-visible {
+	outline-offset: calc(-1 * var(--space-1));
+}
+
+.tools__check {
+	margin-inline-start: auto;
+	visibility: hidden;
+}
+
+.tools__item[aria-checked='true'] .tools__check {
+	visibility: visible;
+}
+
+.wg-iconbtn[aria-disabled='true'],
+.tools__item[aria-disabled='true'] {
 	color: var(--disabled-fg);
 	cursor: not-allowed;
 }

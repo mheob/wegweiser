@@ -80,23 +80,24 @@ function sized(bytes: number): RichText {
 	return linked(base + 'a'.repeat(rest));
 }
 
+/**
+ * @param level - A level.
+ * @returns A document with a heading of that level.
+ */
+function headed(level: number): unknown {
+	return { content: [{ attrs: { level }, type: 'heading' }], type: 'doc' };
+}
+
 // oxlint-disable-next-line vitest/prefer-describe-function-title -- the schema is an object, not a function
 describe('richTextSchema', () => {
 	it('accepts every supported node and mark', () => {
 		const document = doc(
 			{ attrs: { level: 1 }, content: [{ text: 'a', type: 'text' }], type: 'heading' },
-			{ attrs: { level: 2 }, type: 'heading' },
-			{ attrs: { level: 3 }, type: 'heading' },
+			{ attrs: { level: 1 }, type: 'heading' },
 			{
 				content: [
 					{
-						marks: [
-							{ type: 'bold' },
-							{ type: 'italic' },
-							{ type: 'underline' },
-							{ type: 'strike' },
-							{ type: 'code' },
-						],
+						marks: [{ type: 'bold' }, { type: 'italic' }, { type: 'strike' }, { type: 'code' }],
 						text: 'b',
 						type: 'text',
 					},
@@ -162,13 +163,20 @@ describe('richTextSchema', () => {
 	});
 
 	it('refuses a repeated mark and more marks than there are', () => {
-		const all = marked('bold', 'italic', 'underline', 'strike', 'code');
+		const all = marked('bold', 'italic', 'strike', 'code');
 		const twice = marked('bold', 'bold');
-		const seven = marked('bold', 'italic', 'underline', 'strike', 'code', 'bold', 'italic');
+		const six = marked('bold', 'italic', 'strike', 'code', 'bold', 'italic');
 
 		expect(accepts(all)).toBe(true);
 		expect(accepts(twice)).toBe(false);
-		expect(accepts(seven)).toBe(false);
+		expect(accepts(six)).toBe(false);
+	});
+
+	it('knows no underline and only one heading level', () => {
+		expect(accepts(marked('underline'))).toBe(false);
+		expect(accepts(headed(1))).toBe(true);
+		expect(accepts(headed(2))).toBe(false);
+		expect(accepts(headed(3))).toBe(false);
 	});
 
 	it('counts content entries that are no nodes', () => {

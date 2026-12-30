@@ -34,14 +34,11 @@ const EMPTY: JSONContent = { content: [{ type: 'paragraph' }], type: 'doc' };
 /** The keys of the list below the editor; `mod`, `shift` and the like are names in the catalog. */
 const SHORTCUTS = [
 	{ keys: ['mod', 'alt', '0'], text: 'editor.tool.paragraph' },
-	{ keys: ['mod', 'alt', '1'], text: 'editor.tool.heading1' },
-	{ keys: ['mod', 'alt', '2'], text: 'editor.tool.heading2' },
-	{ keys: ['mod', 'alt', '3'], text: 'editor.tool.heading3' },
+	{ keys: ['mod', 'alt', '1'], text: 'editor.tool.heading' },
 	{ keys: ['mod', 'shift', '8'], text: 'editor.tool.bulletList' },
 	{ keys: ['mod', 'shift', '7'], text: 'editor.tool.orderedList' },
 	{ keys: ['mod', 'B'], text: 'editor.tool.bold' },
 	{ keys: ['mod', 'I'], text: 'editor.tool.italic' },
-	{ keys: ['mod', 'U'], text: 'editor.tool.underline' },
 	{ keys: ['mod', 'shift', 'S'], text: 'editor.tool.strike' },
 	{ keys: ['mod', 'K'], text: 'editor.tool.link' },
 	{ keys: ['mod', 'shift', 'B'], text: 'editor.tool.quote' },

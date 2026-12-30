@@ -1,7 +1,8 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the editor's types are mutable */
 import { Extension, type Editor, type Extensions } from '@tiptap/core';
+import { closeHistory } from '@tiptap/pm/history';
 import type { Node } from '@tiptap/pm/model';
-import { Plugin, type EditorState, type Transaction } from '@tiptap/pm/state';
+import { Plugin, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
 import { StarterKit } from '@tiptap/starter-kit';
 import { isLinkAddress, MAX_RICH_TEXT_DEPTH } from '@wegweiser/shared';
 
@@ -10,36 +11,74 @@ import { isLinkAddress, MAX_RICH_TEXT_DEPTH } from '@wegweiser/shared';
  */
 const LOADING = 'wgLoading';
 
-/** The buttons of the toolbar, in their order. */
-const TOOLS = [
-	'paragraph',
-	'heading1',
-	'heading2',
-	'heading3',
+/** The text styles, chosen in one menu of the toolbar. */
+const STYLES = ['paragraph', 'heading'] as const;
+
+/** The buttons of the toolbar after that menu, in their order. */
+const BUTTONS = [
 	'bulletList',
 	'orderedList',
 	'bold',
 	'italic',
-	'underline',
 	'strike',
 	'link',
 	'quote',
 	'code',
 	'codeBlock',
+	'clear',
 ] as const;
 
+const TOOLS = [...STYLES, ...BUTTONS] as const;
+
 type Tool = (typeof TOOLS)[number];
+
+/** A pasted heading of a lower level, which the format does not have. */
+const LOWER_HEADING = /<(?<end>\/?)h[2-6](?=[\s/>])/giu;
 
 interface Format {
 	isActive: (editor: Editor) => boolean;
 	toggle: (editor: Editor) => boolean;
 }
 
-function heading(level: 1 | 2 | 3): Format {
-	return {
-		isActive: (editor) => editor.isActive('heading', { level }),
-		toggle: (editor) => editor.commands.toggleHeading({ level }),
-	};
+/**
+ * Turns headings, lists, quotes and code blocks into plain paragraphs and removes every mark but
+ * links: in the selection, or in the whole text without one. No text is lost, and one undo brings the
+ * formatting back.
+ *
+ * @param editor - The editor.
+ * @returns Whether it happened.
+ */
+function clearFormatting(editor: Editor): boolean {
+	const { empty, from } = editor.state.selection;
+	const chain = editor
+		.chain()
+		// An address that was code must not become a link now.
+		.setMeta('preventAutolink', true);
+	if (empty) chain.selectAll();
+	chain
+		.command(({ state, tr }) => {
+			// A step of its own for undo, apart from what was typed just before.
+			closeHistory(tr);
+			const marks = Object.values(state.schema.marks).filter((mark) => mark.name !== 'link');
+			for (const { $from, $to } of tr.selection.ranges) {
+				for (const mark of marks) tr.removeMark($from.pos, $to.pos, mark);
+				// Here and not with the rest: only this turns the line ends of code into line breaks.
+				// oxlint-disable-next-line typescript/no-non-null-assertion -- every schema here has it
+				tr.setBlockType($from.pos, $to.pos, state.schema.nodes['paragraph']);
+			}
+			return true;
+		})
+		.clearNodes();
+	if (empty) {
+		chain.command(({ tr }) => {
+			const position = tr.mapping.map(from);
+			tr.setSelection(TextSelection.near(tr.doc.resolve(position)));
+			// Also what was chosen for the next text.
+			tr.setStoredMarks([]);
+			return true;
+		});
+	}
+	return chain.run();
 }
 
 /** What each tool but the link does: the link needs an address first. */
@@ -52,6 +91,8 @@ const FORMATS: Readonly<Record<Exclude<Tool, 'link'>, Format>> = {
 		isActive: (editor) => editor.isActive('bulletList'),
 		toggle: (editor) => editor.commands.toggleBulletList(),
 	},
+	// An action, never pressed.
+	clear: { isActive: () => false, toggle: clearFormatting },
 	code: {
 		isActive: (editor) => editor.isActive('code'),
 		toggle: (editor) => editor.commands.toggleCode(),
@@ -60,9 +101,10 @@ const FORMATS: Readonly<Record<Exclude<Tool, 'link'>, Format>> = {
 		isActive: (editor) => editor.isActive('codeBlock'),
 		toggle: (editor) => editor.commands.toggleCodeBlock(),
 	},
-	heading1: heading(1),
-	heading2: heading(2),
-	heading3: heading(3),
+	heading: {
+		isActive: (editor) => editor.isActive('heading'),
+		toggle: (editor) => editor.commands.setHeading({ level: 1 }),
+	},
 	italic: {
 		isActive: (editor) => editor.isActive('italic'),
 		toggle: (editor) => editor.commands.toggleItalic(),
@@ -82,10 +124,6 @@ const FORMATS: Readonly<Record<Exclude<Tool, 'link'>, Format>> = {
 	strike: {
 		isActive: (editor) => editor.isActive('strike'),
 		toggle: (editor) => editor.commands.toggleStrike(),
-	},
-	underline: {
-		isActive: (editor) => editor.isActive('underline'),
-		toggle: (editor) => editor.commands.toggleUnderline(),
 	},
 };
 
@@ -166,6 +204,8 @@ function editorExtensions({ openLink, submit }: EditorCalls): Extensions {
 					openLink();
 					return true;
 				},
+				// Or the browser underlines by itself, for a moment, what the format does not have.
+				'Mod-u': () => true,
 			};
 		},
 		addProseMirrorPlugins() {
@@ -176,6 +216,9 @@ function editorExtensions({ openLink, submit }: EditorCalls): Extensions {
 							? repairListStarts(state)
 							: null,
 					filterTransaction: keepsDepth,
+					props: {
+						transformPastedHTML: (html) => html.replaceAll(LOWER_HEADING, '<$<end>h1'),
+					},
 				}),
 			];
 		},
@@ -184,7 +227,7 @@ function editorExtensions({ openLink, submit }: EditorCalls): Extensions {
 	});
 
 	const formats = StarterKit.configure({
-		heading: { levels: [1, 2, 3] },
+		heading: { levels: [1] },
 		horizontalRule: false,
 		link: {
 			// Also asked for pasted markup.
@@ -195,10 +238,11 @@ function editorExtensions({ openLink, submit }: EditorCalls): Extensions {
 		},
 		// It would add an empty line to a stored document as soon as anything happens.
 		trailingNode: false,
+		underline: false,
 	});
 
 	return [formats, rules];
 }
 
-export { editorExtensions, FORMATS, LOADING, TOOLS };
+export { BUTTONS, editorExtensions, FORMATS, LOADING, STYLES, TOOLS };
 export type { Tool };

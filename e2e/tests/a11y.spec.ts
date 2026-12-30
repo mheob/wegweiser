@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import type { RichBlock } from '@wegweiser/shared';
 
 import { expectNoViolations } from '#support/axe';
@@ -57,6 +57,48 @@ test('no axe violations on the signed-in pages in light and dark', async ({ page
 	]);
 });
 
+/**
+ * Checks the open menus of the description's toolbar: the text styles, and on a small screen the
+ * buttons that do not fit into the row.
+ *
+ * @param page - A task.
+ * @param label - Names a state for the report.
+ */
+async function checkToolbarMenus(page: Page, label: (state: string) => string): Promise<void> {
+	const toolbar = page.getByRole('toolbar', { name: 'Formatierung' }).first();
+	await toolbar.getByRole('button', { name: /^Textstil/u }).click();
+
+	await expect(toolbar.getByRole('menuitemradio', { name: 'Text' })).toBeFocused();
+
+	await expectNoViolations(page, label('text style menu'));
+	await page.keyboard.press('Escape');
+
+	const size = page.viewportSize();
+	await page.setViewportSize({ height: 640, width: 320 });
+	await toolbar.getByRole('button', { name: 'Weitere Formatierungen' }).click();
+
+	await expect(toolbar.getByRole('menuitem', { name: 'Formatierung löschen' })).toBeVisible();
+
+	await expectNoViolations(page, label('more formatting menu'));
+	await page.keyboard.press('Escape');
+	if (size) await page.setViewportSize(size);
+}
+
+/**
+ * Opens the link form, whether the button is in the row or in the menu at its end.
+ *
+ * @param toolbar - The toolbar of an editor.
+ */
+async function openLinkForm(toolbar: Locator): Promise<void> {
+	const button = toolbar.getByRole('button', { exact: true, name: 'Link' });
+	if (await button.isVisible()) {
+		await button.click();
+		return;
+	}
+	await toolbar.getByRole('button', { name: 'Weitere Formatierungen' }).click();
+	await toolbar.getByRole('menuitemcheckbox', { name: 'Link' }).click();
+}
+
 test('no axe violations in the task panel with its editors and comments', async ({
 	baseURL,
 	page,
@@ -101,6 +143,7 @@ test('no axe violations in the task panel with its editors and comments', async 
 
 		await page.waitForLoadState('networkidle');
 		await expectNoViolations(page, label('task panel'));
+		await checkToolbarMenus(page, label);
 
 		await comments.getByRole('button', { name: 'Bearbeiten' }).click();
 		const editing = comments.getByRole('textbox', { name: 'Kommentar bearbeiten' });
@@ -108,7 +151,7 @@ test('no axe violations in the task panel with its editors and comments', async 
 		await expect(editing).toBeFocused();
 
 		await comments.getByText('Tastenkürzel').first().click();
-		await comments.getByRole('button', { exact: true, name: 'Link' }).first().click();
+		await openLinkForm(comments.getByRole('toolbar', { name: 'Formatierung' }).first());
 
 		await expect(comments.getByLabel('Adresse des Links')).toBeFocused();
 

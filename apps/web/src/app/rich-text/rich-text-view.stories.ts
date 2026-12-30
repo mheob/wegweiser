@@ -17,8 +17,6 @@ const EVERYTHING: RichText = {
 				{ text: ' prüfen: ', type: 'text' },
 				{ marks: [{ type: 'italic' }], text: 'kursiv', type: 'text' },
 				{ text: ', ', type: 'text' },
-				{ marks: [{ type: 'underline' }], text: 'unterstrichen', type: 'text' },
-				{ text: ', ', type: 'text' },
 				{ marks: [{ type: 'strike' }], text: 'gestrichen', type: 'text' },
 				{ text: ', ', type: 'text' },
 				{ marks: [{ type: 'code' }], text: 'Code', type: 'text' },
@@ -27,7 +25,7 @@ const EVERYTHING: RichText = {
 			],
 			type: 'paragraph',
 		},
-		{ attrs: { level: 2 }, content: [{ text: 'Schritte', type: 'text' }], type: 'heading' },
+		{ attrs: { level: 1 }, content: [{ text: 'Schritte', type: 'text' }], type: 'heading' },
 		{
 			attrs: { start: 3 },
 			content: [
@@ -65,7 +63,7 @@ const meta = preview.meta({ component: RichTextViewComponent, title: 'Rich text/
 export const Everything = meta.story({
 	args: { value: EVERYTHING },
 	async play({ canvas, canvasElement }) {
-		await expect(canvas.getByRole('heading', { level: 4 })).toHaveTextContent('Dachrinne');
+		await expect(canvas.getByRole('heading', { level: 4, name: 'Dachrinne' })).toBeVisible();
 		await expect(canvas.getByRole('link', { name: HREF })).toHaveAttribute('target', '_blank');
 		await expect(canvasElement.querySelector('ol')).toHaveAttribute('start', '3');
 	},

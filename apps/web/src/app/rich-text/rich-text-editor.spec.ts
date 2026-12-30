@@ -2,10 +2,12 @@
 /* oxlint-disable eslint/no-script-url -- the addresses the editor has to refuse */
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import type { Editor } from '@tiptap/core';
-import { richTextSchema, type RichBlock, type RichText } from '@wegweiser/shared';
+import { richTextSchema, type RichBlock, type RichInline, type RichText } from '@wegweiser/shared';
 import { assert, describe, expect, it, onTestFinished, vi } from 'vite-plus/test';
 
 import { RichTextEditorComponent } from '#/rich-text/rich-text-editor';
+
+type RichListItem = Extract<RichBlock, { type: 'listItem' }>;
 
 interface Rendered {
 	readonly fixture: ComponentFixture<RichTextEditorComponent>;
@@ -66,10 +68,45 @@ function type(editor: Editor, text: string): void {
 	editor.commands.insertContent({ text, type: 'text' });
 }
 
+/** @returns What `pasteHTML` needs where there is no `ClipboardEvent`, as here. */
+function pasting(): ClipboardEvent {
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only passed on
+	return new Event('paste') as ClipboardEvent;
+}
+
 function press(target: Element, key: string, init: KeyboardEventInit = {}): KeyboardEvent {
 	const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key, ...init });
 	target.dispatchEvent(event);
 	return event;
+}
+
+/**
+ * @returns The `data-tool` of the element that has the focus.
+ */
+function focusedTool(): string | undefined {
+	const { activeElement } = document;
+	assert(activeElement instanceof HTMLElement);
+	return activeElement.dataset['tool'];
+}
+
+/**
+ * @param fixture - The editor.
+ * @param keys - Keys, each pressed where the focus is after the one before.
+ * @returns Which tool has the focus after each.
+ */
+async function walk(
+	fixture: ComponentFixture<RichTextEditorComponent>,
+	keys: readonly string[],
+): Promise<(string | undefined)[]> {
+	const visited: (string | undefined)[] = [];
+	for (const key of keys) {
+		assert(document.activeElement);
+		press(document.activeElement, key);
+		// oxlint-disable-next-line eslint/no-await-in-loop -- each key follows the one before
+		await fixture.whenStable();
+		visited.push(focusedTool());
+	}
+	return visited;
 }
 
 function tool(host: HTMLElement, name: string): HTMLButtonElement {
@@ -129,8 +166,33 @@ function tabStops(buttons: readonly HTMLButtonElement[]): number[] {
 	return buttons.flatMap((button, at) => (button.tabIndex === 0 ? [at] : []));
 }
 
+/**
+ * @param host - The editor.
+ * @returns The buttons of the toolbar itself, not those of its menus.
+ */
 function toolbarButtons(host: HTMLElement): HTMLButtonElement[] {
-	return [...host.querySelectorAll<HTMLButtonElement>('[role="toolbar"] button')];
+	return [
+		...host.querySelectorAll<HTMLButtonElement>(
+			'[role="toolbar"] button:not([role^="menuitem"]):not([hidden])',
+		),
+	];
+}
+
+function styleTrigger(host: HTMLElement): HTMLButtonElement {
+	return tool(host, 'style');
+}
+
+/**
+ * @param rendered - The editor.
+ * @param rendered.fixture - Its fixture.
+ * @param rendered.host - Its element.
+ * @param id - The style to choose in the menu.
+ */
+async function chooseStyle({ fixture, host }: Rendered, id: string): Promise<void> {
+	styleTrigger(host).click();
+	await fixture.whenStable();
+	tool(host, id).click();
+	await fixture.whenStable();
 }
 
 /** @returns A listener on everything around the editor, removed after the test. */
@@ -161,6 +223,28 @@ async function focusedToolbar(): Promise<{
 		return document.activeElement;
 	};
 	return { buttons, step };
+}
+
+const item = (...content: RichBlock[]): RichListItem => ({ content, type: 'listItem' });
+
+const bold = (text: string): RichBlock => ({
+	content: [{ marks: [{ type: 'bold' }], text, type: 'text' }],
+	type: 'paragraph',
+});
+
+/**
+ * @param editor - The editor.
+ * @param text - A part of its text.
+ * @returns The position of its first occurrence.
+ */
+function positionOf(editor: Editor, text: string): number {
+	let found = -1;
+	editor.state.doc.descendants((node, position) => {
+		const at = node.text?.indexOf(text) ?? -1;
+		if (found === -1 && at !== -1) found = position + at;
+	});
+	assert(found !== -1);
+	return found;
 }
 
 describe(RichTextEditorComponent, () => {
@@ -336,7 +420,7 @@ describe(RichTextEditorComponent, () => {
 
 	it('leaves arrows with a modifier to the browser', async () => {
 		const { host } = await render();
-		const first = tool(host, 'paragraph');
+		const first = styleTrigger(host);
 		first.focus();
 
 		const events = [{ altKey: true }, { ctrlKey: true }, { metaKey: true }].map((modifier) =>
@@ -603,12 +687,26 @@ describe(RichTextEditorComponent, () => {
 		expect(changes.at(-1)?.content[0]?.type).toBe('codeBlock');
 	});
 
-	it('has a toolbar of named toggle buttons with one tab stop', async () => {
+	it('has a toolbar of named buttons with one tab stop', async () => {
 		const { host } = await render();
 		const buttons = toolbarButtons(host);
+		const actions = new Set([tool(host, 'style'), tool(host, 'clear')]);
+		const toggles = buttons.filter((button) => !actions.has(button));
 
-		expect(buttons).toHaveLength(14);
-		expect(buttons.filter((button) => !button.hasAttribute('aria-pressed'))).toStrictEqual([]);
+		expect(buttons.map((button) => button.dataset['tool'])).toStrictEqual([
+			'style',
+			'bulletList',
+			'orderedList',
+			'bold',
+			'italic',
+			'strike',
+			'link',
+			'quote',
+			'code',
+			'codeBlock',
+			'clear',
+		]);
+		expect(toggles.filter((button) => !button.hasAttribute('aria-pressed'))).toStrictEqual([]);
 		expect(buttons.filter((button) => !accessibleName(button))).toStrictEqual([]);
 		expect(tabStops(buttons)).toStrictEqual([0]);
 	});
@@ -631,16 +729,143 @@ describe(RichTextEditorComponent, () => {
 		await expect(step('Home')).resolves.toBe(buttons[0]);
 	});
 
-	it('shows with aria-pressed what applies where the cursor is', async () => {
+	it('shows the style where the cursor is in the trigger and in its menu', async () => {
+		const rendered = await render();
+		const { fixture, host } = rendered;
+		const state = (): unknown[] => [
+			styleTrigger(host).getAttribute('aria-label'),
+			tool(host, 'paragraph').getAttribute('aria-checked'),
+			tool(host, 'heading').getAttribute('aria-checked'),
+		];
+
+		expect(state()).toStrictEqual(['Textstil: Text', 'true', 'false']);
+
+		await chooseStyle(rendered, 'heading');
+
+		expect(state()).toStrictEqual(['Textstil: Überschrift', 'false', 'true']);
+
+		// Choosing the current style again keeps it.
+		await chooseStyle(rendered, 'heading');
+		await fixture.whenStable();
+
+		expect(rendered.editor.isActive('heading')).toBe(true);
+
+		await chooseStyle(rendered, 'paragraph');
+
+		expect(state()).toStrictEqual(['Textstil: Text', 'true', 'false']);
+	});
+
+	it('shows with aria-pressed which marks apply where the cursor is', async () => {
 		const { fixture, host } = await render();
 
-		tool(host, 'heading2').click();
 		tool(host, 'bold').click();
 		await fixture.whenStable();
 
-		expect(tool(host, 'heading2').getAttribute('aria-pressed')).toBe('true');
 		expect(tool(host, 'bold').getAttribute('aria-pressed')).toBe('true');
-		expect(tool(host, 'paragraph').getAttribute('aria-pressed')).toBe('false');
+		expect(tool(host, 'italic').getAttribute('aria-pressed')).toBe('false');
+	});
+
+	it('opens the style menu from the keyboard and moves in it', async () => {
+		const { fixture, host } = await render();
+		const trigger = styleTrigger(host);
+		const expanded = (): string | null => trigger.getAttribute('aria-expanded');
+		trigger.focus();
+
+		expect([trigger.getAttribute('aria-haspopup'), expanded()]).toStrictEqual(['menu', 'false']);
+
+		await expect(walk(fixture, ['ArrowDown'])).resolves.toStrictEqual(['paragraph']);
+		expect(expanded()).toBe('true');
+		// The arrows of the toolbar, the last two, do nothing in a menu.
+		await expect(
+			walk(fixture, ['ArrowDown', 'ArrowDown', 'ArrowUp', 'Home', 'End', 'ArrowRight']),
+		).resolves.toStrictEqual([
+			'heading',
+			'paragraph',
+			'heading',
+			'paragraph',
+			'heading',
+			'heading',
+		]);
+	});
+
+	it('closes only the menu on Escape and puts the focus on its button', async () => {
+		const { fixture, host, left } = await render();
+		const outer = listenOutside();
+		const trigger = styleTrigger(host);
+		trigger.focus();
+
+		await walk(fixture, ['ArrowUp']);
+		outer.mockClear();
+
+		await expect(walk(fixture, ['Escape'])).resolves.toStrictEqual(['style']);
+		expect(trigger.getAttribute('aria-expanded')).toBe('false');
+		expect(outer).not.toHaveBeenCalled();
+		expect(left()).toBe(0);
+	});
+
+	it('closes a menu when the focus or a click goes elsewhere', async () => {
+		const { editor, fixture, host } = await render();
+		const trigger = styleTrigger(host);
+		const open = async (): Promise<void> => {
+			trigger.click();
+			await fixture.whenStable();
+		};
+		const expanded = (): string | null => trigger.getAttribute('aria-expanded');
+
+		await open();
+		editor.view.focus();
+		await fixture.whenStable();
+
+		expect(expanded()).toBe('false');
+
+		await open();
+		host.querySelector('summary')?.click();
+		await fixture.whenStable();
+
+		expect(expanded()).toBe('false');
+
+		await open();
+		await open();
+
+		expect(expanded()).toBe('false');
+	});
+
+	it('turns pasted headings of every level into the one heading', async () => {
+		const { changes, editor } = await render();
+
+		const levels = [1, 2, 3, 4, 5, 6];
+		const headings = levels.map((level) => `<h${level}>Titel ${level}</h${level}>`);
+		editor.view.pasteHTML(headings.join(''), pasting());
+
+		const change = changes.at(-1);
+		assert(change);
+
+		expect(richTextSchema.safeParse(change).success).toBe(true);
+		expect(change.content.map((block) => block.type)).toStrictEqual(
+			Array.from({ length: 6 }, () => 'heading'),
+		);
+	});
+
+	it('takes Ctrl+U from the browser, which would underline', async () => {
+		const { changes, editor } = await render(doc(paragraph('Text')));
+		editor.commands.selectAll();
+
+		const event = press(editor.view.dom, 'u', { ctrlKey: true });
+
+		expect(event.defaultPrevented).toBe(true);
+		expect(changes).toStrictEqual([]);
+	});
+
+	it('drops pasted underlining', async () => {
+		const { editor } = await render();
+
+		editor.view.pasteHTML(
+			'<p><u>unter</u> <span style="text-decoration: underline">so</span></p>',
+			pasting(),
+		);
+
+		expect(editor.getHTML()).not.toMatch(/<u>|underline/u);
+		expect(editor.schema.marks['underline']).toBeUndefined();
 	});
 
 	it('focuses the textbox on focus()', async () => {
@@ -649,5 +874,176 @@ describe(RichTextEditorComponent, () => {
 		fixture.componentInstance.focus();
 
 		expect(document.activeElement).toBe(editor.view.dom);
+	});
+
+	describe('clearing the formatting', () => {
+		const href = 'https://example.org/a';
+		const link = (text: string): RichInline => ({
+			marks: [{ attrs: { href }, type: 'link' }],
+			text,
+			type: 'text',
+		});
+		const inner = item(paragraph('Innen'));
+		const first = item(bold('Eins'), { content: [inner], type: 'bulletList' });
+		const linked: RichBlock = { content: [link('Zwei')], type: 'paragraph' };
+		const second = item(linked);
+		const formatted = doc(
+			{ attrs: { level: 1 }, content: [link('Titel')], type: 'heading' },
+			{
+				content: [first, second],
+				type: 'bulletList',
+			},
+			{
+				attrs: { start: 3 },
+				content: [item(paragraph('Drei')), item(paragraph('Vier'))],
+				type: 'orderedList',
+			},
+			{
+				content: [{ content: [item(paragraph('Zitiert'))], type: 'bulletList' }],
+				type: 'blockquote',
+			},
+			{ content: [{ text: 'a = 1\nb = 2', type: 'text' }], type: 'codeBlock' },
+			{
+				content: [
+					{ marks: [{ type: 'code' }], text: 'x = 1', type: 'text' },
+					{ text: ' ', type: 'text' },
+					link(href),
+				],
+				type: 'paragraph',
+			},
+		);
+		// Links stay, everything else goes.
+		const plain = doc(
+			{ content: [link('Titel')], type: 'paragraph' },
+			paragraph('Eins'),
+			paragraph('Innen'),
+			{ content: [link('Zwei')], type: 'paragraph' },
+			paragraph('Drei'),
+			paragraph('Vier'),
+			paragraph('Zitiert'),
+			{
+				content: [
+					{ text: 'a = 1', type: 'text' },
+					{ type: 'hardBreak' },
+					{ text: 'b = 2', type: 'text' },
+				],
+				type: 'paragraph',
+			},
+			{ content: [{ text: 'x = 1 ', type: 'text' }, link(href)], type: 'paragraph' },
+		);
+
+		/**
+		 * @returns The formatted text with the formatting cleared, the cursor two letters into a word.
+		 */
+		async function cleared(): Promise<Rendered> {
+			const rendered = await render(formatted);
+			const { editor, fixture, host } = rendered;
+			editor.commands.setTextSelection(positionOf(editor, 'Zwei') + 2);
+			tool(host, 'clear').click();
+			await fixture.whenStable();
+			return rendered;
+		}
+
+		it('removes all formatting but links without a selection, the cursor staying', async () => {
+			const { changes, editor } = await cleared();
+			const { empty, from } = editor.state.selection;
+
+			expect(changes.at(-1)).toStrictEqual(plain);
+			expect(empty).toBe(true);
+			expect(editor.state.doc.textBetween(from, from + 2)).toBe('ei');
+		});
+
+		it('brings the formatting back with one undo', async () => {
+			const { changes, editor } = await cleared();
+			// `undo` scrolls to the cursor, which needs a layout.
+			editor.view.setProps({ handleScrollToSelection: () => true });
+
+			editor.commands.undo();
+
+			expect(changes.at(-1)).toStrictEqual(formatted);
+		});
+
+		it('removes only the marks of the selected text', async () => {
+			const { changes, editor, fixture, host } = await render(
+				doc(bold('Frist und Plan'), bold('Bleibt')),
+			);
+			const from = positionOf(editor, 'Frist');
+			editor.commands.setTextSelection({ from, to: from + 5 });
+
+			tool(host, 'clear').click();
+			await fixture.whenStable();
+
+			expect(changes.at(-1)).toStrictEqual(
+				doc(
+					{
+						content: [
+							{ text: 'Frist', type: 'text' },
+							{ marks: [{ type: 'bold' }], text: ' und Plan', type: 'text' },
+						],
+						type: 'paragraph',
+					},
+					bold('Bleibt'),
+				),
+			);
+		});
+
+		it('keeps a link in the selection and removes the other marks on it', async () => {
+			const marked: RichInline = {
+				marks: [{ type: 'bold' }, { attrs: { href }, type: 'link' }, { type: 'italic' }],
+				text: 'Angebot',
+				type: 'text',
+			};
+			const { changes, editor, fixture, host } = await render(
+				doc({ content: [marked], type: 'paragraph' }),
+			);
+			editor.commands.selectAll();
+
+			tool(host, 'clear').click();
+			await fixture.whenStable();
+
+			expect(changes.at(-1)).toStrictEqual(doc({ content: [link('Angebot')], type: 'paragraph' }));
+		});
+
+		it('does not link an address that was code', async () => {
+			const { changes, editor, fixture, host } = await render(
+				doc({ content: [{ text: href, type: 'text' }], type: 'codeBlock' }),
+			);
+			editor.commands.selectAll();
+
+			tool(host, 'clear').click();
+			await fixture.whenStable();
+
+			expect(changes.at(-1)).toStrictEqual(doc(paragraph(href)));
+		});
+
+		it('takes only the selected items out of a list', async () => {
+			const items = ['Eins', 'Zwei', 'Drei'].map((text) => item(paragraph(text)));
+			const { changes, editor, fixture, host } = await render(
+				doc({ content: items, type: 'bulletList' }),
+			);
+			const from = positionOf(editor, 'Zwei');
+			editor.commands.setTextSelection({ from, to: from + 4 });
+
+			tool(host, 'clear').click();
+			await fixture.whenStable();
+
+			const around = (text: string): RichBlock => ({
+				content: [item(paragraph(text))],
+				type: 'bulletList',
+			});
+
+			expect(changes.at(-1)).toStrictEqual(doc(around('Eins'), paragraph('Zwei'), around('Drei')));
+		});
+
+		it('drops a mark that was chosen for the next text', async () => {
+			const { editor, fixture, host } = await render();
+			tool(host, 'bold').click();
+
+			tool(host, 'clear').click();
+			await fixture.whenStable();
+			type(editor, 'Wort');
+
+			expect(tool(host, 'bold').getAttribute('aria-pressed')).toBe('false');
+		});
 	});
 });

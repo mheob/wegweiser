@@ -21,26 +21,21 @@ function paragraph(text: string, marks?: RichMark[]): RichBlock {
 	return { content: [{ marks, text, type: 'text' }], type: 'paragraph' };
 }
 
-function heading(level: 1 | 2 | 3): RichBlock {
-	return { attrs: { level }, content: [{ text: `Ebene ${level}`, type: 'text' }], type: 'heading' };
+function heading(text: string): RichBlock {
+	return { attrs: { level: 1 }, content: [{ text, type: 'text' }], type: 'heading' };
 }
 
 describe(RichTextViewComponent, () => {
-	it('renders headings below the panel, from h4 on', async () => {
-		const host = await render([heading(1), heading(2), heading(3)]);
+	it('renders a heading below the panel, as h4', async () => {
+		const host = await render([heading('Titel')]);
 
-		expect(host.querySelector('h4')?.textContent).toBe('Ebene 1');
-		expect(host.querySelector('h5')?.textContent).toBe('Ebene 2');
-		expect(host.querySelector('h6')?.textContent).toBe('Ebene 3');
+		expect(host.querySelector('h4')?.textContent).toBe('Titel');
 	});
 
 	it('moves headings by the offset and stops at h6', async () => {
-		const host = await render([heading(1), heading(3)], 5);
+		const host = await render([heading('Titel')], 9);
 
-		expect([...host.querySelectorAll('h6')].map((element) => element.textContent)).toStrictEqual([
-			'Ebene 1',
-			'Ebene 3',
-		]);
+		expect(host.querySelector('h6')?.textContent).toBe('Titel');
 	});
 
 	it('renders lists, list items and the start of an ordered list', async () => {
@@ -124,7 +119,6 @@ describe(RichTextViewComponent, () => {
 	it.each([
 		['bold', 'strong'],
 		['italic', 'em'],
-		['underline', 'u'],
 		['strike', 's'],
 		['code', 'code'],
 	] as const)('renders the mark %s as %s', async (type, element) => {
@@ -152,13 +146,12 @@ describe(RichTextViewComponent, () => {
 				{ attrs: { href: 'mailto:info@example.org' }, type: 'link' },
 				{ type: 'bold' },
 				{ type: 'italic' },
-				{ type: 'underline' },
 				{ type: 'strike' },
 				{ type: 'code' },
 			]),
 		]);
 
-		expect(host.querySelector('p > a > strong > em > u > s > code')?.textContent).toBe('alles');
+		expect(host.querySelector('p > a > strong > em > s > code')?.textContent).toBe('alles');
 	});
 
 	it('shows markup in a text as text', async () => {

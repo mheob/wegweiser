@@ -21,18 +21,9 @@ app-rich-text-editor .ProseMirror :is(p, ul, ol, blockquote, pre) {
 	margin: 0 0 var(--space-3);
 }
 
-app-rich-text-editor .ProseMirror :is(h1, h2, h3) {
+app-rich-text-editor .ProseMirror h1 {
 	margin: var(--space-4) 0 var(--space-2);
 	font: var(--text-t-h2);
-}
-
-app-rich-text-editor .ProseMirror h2 {
-	font: var(--text-t-lead);
-	font-weight: bold;
-}
-
-app-rich-text-editor .ProseMirror h3 {
-	font: var(--text-t-body-strong);
 }
 
 app-rich-text-editor .ProseMirror > :first-child {

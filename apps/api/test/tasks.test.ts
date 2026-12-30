@@ -496,7 +496,7 @@ describe('the tasks api', () => {
 		await setup.app.get<Db>(DB).update(tasks).set({ description: 'Alt' }).where(eq(tasks.id, id));
 		const document: RichText = {
 			content: [
-				{ attrs: { level: 2 }, content: [{ text: 'Angebot', type: 'text' }], type: 'heading' },
+				{ attrs: { level: 1 }, content: [{ text: 'Angebot', type: 'text' }], type: 'heading' },
 				{
 					content: [
 						{

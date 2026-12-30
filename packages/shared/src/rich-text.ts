@@ -28,12 +28,12 @@ const MAX_RICH_TEXT_DEPTH = 20;
 /** Only so that reading cannot overflow the stack; far beyond what can be written. */
 const MAX_SHAPE_DEPTH = 100;
 /** One of each. */
-const MAX_MARKS = 6;
+const MAX_MARKS = 5;
 /** Of the document as JSON; the API takes bodies up to 100 KiB. */
 const MAX_RICH_TEXT_BYTES = 80_000;
 
 type RichMark =
-	| { type: 'bold' | 'italic' | 'underline' | 'strike' | 'code' }
+	| { type: 'bold' | 'italic' | 'strike' | 'code' }
 	| { type: 'link'; attrs: { href: string } };
 
 type RichInline = { type: 'text'; text: string; marks?: RichMark[] } | { type: 'hardBreak' };
@@ -45,7 +45,7 @@ interface RichListItem {
 
 type RichBlock =
 	| { type: 'paragraph'; content?: RichInline[] }
-	| { type: 'heading'; attrs: { level: 1 | 2 | 3 }; content?: RichInline[] }
+	| { type: 'heading'; attrs: { level: 1 }; content?: RichInline[] }
 	| { type: 'bulletList'; content: RichListItem[] }
 	| { type: 'orderedList'; attrs: { start: number }; content: RichListItem[] }
 	| RichListItem
@@ -83,7 +83,7 @@ const hrefSchema = string().check(isLink);
 const textSchema = string().check(minLength(1), refine(isStorable));
 
 const plainMarkSchema = object({
-	type: literal(['bold', 'italic', 'underline', 'strike', 'code']),
+	type: literal(['bold', 'italic', 'strike', 'code']),
 });
 const linkAttributes = object({ href: hrefSchema });
 const linkMarkSchema = object({ attrs: linkAttributes, type: literal('link') });
@@ -113,7 +113,7 @@ const childBlockSchema: ZodMiniType<RichBlock> = lazy(() => discriminatedUnion('
 const childBlocksSchema = array(childBlockSchema).check(minLength(1));
 const listItemSchema = object({ content: childBlocksSchema, type: literal('listItem') });
 const itemsSchema = array(listItemSchema).check(minLength(1));
-const levelAttributes = object({ level: literal([1, 2, 3]) });
+const levelAttributes = object({ level: literal(1) });
 const startSchema = int().check(gte(0));
 const startAttributes = object({ start: startSchema });
 

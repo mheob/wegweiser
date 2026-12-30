@@ -37,8 +37,8 @@ The board uses comments and attachments on its tasks in Asana all the time. With
 
 ## 4. Text
 
-- Formats: three heading levels, bulleted and numbered list, bold, italic, underline, struck-through text, link, quote, inline code, code block. Line breaks as typed.
-- The toolbar shows these; common keyboard shortcuts and typing shortcuts (such as `- ` for a list) work. Every button has a name, shows whether it is active, and is usable with the keyboard.
+- Formats: one heading level, bulleted and numbered list, bold, italic, struck-through text, link, quote, inline code, code block. Line breaks as typed. No underline, and no second or third heading level **(Alex)**.
+- The toolbar shows these: normal text and heading in one menu, the rest as buttons, and "clear formatting" (in the selection, or in the whole field without one; links stay) **(Alex)**. It is always one row; buttons that do not fit move into a menu behind three dots **(Alex)**. Common keyboard shortcuts and typing shortcuts (such as `- ` for a list) work. Every button has a name, shows whether it is active, and is usable with the keyboard.
 - Stored and sent as a structure (the editor's JSON), never as HTML. The API accepts only the known node and mark types, only `http`, `https` and `mailto` links, and limits length and nesting. The web app renders only what passed this check.
 - Pasted text keeps the supported formats and drops the rest.
 - Existing plain-text descriptions become documents with the same text and line breaks; web addresses stay links.
@@ -85,7 +85,7 @@ The board uses comments and attachments on its tasks in Asana all the time. With
 
 Keyboard operation across the whole app is its own topic with its own design **(Alex)**. 2b only makes its own new parts work well:
 
-- Shortcuts as in Asana: `Cmd`/`Ctrl` with `B`, `I`, `U`, `K` (link); `Cmd`/`Ctrl`+`Alt`+`0` to `3` for text and headings; `Cmd`/`Ctrl`+`Shift`+`8`, `7`, `C` for lists and code block.
+- Shortcuts as in Asana: `Cmd`/`Ctrl` with `B`, `I`, `K` (link); `Cmd`/`Ctrl`+`Alt`+`0` and `1` for text and heading; `Cmd`/`Ctrl`+`Shift`+`8`, `7`, `C` for lists and code block.
 - The toolbar is one tab stop; arrow keys move within it.
 - `Tab` indents inside a list and otherwise leaves the editor; `Escape` closes a popup first, then leaves the editor, and only then closes the task.
 - `Cmd`/`Ctrl`+`Enter` sends a comment or saves an edit.

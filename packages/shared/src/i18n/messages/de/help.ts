@@ -94,7 +94,7 @@ export const help = {
 	'help.guide.projectsComments.step2.text':
 		'Schreib deinen Text in das Feld »Neuer Kommentar« und wähle »Senden«, oder drücke Strg/⌘ + Eingabe. Schließt du die Aufgabe vorher, steht der Text beim nächsten Öffnen noch da. Lädst du die Seite neu oder verlässt du WEGweiser, geht er verloren; der Browser fragt vorher nach.',
 	'help.guide.projectsComments.step3.text':
-		'Mit der Leiste über dem Feld formatierst du den Text: Überschriften, Listen, fett, kursiv, unterstrichen, durchgestrichen, Link, Zitat und Code. Mit der Tastatur: Strg/⌘ + B für fett, I für kursiv, U für unterstrichen, K für einen Link, Strg/⌘ + Umschalt + 8 für eine Aufzählung. Unter »Tastenkürzel« stehen alle. Mit Esc verlässt du das Feld.',
+		'Mit der Leiste über dem Feld formatierst du den Text: Im ersten Menü wählst du »Text« oder »Überschrift«, daneben Listen, fett, kursiv, durchgestrichen, Link, Zitat und Code. »Formatierung löschen« entfernt die Formatierung im markierten Text, ohne Markierung im ganzen Feld; Links bleiben erhalten. Was nicht in die Zeile passt, findest du unter den drei Punkten. Mit der Tastatur: Strg/⌘ + B für fett, I für kursiv, K für einen Link, Strg/⌘ + Umschalt + 8 für eine Aufzählung. Unter »Tastenkürzel« stehen alle. Mit Esc verlässt du das Feld.',
 	'help.guide.projectsComments.step4.text':
 		'Deinen eigenen Kommentar änderst du mit »Bearbeiten« und »Speichern«. Danach steht »bearbeitet« dabei. Fremde Kommentare kann niemand ändern.',
 	'help.guide.projectsComments.step5.text':
@@ -146,7 +146,7 @@ export const help = {
 	'help.guide.projectsTasks.step3.text':
 		'Trage in einem Abschnitt bei »Aufgabe hinzufügen« den Namen ein und wähle »Hinzufügen«. Dafür brauchst du das Recht »Bearbeiten«.',
 	'help.guide.projectsTasks.step4.text':
-		'Wähle den Namen einer Aufgabe, um sie zu öffnen. Dort änderst du Name, Fälligkeit, Priorität und Beschreibung. Die Beschreibung formatierst du mit der Leiste darüber, zum Beispiel mit Überschriften, Listen und Links; unter »Tastenkürzel« stehen die Tasten dafür. Einen Link in der Beschreibung öffnest du, indem du hineinklickst, »Link« und dann »Öffnen« wählst. Gespeichert wird ohne Schaltfläche, sobald du etwas auswählst oder das Feld verlässt.',
+		'Wähle den Namen einer Aufgabe, um sie zu öffnen. Dort änderst du Name, Fälligkeit, Priorität und Beschreibung. Die Beschreibung formatierst du mit der Leiste darüber, zum Beispiel mit einer Überschrift, Listen und Links; unter »Tastenkürzel« stehen die Tasten dafür. Einen Link in der Beschreibung öffnest du, indem du hineinklickst, »Link« und dann »Öffnen« wählst. Gespeichert wird ohne Schaltfläche, sobald du etwas auswählst oder das Feld verlässt.',
 	'help.guide.projectsTasks.step5.text':
 		'Öffne »Verantwortlich« und setze Haken bei Personen oder Rollen. Unter »Beteiligt« wählst du, wer sonst noch mitmacht.',
 	'help.guide.projectsTasks.step6.text':

@@ -88,7 +88,7 @@ export const help = {
 	'help.guide.projectsComments.step2.text':
 		'Write your text in the field "New comment" and choose "Send", or press Ctrl/⌘ + Enter. If you close the task before that, the text is still there when you open it again. If you reload the page or leave WEGweiser, it is lost; the browser asks first.',
 	'help.guide.projectsComments.step3.text':
-		'The bar above the field formats the text: headings, lists, bold, italic, underlined, struck through, link, quote and code. With the keyboard: Ctrl/⌘ + B for bold, I for italic, U for underlined, K for a link, Ctrl/⌘ + Shift + 8 for a bulleted list. "Keyboard shortcuts" lists them all. Esc leaves the field.',
+		'The bar above the field formats the text: in the first menu you choose "Text" or "Heading", next to it are lists, bold, italic, struck through, link, quote and code. "Clear formatting" removes the formatting of the selected text, or of the whole field without a selection; links stay. What does not fit into the row is behind the three dots. With the keyboard: Ctrl/⌘ + B for bold, I for italic, K for a link, Ctrl/⌘ + Shift + 8 for a bulleted list. "Keyboard shortcuts" lists them all. Esc leaves the field.',
 	'help.guide.projectsComments.step4.text':
 		'Change your own comment with "Edit" and "Save". It then says "edited". Nobody can change the comments of others.',
 	'help.guide.projectsComments.step5.text':
@@ -138,7 +138,7 @@ export const help = {
 	'help.guide.projectsTasks.step3.text':
 		'Enter a name under "Add task" in a section and choose "Add". You need the right "Edit" for this.',
 	'help.guide.projectsTasks.step4.text':
-		'Choose the name of a task to open it. There you change name, due date, priority and description. The bar above the description formats it, for example with headings, lists and links; "Keyboard shortcuts" lists the keys. To open a link in the description, click into it, choose "Link" and then "Open". There is no save button: a change is saved when you pick it or leave the field.',
+		'Choose the name of a task to open it. There you change name, due date, priority and description. The bar above the description formats it, for example with a heading, lists and links; "Keyboard shortcuts" lists the keys. To open a link in the description, click into it, choose "Link" and then "Open". There is no save button: a change is saved when you pick it or leave the field.',
 	'help.guide.projectsTasks.step5.text':
 		'Open "Responsible" and tick people or roles. Under "Involved" you choose who else takes part.',
 	'help.guide.projectsTasks.step6.text':

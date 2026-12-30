@@ -164,7 +164,7 @@ test('no violations while formatted text is pasted into a task, saved and shown 
 		);
 	}, PASTED);
 
-	await expect(description.locator('h2')).toHaveText('Angebot');
+	await expect(description.locator('h1')).toHaveText('Angebot');
 
 	const saved = page.waitForResponse((response) => response.request().method() === 'PATCH');
 	await panel.getByLabel('Name', { exact: true }).click();
@@ -176,7 +176,7 @@ test('no violations while formatted text is pasted into a task, saved and shown 
 
 	await page.reload();
 
-	await expect(description.locator('h2')).toHaveText('Angebot');
+	await expect(description.locator('h1')).toHaveText('Angebot');
 	await expect(description.locator('strong')).toHaveText('Frist');
 	await expect(description).toContainText('Zelle');
 	await expect(description).toContainText('Verweis');
