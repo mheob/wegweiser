@@ -106,7 +106,7 @@ catalog:
   vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
   # Exact, so a lockfile refresh cannot move it away from the `vite` and `vitest` pins it declares.
   # `pnpm check:vite-plus` also checks that every project gets one copy (see `@noble/hashes`).
-  vite-plus: 1.11.1
+  vite-plus: 1.12.0
   # Pinned to the Vitest that vite-plus bundles (`vp toolchain`).
   vitest: 5.1.2
   zod: ^4.6.7
