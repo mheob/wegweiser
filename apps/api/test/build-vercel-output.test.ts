@@ -111,6 +111,7 @@ describe(functionConfig, () => {
 		expect(functionConfig('nodejs26.x')).toStrictEqual({
 			handler: 'dist/vercel.js',
 			launcherType: 'Nodejs',
+			maxDuration: 300,
 			regions: ['fra1'],
 			runtime: 'nodejs26.x',
 			shouldAddHelpers: false,

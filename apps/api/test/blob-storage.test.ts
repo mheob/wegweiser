@@ -1,5 +1,6 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types, vitest/max-expects -- files hold dates; each case walks one story of the storage */
 import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
 import { Readable } from 'node:stream';
 import { text } from 'node:stream/consumers';
 
@@ -9,32 +10,36 @@ import {
 	BlobNotFoundError,
 	del,
 	get,
-	type GetBlobResult,
 	head,
-	type HeadBlobResult,
 	issueSignedToken,
 	list,
 	type ListBlobResultBlob,
 	presignUrl,
 } from '@vercel/blob';
-import {
-	API_PATHS,
-	createdResponseSchema,
-	MAX_ATTACHMENT_BYTES,
-	uploadTicketSchema,
-} from '@wegweiser/shared';
-import { eq } from 'drizzle-orm';
+import { MAX_ATTACHMENT_BYTES } from '@wegweiser/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
+import { logError } from '#/common/error-log';
 import type { BlobStoreConfig } from '#/config';
-import { DB, type Db } from '#/db/client';
-import { sections, taskAttachments } from '#/db/schema';
 import { CSP_DIRECTIVES } from '#/security/content-security-policy';
 import { BlobStorage } from '#/storage/blob-storage';
-import { FILE_STORAGE, type FileStorage, type UploadFile } from '#/storage/file-storage';
-import { createProject } from '#test/projects';
-import { createTestApp } from '#test/test-app';
-import { answerOf, signedIn, write, writeRequest } from '#test/users';
+import { BlobStoreTimeoutError } from '#/storage/blob-store-timeout-error';
+import type { FileStorage, UploadFile } from '#/storage/file-storage';
+import {
+	ADDRESS,
+	CONTENT,
+	described,
+	found,
+	HALF,
+	halfBody,
+	newKey,
+	requestOf,
+	SIGNED,
+	soon,
+	STORE,
+	STORED_AT,
+	TOKEN,
+} from '#test/blob-store';
 
 // oxlint-disable-next-line vitest/prefer-import-in-mock -- `list` is generic, so no typed mock fits the module's type
 vi.mock('@vercel/blob', async (importOriginal) => ({
@@ -47,23 +52,15 @@ vi.mock('@vercel/blob', async (importOriginal) => ({
 	presignUrl: vi.fn<typeof presignUrl>(),
 }));
 
-// Invented values: no such store and no such token exist.
-const STORE = { storeId: 'store_beispiel' };
-const TOKEN = { token: 'vercel_blob_rw_beispiel_geheim' };
 const VARIANTS: readonly (readonly [string, BlobStoreConfig])[] = [
 	['the id of the store', STORE],
 	['a token', TOKEN],
 ];
 
-const SIGNED = { clientSigningToken: 'signing', delegationToken: 'delegation', validUntil: 1 };
-const ADDRESS = 'https://vercel.com/api/blob/?pathname=beispiel';
 const VALID_UNTIL = new Date('2027-01-15T11:00:00.000Z');
-const STORED_AT = new Date('2027-01-15T10:00:00.000Z');
-const CONTENT = 'Beispielinhalt';
+const TIMEOUT_MS = 10_000;
 
 const encoded = (value: object): string => Buffer.from(JSON.stringify(value)).toString('base64url');
-
-const newKey = (): string => `attachments/${randomUUID()}.pdf`;
 
 const upload = (changes: Partial<UploadFile> = {}): UploadFile => ({
 	contentType: 'application/pdf',
@@ -72,18 +69,6 @@ const upload = (changes: Partial<UploadFile> = {}): UploadFile => ({
 	userId: randomUUID(),
 	validUntil: VALID_UNTIL,
 	...changes,
-});
-
-const described = (size: number): HeadBlobResult => ({
-	cacheControl: '',
-	contentDisposition: '',
-	contentType: 'application/pdf',
-	downloadUrl: '',
-	etag: '',
-	pathname: '',
-	size,
-	uploadedAt: STORED_AT,
-	url: '',
 });
 
 const listed = (pathname: string): ListBlobResultBlob => ({
@@ -95,25 +80,71 @@ const listed = (pathname: string): ListBlobResultBlob => ({
 	url: '',
 });
 
+// Every request that the storage sends.
+const REQUESTS: readonly (readonly [string, (storage: FileStorage) => Promise<unknown>])[] = [
+	['uploadTarget', async (storage) => storage.uploadTarget(upload({ validUntil: soon() }))],
+	['stat', async (storage) => storage.stat(newKey())],
+	['read', async (storage) => storage.read(newKey())],
+	['remove', async (storage) => storage.remove([newKey()])],
+	['list', async (storage) => storage.list()],
+];
+
 /**
- * @param content - What the store holds.
- * @returns Its answer to a download.
+ * Lets the real SDK ask, against a store made of `fetchFn`, on a clock that the test moves.
+ *
+ * @param fetchFn - What the store answers.
+ * @returns The storage.
  */
-function found(content: string): GetBlobResult {
-	const { body } = new Response(content);
-	if (body === null) throw new TypeError('No body');
-	return { blob: described(content.length), headers: new Headers(), statusCode: 200, stream: body };
+async function storageWith(fetchFn: typeof fetch): Promise<BlobStorage> {
+	const actual = await vi.importActual<typeof BlobSdk>('@vercel/blob');
+	vi.mocked(del).mockImplementation(actual.del);
+	vi.mocked(get).mockImplementation(actual.get);
+	vi.mocked(head).mockImplementation(actual.head);
+	vi.mocked(issueSignedToken).mockImplementation(actual.issueSignedToken);
+	vi.mocked(list).mockImplementation(actual.list);
+	vi.stubGlobal('fetch', fetchFn);
+	vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+	return new BlobStorage(TOKEN);
 }
 
 /**
- * @param credentials - The store.
- * @returns What every request to it carries: who asks, and a limit to the SDK's own retries.
+ * @param signal - The signal of a request.
+ * @returns Never: it fails like `fetch` as soon as the request is given up.
  */
-const requestOf = (credentials: BlobStoreConfig): object => ({
-	...credentials,
-	// oxlint-disable-next-line typescript/no-unsafe-assignment -- an asymmetric matcher
-	abortSignal: expect.any(AbortSignal),
-});
+async function silence(signal: AbortSignal | null | undefined): Promise<never> {
+	if (!signal) throw new TypeError('A request without a time limit');
+	await once(signal, 'abort');
+	throw signal.reason;
+}
+
+/**
+ * @param asked - A request.
+ * @returns What it fails with.
+ */
+async function failureOf(asked: Promise<unknown>): Promise<unknown> {
+	try {
+		return { answer: await asked };
+	} catch (error) {
+		return error;
+	}
+}
+
+/**
+ * @param failure - From `failureOf`.
+ * @returns It, or `waiting` while there is none. So a limit that is too long fails at once.
+ */
+const soFar = async (failure: Promise<unknown>): Promise<unknown> =>
+	Promise.race([failure, Promise.resolve('waiting')]);
+
+/**
+ * @param error - Anything thrown.
+ * @returns The first line that the app logs for it.
+ */
+function loggedAs(error: unknown): string {
+	const log = vi.fn<(line: string) => void>();
+	logError({ error: log }, 'Beispiel', error);
+	return log.mock.calls[0][0].split('\n')[0];
+}
 
 /**
  * Lets the real SDK sign, against a store that only answers the request for the token.
@@ -127,7 +158,7 @@ async function signWith(
 	const actual = await vi.importActual<typeof BlobSdk>('@vercel/blob');
 	vi.mocked(issueSignedToken).mockImplementation(actual.issueSignedToken);
 	vi.mocked(presignUrl).mockImplementation(actual.presignUrl);
-	const file = upload({ validUntil: new Date(Date.now() + 60_000) });
+	const file = upload({ validUntil: soon() });
 	const scope = {
 		allowedContentTypes: [file.contentType],
 		maximumSizeInBytes: file.size,
@@ -155,6 +186,7 @@ describe('the storage in a Blob store', () => {
 	});
 
 	afterEach(() => {
+		vi.useRealTimers();
 		vi.resetAllMocks();
 		vi.unstubAllGlobals();
 	});
@@ -203,7 +235,7 @@ describe('the storage in a Blob store', () => {
 		});
 
 		it('reads a file from the store itself, not from its cache', async () => {
-			vi.mocked(get).mockResolvedValue(found(CONTENT));
+			vi.mocked(get).mockResolvedValue(found(new Blob([CONTENT]).stream()));
 			const key = newKey();
 
 			const stream = await storage.read(key);
@@ -212,7 +244,7 @@ describe('the storage in a Blob store', () => {
 			// oxlint-disable-next-line vitest/no-conditional-in-test -- only for the types: checked above
 			await expect(text(stream ?? Readable.from([]))).resolves.toBe(CONTENT);
 			expect(vi.mocked(get).mock.calls).toStrictEqual([
-				[key, { ...credentials, access: 'private', useCache: false }],
+				[key, { ...requestOf(credentials), access: 'private', useCache: false }],
 			]);
 		});
 
@@ -340,59 +372,80 @@ describe('the storage in a Blob store', () => {
 		});
 	});
 
-	describe('the app with a Blob store', () => {
-		it('hands out the signed address, and refuses a file with fewer bytes', async () => {
-			const app = await createTestApp({ config: { blobStore: TOKEN } });
-			try {
-				const admin = await signedIn(app);
-				const projectId = await createProject(app, admin.cookie, 'Dach');
-				const db = app.get<Db>(DB);
-				const [section] = await db.select().from(sections).where(eq(sections.projectId, projectId));
-				const task = await write(app, admin.cookie, [
-					'post',
-					`${API_PATHS.projects}/${projectId}/tasks`,
-				]).send({ name: 'Dachrinne', sectionId: section.id });
-				const { id: taskId } = createdResponseSchema.parse(task.body);
-				const announced = await write(app, admin.cookie, [
-					'post',
-					`${API_PATHS.tasks}/${taskId}/attachments`,
-				]).send({ name: 'Angebot.pdf', size: CONTENT.length, type: '' });
-				const { id, upload: target } = uploadTicketSchema.parse(announced.body);
-				const [{ storageKey }] = await db.select().from(taskAttachments);
+	describe('the time limit of the Blob storage', () => {
+		it.each(REQUESTS)('gives up %s after ten seconds, not before', async (_name, ask) => {
+			const fetchFn = vi.fn<typeof fetch>(async (_to, init) => silence(init?.signal));
+			const storage = await storageWith(fetchFn);
 
-				expect(app.get<FileStorage>(FILE_STORAGE)).toBeInstanceOf(BlobStorage);
-				expect(target).toStrictEqual({
-					headers: { 'x-content-type': 'application/pdf' },
-					url: ADDRESS,
-				});
+			const failure = failureOf(ask(storage));
+			await vi.advanceTimersByTimeAsync(TIMEOUT_MS - 1);
 
-				// The store takes fewer bytes than announced: only the confirmation can refuse them.
-				vi.mocked(head).mockResolvedValue(described(CONTENT.length - 1));
-				const confirmed = await write(app, admin.cookie, [
-					'post',
-					`${API_PATHS.attachments}/${id}/confirm`,
-				]);
+			expect(fetchFn).toHaveBeenCalledOnce();
+			await expect(soFar(failure)).resolves.toBe('waiting');
 
-				expect(answerOf(confirmed)).toStrictEqual({
-					body: { error: 'upload_failed' },
-					status: 400,
-				});
-				expect(vi.mocked(del).mock.calls).toStrictEqual([[[storageKey], requestOf(TOKEN)]]);
-				await expect(db.select().from(taskAttachments)).resolves.toStrictEqual([]);
-			} finally {
-				await app.close();
-			}
+			await vi.advanceTimersByTimeAsync(1);
+
+			await expect(soFar(failure)).resolves.toBeInstanceOf(BlobStoreTimeoutError);
+			expect(vi.getTimerCount()).toBe(0);
 		});
 
-		it('takes no upload itself', async () => {
-			const app = await createTestApp({ config: { blobStore: STORE } });
-			try {
-				const res = await writeRequest(app, 'put', '/api/uploads/beispiel').send('x');
+		// The SDK repeats these ten times by itself, and waits longer each time.
+		it('gives up on a store that only fails, too', async () => {
+			const fetchFn = vi.fn<typeof fetch>(async () => {
+				await Promise.resolve();
+				return new Response('', { status: 503 });
+			});
+			const storage = await storageWith(fetchFn);
 
-				expect(answerOf(res)).toStrictEqual({ body: { error: 'not_found' }, status: 404 });
-			} finally {
-				await app.close();
-			}
+			const failure = failureOf(storage.stat(newKey()));
+			await vi.advanceTimersByTimeAsync(TIMEOUT_MS);
+
+			expect(fetchFn.mock.calls.length).toBeGreaterThan(1);
+			await expect(soFar(failure)).resolves.toBeInstanceOf(BlobStoreTimeoutError);
+		});
+
+		it.each([
+			['stat', 'BlobRequestAbortedError'],
+			['read', 'DOMException 20'],
+		] as const)('names the store in the log when it gives up %s', async (method, cause) => {
+			const storage = await storageWith(async (_to, init) => silence(init?.signal));
+
+			const failure = failureOf(storage[method](newKey()));
+			await vi.advanceTimersByTimeAsync(TIMEOUT_MS);
+			const error = await soFar(failure);
+
+			expect(loggedAs(error)).toBe(`Beispiel: BlobStoreTimeoutError, caused by ${cause}`);
+			expect(String(error)).toBe('BlobStoreTimeoutError: The Blob store did not answer in time');
+		});
+
+		it('does not cut a download that takes longer', async () => {
+			const { controller, stream } = halfBody();
+			const storage = await storageWith(async (_to, init) => {
+				// The signal of `fetch` ends the body too.
+				init?.signal?.addEventListener('abort', () => {
+					controller.error(init.signal?.reason);
+				});
+				await Promise.resolve();
+				return new Response(stream);
+			});
+
+			const file = await storage.read(newKey());
+			await vi.advanceTimersByTimeAsync(TIMEOUT_MS * 6);
+			controller.enqueue(Buffer.from(CONTENT.slice(HALF.length)));
+			controller.close();
+
+			// oxlint-disable-next-line vitest/no-conditional-in-test -- only for the types: '' fails too
+			await expect(text(file ?? Readable.from([]))).resolves.toBe(CONTENT);
+		});
+
+		it('leaves no timer behind when the store refuses', async () => {
+			const storage = await storageWith(async () => {
+				await Promise.resolve();
+				return new Response('', { status: 403 });
+			});
+
+			await expect(storage.read(newKey())).rejects.toThrow('403');
+			expect(vi.getTimerCount()).toBe(0);
 		});
 	});
 });

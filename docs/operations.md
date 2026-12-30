@@ -70,7 +70,7 @@ Run these from the repository root:
 | `PORT` | Port the API listens on. Default 3000, 8080 in the Docker image. |
 | `WEB_DIST_DIR` | Folder with the web build that the API serves itself, as in the Docker image (`/app/web`). Unset, the API serves no files. |
 | `FILE_STORAGE_DIR` | Folder of the file storage on disk, `/app/files` in the Docker image. Leave it unset on Vercel, whose functions have no disk that lasts. |
-| `BLOB_STORE_ID` | The id of the Vercel Blob store, for production on Vercel. The function signs in to it with a short-lived token that Vercel gives it (OIDC), so this works only there. |
+| `BLOB_STORE_ID` | The id of the Vercel Blob store, for production on Vercel. The function signs in to it with a short-lived token that Vercel gives it (OIDC). Never set it locally: with `VERCEL_OIDC_TOKEN` or the Vercel CLI of a linked project, the app would sign in to the production store from there too. |
 | `BLOB_READ_WRITE_TOKEN` | A secret token that names a Vercel Blob store and opens it, for a place without that sign-in: previews and local development. |
 | `APP_VERSION` | Build time only: `pnpm run gen` writes it into `apps/api/src/version.ts`. Default `dev`; the deploy workflow sets the first 7 characters of the commit. |
 
@@ -175,8 +175,8 @@ Attachments are stored behind one interface (`apps/api/src/storage/file-storage.
 
 - There are two stores, both private and in Frankfurt (`fra1`). Region and access are chosen when a store is created and cannot be changed later: a wrong one needs a new store. Connect the production store only to Production and the development store only to Preview and Development, so that each environment has exactly one of the two variables.
 - **Upload:** the browser sends a file straight to `https://vercel.com/api/blob/`, with an address that the API signs for one hour, one key, one type and one largest size. The bytes pass through that address of Vercel and are stored in Frankfurt. It is the only foreign address in the Content Security Policy.
-- **Download:** only through the API, after the rights check. The function streams the file (`supportsResponseStreaming` in the build output). The address of a file in the store answers 403 without the credentials.
-- **Never point another database at the production store**, or the production database at another store. The daily job removes files that no row of the database points to (see [Retention](#retention)); its safety stop only catches a database that knows no files at all, or not even half of the stored ones.
+- **Download:** only through the API, after the rights check. The function streams the file (`supportsResponseStreaming` in the build output), for at most five minutes (`maxDuration`). The address of a file in the store answers 403 without the credentials.
+- **Never point another database at the production store**, or the production database at another store. The daily job removes files that no row of the database points to (see [Retention](#retention)). Its safety stop helps only in part: once the table has a row, it stops only when more than 20 files, and more than half of all, have none. So a wrong database can cost up to 20 files that are older than a day, and an older copy of the right one even more.
 
 ### The first admin
 

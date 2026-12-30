@@ -90,6 +90,8 @@ interface Route {
 interface FunctionConfig {
 	readonly handler: string;
 	readonly launcherType: 'Nodejs';
+	/** Seconds. */
+	readonly maxDuration: number;
 	readonly regions: readonly string[];
 	readonly runtime: string;
 	readonly shouldAddHelpers: boolean;
@@ -137,12 +139,13 @@ function outputConfig(headers: Readonly<Record<string, string>>): {
  * @param runtime - The Node runtime, from `functionRuntime`.
  * @returns The content of `.vc-config.json`. `shouldAddHelpers` is off: Express parses the request
  *   itself. `supportsResponseStreaming` lets a download of 25 MB through, which is more than Vercel
- *   takes in one piece.
+ *   takes in one piece. `maxDuration` is five minutes, because a slow line needs minutes for it.
  */
 function functionConfig(runtime: string): FunctionConfig {
 	return {
 		handler: 'dist/vercel.js',
 		launcherType: 'Nodejs',
+		maxDuration: 300,
 		regions: ['fra1'],
 		runtime,
 		shouldAddHelpers: false,

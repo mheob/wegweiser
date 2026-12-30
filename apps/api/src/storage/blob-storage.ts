@@ -14,6 +14,7 @@ import {
 } from '@vercel/blob';
 
 import type { BlobStoreConfig } from '#/config';
+import { BlobStoreTimeoutError } from '#/storage/blob-store-timeout-error';
 import {
 	type FilePage,
 	type FileStorage,
@@ -25,7 +26,8 @@ import {
 } from '#/storage/file-storage';
 
 const PREFIX = 'attachments/';
-// The SDK repeats a failing request ten times, for more than a quarter of an hour. People wait here.
+// How long the store may take to answer. The SDK has no limit of its own, and it repeats most failing
+// requests ten times, for more than a quarter of an hour. People wait here.
 const TIMEOUT_MS = 10_000;
 
 /** What a request to the store carries: who asks, and when it is given up. */
@@ -35,8 +37,9 @@ type RequestOptions = BlobStoreConfig & { readonly abortSignal: AbortSignal };
  * The storage in a private Vercel Blob store, for production. The only code that knows the SDK.
  *
  * The browser uploads to an address of `vercel.com/api/blob/` that is signed for one key, type,
- * largest size and time, and for no person: whoever holds it can use it, until the file is there.
- * How the store answers (tried on 2026-12-30):
+ * largest size and time, and for no person: until it expires, whoever holds it can use it whenever
+ * the key has no file, so also after the file was deleted. How the store answers (tried on
+ * 2026-12-30):
  *
  * - The type comes from the header `x-content-type`; `Content-Type` is ignored.
  * - 403 for another type, more bytes, another key or an expired address, 400 for a key that has a
@@ -61,7 +64,9 @@ export class BlobStorage implements FileStorage {
 			pathname: key,
 			validUntil: validUntil.getTime(),
 		};
-		const signed = await issueSignedToken({ ...this.request(), ...limits, operations: ['put'] });
+		const signed = await this.ask(async (options) =>
+			issueSignedToken({ ...options, ...limits, operations: ['put'] }),
+		);
 		const { presignedUrl } = await presignUrl(signed, {
 			...limits,
 			access: 'private',
@@ -75,7 +80,7 @@ export class BlobStorage implements FileStorage {
 	public async stat(key: string): Promise<{ size: number } | null> {
 		assertStorageKey(key);
 		try {
-			const { size } = await head(key, this.request());
+			const { size } = await this.ask(async (options) => head(key, options));
 			return { size };
 		} catch (error) {
 			if (error instanceof BlobNotFoundError) return null;
@@ -85,8 +90,9 @@ export class BlobStorage implements FileStorage {
 
 	public async read(key: string): Promise<Readable | null> {
 		assertStorageKey(key);
-		// No time limit: it would also cut a slow download. The SDK does not repeat this request.
-		const found = await get(key, { ...this.store, access: 'private', useCache: false });
+		const found = await this.ask(async (options) =>
+			get(key, { ...options, access: 'private', useCache: false }),
+		);
 		if (!found?.stream) return null;
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the SDK names the browser's type for the same class
 		return Readable.fromWeb(found.stream as ReadableStream);
@@ -95,11 +101,11 @@ export class BlobStorage implements FileStorage {
 	public async remove(keys: readonly string[]): Promise<void> {
 		// All keys first: one that is refused removes nothing.
 		for (const key of keys) assertStorageKey(key);
-		if (keys.length > 0) await del([...keys], this.request());
+		if (keys.length > 0) await this.ask(async (options) => del([...keys], options));
 	}
 
 	public async list(cursor?: string): Promise<FilePage> {
-		const page = await list({ ...this.request(), cursor, prefix: PREFIX });
+		const page = await this.ask(async (options) => list({ ...options, cursor, prefix: PREFIX }));
 		return {
 			files: page.blobs
 				// A stray file is not ours, and `remove` would refuse it.
@@ -109,7 +115,25 @@ export class BlobStorage implements FileStorage {
 		};
 	}
 
-	private request(): RequestOptions {
-		return { ...this.store, abortSignal: AbortSignal.timeout(TIMEOUT_MS) };
+	/**
+	 * Sends a request, and gives it up when the store does not answer in time. The limit ends with the
+	 * answer: the signal would also cut the body of a download, which may take minutes.
+	 *
+	 * @param send - Calls the SDK with these options.
+	 * @returns The answer.
+	 * @throws {BlobStoreTimeoutError} When the time is over.
+	 */
+	private async ask<Answer>(send: (options: RequestOptions) => Promise<Answer>): Promise<Answer> {
+		const limit = new AbortController();
+		const timer = setTimeout(() => {
+			limit.abort();
+		}, TIMEOUT_MS);
+		try {
+			return await send({ ...this.store, abortSignal: limit.signal });
+		} catch (error) {
+			throw limit.signal.aborted ? new BlobStoreTimeoutError(error) : error;
+		} finally {
+			clearTimeout(timer);
+		}
 	}
 }
