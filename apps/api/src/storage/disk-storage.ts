@@ -1,3 +1,4 @@
+/* oxlint-disable typescript/prefer-readonly-parameter-types -- streams, file handles, dates and the clock are classes */
 import type { Readable } from 'node:stream';
 
 import { randomUUID } from 'node:crypto';
@@ -81,13 +82,9 @@ async function writeExactly(
  * browser uploads to the app itself (`PUT /api/uploads/:token`).
  */
 export class DiskStorage implements FileStorage {
-	private readonly options: DiskStorageOptions;
+	public constructor(private readonly options: DiskStorageOptions) {}
 
-	// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- holds a clock
-	public constructor(options: DiskStorageOptions) {
-		this.options = options;
-	}
-
+	// oxlint-disable-next-line typescript/require-await -- the interface is asynchronous: a refusal rejects
 	public async uploadTarget(file: UploadFile): Promise<UploadTarget> {
 		assertStorageKey(file.key);
 		// Not `file.size`: the linter takes it for the size of a collection and rewrites `< 1`.
@@ -120,30 +117,7 @@ export class DiskStorage implements FileStorage {
 		const target = this.pathOf(key);
 		await this.removeLeftovers();
 		if ((await orNull(stat(target))) !== null) return 'exists';
-		const incoming = path.join(this.options.folder, INCOMING);
-		await mkdir(incoming, { recursive: true });
-		await mkdir(path.dirname(target), { recursive: true });
-		const temporary = path.join(incoming, randomUUID());
-		try {
-			const file = await open(temporary, 'wx');
-			try {
-				const written = await writeExactly(file, source, size);
-				if (written !== 'complete') return written;
-				// On the disk before the file gets its key, so a key never names a file that a crash cut.
-				await file.sync();
-			} finally {
-				await file.close();
-			}
-			// A second name, not a rename: `rename` would replace a file that another upload of the same
-			// key stored in the meantime, `link` fails.
-			await link(temporary, target);
-			return 'stored';
-		} catch (error) {
-			if (hasCode(error, 'EEXIST')) return 'exists';
-			throw error;
-		} finally {
-			await rm(temporary, { force: true });
-		}
+		return this.write(target, size, source);
 	}
 
 	public async stat(key: string): Promise<{ size: number } | null> {
@@ -181,6 +155,7 @@ export class DiskStorage implements FileStorage {
 		return {
 			// A file removed since the folder was read is left out.
 			files: files.filter((file) => file !== null),
+			// oxlint-disable-next-line eslint/no-magic-numbers -- the last one
 			...(rest.length > keys.length ? { cursor: keys.at(-1) } : {}),
 		};
 	}
@@ -201,6 +176,40 @@ export class DiskStorage implements FileStorage {
 				if (found !== null && found.mtimeMs < oldest) await rm(file, { force: true });
 			}),
 		);
+	}
+
+	/**
+	 * @param target - The path of the key.
+	 * @param size - How many bytes there must be.
+	 * @param source - The bytes.
+	 * @returns `stored`, or why nothing was stored.
+	 */
+	// oxlint-disable-next-line eslint/max-statements -- one sequence with its cleanup
+	private async write(target: string, size: number, source: Readable): Promise<SaveResult> {
+		const incoming = path.join(this.options.folder, INCOMING);
+		await mkdir(incoming, { recursive: true });
+		await mkdir(path.dirname(target), { recursive: true });
+		const temporary = path.join(incoming, randomUUID());
+		try {
+			const file = await open(temporary, 'wx');
+			try {
+				const written = await writeExactly(file, source, size);
+				if (written !== 'complete') return written;
+				// On the disk before the file gets its key, so a key never names a file that a crash cut.
+				await file.sync();
+			} finally {
+				await file.close();
+			}
+			// A second name, not a rename: `rename` would replace a file that another upload of the same
+			// key stored in the meantime, `link` fails.
+			await link(temporary, target);
+			return 'stored';
+		} catch (error) {
+			if (hasCode(error, 'EEXIST')) return 'exists';
+			throw error;
+		} finally {
+			await rm(temporary, { force: true });
+		}
 	}
 
 	private pathOf(key: string): string {

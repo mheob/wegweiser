@@ -1,3 +1,4 @@
+/* oxlint-disable eslint/max-classes-per-file -- the middleware only guards this controller */
 import {
 	Controller,
 	HttpCode,
@@ -80,6 +81,7 @@ export class UploadsController {
 		throw new ApiCodeException(...REFUSALS[result]);
 	}
 
+	// oxlint-disable-next-line max-params -- where, what, how much and the bytes
 	private async save(
 		storage: DiskStorage,
 		key: string,

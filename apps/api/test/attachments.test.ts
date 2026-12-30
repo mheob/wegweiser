@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { EventEmitter, once } from 'node:events';
+import { once } from 'node:events';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -397,12 +397,12 @@ async function storedRow(
  * @returns A function whose calls resolve only when that many have called it.
  */
 function meetingOf(parties: number): () => Promise<void> {
-	const gate = new EventEmitter();
+	const gate = new EventTarget();
 	const opened = once(gate, 'open');
 	let missing = parties;
 	return async () => {
 		missing -= 1;
-		if (missing === 0) gate.emit('open');
+		if (missing === 0) gate.dispatchEvent(new Event('open'));
 		await opened;
 	};
 }

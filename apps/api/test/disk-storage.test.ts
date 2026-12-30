@@ -1,3 +1,4 @@
+/* oxlint-disable vitest/max-expects -- each case walks one story of the storage */
 import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, open, readdir, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -10,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { systemClock } from '#/common/clock';
 import { DiskStorage } from '#/storage/disk-storage';
+import type { StoredFile } from '#/storage/file-storage';
 
 // An invented test value, never used outside the tests.
 const AUTH_SECRET = 'Beispiel-Geheimnis-nur-fuer-Tests-9f3c2a7e';
@@ -17,23 +19,23 @@ const CONTENT = 'Beispielinhalt';
 
 const newKey = (extension = 'pdf'): string => `attachments/${randomUUID()}.${extension}`;
 
-let folder = '';
-let storage: DiskStorage;
-
-beforeEach(async () => {
-	folder = await mkdtemp(path.join(tmpdir(), 'wegweiser-storage-'));
-	storage = new DiskStorage({ authSecret: AUTH_SECRET, clock: systemClock, folder });
-});
-
-afterEach(async () => {
-	vi.restoreAllMocks();
-	await rm(folder, { force: true, recursive: true });
-});
-
-const save = async (key: string, content = CONTENT): Promise<string> =>
-	storage.save(key, Buffer.byteLength(content), Readable.from([Buffer.from(content)]));
-
 describe(DiskStorage, () => {
+	let folder: string;
+	let storage: DiskStorage;
+
+	beforeEach(async () => {
+		folder = await mkdtemp(path.join(tmpdir(), 'wegweiser-storage-'));
+		storage = new DiskStorage({ authSecret: AUTH_SECRET, clock: systemClock, folder });
+	});
+
+	afterEach(async () => {
+		vi.restoreAllMocks();
+		await rm(folder, { force: true, recursive: true });
+	});
+
+	const save = async (key: string, content = CONTENT): Promise<string> =>
+		storage.save(key, Buffer.byteLength(content), Readable.from([Buffer.from(content)]));
+
 	it('stores, reports, reads, lists and removes a file', async () => {
 		const key = newKey();
 
@@ -43,11 +45,14 @@ describe(DiskStorage, () => {
 		const stream = await storage.read(key);
 
 		expect(stream).not.toBeNull();
+		// oxlint-disable-next-line vitest/no-conditional-in-test -- only for the types: checked above
 		await expect(text(stream ?? Readable.from([]))).resolves.toBe(CONTENT);
 
 		const listed = await storage.list();
 
-		expect(listed.files.map((file) => file.key)).toStrictEqual([key]);
+		expect(listed.files.map((file: Readonly<Pick<StoredFile, 'key'>>) => file.key)).toStrictEqual([
+			key,
+		]);
 		expect(listed.files[0]?.storedAt).toBeInstanceOf(Date);
 		expect(listed.cursor).toBeUndefined();
 
@@ -80,7 +85,9 @@ describe(DiskStorage, () => {
 		const first = await paged.list();
 		const second = await paged.list(first.cursor);
 
-		expect([...first.files, ...second.files].map((file) => file.key)).toStrictEqual(keys);
+		expect(
+			[...first.files, ...second.files].map((file: Readonly<Pick<StoredFile, 'key'>>) => file.key),
+		).toStrictEqual(keys);
 		expect(first.files).toHaveLength(2);
 		expect(second.cursor).toBeUndefined();
 	});
@@ -116,9 +123,9 @@ describe(DiskStorage, () => {
 	])('leaves no file when the content is %s', async (result, size) => {
 		const key = newKey();
 
-		await expect(storage.save(key, size, Readable.from([Buffer.from(CONTENT)]))).resolves.toBe(
-			result,
-		);
+		const source = Readable.from([Buffer.from(CONTENT)]);
+
+		await expect(storage.save(key, size, source)).resolves.toBe(result);
 		await expect(storage.stat(key)).resolves.toBeNull();
 		await expect(readdir(path.join(folder, 'incoming'))).resolves.toStrictEqual([]);
 	});
@@ -147,6 +154,7 @@ describe(DiskStorage, () => {
 			await hoursAgo('alt', 25);
 			await hoursAgo('jung', 23);
 
+			// oxlint-disable-next-line vitest/no-conditional-in-test -- the two calls that clean up
 			await (call === 'save' ? save(newKey()) : storage.list());
 
 			await expect(readdir(incoming)).resolves.toStrictEqual(['jung']);
@@ -157,12 +165,16 @@ describe(DiskStorage, () => {
 		const key = newKey();
 		await save(key);
 		await writeFile(path.join(folder, 'attachments', '.DS_Store'), '');
-		await writeFile(path.join(folder, 'attachments', 'notiz.txt'), '');
+		await writeFile(path.join(folder, 'attachments', 'notes.txt'), '');
 
 		const listed = await storage.list();
 
-		expect(listed.files.map((file) => file.key)).toStrictEqual([key]);
-		await expect(storage.remove(listed.files.map((file) => file.key))).resolves.toBeUndefined();
+		expect(listed.files.map((file: Readonly<Pick<StoredFile, 'key'>>) => file.key)).toStrictEqual([
+			key,
+		]);
+		await expect(
+			storage.remove(listed.files.map((file: Readonly<Pick<StoredFile, 'key'>>) => file.key)),
+		).resolves.toBeUndefined();
 	});
 
 	it.each([0, -1, 1.5, Number.NaN, MAX_ATTACHMENT_BYTES + 1])(

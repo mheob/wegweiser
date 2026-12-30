@@ -17,6 +17,7 @@ export interface UploadClaim {
 const payloadSchema = z.tuple([z.string(), z.number().int(), z.string(), z.number().int()]);
 
 function macOf(payload: string, authSecret: string): string {
+	// oxlint-disable-next-line node/no-sync -- derives 32 bytes, too little work to wait for
 	const key = Buffer.from(hkdfSync('sha256', authSecret, '', KEY_PURPOSE, KEY_BYTES));
 	return createHmac('sha256', key).update(payload).digest('base64url');
 }
@@ -26,6 +27,7 @@ function macOf(payload: string, authSecret: string): string {
  * @param authSecret - The app's secret. Never logged.
  * @returns `<claim>.<keyed hash>`, both in base64url, so it fits in a path.
  */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- holds a date
 export function signUploadToken(claim: UploadClaim, authSecret: string): string {
 	const { key, size, userId, validUntil } = claim;
 	const payload = Buffer.from(JSON.stringify([key, size, userId, validUntil.getTime()])).toString(
@@ -40,6 +42,7 @@ export function signUploadToken(claim: UploadClaim, authSecret: string): string 
  * @param now - The time to check the expiry against.
  * @returns What the token allows, or null when it is altered, not ours or expired.
  */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a date
 export function readUploadToken(token: string, authSecret: string, now: Date): UploadClaim | null {
 	const parts = token.split('.');
 	if (parts.length !== 2) return null;

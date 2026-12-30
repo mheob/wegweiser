@@ -61,6 +61,7 @@ interface FilePage {
  * and `list` answers no other.
  */
 interface FileStorage {
+	// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a date in the file, a list of keys
 	uploadTarget: (file: UploadFile) => Promise<UploadTarget>;
 	stat: (key: string) => Promise<{ size: number } | null>;
 	read: (key: string) => Promise<Readable | null>;

@@ -18,7 +18,9 @@ const UPLOAD_PATH = /^\/api\/uploads\//iu;
  * @param mediaType - The parser's media type.
  * @returns The parser's `type` option.
  */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Node's request
 function parsedBodies(mediaType: string): (request: IncomingMessage) => boolean {
+	// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Node's request
 	return (request) => {
 		if (UPLOAD_PATH.test(request.url ?? '')) return false;
 		const [declared] = (request.headers['content-type'] ?? '').split(';', 1);

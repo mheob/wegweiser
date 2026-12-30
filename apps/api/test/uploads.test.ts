@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
 import { mkdtemp, open, readFile, readdir, rm } from 'node:fs/promises';
-import { type IncomingMessage, request as httpRequest } from 'node:http';
+import { IncomingMessage, request as httpRequest } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -16,101 +17,108 @@ const NOW = new Date('2027-01-15T10:00:00.000Z');
 // Well over the 100 KiB that the body parsers take.
 const SIZE = 300_000;
 
-let folder = '';
-let app: TestApp;
-let person: SignedIn;
-let now = NOW;
+describe('pUT /api/uploads/:token', () => {
+	let folder: string;
+	let app: TestApp;
+	let person: SignedIn;
+	let now: Date;
 
-beforeEach(async () => {
-	now = NOW;
-	folder = await mkdtemp(path.join(tmpdir(), 'wegweiser-uploads-'));
-	app = await createTestApp({ clock: { now: () => now }, config: { fileStorageDir: folder } });
-	person = await signedIn(app, { roles: ['board'] });
-});
-
-afterEach(async () => {
-	vi.restoreAllMocks();
-	await app.close();
-	await rm(folder, { force: true, recursive: true });
-});
-
-interface Target {
-	readonly key: string;
-	readonly url: string;
-	readonly headers: Readonly<Record<string, string>>;
-}
-
-async function target(
-	size: number,
-	{ contentType = 'application/pdf', userId = person.id } = {},
-): Promise<Target> {
-	const key = `attachments/${randomUUID()}.pdf`;
-	const ticket = await app.get<FileStorage>(FILE_STORAGE).uploadTarget({
-		contentType,
-		key,
-		size,
-		userId,
-		validUntil: new Date(NOW.getTime() + UPLOAD_VALIDITY_MS),
+	beforeEach(async () => {
+		now = NOW;
+		folder = await mkdtemp(path.join(tmpdir(), 'wegweiser-uploads-'));
+		app = await createTestApp({ clock: { now: () => now }, config: { fileStorageDir: folder } });
+		person = await signedIn(app, { roles: ['board'] });
 	});
-	return { key, ...ticket };
-}
 
-// A string for the types that supertest would otherwise serialize a `Buffer` into.
-const put = (url: string, body: Buffer | string, contentType = 'application/pdf'): request.Test =>
-	writeRequest(app, 'put', url)
-		.set('Cookie', person.cookie)
-		.set('Content-Type', contentType)
-		.send(body);
+	afterEach(async () => {
+		vi.restoreAllMocks();
+		await app.close();
+		await rm(folder, { force: true, recursive: true });
+	});
 
-/** Nothing stored, and no half file left over. */
-async function expectNoFile(): Promise<void> {
-	for (const sub of ['attachments', 'incoming']) {
-		const names = await readdir(path.join(folder, sub)).catch(() => []);
-
-		expect(names).toStrictEqual([]);
+	interface Target {
+		readonly key: string;
+		readonly url: string;
+		readonly headers: Readonly<Record<string, string>>;
 	}
-}
 
-/** Starts the app's server, unless it listens already, and answers its port. */
-async function listen(): Promise<number> {
-	const server = app.getHttpServer();
-	if (!server.listening) {
-		await new Promise<void>((resolve) => {
-			server.listen(0, () => {
-				resolve();
-			});
+	async function target(
+		size: number,
+		// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- literals
+		{ contentType = 'application/pdf', userId = person.id } = {},
+	): Promise<Target> {
+		const key = `attachments/${randomUUID()}.pdf`;
+		const ticket = await app.get<FileStorage>(FILE_STORAGE).uploadTarget({
+			contentType,
+			key,
+			size,
+			userId,
+			validUntil: new Date(NOW.getTime() + UPLOAD_VALIDITY_MS),
 		});
+		return { key, ...ticket };
 	}
-	const address = server.address();
-	if (address === null || typeof address === 'string') throw new TypeError('No port');
-	return address.port;
-}
 
-/**
- * Sends the body in chunks, without `Content-Length`, which supertest cannot do.
- */
-async function putChunked(url: string, chunks: readonly Buffer[]): Promise<number | undefined> {
-	const port = await listen();
-	return new Promise((resolve, reject) => {
-		const upload = httpRequest(
-			{
-				headers: { Cookie: person.cookie, Origin: TEST_CONFIG.appOrigin },
-				method: 'PUT',
-				path: url,
-				port,
-			},
-			(response: IncomingMessage) => {
-				response.resume();
-				resolve(response.statusCode);
-			},
+	// A string for the types that supertest would otherwise serialize a `Buffer` into.
+	// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a buffer
+	const put = (url: string, body: Buffer | string, contentType = 'application/pdf'): request.Test =>
+		writeRequest(app, 'put', url)
+			.set('Cookie', person.cookie)
+			.set('Content-Type', contentType)
+			.send(body);
+
+	/** Nothing stored, and no half file left over. */
+	async function expectNoFile(): Promise<void> {
+		const names = await Promise.all(
+			['attachments', 'incoming'].map(async (sub) =>
+				readdir(path.join(folder, sub)).catch(() => []),
+			),
 		);
-		upload.on('error', reject);
+
+		expect(names).toStrictEqual([[], []]);
+	}
+
+	/**
+	 * Starts the app's server, unless it listens already.
+	 *
+	 * @returns Its port.
+	 */
+	async function listen(): Promise<number> {
+		const server = app.getHttpServer();
+		if (!server.listening) {
+			const listening = once(server, 'listening');
+			server.listen(0);
+			await listening;
+		}
+		const address = server.address();
+		if (address === null || typeof address === 'string') throw new TypeError('No port');
+		return address.port;
+	}
+
+	/**
+	 * Sends the body in chunks, without `Content-Length`, which supertest cannot do.
+	 *
+	 * @param url - The upload address.
+	 * @param chunks - The body.
+	 * @returns The status of the answer.
+	 */
+	// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- buffers
+	async function putChunked(url: string, chunks: readonly Buffer[]): Promise<number | undefined> {
+		const port = await listen();
+		const upload = httpRequest({
+			headers: { Cookie: person.cookie, Origin: TEST_CONFIG.appOrigin },
+			method: 'PUT',
+			path: url,
+			port,
+		});
+		const answered: Promise<unknown[]> = once(upload, 'response');
 		for (const chunk of chunks) upload.write(chunk);
 		upload.end();
-	});
-}
+		const [response] = await answered;
+		if (!(response instanceof IncomingMessage)) throw new TypeError('No answer');
+		response.resume();
+		return response.statusCode;
+	}
 
-describe('pUT /api/uploads/:token', () => {
 	it('stores the bytes as they are sent', async () => {
 		const body = Buffer.alloc(SIZE, 7);
 		const { headers, key, url } = await target(SIZE);
@@ -160,6 +168,7 @@ describe('pUT /api/uploads/:token', () => {
 	it.each([
 		['one byte too many', SIZE + 1, 413, 'request_failed'],
 		['one byte too few', SIZE - 1, 400, 'invalid_request'],
+		// oxlint-disable-next-line eslint/max-params -- one row of the table
 	])('refuses %s and keeps no file', async (_case, sent, status, error) => {
 		const { url } = await target(SIZE);
 
@@ -195,7 +204,9 @@ describe('pUT /api/uploads/:token', () => {
 			path: url,
 			port,
 		});
-		upload.on('error', () => {});
+		upload.on('error', () => {
+			// The destroyed request reports itself; the test expects that.
+		});
 		upload.write(Buffer.alloc(SIZE / 2));
 		await vi.waitFor(async () => {
 			await expect(readdir(path.join(folder, 'incoming'))).resolves.toHaveLength(1);
@@ -217,6 +228,7 @@ describe('pUT /api/uploads/:token', () => {
 		);
 		const port = await listen();
 		let received: IncomingMessage | undefined;
+		// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Node's request
 		app.getHttpServer().once('request', (incoming: IncomingMessage) => {
 			received = incoming;
 		});
@@ -231,6 +243,7 @@ describe('pUT /api/uploads/:token', () => {
 			port,
 		});
 		let status: number | undefined = 0;
+		// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Node's response
 		upload.on('response', (response: IncomingMessage) => {
 			status = response.statusCode;
 			response.resume();
@@ -274,6 +287,7 @@ describe('pUT /api/uploads/:token', () => {
 				return `${Buffer.from(claim).toString('base64url')}.${mac}`;
 			},
 		],
+		// oxlint-disable-next-line vitest/no-conditional-in-test -- picks a character that differs
 		['a changed hash', (token: string) => token.slice(0, -1) + (token.endsWith('A') ? 'B' : 'A')],
 		['no hash', (token: string) => token.split('.')[0]],
 		['more parts', (token: string) => `${token}.x`],
