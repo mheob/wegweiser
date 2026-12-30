@@ -10,8 +10,9 @@
 .git
 **/.env*
 
-# Local only: the git-ignored design source, caches, and agent and Vercel workspaces.
+# Local only: the git-ignored design source, uploaded files, caches, and agent and Vercel workspaces.
 design
+.files
 .cache
 .claude
 .superpowers

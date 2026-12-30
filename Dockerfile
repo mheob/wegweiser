@@ -25,7 +25,8 @@ ENV NODE_ENV=production PORT=8080 WEB_DIST_DIR=/app/web FILE_STORAGE_DIR=/app/fi
 WORKDIR /app/api
 COPY --from=build /out/api ./
 COPY --from=build /repo/apps/web/dist/web/browser /app/web
-# The uploaded files; a volume mounted here takes over this owner.
+# The uploaded files. A new named volume mounted here takes over this owner; a bind mount or an
+# existing volume of root keeps its own, so make it writable for the user `node` (uid 1000).
 RUN mkdir /app/files && chown node:node /app/files
 USER node
 EXPOSE 8080

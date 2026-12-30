@@ -91,6 +91,8 @@ export class UploadsController {
 		} catch (error) {
 			// A dropped connection is no error of the app: fewer bytes arrived than announced.
 			if (request.destroyed && !request.complete) return 'too_small';
+			// The disk failed: the rest is read and dropped here too.
+			request.resume();
 			throw error;
 		}
 	}

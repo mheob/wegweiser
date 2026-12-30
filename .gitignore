@@ -24,6 +24,9 @@ e2e/.auth/
 .env*
 !.env.example
 
+# Files uploaded to the local app (`FILE_STORAGE_DIR` in `.env.example`)
+.files/
+
 # Local workspace of the SDD tooling
 .superpowers/
 

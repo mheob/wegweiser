@@ -9,6 +9,15 @@ const STORAGE_KEY =
 	/^attachments\/[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}\.[a-z]+$/u;
 
 /**
+ * @param key - The key to check.
+ * @returns Whether it is a storage key.
+ */
+function isStorageKey(key: string): boolean {
+	// `attachmentType` decides about the extension, as for the name of an upload.
+	return STORAGE_KEY.test(key) && attachmentType(key, '') !== null;
+}
+
+/**
  * A key is `attachments/<uuid>.<extension from the allow list>`. Nothing else reaches a storage, so
  * no key can leave its folder.
  *
@@ -16,10 +25,7 @@ const STORAGE_KEY =
  * @throws {Error} When it is not such a key.
  */
 function assertStorageKey(key: string): void {
-	// `attachmentType` decides about the extension, as for the name of an upload.
-	if (!STORAGE_KEY.test(key) || attachmentType(key, '') === null) {
-		throw new Error('Invalid storage key');
-	}
+	if (!isStorageKey(key)) throw new Error('Invalid storage key');
 }
 
 /** A file that is about to be uploaded. */
@@ -50,7 +56,10 @@ interface FilePage {
 	readonly cursor?: string;
 }
 
-/** Where the files of the app live. Every method throws for a key that `assertStorageKey` refuses. */
+/**
+ * Where the files of the app live. Every method throws for a key that `assertStorageKey` refuses,
+ * and `list` answers no other.
+ */
 interface FileStorage {
 	uploadTarget: (file: UploadFile) => Promise<UploadTarget>;
 	stat: (key: string) => Promise<{ size: number } | null>;
@@ -64,4 +73,4 @@ interface FileStorage {
 const FILE_STORAGE = Symbol('FILE_STORAGE');
 
 export type { FilePage, FileStorage, StoredFile, UploadFile, UploadTarget };
-export { FILE_STORAGE, UPLOAD_VALIDITY_MS, assertStorageKey };
+export { FILE_STORAGE, UPLOAD_VALIDITY_MS, assertStorageKey, isStorageKey };

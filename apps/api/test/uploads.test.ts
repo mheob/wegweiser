@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, open, readFile, readdir, rm } from 'node:fs/promises';
 import { type IncomingMessage, request as httpRequest } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -29,6 +29,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+	vi.restoreAllMocks();
 	await app.close();
 	await rm(folder, { force: true, recursive: true });
 });
@@ -203,6 +204,44 @@ describe('pUT /api/uploads/:token', () => {
 		upload.destroy();
 
 		await vi.waitFor(expectNoFile);
+	});
+
+	// A client that is still sending must be able to finish, or it may never see the answer.
+	it('reads the rest of the body when the disk fails', async () => {
+		const { url } = await target(MAX_ATTACHMENT_BYTES);
+		const probe = await open(path.join(folder, 'probe'), 'w');
+		await probe.close();
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Node exports no `FileHandle` class
+		vi.spyOn(Object.getPrototypeOf(probe) as typeof probe, 'writeFile').mockRejectedValue(
+			new Error('disk full'),
+		);
+		const port = await listen();
+		let received: IncomingMessage | undefined;
+		app.getHttpServer().once('request', (incoming: IncomingMessage) => {
+			received = incoming;
+		});
+		const upload = httpRequest({
+			headers: {
+				'Content-Length': MAX_ATTACHMENT_BYTES,
+				Cookie: person.cookie,
+				Origin: TEST_CONFIG.appOrigin,
+			},
+			method: 'PUT',
+			path: url,
+			port,
+		});
+		let status: number | undefined = 0;
+		upload.on('response', (response: IncomingMessage) => {
+			status = response.statusCode;
+			response.resume();
+		});
+		upload.end(Buffer.alloc(MAX_ATTACHMENT_BYTES));
+
+		await vi.waitFor(() => {
+			expect({ read: received?.readableEnded, status }).toStrictEqual({ read: true, status: 500 });
+		});
+		upload.destroy();
+		await expectNoFile();
 	});
 
 	it('refuses a second upload of the same key', async () => {

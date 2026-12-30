@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, open, readdir, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { text } from 'node:stream/consumers';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
+import { MAX_ATTACHMENT_BYTES } from '@wegweiser/shared';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { systemClock } from '#/common/clock';
 import { DiskStorage } from '#/storage/disk-storage';
@@ -25,6 +26,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+	vi.restoreAllMocks();
 	await rm(folder, { force: true, recursive: true });
 });
 
@@ -129,5 +131,63 @@ describe(DiskStorage, () => {
 		expect(results.toSorted()).toStrictEqual(['exists', 'stored']);
 		await expect(save(key)).resolves.toBe('exists');
 		await expect(readdir(path.join(folder, 'incoming'))).resolves.toStrictEqual([]);
+	});
+
+	it.each(['save', 'list'])(
+		'removes what a crash left behind more than a day ago, at %s',
+		async (call) => {
+			const incoming = path.join(folder, 'incoming');
+			await mkdir(incoming, { recursive: true });
+			const hoursAgo = async (name: string, hours: number): Promise<void> => {
+				const file = path.join(incoming, name);
+				await writeFile(file, CONTENT);
+				const written = new Date(Date.now() - hours * 3_600_000);
+				await utimes(file, written, written);
+			};
+			await hoursAgo('alt', 25);
+			await hoursAgo('jung', 23);
+
+			await (call === 'save' ? save(newKey()) : storage.list());
+
+			await expect(readdir(incoming)).resolves.toStrictEqual(['jung']);
+		},
+	);
+
+	it('lists only storage keys', async () => {
+		const key = newKey();
+		await save(key);
+		await writeFile(path.join(folder, 'attachments', '.DS_Store'), '');
+		await writeFile(path.join(folder, 'attachments', 'notiz.txt'), '');
+
+		const listed = await storage.list();
+
+		expect(listed.files.map((file) => file.key)).toStrictEqual([key]);
+		await expect(storage.remove(listed.files.map((file) => file.key))).resolves.toBeUndefined();
+	});
+
+	it.each([0, -1, 1.5, Number.NaN, MAX_ATTACHMENT_BYTES + 1])(
+		'refuses an upload of %s bytes',
+		async (size) => {
+			await expect(
+				storage.uploadTarget({
+					contentType: 'application/pdf',
+					key: newKey(),
+					size,
+					userId: randomUUID(),
+					validUntil: new Date(),
+				}),
+			).rejects.toThrow('upload size');
+		},
+	);
+
+	it('writes a file through to the disk before it gets its key', async () => {
+		const probe = await open(path.join(folder, 'probe'), 'w');
+		await probe.close();
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Node exports no `FileHandle` class
+		const sync = vi.spyOn(Object.getPrototypeOf(probe) as typeof probe, 'sync');
+
+		await save(newKey());
+
+		expect(sync).toHaveBeenCalledOnce();
 	});
 });

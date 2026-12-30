@@ -4,6 +4,8 @@ import { randomUUID } from 'node:crypto';
 import { type FileHandle, link, mkdir, open, readdir, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 
+import { MAX_ATTACHMENT_BYTES } from '@wegweiser/shared';
+
 import type { Clock } from '#/common/clock';
 import {
 	type FilePage,
@@ -11,10 +13,13 @@ import {
 	type UploadFile,
 	type UploadTarget,
 	assertStorageKey,
+	isStorageKey,
 } from '#/storage/file-storage';
 import { type UploadClaim, readUploadToken, signUploadToken } from '#/storage/upload-token';
 
 const PAGE_SIZE = 1000;
+// An upload that is older than this is not running any more.
+const LEFTOVER_AGE_MS = 86_400_000;
 // The folder of the keys (their first part), and the one of uploads that are not complete yet.
 const FILES = 'attachments';
 const INCOMING = 'incoming';
@@ -85,6 +90,11 @@ export class DiskStorage implements FileStorage {
 
 	public async uploadTarget(file: UploadFile): Promise<UploadTarget> {
 		assertStorageKey(file.key);
+		// Not `file.size`: the linter takes it for the size of a collection and rewrites `< 1`.
+		const { size } = file;
+		if (!Number.isInteger(size) || size < 1 || size > MAX_ATTACHMENT_BYTES) {
+			throw new Error('Invalid upload size');
+		}
 		const token = signUploadToken(file, this.options.authSecret);
 		return { headers: { 'Content-Type': file.contentType }, url: `/api/uploads/${token}` };
 	}
@@ -108,6 +118,7 @@ export class DiskStorage implements FileStorage {
 	 */
 	public async save(key: string, size: number, source: Readable): Promise<SaveResult> {
 		const target = this.pathOf(key);
+		await this.removeLeftovers();
 		if ((await orNull(stat(target))) !== null) return 'exists';
 		const incoming = path.join(this.options.folder, INCOMING);
 		await mkdir(incoming, { recursive: true });
@@ -118,6 +129,8 @@ export class DiskStorage implements FileStorage {
 			try {
 				const written = await writeExactly(file, source, size);
 				if (written !== 'complete') return written;
+				// On the disk before the file gets its key, so a key never names a file that a crash cut.
+				await file.sync();
 			} finally {
 				await file.close();
 			}
@@ -151,10 +164,12 @@ export class DiskStorage implements FileStorage {
 	}
 
 	public async list(cursor?: string): Promise<FilePage> {
+		await this.removeLeftovers();
 		const names = (await orNull(readdir(path.join(this.options.folder, FILES)))) ?? [];
 		const rest = names
 			.map((name) => `${FILES}/${name}`)
-			.filter((key) => cursor === undefined || key > cursor)
+			// A stray file (`.DS_Store`) is not ours, and `remove` would refuse it.
+			.filter((key) => isStorageKey(key) && (cursor === undefined || key > cursor))
 			.toSorted();
 		const keys = rest.slice(0, this.options.pageSize ?? PAGE_SIZE);
 		const files = await Promise.all(
@@ -168,6 +183,24 @@ export class DiskStorage implements FileStorage {
 			files: files.filter((file) => file !== null),
 			...(rest.length > keys.length ? { cursor: keys.at(-1) } : {}),
 		};
+	}
+
+	/**
+	 * Removes what a crash left among the incomplete uploads: half a file, or a second name of a
+	 * stored one, which would keep its content after the file is removed.
+	 */
+	private async removeLeftovers(): Promise<void> {
+		const incoming = path.join(this.options.folder, INCOMING);
+		const names = (await orNull(readdir(incoming))) ?? [];
+		const oldest = this.options.clock.now().getTime() - LEFTOVER_AGE_MS;
+		await Promise.all(
+			names.map(async (name) => {
+				const file = path.join(incoming, name);
+				// Gone already, when its upload has just ended.
+				const found = await orNull(stat(file));
+				if (found !== null && found.mtimeMs < oldest) await rm(file, { force: true });
+			}),
+		);
 	}
 
 	private pathOf(key: string): string {
