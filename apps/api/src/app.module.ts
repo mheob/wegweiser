@@ -16,6 +16,7 @@ import { MailModule } from '#/mail/mail.module';
 import { NotificationsModule } from '#/notifications/notifications.module';
 import { ProjectsModule } from '#/projects/projects.module';
 import { RetentionModule } from '#/retention/retention.module';
+import { StorageModule } from '#/storage/storage.module';
 import { TasksModule } from '#/tasks/tasks.module';
 import { UsersModule } from '#/users/users.module';
 
@@ -36,6 +37,7 @@ const NOT_FOUND: ApiError = { error: 'not_found' };
 		NotificationsModule,
 		ProjectsModule,
 		RetentionModule,
+		StorageModule,
 		TasksModule,
 		UsersModule,
 		// The Docker image serves the web build itself (`WEB_DIST_DIR`): its files as they are, and

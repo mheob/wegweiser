@@ -45,6 +45,7 @@ const envSchema = z
 		APP_ORIGIN: z.string().refine(isAppOrigin),
 		AUTH_SECRET: z.string().min(MIN_AUTH_SECRET_LENGTH),
 		CRON_SECRET: z.string().min(MIN_CRON_SECRET_LENGTH).optional(),
+		FILE_STORAGE_DIR: z.string().min(1).optional(),
 		GOOGLE_CLIENT_ID: optionalValue,
 		GOOGLE_CLIENT_SECRET: optionalValue,
 		MAIL_FROM: z.email().optional(),
@@ -140,6 +141,8 @@ export interface AppConfig {
 	readonly cronSecret: string | null;
 	/** The connection of the role `wegweiser_app`, which cannot change the history. */
 	readonly databaseUrl: string;
+	/** The folder of the disk storage. Without it, no files are stored there. */
+	readonly fileStorageDir: string | undefined;
 	readonly identity: WegIdentityConfig;
 	readonly appVersion: string;
 	/** The origin the browser sees, for example `https://beirat.weg-ths.de`. */
@@ -200,6 +203,7 @@ export function readConfig(
 		authSecret: data.AUTH_SECRET,
 		cronSecret: data.CRON_SECRET ?? null,
 		databaseUrl: data.APP_DATABASE_URL,
+		fileStorageDir: data.FILE_STORAGE_DIR,
 		identity: {
 			address: data.WEG_ADDRESS,
 			contactEmail: data.WEG_CONTACT_EMAIL,

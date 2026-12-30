@@ -46,5 +46,11 @@ services:
       # Invented example values; production sets the real ones in its own environment.
       WEG_ADDRESS: Musterstraße 1, 12345 Musterstadt
       WEG_CONTACT_EMAIL: beirat@example.org
+    volumes:
+      # The attached files (`FILE_STORAGE_DIR` of the image) outlive the container.
+      - files:/app/files
     ports:
       - "8080:8080"
+
+volumes:
+  files:

@@ -1,9 +1,30 @@
+import type { IncomingMessage } from 'node:http';
+
 import type { NextFunction, Request, Response } from 'express';
 
 /** The largest request body the API accepts (100 KiB): Nest's body parsers and Better Auth alike. */
 const MAX_BODY_BYTES = 102_400;
 
 const PAYLOAD_TOO_LARGE = 413;
+
+// Uploads are raw files with a limit of their own (`storage/uploads.controller.ts`). Without regard
+// to case, as Express matches its routes.
+const UPLOAD_PATH = /^\/api\/uploads\//iu;
+
+/**
+ * Which requests one of Nest's body parsers reads: those of its media type, but never an upload,
+ * whatever it claims to be.
+ *
+ * @param mediaType - The parser's media type.
+ * @returns The parser's `type` option.
+ */
+function parsedBodies(mediaType: string): (request: IncomingMessage) => boolean {
+	return (request) => {
+		if (UPLOAD_PATH.test(request.url ?? '')) return false;
+		const [declared] = (request.headers['content-type'] ?? '').split(';', 1);
+		return declared.trim().toLowerCase() === mediaType;
+	};
+}
 
 /**
  * Answers 413 in Better Auth's error format `{ code, message }`, as every answer below `/api/auth`
@@ -78,4 +99,4 @@ function limitAuthBody(request: Request, response: Response, next: NextFunction)
 	readChunkedBody(request, response, next);
 }
 
-export { MAX_BODY_BYTES, limitAuthBody };
+export { MAX_BODY_BYTES, limitAuthBody, parsedBodies };

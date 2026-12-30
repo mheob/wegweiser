@@ -50,6 +50,7 @@ export const TEST_CONFIG: AppConfig = {
 	authSecret: 'q7Rk2vNwX9pLm4TzH8sYc3BdF6gJ0aEu5WiVnKoC',
 	cronSecret: null,
 	databaseUrl: 'postgres://unused',
+	fileStorageDir: undefined,
 	identity: {
 		address: 'Musterstraße 1, 12345 Musterstadt',
 		contactEmail: 'beirat@example.org',
