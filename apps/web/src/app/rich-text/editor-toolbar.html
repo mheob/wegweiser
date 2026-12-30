@@ -9,9 +9,10 @@
 			[attr.aria-label]="tool.icon ? (tool.key | t) : null"
 			[attr.title]="tool.icon ? (tool.key | t) : null"
 			[attr.aria-pressed]="pressed().has(tool.id)"
+			[attr.aria-disabled]="unavailable().has(tool.id) ? true : null"
 			[tabindex]="current() === at ? 0 : -1"
 			(focus)="current.set(at)"
-			(click)="chosen.emit(tool.id)"
+			(click)="choose(tool.id)"
 		>
 			@if (tool.icon) {
 				<wg-icon [name]="tool.icon" />

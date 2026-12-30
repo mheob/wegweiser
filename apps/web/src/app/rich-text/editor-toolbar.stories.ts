@@ -41,3 +41,15 @@ export const Narrow = meta.story({
 		await expect(page.scrollWidth).toBeLessThanOrEqual(page.clientWidth);
 	},
 });
+
+/* In code there is no link: the button stays reachable and says so. */
+export const InCode = meta.story({
+	args: { pressed: new Set<Tool>(['codeBlock']), unavailable: new Set<Tool>(['link']) },
+	async play({ args, canvas, userEvent }) {
+		const link = canvas.getByRole('button', { name: t('editor.tool.link') });
+		await expect(link).toHaveAttribute('aria-disabled', 'true');
+
+		await userEvent.click(link);
+		await expect(args.chosen).not.toHaveBeenCalled();
+	},
+});

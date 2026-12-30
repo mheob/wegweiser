@@ -87,6 +87,15 @@ app-rich-text-editor .ProseMirror-gapcursor::after {
 	border-block-start: thin solid var(--text);
 }
 
+/* While ProseMirror selects a node itself, the browser's own selection stays unseen. */
+app-rich-text-editor .ProseMirror-hideselection {
+	caret-color: transparent;
+}
+
+app-rich-text-editor .ProseMirror-hideselection *::selection {
+	background: transparent;
+}
+
 app-rich-text-editor .ProseMirror-selectednode {
 	outline: 0.125rem solid var(--focus);
 }

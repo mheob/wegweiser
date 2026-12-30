@@ -72,6 +72,11 @@ function isNamedKey(key: string): key is keyof typeof KEY_NAMES {
 /** Makes the ids of each editor's link form its own. */
 const EDITORS = { count: 0 };
 
+/** Code takes no link. */
+function isCode(editor: Editor): boolean {
+	return editor.isActive('code') || editor.isActive('codeBlock');
+}
+
 /**
  * @param document - What the editor holds or is given.
  * @returns It as the schema reads it, without the editor's extra attributes; null without text. What
@@ -86,8 +91,16 @@ function written(document: unknown): RichText | null {
 }
 
 /**
- * The editor of formatted text. It starts from `value` and reports every edit; a later `value`
- * replaces the text, except while someone is writing here and it would take edits away.
+ * The editor of formatted text. It starts from `value` and reports every edit through `changed`.
+ *
+ * The owner echoes `changed` back into `value`. What was typed and not echoed is unsent, and no other
+ * `value` replaces it, whether the editor has the focus or not: it may be the answer to an earlier
+ * save. Such a `value` waits, and is taken once the text is again what the two last agreed on; an echo
+ * of the typed text drops it.
+ *
+ * A later `value` replaces the text when nothing is unsent. A `value` equal to the one before is no
+ * news. So to clear the editor, for example after sending a comment, echo while the person writes and
+ * then set `value` to null.
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
@@ -122,15 +135,20 @@ export class RichTextEditorComponent {
 
 	private readonly editor = signal<Editor | null>(null);
 	protected readonly pressed = signal<ReadonlySet<Tool>>(new Set());
+	/** The tools that cannot apply where the cursor is. */
+	protected readonly unavailable = signal<ReadonlySet<Tool>>(new Set());
 	/** The open link form, with the address of the link at the cursor. */
 	protected readonly link = signal<{ href: string; linked: boolean } | null>(null);
 	/** The address in the link form cannot be used. */
 	protected readonly refused = signal(false);
 
-	/** The last `value`, what the editor holds, and what it held when the two last agreed. */
+	/** The last `value`, and what the editor held when it and the owner last agreed. */
 	private given: RichText | null = null;
-	private draft: RichText | null = null;
 	private agreed: RichText | null = null;
+	/** What the editor holds. */
+	private readonly draft = signal<RichText | null>(null);
+	/** A `value` that waits, because taking it would have removed unsent text. */
+	private held: { readonly value: RichText | null } | null = null;
 	/** `focus()` was asked for before the editor was there. */
 	private wantsFocus = false;
 
@@ -156,11 +174,13 @@ export class RichTextEditorComponent {
 			this.create();
 		});
 		effect(() => {
+			// In one effect, so that an owner's echo of an edit is seen before anything held back.
 			const value = this.value();
+			const draft = this.draft();
 			const editor = this.editor();
 			if (editor)
 				untracked(() => {
-					this.take(editor, value);
+					this.reconcile(editor, value, draft);
 				});
 		});
 		effect(() => {
@@ -220,12 +240,16 @@ export class RichTextEditorComponent {
 	}
 
 	/**
-	 * A click on a label, a button or the space between must not take the focus from the field.
+	 * A click beside the text and the fields must not take the focus, which would leave the editor:
+	 * on a button, a label, the list of keys or the space between.
 	 *
-	 * @param event - The `mousedown` in the link form.
+	 * @param event - The `mousedown` anywhere in the component.
 	 */
 	protected keepFocus(event: Event): void {
-		if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
+		const { target } = event;
+		if (target instanceof HTMLInputElement) return;
+		if (target instanceof Node && this.area().nativeElement.contains(target)) return;
+		event.preventDefault();
 	}
 
 	protected focusOut(event: FocusEvent): void {
@@ -264,7 +288,7 @@ export class RichTextEditorComponent {
 
 	private openLink(): void {
 		const editor = this.editor();
-		if (!editor) return;
+		if (!editor || isCode(editor)) return;
 		const href: unknown = editor.getAttributes('link')['href'];
 		this.refused.set(false);
 		this.link.set({
@@ -279,8 +303,8 @@ export class RichTextEditorComponent {
 		const value = untracked(this.value);
 		const editor = this.build(value);
 		this.given = written(value);
-		this.draft = written(editor.getJSON());
-		this.agreed = this.draft;
+		this.agreed = written(editor.getJSON());
+		this.draft.set(this.agreed);
 		this.showPressed(editor);
 		this.editor.set(editor);
 		if (this.wantsFocus) editor.view.focus();
@@ -305,13 +329,15 @@ export class RichTextEditorComponent {
 				this.showPressed(current);
 			},
 			onUpdate: ({ editor: current }) => {
-				this.draft = written(current.getJSON());
-				this.changed.emit(this.draft);
+				const draft = written(current.getJSON());
+				this.draft.set(draft);
+				this.changed.emit(draft);
 			},
 		});
 	}
 
 	private showPressed(editor: Editor): void {
+		this.unavailable.set(new Set(isCode(editor) ? ['link'] : []));
 		this.pressed.set(
 			new Set(
 				TOOLS.filter((tool) =>
@@ -322,22 +348,27 @@ export class RichTextEditorComponent {
 	}
 
 	/**
-	 * A `value` that says nothing new, or what the editor holds anyway, changes nothing. Another one
-	 * replaces the text, unless that takes unsent edits from someone who is writing.
+	 * Brings `value` and the text together, as the class describes.
 	 *
 	 * @param editor - The editor.
-	 * @param value - The new `value`.
+	 * @param value - The `value` now.
+	 * @param draft - What the editor holds now.
 	 */
-	private take(editor: Editor, value: RichText | null): void {
+	private reconcile(editor: Editor, value: RichText | null, draft: RichText | null): void {
 		const given = written(value);
-		if (sameRichText(given, this.given)) return;
-		this.given = given;
-		if (sameRichText(given, this.draft)) {
-			this.agreed = this.draft;
-			return;
+		if (!sameRichText(given, this.given)) {
+			this.given = given;
+			this.held = { value };
 		}
-		const writing = this.frame().nativeElement.contains(document.activeElement);
-		if (writing && !sameRichText(this.draft, this.agreed)) return;
+		// An echo, or the typed text has become what was held back: there is nothing left to take.
+		if (this.held && sameRichText(written(this.held.value), draft)) {
+			this.agreed = draft;
+			this.held = null;
+		}
+		if (this.held && sameRichText(draft, this.agreed)) this.load(editor, this.held.value);
+	}
+
+	private load(editor: Editor, value: RichText | null): void {
 		editor
 			.chain()
 			.setMeta(LOADING, true)
@@ -345,7 +376,8 @@ export class RichTextEditorComponent {
 			.setMeta('preventAutolink', true)
 			.setContent(value ?? EMPTY, { emitUpdate: false })
 			.run();
-		this.draft = written(editor.getJSON());
-		this.agreed = this.draft;
+		this.held = null;
+		this.agreed = written(editor.getJSON());
+		this.draft.set(this.agreed);
 	}
 }

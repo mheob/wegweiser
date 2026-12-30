@@ -169,8 +169,6 @@ describe(RichTextEditorComponent, () => {
 
 	it('takes a new value without focus, without reporting it as an edit', async () => {
 		const rendered = await render(doc(paragraph('Alt')));
-		type(rendered.editor, 'Neu ');
-		rendered.changes.length = 0;
 
 		await setValue(rendered, doc(paragraph('Von anderswo')));
 
@@ -185,6 +183,100 @@ describe(RichTextEditorComponent, () => {
 		await setValue(rendered, doc(paragraph('Alt')));
 
 		expect(rendered.editor.state.doc.textContent).toBe('Neu Alt');
+	});
+
+	it('keeps text the owner has not echoed back, also without focus', async () => {
+		const rendered = await render(doc(paragraph('Alt')));
+		type(rendered.editor, 'Eins ');
+		const saved = rendered.changes.at(-1) ?? null;
+		type(rendered.editor, 'Zwei ');
+
+		// The save of the first edit answers only now.
+		await setValue(rendered, saved);
+
+		expect(rendered.editor.state.doc.textContent).toBe('Eins Zwei Alt');
+	});
+
+	it('takes a value it had to hold back once nothing is unsent again', async () => {
+		const rendered = await render(doc(paragraph('Alt')));
+		type(rendered.editor, 'Neu ');
+		await setValue(rendered, doc(paragraph('Von anderswo')));
+		rendered.changes.length = 0;
+
+		rendered.editor.commands.undo();
+		await rendered.fixture.whenStable();
+
+		expect(rendered.editor.state.doc.textContent).toBe('Von anderswo');
+		// Only the undo itself was an edit.
+		expect(rendered.changes).toStrictEqual([doc(paragraph('Alt'))]);
+	});
+
+	it('forgets a value held back when the owner echoes a later edit', async () => {
+		const rendered = await render(doc(paragraph('Alt')));
+		type(rendered.editor, 'Neu ');
+		await setValue(rendered, doc(paragraph('Von anderswo')));
+		await setValue(rendered, rendered.changes.at(-1) ?? null);
+
+		rendered.editor.commands.undo();
+		await rendered.fixture.whenStable();
+
+		expect(rendered.editor.state.doc.textContent).toBe('Alt');
+	});
+
+	it('is emptied by null once the owner has echoed what was typed', async () => {
+		const rendered = await render();
+		type(rendered.editor, 'Kommentar');
+		await setValue(rendered, rendered.changes.at(-1) ?? null);
+
+		await setValue(rendered, null);
+
+		expect(rendered.editor.state.doc.textContent).toBe('');
+	});
+
+	it('keeps the focus where it is on a click beside the text and the fields', async () => {
+		const { fixture, host } = await render();
+		tool(host, 'link').click();
+		await fixture.whenStable();
+		const mousedown = (selector: string): boolean => {
+			const target = host.querySelector(selector);
+			assert(target);
+			const event = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+			target.dispatchEvent(event);
+			return event.defaultPrevented;
+		};
+
+		const beside = ['.editor', 'summary', 'dt', 'kbd', 'label', '[data-link="apply"]'];
+
+		expect(beside.filter((selector) => !mousedown(selector))).toStrictEqual([]);
+		expect(['.editor__area', 'input'].filter((selector) => mousedown(selector))).toStrictEqual([]);
+	});
+
+	it('leaves arrows with a modifier to the browser', async () => {
+		const { host } = await render();
+		const first = tool(host, 'paragraph');
+		first.focus();
+
+		const events = [{ altKey: true }, { ctrlKey: true }, { metaKey: true }].map((modifier) =>
+			press(first, 'ArrowRight', modifier),
+		);
+
+		expect(events.filter((event) => event.defaultPrevented)).toStrictEqual([]);
+		expect(document.activeElement).toBe(first);
+	});
+
+	it.each(['code', 'codeBlock'])('offers no link inside %s', async (format) => {
+		const { editor, fixture, host } = await render(doc(paragraph('x = 1')));
+		editor.commands.selectAll();
+		tool(host, format).click();
+		await fixture.whenStable();
+
+		expect(tool(host, 'link').getAttribute('aria-disabled')).toBe('true');
+
+		tool(host, 'link').click();
+		press(editor.view.dom, 'k', { ctrlKey: true });
+		await fixture.whenStable();
+
+		expect(linkField(host)).toBeNull();
 	});
 
 	it('is emptied by null', async () => {

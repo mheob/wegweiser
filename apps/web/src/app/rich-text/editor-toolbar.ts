@@ -41,6 +41,8 @@ const ICONS: Readonly<Partial<Record<Tool, IconName>>> = {
 export class EditorToolbarComponent {
 	/** The tools that apply where the cursor is. */
 	public readonly pressed = input.required<ReadonlySet<Tool>>();
+	/** The tools that cannot apply there; they stay reachable, and say so. */
+	public readonly unavailable = input<ReadonlySet<Tool>>(new Set());
 	public readonly chosen = output<Tool>();
 
 	private readonly buttons = viewChildren<ElementRef<HTMLButtonElement>>('button');
@@ -53,6 +55,8 @@ export class EditorToolbarComponent {
 	}));
 
 	protected move(event: KeyboardEvent): void {
+		// With a modifier the keys are the browser's: `Alt` and an arrow go back and forth.
+		if (event.altKey || event.ctrlKey || event.metaKey) return;
 		const count = TOOLS.length;
 		const steps: Readonly<Partial<Record<string, number>>> = {
 			ArrowLeft: (this.current() + count - 1) % count,
@@ -65,6 +69,10 @@ export class EditorToolbarComponent {
 		event.preventDefault();
 		this.current.set(next);
 		this.buttons()[next]?.nativeElement.focus();
+	}
+
+	protected choose(tool: Tool): void {
+		if (!this.unavailable().has(tool)) this.chosen.emit(tool);
 	}
 
 	/**

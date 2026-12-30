@@ -1,12 +1,8 @@
-<div #frame class="editor" (focusout)="focusOut($event)">
-	<app-editor-toolbar [pressed]="pressed()" (chosen)="use($event)" />
+<div #frame class="editor" (focusout)="focusOut($event)" (mousedown)="keepFocus($event)">
+	<app-editor-toolbar [pressed]="pressed()" [unavailable]="unavailable()" (chosen)="use($event)" />
 
 	@if (link(); as open) {
-		<div
-			class="editor__link wg-field"
-			[class.wg-field--error]="refused()"
-			(mousedown)="keepFocus($event)"
-		>
+		<div class="editor__link wg-field" [class.wg-field--error]="refused()">
 			<label class="wg-label" [for]="id + '-address'">{{ 'editor.link.address' | t }}</label>
 			<input
 				#address
