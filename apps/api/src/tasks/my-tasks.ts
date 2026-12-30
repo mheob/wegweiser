@@ -2,6 +2,7 @@ import { type AccessLevel, type MyTask, PRIORITIES } from '@wegweiser/shared';
 
 import type { Principal } from '#/auth/principal';
 import { BY_NAME } from '#/common/by-name';
+import { createAttachmentsRepository } from '#/db/attachments-repository';
 import type { Db } from '#/db/client';
 import { createCommentsRepository } from '#/db/comments-repository';
 import {
@@ -60,15 +61,16 @@ async function visibleProjects(
 /**
  * @param db - The database.
  * @param tasks - Tasks.
- * @returns Who is on them and how many comments they have, in one query each.
+ * @returns Who is on them and how many files and comments they have, in one query each.
  */
 async function onTasks(
 	db: Db,
 	tasks: readonly TaskRecord[],
-): Promise<{ assignees: AssigneeRecord[]; commentCounts: Shown['commentCounts'] }> {
+): Promise<Pick<Shown, 'assignees' | 'attachmentCounts' | 'commentCounts'>> {
 	const ids = tasks.map((task: TaskRecord) => task.id);
 	return {
 		assignees: await createTasksRepository(db).assignees(ids),
+		attachmentCounts: await createAttachmentsRepository(db).countByTask(ids),
 		commentCounts: await createCommentsRepository(db).countByTask(ids),
 	};
 }
@@ -87,7 +89,7 @@ async function ownProjects(db: Db, principal: Principal): Promise<Visible> {
 	const visible = await visibleProjects(projectsRepository, principal);
 	const ids = visible.map((project: Readonly<{ id: string }>) => project.id);
 	const tasks = await tasksRepository.ofProjects(ids);
-	const { assignees, commentCounts } = await onTasks(db, tasks);
+	const { assignees, attachmentCounts, commentCounts } = await onTasks(db, tasks);
 	const found = await tasksRepository.people([
 		...new Set(
 			assignees.flatMap((entry: AssigneeRecord) => (entry.userId === null ? [] : [entry.userId])),
@@ -101,6 +103,7 @@ async function ownProjects(db: Db, principal: Principal): Promise<Visible> {
 		shown: {
 			all: tasks.filter((task: TaskRecord) => task.projectId === project.id),
 			assignees,
+			attachmentCounts,
 			commentCounts,
 			people: asSeen(found, withAccess(candidates.get(project.id) ?? [], project.roleLevels)),
 		},

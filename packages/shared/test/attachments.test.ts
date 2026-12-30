@@ -71,6 +71,9 @@ describe(cleanFileName, () => {
 		['a\uD800.pdf', 'a.pdf'],
 		['  Gebühren "2026".pdf  ', 'Gebühren "2026".pdf'],
 		['   ', ''],
+		// Bidi controls would show `gpj.exe` as `exe.jpg`.
+		['a\u061C\u200E\u200F\u202A\u202B\u202C\u202D\u202E\u2066\u2067\u2068\u2069b.pdf', 'ab.pdf'],
+		['\u202E a.pdf \u2069', 'a.pdf'],
 	])('cleans %j to %j', (name, cleaned) => {
 		expect(cleanFileName(name)).toBe(cleaned);
 	});
@@ -84,6 +87,15 @@ describe(cleanFileName, () => {
 	it('shortens a long name without an extension', () => {
 		expect(cleanFileName('a'.repeat(300))).toBe('a'.repeat(MAX_ATTACHMENT_NAME));
 		expect(cleanFileName(`a.${'b'.repeat(300)}`)).toHaveLength(MAX_ATTACHMENT_NAME);
+	});
+
+	it('leaves no space where it cuts a long name', () => {
+		const head = 'a'.repeat(MAX_ATTACHMENT_NAME - 5);
+
+		expect(cleanFileName(`${head} ${'b'.repeat(20)}.pdf`)).toBe(`${head}.pdf`);
+		expect(cleanFileName(`${'a'.repeat(MAX_ATTACHMENT_NAME - 1)} b`)).toBe(
+			'a'.repeat(MAX_ATTACHMENT_NAME - 1),
+		);
 	});
 
 	it('does not cut a character in half', () => {

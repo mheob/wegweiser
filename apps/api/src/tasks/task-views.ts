@@ -8,6 +8,7 @@ import {
 } from '@wegweiser/shared';
 
 import { byName } from '#/common/by-name';
+import { createAttachmentsRepository, type ListedAttachment } from '#/db/attachments-repository';
 import type { Db } from '#/db/client';
 import { createCommentsRepository, type ListedComment } from '#/db/comments-repository';
 import {
@@ -31,6 +32,8 @@ interface Shown {
 	/** Every task that is shown or counted. */
 	readonly all: readonly TaskRecord[];
 	readonly assignees: readonly AssigneeRecord[];
+	/** How many files each task has; a task without any is left out. */
+	readonly attachmentCounts: ReadonlyMap<string, number>;
 	/** How many comments each task has; a task without any is left out. */
 	readonly commentCounts: ReadonlyMap<string, number>;
 	/** The people by id; `active` says whether they may still be chosen in this project. */
@@ -108,8 +111,7 @@ function summaryOf(task: TaskRecord, shown: Shown): TaskSummary {
 	);
 	const children = shown.all.filter((child: TaskRecord) => child.parentId === task.id);
 	return {
-		// No file can be attached yet.
-		attachmentCount: 0,
+		attachmentCount: shown.attachmentCounts.get(task.id) ?? 0,
 		commentCount: shown.commentCounts.get(task.id) ?? 0,
 		completedAt: task.completedAt?.toISOString() ?? null,
 		due: task.due,
@@ -146,13 +148,14 @@ async function load(
 	const repository = createTasksRepository(db);
 	const ids = all.map((task: TaskRecord) => task.id);
 	const assignees = await repository.assignees(ids);
+	const attachmentCounts = await createAttachmentsRepository(db).countByTask(ids);
 	const commentCounts = await createCommentsRepository(db).countByTask(ids);
 	const assigned = assignees.flatMap((entry: AssigneeRecord) =>
 		entry.userId === null ? [] : [entry.userId],
 	);
 	const found = await repository.people([...new Set([...assigned, ...others])]);
 	const people = asSeen(found, await assignablePeople(db, projectId));
-	return { all, assignees, commentCounts, people };
+	return { all, assignees, attachmentCounts, commentCounts, people };
 }
 
 /**
@@ -193,24 +196,27 @@ async function actorsOf(
 }
 
 /**
- * @param repository - The data access of tasks.
+ * @param db - The database.
  * @param taskId - The task.
- * @returns Its history, oldest first.
+ * @returns Its history, oldest first. A file is named only while it exists.
  */
-async function historyOf(
-	repository: TasksRepository,
-	taskId: string,
-): Promise<TaskDetail['history']> {
+async function historyOf(db: Db, taskId: string): Promise<TaskDetail['history']> {
+	const repository = createTasksRepository(db);
 	const events = await repository.events(taskId);
 	const authorIds = events.flatMap(({ data }: TaskEventRecord) =>
 		data.author === undefined ? [] : [data.author],
 	);
 	const authors = await repository.people([...new Set(authorIds)]);
+	const fileIds = events.flatMap(({ data }: TaskEventRecord) =>
+		data.attachment === undefined ? [] : [data.attachment],
+	);
+	const files = await createAttachmentsRepository(db).names(fileIds);
 	return events.map(({ actor, at, data, id, kind }: TaskEventRecord) => ({
 		actor,
 		at: at.toISOString(),
 		author: authors.find((person: Readonly<PersonRef>) => person.id === data.author),
 		due: data.due,
+		file: data.attachment === undefined ? undefined : (files.get(data.attachment) ?? null),
 		id,
 		kind,
 		section: data.section,
@@ -236,11 +242,30 @@ async function commentsOf(db: Db, taskId: string): Promise<TaskDetail['comments'
 
 /**
  * @param db - The database.
- * @param task - The task.
- * @param access - What the person may do in its project.
- * @returns The task with its sub-tasks, comments and history.
+ * @param taskId - The task.
+ * @returns Its files, oldest first. Who uploaded them is shown as they are, like the actors.
  */
-async function taskDetail(db: Db, task: TaskRecord, access: Access): Promise<TaskDetail> {
+async function attachmentsOf(db: Db, taskId: string): Promise<TaskDetail['attachments']> {
+	const files = await createAttachmentsRepository(db).ofTask(taskId);
+	return files.map(({ createdAt, id, name, size, uploader }: ListedAttachment) => ({
+		createdAt: createdAt.toISOString(),
+		id,
+		name,
+		size,
+		uploader,
+	}));
+}
+
+/** What the detail of a task shows besides the task itself. */
+type Viewing = Access & Pick<TaskDetail, 'attachmentsEnabled'>;
+
+/**
+ * @param db - The database.
+ * @param task - The task.
+ * @param viewing - What the person may do in its project, and whether files can be attached.
+ * @returns The task with its sub-tasks, files, comments and history.
+ */
+async function taskDetail(db: Db, task: TaskRecord, viewing: Viewing): Promise<TaskDetail> {
 	const repository = createTasksRepository(db);
 	const { description, descriptionDoc, projectId } = task;
 	const children = await repository.siblings(projectId, { parentId: task.id });
@@ -248,17 +273,16 @@ async function taskDetail(db: Db, task: TaskRecord, access: Access): Promise<Tas
 	const shown = await load(db, projectId, [task, ...children], involved);
 	return {
 		...summaryOf(task, shown),
-		...access,
+		...viewing,
 		...(await actorsOf(repository, task)),
-		attachments: [],
-		attachmentsEnabled: false,
+		attachments: await attachmentsOf(db, task.id),
 		children: children.map((child: TaskRecord) => summaryOf(child, shown)),
 		comments: await commentsOf(db, task.id),
 		createdAt: task.createdAt.toISOString(),
 		// The column holds only what the schema of the request accepted.
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see above
 		description: (descriptionDoc as RichText | null) ?? plainTextToRichText(description),
-		history: await historyOf(repository, task.id),
+		history: await historyOf(db, task.id),
 		involved: peopleOf(involved, shown.people),
 		projectId,
 	};

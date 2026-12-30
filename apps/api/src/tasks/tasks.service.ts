@@ -1,4 +1,4 @@
-import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import {
 	type AccessLevel,
 	ASSIGNEE_ROLES,
@@ -15,6 +15,7 @@ import {
 import type { Principal } from '#/auth/principal';
 import { ApiCodeException } from '#/common/api-error';
 import { CLOCK, type Clock } from '#/common/clock';
+import { createAttachmentsRepository } from '#/db/attachments-repository';
 import { DB, type Db } from '#/db/client';
 import { createProjectsRepository } from '#/db/projects-repository';
 import {
@@ -25,6 +26,8 @@ import {
 } from '#/db/tasks-repository';
 import { NotificationDispatcher } from '#/notifications/notification-dispatcher';
 import { ProjectAccess } from '#/projects/project-access';
+import { FILE_STORAGE, type FileStorage } from '#/storage/file-storage';
+import { removeFiles } from '#/tasks/attachment-files';
 import { duplicateTask } from '#/tasks/task-duplicate';
 import { notifyAssigned, notifyCopies, responsiblePeople } from '#/tasks/task-notifications';
 import { assignablePeople, taskDetail } from '#/tasks/task-views';
@@ -269,6 +272,18 @@ async function others(repository: TasksRepository, task: TaskRecord): Promise<st
 
 /**
  * @param tx - The transaction of the change.
+ * @param task - A task or sub-task.
+ * @returns The storage keys of its files and of those of its sub-tasks.
+ */
+async function filesOf(tx: Db, task: TaskRecord): Promise<string[]> {
+	const { id, projectId } = task;
+	const children = await createTasksRepository(tx).siblings(projectId, { parentId: id });
+	const ids = [id, ...children.map((child: TaskRecord) => child.id)];
+	return createAttachmentsRepository(tx).keysOfTasks(ids);
+}
+
+/**
+ * @param tx - The transaction of the change.
  * @param projectId - The project.
  * @param sectionId - The section.
  * @returns Its name.
@@ -322,6 +337,7 @@ async function moveToSection(
  */
 @Injectable()
 export class TasksService {
+	private readonly logger = new Logger(TasksService.name);
 	private readonly tasks: TasksRepository;
 
 	// oxlint-disable-next-line max-params -- Nest injects them, nobody calls it
@@ -330,6 +346,7 @@ export class TasksService {
 		@Inject(CLOCK) private readonly clock: Clock,
 		@Inject(ProjectAccess) private readonly access: ProjectAccess,
 		@Inject(NotificationDispatcher) private readonly dispatcher: NotificationDispatcher,
+		@Inject(FILE_STORAGE) private readonly storage: FileStorage | null,
 	) {
 		this.tasks = createTasksRepository(db);
 	}
@@ -343,7 +360,8 @@ export class TasksService {
 		const task = await this.tasks.findById(taskId);
 		if (task === null) throw notFound();
 		const access = await this.access.require(principal, task.projectId, 'read');
-		return taskDetail(this.db, task, access);
+		const viewing = { ...access, attachmentsEnabled: this.storage !== null };
+		return taskDetail(this.db, task, viewing);
 	}
 
 	/**
@@ -514,13 +532,15 @@ export class TasksService {
 	}
 
 	/**
-	 * Deletes a task with its sub-tasks. The project's history keeps its name.
+	 * Deletes a task with its sub-tasks and their files. The project's history keeps its name.
 	 *
 	 * @param principal - Someone with `delete`.
 	 * @param taskId - The task.
 	 */
 	public async delete(principal: Principal, taskId: string): Promise<void> {
-		await this.change(principal, taskId, 'delete', async (task, repository) => {
+		const keys = await this.change(principal, taskId, 'delete', async (task, repository, tx) => {
+			// Read before the rows go with the task.
+			const files = await filesOf(tx, task);
 			const left = await others(repository, task);
 			await repository.remove(taskId);
 			await repository.order(left);
@@ -531,7 +551,9 @@ export class TasksService {
 				projectId: task.projectId,
 				taskId,
 			});
+			return files;
 		});
+		await removeFiles(this.storage, keys, this.logger);
 	}
 
 	/**

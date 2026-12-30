@@ -78,16 +78,19 @@ function startOf(text: string, length: number): string {
 
 /**
  * @param name - A file name as it was sent.
- * @returns The name without control characters, lone surrogates and path separators, trimmed, and
- *   shortened to `MAX_ATTACHMENT_NAME` with its extension kept. May be empty.
+ * @returns The name without control characters, bidi controls (they reorder what is shown), lone
+ *   surrogates and path separators, trimmed, and shortened to `MAX_ATTACHMENT_NAME` with its
+ *   extension kept. May be empty.
  */
 function cleanFileName(name: string): string {
-	const cleaned = name.replaceAll(/[\p{Cc}\p{Cs}/\\]/gu, '').trim();
+	const cleaned = name.replaceAll(/[\p{Bidi_Control}\p{Cc}\p{Cs}/\\]/gu, '').trim();
 	if (cleaned.length <= MAX_ATTACHMENT_NAME) return cleaned;
 	const extension = cleaned.includes('.') ? cleaned.slice(cleaned.lastIndexOf('.')) : '';
 	// An "extension" as long as a whole name is none.
-	if (extension.length >= MAX_ATTACHMENT_NAME) return startOf(cleaned, MAX_ATTACHMENT_NAME);
-	return startOf(cleaned, MAX_ATTACHMENT_NAME - extension.length) + extension;
+	if (extension.length >= MAX_ATTACHMENT_NAME) {
+		return startOf(cleaned, MAX_ATTACHMENT_NAME).trimEnd();
+	}
+	return startOf(cleaned, MAX_ATTACHMENT_NAME - extension.length).trimEnd() + extension;
 }
 
 const sizeSchema = number().check(int(), gte(1), lte(MAX_ATTACHMENT_BYTES));
@@ -100,10 +103,10 @@ const createAttachmentSchema = strictObject({
 });
 type CreateAttachmentRequest = Infer<typeof createAttachmentSchema>;
 
-/** Where and how to send the file of an announced attachment. */
 const headersSchema = record(string(), string());
 // Not `url()`: the disk storage answers a relative address.
 const addressSchema = string().check(minLength(1));
+/** Where and how to send the file of an announced attachment. */
 const uploadTicketSchema = object({
 	id: uuid(),
 	upload: object({ headers: headersSchema, url: addressSchema }),

@@ -114,6 +114,8 @@ export const tasks = {
 	'tasks.priority.none': 'None',
 	'tasks.problem.notAssignable':
 		'This person cannot be chosen. They have no access to the project or are deactivated.',
+	'tasks.problem.storageOff': 'Files cannot be attached at the moment.',
+	'tasks.problem.uploadFailed': 'The file was not uploaded completely. Upload it again.',
 	'tasks.responsible.none': 'Nobody',
 	'tasks.view.board': 'Board',
 	'tasks.view.label': 'View',
