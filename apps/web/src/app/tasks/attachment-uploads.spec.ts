@@ -231,6 +231,60 @@ describe(AttachmentUploads, () => {
 		expect(uploads.uploads('one')()).toStrictEqual([]);
 	});
 
+	it.each(['forbidden', 'project_archived', 'setup_required'] as const)(
+		'keeps the file after %s, and does not start over',
+		async (code) => {
+			const { api, uploads } = create({ refuse: { confirm: code } });
+			uploads.add('one', [exampleFile('a.pdf')]);
+			await settled();
+			for (const { id } of uploads.uploads('one')()) uploads.retry(id);
+			await settled();
+
+			expect(api.calls.map(({ method }) => method)).toStrictEqual([
+				'announce',
+				'send',
+				'confirm',
+				'confirm',
+			]);
+			expect(uploads.uploads('one')()).toMatchObject([{ problem: code }]);
+		},
+	);
+
+	it.each([undefined, 'request_failed', 'not_found'] as const)(
+		'leaves a listed file alone when its confirmation ends later with %s',
+		async (code) => {
+			const { api, uploads } = create({ hold: ['confirm'] });
+			uploads.add('one', [exampleFile('a.pdf')]);
+			await settled();
+
+			uploads.arrive('one', ['file-1']);
+
+			expect(uploads.uploads('one')()).toStrictEqual([]);
+
+			api.of('confirm')[0]?.answer(code);
+			await settled();
+
+			expect(api.calls.map(({ method }) => method)).toStrictEqual(['announce', 'send', 'confirm']);
+			expect(lost()).toStrictEqual([]);
+		},
+	);
+
+	it('does not start over for another account', async () => {
+		const { api, uploads } = create({ hold: ['confirm'] });
+		uploads.add('one', [exampleFile('a.pdf')]);
+		await settled();
+		api.of('confirm')[0]?.answer('request_failed');
+		await settled();
+		for (const { id } of uploads.uploads('one')()) uploads.retry(id);
+		await settled();
+
+		changeAccount(ADMIN_ME);
+		api.of('confirm')[1]?.answer('not_found');
+		await settled();
+
+		expect(api.of('announce')).toHaveLength(1);
+	});
+
 	it('tells when a file that was cancelled while it was confirmed stays', async () => {
 		const { api, uploads } = create({
 			hold: ['confirm'],

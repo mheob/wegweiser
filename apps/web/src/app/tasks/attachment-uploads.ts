@@ -47,7 +47,7 @@ interface Entry extends Upload {
 	readonly account: string;
 	readonly file: File;
 	readonly taskId: string;
-	/** The announced file that may be attached already: its confirmation was sent and not refused. */
+	/** The announced file that may be attached already: its confirmation was sent, and it is not gone. */
 	readonly confirming: string | null;
 }
 
@@ -60,13 +60,8 @@ interface Shown {
 
 const SIGNED_OUT: ApiResult<never> = { error: 'unauthenticated', ok: false };
 
-/** After these a confirmation may have worked, or may work later; the others refuse it. */
-const UNCLEAR: ReadonlySet<ApiErrorCode> = new Set([
-	'internal_error',
-	'request_failed',
-	'storage_off',
-	'unauthenticated',
-]);
+/** After these the announced file is gone. After any other it may be attached, or still can be. */
+const GONE: ReadonlySet<ApiErrorCode> = new Set(['not_found', 'upload_failed']);
 
 /**
  * @param file - A chosen file.
@@ -235,6 +230,26 @@ class AttachmentUploads {
 		}
 	}
 
+	/**
+	 * Notes which files a loaded task lists. An upload among them has arrived, although the answer to
+	 * its confirmation was lost or is still on its way: it goes, and its file stays.
+	 *
+	 * @param taskId - The task.
+	 * @param listed - The ids of its files.
+	 */
+	public arrive(taskId: string, listed: readonly string[]): void {
+		const arrived = (entry: Entry): boolean =>
+			this.isOwn(entry, taskId) && entry.confirming !== null && listed.includes(entry.confirming);
+		// Not stopped: `confirm` would take a stopped one for cancelled, and remove the file.
+		if (this.all().some((entry) => arrived(entry))) {
+			this.all.update((all) => all.filter((entry) => !arrived(entry)));
+		}
+	}
+
+	private isListed(id: string): boolean {
+		return this.all().some((entry) => entry.id === id);
+	}
+
 	private forget(id: string): void {
 		this.stop(id);
 		this.all.update((all) => all.filter((entry) => entry.id !== id));
@@ -257,6 +272,8 @@ class AttachmentUploads {
 		// Whoever stopped it has said what becomes of it.
 		if (stop.aborted) return;
 		this.running.delete(entry.id);
+		// The task lists it already.
+		if (!this.isListed(entry.id)) return;
 		if (result.ok) this.forget(entry.id);
 		else this.fail(entry, result.error);
 	}
@@ -264,8 +281,9 @@ class AttachmentUploads {
 	private async transfer(entry: Entry, stop: AbortSignal): Promise<ApiResult> {
 		if (entry.confirming !== null) {
 			const result = await this.confirm(entry, entry.confirming, stop);
-			// Only a refused one starts over: otherwise there could be a second file.
-			if (result.ok || UNCLEAR.has(result.error) || stop.aborted) return result;
+			// Only one that is gone starts over: otherwise there could be a second file.
+			if (result.ok || !GONE.has(result.error)) return result;
+			if (stop.aborted || !this.isListed(entry.id)) return result;
 		}
 		return this.upload(entry, stop);
 	}
@@ -299,7 +317,7 @@ class AttachmentUploads {
 	}
 
 	/**
-	 * Confirming twice is harmless. Without a clear answer the file may be attached, and the daily job
+	 * Confirming twice is harmless. Unless it is gone, the file may be attached, and the daily job
 	 * removes only what was never confirmed: so its id is kept, for another try or to take it back.
 	 *
 	 * @param entry - The upload.
@@ -311,12 +329,13 @@ class AttachmentUploads {
 		if (stop.aborted || !this.isOwn(entry)) return SIGNED_OUT;
 		this.change(entry.id, { confirming: id });
 		const result = await this.api.confirm(id);
-		if (!result.ok && !UNCLEAR.has(result.error)) {
+		if (!result.ok && GONE.has(result.error)) {
 			this.change(entry.id, { confirming: null });
 			return result;
 		}
 		// Cancelled meanwhile. One that only stopped because the account changed is still in the list.
-		const cancelled = !this.all().some((other) => other.id === entry.id);
+		// One that arrived is not, but was never stopped.
+		const cancelled = !this.isListed(entry.id) && !this.running.has(entry.id);
 		if (cancelled) await this.takeBack(entry, id);
 		return result;
 	}

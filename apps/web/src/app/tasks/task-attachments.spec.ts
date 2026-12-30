@@ -250,6 +250,36 @@ describe(TaskAttachments, () => {
 		expect(rendered.api.calls).toStrictEqual([]);
 	});
 
+	it('drops the failed row when the task lists the file after all', async () => {
+		const rendered = await render({}, { refuse: { confirm: 'request_failed' } });
+		await choose(rendered, exampleFile('a.pdf'));
+
+		expect(rows(rendered.host)).toHaveLength(1);
+
+		find(rendered.host, '[data-retry]').focus();
+		const listed = withFiles([QUOTE, exampleAttachment('file-1', 'a.pdf')]);
+		rendered.fixture.componentRef.setInput('task', listed);
+		await through(rendered.fixture);
+
+		expect(rows(rendered.host)).toStrictEqual([]);
+		expect(rendered.api.of('remove')).toStrictEqual([]);
+		expect(find(rendered.host, '[role="status"]').textContent).toContain('„a.pdf“ ist hochgeladen');
+		expect(document.activeElement?.id).toBe('file-add');
+	});
+
+	it('takes the file back when the task does not list it', async () => {
+		const rendered = await render({}, { refuse: { confirm: 'request_failed' } });
+		await choose(rendered, exampleFile('a.pdf'));
+		rendered.fixture.componentRef.setInput('task', withFiles([QUOTE]));
+		await through(rendered.fixture);
+
+		find(rendered.host, '[data-cancel]').click();
+		await through(rendered.fixture);
+
+		expect(rows(rendered.host)).toStrictEqual([]);
+		expect(rendered.api.of('remove').map(({ args }) => args)).toStrictEqual([['file-1']]);
+	});
+
 	it('takes dropped files, and leaves everything else that is dragged alone', async () => {
 		const { api, fixture, host } = await render();
 		const section = find(host, 'section');

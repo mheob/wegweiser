@@ -137,6 +137,18 @@ export class TaskAttachments {
 			const { id, name } = this.task();
 			this.service.open(this, { id, name });
 		});
+		// Before the effect below, which tells what arrived.
+		effect(() => {
+			const { attachments, id } = this.task();
+			// Also when a confirmation fails after the task was loaded.
+			this.list();
+			untracked(() => {
+				this.service.arrive(
+					id,
+					attachments.map((file) => file.id),
+				);
+			});
+		});
 		let task: string | null = null;
 		let before: readonly Upload[] = [];
 		effect(() => {
