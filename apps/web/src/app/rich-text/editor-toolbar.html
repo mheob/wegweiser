@@ -10,7 +10,7 @@
 		[attr.aria-label]="'editor.style.label' | t: { style: (style().key | t) }"
 		[tabindex]="stop() === 'style' ? 0 : -1"
 		(focus)="current.set('style')"
-		(click)="toggle('style')"
+		(click)="toggle('style', $event)"
 	>
 		<!-- All names on top of each other: the width stays when the style changes. -->
 		<span class="tools__names">
@@ -77,7 +77,7 @@
 		[attr.title]="'editor.toolbar.more' | t"
 		[tabindex]="stop() === 'more' ? 0 : -1"
 		(focus)="current.set('more')"
-		(click)="toggle('more')"
+		(click)="toggle('more', $event)"
 	>
 		<wg-icon name="more" />
 	</button>

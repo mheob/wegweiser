@@ -41,6 +41,35 @@ interface Format {
 }
 
 /**
+ * @param editor - The editor.
+ * @param style - A text style.
+ * @returns Whether every block of text in the selection has it already.
+ */
+function hasStyle(editor: Editor, style: (typeof STYLES)[number]): boolean {
+	const { from, to } = editor.state.selection;
+	const types = new Set<string>();
+	editor.state.doc.nodesBetween(from, to, (node) => {
+		if (node.isTextblock) types.add(node.type.name);
+	});
+	return types.size === 1 && types.has(style);
+}
+
+/**
+ * Gives the selection a text style. What has it already stays as it is: Tiptap would take it out of
+ * its list or quote, because there is nothing else it could change.
+ *
+ * @param editor - The editor.
+ * @param style - The style.
+ * @returns Whether the selection has the style now.
+ */
+function setStyle(editor: Editor, style: (typeof STYLES)[number]): boolean {
+	if (hasStyle(editor, style)) return true;
+	return style === 'paragraph'
+		? editor.commands.setParagraph()
+		: editor.commands.setHeading({ level: 1 });
+}
+
+/**
  * Turns headings, lists, quotes and code blocks into plain paragraphs and removes every mark but
  * links: in the selection, or in the whole text without one. No text is lost, and one undo brings the
  * formatting back.
@@ -103,7 +132,7 @@ const FORMATS: Readonly<Record<Exclude<Tool, 'link'>, Format>> = {
 	},
 	heading: {
 		isActive: (editor) => editor.isActive('heading'),
-		toggle: (editor) => editor.commands.setHeading({ level: 1 }),
+		toggle: (editor) => setStyle(editor, 'heading'),
 	},
 	italic: {
 		isActive: (editor) => editor.isActive('italic'),
@@ -115,7 +144,7 @@ const FORMATS: Readonly<Record<Exclude<Tool, 'link'>, Format>> = {
 	},
 	paragraph: {
 		isActive: (editor) => editor.isActive('paragraph'),
-		toggle: (editor) => editor.commands.setParagraph(),
+		toggle: (editor) => setStyle(editor, 'paragraph'),
 	},
 	quote: {
 		isActive: (editor) => editor.isActive('blockquote'),
@@ -194,6 +223,8 @@ function editorExtensions({ openLink, submit }: EditorCalls): Extensions {
 	const rules = Extension.create({
 		addKeyboardShortcuts() {
 			return {
+				// Tiptap's own takes a plain line out of its list.
+				'Mod-Alt-0': () => setStyle(this.editor, 'paragraph'),
 				// Before the line break Tiptap binds to the same key.
 				'Mod-Enter': () => {
 					submit();

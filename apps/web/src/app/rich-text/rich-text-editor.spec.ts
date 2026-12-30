@@ -247,6 +247,18 @@ function positionOf(editor: Editor, text: string): number {
 	return found;
 }
 
+function headline(text: string): RichBlock {
+	return { attrs: { level: 1 }, content: [{ text, type: 'text' }], type: 'heading' };
+}
+
+function inList(...content: RichBlock[]): RichText {
+	return doc({ content: [{ content, type: 'listItem' }], type: 'bulletList' });
+}
+
+function inQuote(...content: RichBlock[]): RichText {
+	return doc({ content, type: 'blockquote' });
+}
+
 describe(RichTextEditorComponent, () => {
 	it('is a named multi-line textbox', async () => {
 		const { editor, fixture, host } = await render();
@@ -828,6 +840,78 @@ describe(RichTextEditorComponent, () => {
 		await open();
 
 		expect(expanded()).toBe('false');
+	});
+
+	it.each([
+		{ name: '"Text" on a list item', style: 'paragraph', value: inList(paragraph('Wort')) },
+		{ name: '"Text" in a quote', style: 'paragraph', value: inQuote(paragraph('Wort')) },
+		{ name: '"Überschrift" on one in a quote', style: 'heading', value: inQuote(headline('Wort')) },
+		{
+			name: '"Überschrift" on one in a list',
+			style: 'heading',
+			value: inList(paragraph('Davor'), headline('Wort')),
+		},
+	])('only closes the menu on choosing the current style: $name', async ({ style, value }) => {
+		const rendered = await render(value);
+		const { changes, editor, host } = rendered;
+		editor.commands.setTextSelection(positionOf(editor, 'Wort'));
+
+		await chooseStyle(rendered, style);
+
+		expect(changes).toStrictEqual([]);
+		expect(styleTrigger(host).getAttribute('aria-expanded')).toBe('false');
+		expect(document.activeElement).toBe(editor.view.dom);
+	});
+
+	it('keeps the list on Ctrl+Alt+0 where the text is plain already', async () => {
+		const { changes, editor } = await render(inList(paragraph('Wort')));
+
+		// oxlint-disable-next-line typescript/no-deprecated
+		press(editor.view.dom, '0', { altKey: true, ctrlKey: true, keyCode: 48 });
+
+		expect(changes).toStrictEqual([]);
+	});
+
+	it('turns a code block, which shows as "Text", into text', async () => {
+		const rendered = await render(
+			doc({ content: [{ text: 'x', type: 'text' }], type: 'codeBlock' }),
+		);
+
+		await chooseStyle(rendered, 'paragraph');
+
+		expect(rendered.changes.at(-1)).toStrictEqual(doc(paragraph('x')));
+	});
+
+	it('goes back to the text on a click beside the open menu, without leaving', async () => {
+		const { editor, fixture, host, left } = await render();
+		editor.view.focus();
+		styleTrigger(host).click();
+		await fixture.whenStable();
+
+		host.querySelector('summary')?.click();
+		await fixture.whenStable();
+
+		expect(document.activeElement).toBe(editor.view.dom);
+		expect(styleTrigger(host).getAttribute('aria-expanded')).toBe('false');
+		expect(left()).toBe(0);
+	});
+
+	it.each([
+		{ by: 'the mouse', detail: 1, to: '.ProseMirror' },
+		{ by: 'the keyboard', detail: 0, to: '[data-tool="style"]' },
+	])('closes the menu by its button with $by and moves on to $to', async ({ detail, to }) => {
+		const { editor, fixture, host, left } = await render();
+		editor.view.focus();
+		const click = (): boolean =>
+			styleTrigger(host).dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
+		click();
+		await fixture.whenStable();
+
+		click();
+		await fixture.whenStable();
+
+		expect(document.activeElement).toBe(host.querySelector(to));
+		expect(left()).toBe(0);
 	});
 
 	it('turns pasted headings of every level into the one heading', async () => {

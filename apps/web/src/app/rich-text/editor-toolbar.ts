@@ -109,6 +109,8 @@ export class EditorToolbarComponent {
 	/** The tools that cannot apply there; they stay reachable, and say so. */
 	public readonly unavailable = input<ReadonlySet<Tool>>(new Set());
 	public readonly chosen = output<Tool>();
+	/** A menu was closed with the mouse: the focus belongs in the text again. */
+	public readonly dismissed = output();
 
 	private readonly bar = viewChild.required<ElementRef<HTMLElement>>('bar');
 	private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
@@ -189,9 +191,12 @@ export class EditorToolbarComponent {
 		this.chosen.emit(tool);
 	}
 
-	protected toggle(menu: Menu): void {
-		if (this.open() === menu) this.close();
-		else this.show(menu, menu === 'style' && this.style().id === 'heading' ? 1 : 0);
+	protected toggle(menu: Menu, event: MouseEvent): void {
+		if (this.open() !== menu) {
+			this.show(menu, menu === 'style' && this.style().id === 'heading' ? 1 : 0);
+			// `detail` counts the clicks of a mouse; a click by key has none.
+		} else if (event.detail > 0) this.dismiss();
+		else this.close();
 	}
 
 	protected move(event: KeyboardEvent): void {
@@ -216,8 +221,16 @@ export class EditorToolbarComponent {
 		if (!this.belongsToOpen(event.relatedTarget)) this.open.set(null);
 	}
 
+	/**
+	 * A click beside the menu that leaves the focus in it, as beside the text in the editor.
+	 *
+	 * @param event - A click anywhere.
+	 */
 	protected clickAway(event: Event): void {
-		if (!this.belongsToOpen(event.target)) this.open.set(null);
+		const menu = this.open();
+		if (!menu || this.belongsToOpen(event.target)) return;
+		if (this.belongsToOpen(document.activeElement)) this.dismiss();
+		else this.open.set(null);
 	}
 
 	/**
@@ -273,6 +286,12 @@ export class EditorToolbarComponent {
 		// Shown at once, or its item could not take the focus.
 		nativeElement.hidden = false;
 		[...nativeElement.querySelectorAll('button')].at(item)?.focus();
+	}
+
+	/** Closes the open menu, the focus leaving it first: a hidden element cannot keep it. */
+	private dismiss(): void {
+		this.dismissed.emit();
+		this.open.set(null);
 	}
 
 	/** Closes the open menu and puts the focus on its button. */

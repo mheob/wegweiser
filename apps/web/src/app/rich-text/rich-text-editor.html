@@ -1,5 +1,10 @@
 <div #frame class="editor" (focusout)="focusOut($event)" (mousedown)="keepFocus($event)">
-	<app-editor-toolbar [pressed]="pressed()" [unavailable]="unavailable()" (chosen)="use($event)" />
+	<app-editor-toolbar
+		[pressed]="pressed()"
+		[unavailable]="unavailable()"
+		(chosen)="use($event)"
+		(dismissed)="focus()"
+	/>
 
 	@if (link(); as open) {
 		<div class="editor__link wg-field" [class.wg-field--error]="refused()">
