@@ -18,6 +18,11 @@ import {
 // What the schemas of several modules are built from. It imports none of them, so that tasks can
 // hold fields while both use these parts. Not part of the package's entry point.
 
+const countSchema = number().check(int(), gte(0));
+
+/** An amount in cents, null for none. Without the write limit: what is stored is always readable. */
+const centsSchema = nullable(number().check(int()));
+
 /** A place in a list, counted from 0. */
 const positionSchema = number().check(int(), gte(0));
 
@@ -66,7 +71,9 @@ const afterYearZero = refine<string>(
 const chosenDateSchema = iso.date().check(afterYearZero);
 
 export {
+	centsSchema,
 	chosenDateSchema,
+	countSchema,
 	oneLine,
 	optionalText,
 	positionSchema,

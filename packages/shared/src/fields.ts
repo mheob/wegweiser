@@ -24,7 +24,9 @@ import {
 
 import { personRefSchema } from '#/person-ref';
 import {
+	centsSchema,
 	chosenDateSchema,
+	countSchema,
 	oneLine,
 	optionalText,
 	positionSchema,
@@ -46,13 +48,20 @@ const MAX_FIELD_NAME = 100;
 const MAX_FIELD_TEXT = 500;
 /** 999,999,999.99 euros, for both signs: a credit note is negative. */
 const MAX_CENTS = 99_999_999_999;
+/** The most decimals of a number. */
+const MAX_DECIMALS = 6;
 
+// The last decimal is not 0, so one fewer comes before it.
+const DECIMAL = new RegExp(
+	String.raw`^(?!-0$)-?(?:0|[1-9]\d{0,11})(?:\.\d{0,${String(MAX_DECIMALS - 1)}}[1-9])?$`,
+	'u',
+);
 /**
- * A number of a field, as text so that no digit is lost: up to 12 digits before and 6 after the
- * point. Every number has exactly one form (no `007`, `1.50` or `-0`), so equal numbers are equal
- * texts.
+ * A number of a field, as text so that no digit is lost: up to 12 digits before and `MAX_DECIMALS`
+ * after the point. Every number has exactly one form (no `007`, `1.50` or `-0`), so equal numbers
+ * are equal texts.
  */
-const decimalSchema = string().check(regex(/^(?!-0$)-?(?:0|[1-9]\d{0,11})(?:\.\d{0,5}[1-9])?$/u));
+const decimalSchema = string().check(regex(DECIMAL));
 
 const fieldTypeSchema = zodEnum(FIELD_TYPES);
 const nameSchema = requiredLine(MAX_FIELD_NAME);
@@ -70,7 +79,6 @@ type UpdateFieldRequest = Infer<typeof updateFieldSchema>;
 const createOptionSchema = strictObject({ name: nameSchema });
 type CreateOptionRequest = Infer<typeof createOptionSchema>;
 
-const countSchema = number().check(int(), gte(0));
 /** On how many tasks a field has a value; null when the person may not know it. */
 const fieldUsedSchema = nullable(countSchema);
 
@@ -119,8 +127,6 @@ type SetFieldValueRequest = Infer<typeof setFieldValueSchema>;
 const shownFieldShape = { id: uuid(), name: string() };
 /** Without the write limit: what is stored is always readable. */
 const shownTextSchema = nullable(string());
-/** An amount in cents. */
-const shownCentsSchema = nullable(number().check(int()));
 const shownDateSchema = nullable(iso.date());
 const shownChoiceSchema = nullable(uuid());
 const shownOptionSchema = object({ id: uuid(), name: string() });
@@ -131,7 +137,7 @@ const shownProviderSchema = object({ archived: boolean(), company: string(), id:
 const taskFieldSchema = discriminatedUnion('type', [
 	object({ ...shownFieldShape, type: literal('text'), value: shownTextSchema }),
 	object({ ...shownFieldShape, type: literal('number'), value: numberValueSchema }),
-	object({ ...shownFieldShape, type: literal('amount'), value: shownCentsSchema }),
+	object({ ...shownFieldShape, type: literal('amount'), value: centsSchema }),
 	object({ ...shownFieldShape, type: literal('date'), value: shownDateSchema }),
 	object({
 		...shownFieldShape,
@@ -148,9 +154,9 @@ type TaskField = Infer<typeof taskFieldSchema>;
 /** A change of an amount of a task, only for people with `amounts.read`. */
 const amountChangeSchema = object({
 	actor: personRefSchema,
-	after: shownCentsSchema,
+	after: centsSchema,
 	at: iso.datetime(),
-	before: shownCentsSchema,
+	before: centsSchema,
 	/** The name of the field, null once it is gone. */
 	field: nullable(string()),
 	id: string(),
@@ -185,6 +191,7 @@ export {
 	deleteUsedSchema,
 	FIELD_TYPES,
 	MAX_CENTS,
+	MAX_DECIMALS,
 	MAX_FIELD_NAME,
 	MAX_FIELD_TEXT,
 	MAX_FIELDS,

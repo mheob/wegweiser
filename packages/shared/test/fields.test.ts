@@ -10,6 +10,7 @@ import {
 	deleteUsedSchema,
 	FIELD_TYPES,
 	MAX_CENTS,
+	MAX_DECIMALS,
 	MAX_FIELD_NAME,
 	MAX_FIELD_TEXT,
 	MAX_FIELDS,
@@ -40,9 +41,21 @@ const accepts = (type: string, value: unknown): boolean =>
 
 describe('the limits of fields', () => {
 	it('are the ones of the plan', () => {
-		expect([MAX_FIELDS, MAX_OPTIONS, MAX_FIELD_NAME, MAX_FIELD_TEXT, MAX_CENTS]).toStrictEqual([
-			50, 100, 100, 500, 99_999_999_999,
-		]);
+		expect({
+			MAX_CENTS,
+			MAX_DECIMALS,
+			MAX_FIELD_NAME,
+			MAX_FIELD_TEXT,
+			MAX_FIELDS,
+			MAX_OPTIONS,
+		}).toStrictEqual({
+			MAX_CENTS: 99_999_999_999,
+			MAX_DECIMALS: 6,
+			MAX_FIELD_NAME: 100,
+			MAX_FIELD_TEXT: 500,
+			MAX_FIELDS: 50,
+			MAX_OPTIONS: 100,
+		});
 	});
 });
 

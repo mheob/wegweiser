@@ -7,11 +7,11 @@ import {
 	type Locale,
 	LOCALES,
 	MAX_CENTS,
+	MAX_DECIMALS,
 	parseCents,
 	parseDecimal,
 } from '#/index';
 
-const PLACES = 6;
 const NO_BREAK = '\u00A0';
 const NARROW = '\u202F';
 const MINUS = '\u2212';
@@ -29,7 +29,7 @@ describe(parseDecimal, () => {
 		['-12,5', '-12.5'],
 		['-1.234', '-1234'],
 	])('reads the German %j as %s', (text, value) => {
-		expect(parseDecimal(text, 'de', PLACES)).toBe(value);
+		expect(parseDecimal(text, 'de', MAX_DECIMALS)).toBe(value);
 	});
 
 	it.each([
@@ -39,7 +39,7 @@ describe(parseDecimal, () => {
 		['1,234.56', '1234.56'],
 		['-12,345,678.9', '-12345678.9'],
 	])('reads the English %j as %s', (text, value) => {
-		expect(parseDecimal(text, 'en', PLACES)).toBe(value);
+		expect(parseDecimal(text, 'en', MAX_DECIMALS)).toBe(value);
 	});
 
 	it.each<[string, Locale]>([
@@ -62,7 +62,7 @@ describe(parseDecimal, () => {
 		['1,2,3', 'de'],
 		['1,234.567', 'de'],
 	])('refuses %j in %s: the separators do not fit', (text, locale) => {
-		expect(parseDecimal(text, locale, PLACES)).toBeNull();
+		expect(parseDecimal(text, locale, MAX_DECIMALS)).toBeNull();
 	});
 
 	it.each([
@@ -87,21 +87,21 @@ describe(parseDecimal, () => {
 		'NaN',
 		'١٢',
 	])('refuses %j, which is not clearly one number', (text) => {
-		expect(parseDecimal(text, 'de', PLACES)).toBeNull();
+		expect(parseDecimal(text, 'de', MAX_DECIMALS)).toBeNull();
 	});
 
 	it.each([' ', NO_BREAK, NARROW])('takes the space %j around and between groups', (space) => {
-		expect(parseDecimal(`${space}12,5${space}`, 'de', PLACES)).toBe('12.5');
-		expect(parseDecimal(`1${space}234${space}567,5`, 'de', PLACES)).toBe('1234567.5');
-		expect(parseDecimal(`12${space}34`, 'de', PLACES)).toBeNull();
+		expect(parseDecimal(`${space}12,5${space}`, 'de', MAX_DECIMALS)).toBe('12.5');
+		expect(parseDecimal(`1${space}234${space}567,5`, 'de', MAX_DECIMALS)).toBe('1234567.5');
+		expect(parseDecimal(`12${space}34`, 'de', MAX_DECIMALS)).toBeNull();
 	});
 
 	it('refuses two kinds of grouping in one number', () => {
-		expect(parseDecimal('1.234 567', 'de', PLACES)).toBeNull();
+		expect(parseDecimal('1.234 567', 'de', MAX_DECIMALS)).toBeNull();
 	});
 
 	it('takes the typographic minus', () => {
-		expect(parseDecimal(`${MINUS}12,5`, 'de', PLACES)).toBe('-12.5');
+		expect(parseDecimal(`${MINUS}12,5`, 'de', MAX_DECIMALS)).toBe('-12.5');
 	});
 
 	it.each([
@@ -113,16 +113,18 @@ describe(parseDecimal, () => {
 		['-0,00', '0'],
 		['-0,50', '-0.5'],
 	])('writes %j in its one form, %s', (text, value) => {
-		expect(parseDecimal(text, 'de', PLACES)).toBe(value);
+		expect(parseDecimal(text, 'de', MAX_DECIMALS)).toBe(value);
 	});
 
 	it('keeps every digit', () => {
-		expect(parseDecimal('-999.999.999.999,999999', 'de', PLACES)).toBe('-999999999999.999999');
+		expect(parseDecimal('-999.999.999.999,999999', 'de', MAX_DECIMALS)).toBe(
+			'-999999999999.999999',
+		);
 	});
 
 	it('refuses more digits than a value can hold, typed zeros included', () => {
-		expect(parseDecimal('1000000000000', 'de', PLACES)).toBeNull();
-		expect(parseDecimal('0,1234567', 'de', PLACES)).toBeNull();
+		expect(parseDecimal('1000000000000', 'de', MAX_DECIMALS)).toBeNull();
+		expect(parseDecimal('0,1234567', 'de', MAX_DECIMALS)).toBeNull();
 		expect(parseDecimal('1,500', 'de', 2)).toBeNull();
 		expect(parseDecimal('1,50', 'de', 2)).toBe('1.5');
 	});
@@ -155,7 +157,7 @@ describe(formatDecimal, () => {
 			'-999999999999.999999',
 		]) {
 			expect(decimalSchema.parse(value)).toBe(value);
-			expect(parseDecimal(formatDecimal(value, locale), locale, PLACES)).toBe(value);
+			expect(parseDecimal(formatDecimal(value, locale), locale, MAX_DECIMALS)).toBe(value);
 		}
 	});
 });

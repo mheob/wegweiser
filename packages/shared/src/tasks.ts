@@ -5,14 +5,11 @@ import {
 	discriminatedUnion,
 	enum as zodEnum,
 	extend,
-	gte,
-	int,
 	iso,
 	literal,
 	maxLength,
 	minLength,
 	nullable,
-	number,
 	object,
 	optional,
 	refine,
@@ -30,7 +27,13 @@ import { attachmentSchema } from '#/attachments';
 import { commentSchema } from '#/comments';
 import { personRefSchema } from '#/person-ref';
 import { richTextSchema, richTextShapeSchema } from '#/rich-text';
-import { chosenDateSchema, positionSchema, somethingToChange, withoutNull } from '#/schema-parts';
+import {
+	chosenDateSchema,
+	countSchema,
+	positionSchema,
+	somethingToChange,
+	withoutNull,
+} from '#/schema-parts';
 
 const MAX_TASK_NAME_LENGTH = 200;
 
@@ -61,7 +64,6 @@ const responsibleSchema = discriminatedUnion('kind', [
 	roleAssigneeSchema,
 ]);
 
-const countSchema = number().check(int(), gte(0));
 const dateSchema = iso.date();
 const timestampSchema = iso.datetime();
 

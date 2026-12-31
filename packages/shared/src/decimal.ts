@@ -22,15 +22,15 @@ function separators(locale: Locale): { readonly group: string; readonly decimal:
 }
 
 /**
- * Reads a number as people type it. It never guesses: a text that could mean another number, such as
- * `12.5` or `0.123` in German, is refused.
+ * Reads a number as people type it, by the rules of the given language. A text that does not fit them
+ * is refused, such as `12.5` or `0.123` in German.
  *
  * @param text - The typed text. Groups of three digits may be separated as the language does it or by
  *   spaces; the minus may be the typographic one.
  * @param locale - The language it is typed in.
  * @param places - The most decimals, typed zeros included.
- * @returns The number in the form of `decimalSchema`, or null when the text is not clearly one number
- *   that fits into a field.
+ * @returns The number in the form of `decimalSchema`, or null when the text does not fit the rules
+ *   or the number does not fit into a field.
  */
 function parseDecimal(text: string, locale: Locale, places: number): string | null {
 	const { decimal, group } = separators(locale);
@@ -69,8 +69,8 @@ function formatDecimal(value: string, locale: Locale): string {
  *
  * @param text - The typed text.
  * @param locale - The language it is typed in.
- * @returns The amount in cents, or null when the text is not clearly one amount that fits into a
- *   field.
+ * @returns The amount in cents, or null when the text does not fit the rules of the language
+ *   or the amount does not fit into a field.
  */
 function parseCents(text: string, locale: Locale): number | null {
 	const typed = text.trim();

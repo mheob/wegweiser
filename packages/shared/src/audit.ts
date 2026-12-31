@@ -2,11 +2,9 @@
 import {
 	array,
 	discriminatedUnion,
-	int,
 	iso,
 	literal,
 	nullable,
-	number,
 	object,
 	optional,
 	regex,
@@ -18,6 +16,7 @@ import {
 
 import { rightsSnapshotSchema } from '#/projects';
 import { roleSchema } from '#/roles';
+import { centsSchema } from '#/schema-parts';
 
 /** Everything the audit history records. Later stages add their actions here. */
 const AUDIT_ACTIONS = [
@@ -37,8 +36,6 @@ const AUDIT_ACTIONS = [
 type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
 const noDataSchema = strictObject({});
-/** An amount in cents; null for none. */
-const centsSchema = nullable(number().check(int()));
 
 /**
  * What an entry holds per action. Strict: an entry can never be changed, so nothing unplanned (a
