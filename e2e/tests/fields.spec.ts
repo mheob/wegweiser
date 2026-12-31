@@ -1,0 +1,574 @@
+import { setTimeout } from 'node:timers/promises';
+
+import type { Locator, Page } from '@playwright/test';
+import { API_PATHS, taskDetailSchema } from '@wegweiser/shared';
+
+import { expectNoViolations } from '#support/axe';
+import { letIn, seedField, seedFilled, seedOption, seedValue, sendValue } from '#support/fields';
+import { exampleEmail, expect, test } from '#support/fixtures';
+import { tabTo } from '#support/keyboard';
+import { expectFitsNarrow, useNarrowLargeText } from '#support/narrow';
+import { writeHeaders } from '#support/people';
+import { member, region, seedProject, seedTask } from '#support/projects';
+import { seedProvider } from '#support/providers';
+
+// Signed in as the first admin, who is on the Beirat too, except where a person of their own is set
+// up. Every test makes its own project, companies and people, with names no other spec uses: all specs
+// share one database. All of them are invented.
+
+const schemes = ['light', 'dark'] as const;
+/** How often two changes race, each time the second one a millisecond later. */
+const ROUNDS = 15;
+/** Every type as the settings call it, with the name its field gets here. */
+const TYPES = [
+	['Angebotsnummer', 'Text'],
+	['Fläche in m²', 'Zahl'],
+	['Kosten', 'Betrag'],
+	['Abnahme', 'Datum'],
+	['Stand', 'Auswahl'],
+	['Ansprechperson', 'Person'],
+	['Firma', 'Dienstleister'],
+] as const;
+
+/**
+ * Opens the settings of a project.
+ *
+ * @param page - The page of someone who manages it.
+ * @param projectId - The project.
+ * @returns The card with its fields.
+ */
+async function openFields(page: Page, projectId: string): Promise<Locator> {
+	await page.goto(`/projekte/${projectId}/einstellungen`);
+	const card = region(page, 'Eigene Felder');
+
+	await expect(card.getByRole('button', { name: 'Feld hinzufügen' })).toBeVisible();
+
+	return card;
+}
+
+test('a manager sets up fields of every type, and a board member fills them in', async ({
+	baseURL,
+	browser,
+	page,
+	request,
+}, testInfo) => {
+	const run = `${testInfo.project.name}-${testInfo.repeatEachIndex}-${testInfo.retry}`;
+	const task = `Dach abdichten ${run}`;
+	const company = `Beispiel Dachbau ${run}`;
+	const boardName = `Eva Probe ${run}`;
+	const { projectId, taskId } = await seedProject(request, baseURL, {
+		project: `Dachausbau ${run}`,
+		task,
+	});
+	await seedProvider(request, baseURL, { company, phone: '+49 800 5550171' });
+	const board = await member({
+		baseURL,
+		browser,
+		email: exampleEmail(testInfo, 'eva.probe', 'fields'),
+		name: boardName,
+		request,
+		role: 'board',
+	});
+
+	const card = await openFields(page, projectId);
+
+	await expect(card.getByText('Noch gibt es keine eigenen Felder.')).toBeVisible();
+
+	for (const [name, type] of TYPES) {
+		await card.getByLabel('Name des Feldes', { exact: true }).fill(name);
+		await card.getByLabel('Typ', { exact: true }).selectOption({ label: type });
+		await card.getByRole('button', { name: 'Feld hinzufügen' }).click();
+
+		await expect(card.getByText(`Das Feld „${name}“ ist angelegt.`)).toBeVisible();
+		await expect(card.getByLabel(`Name des Feldes ${name}`)).toBeVisible();
+	}
+	const options = card.getByRole('group', { name: 'Optionen von „Stand“' });
+	for (const option of ['Angefragt', 'Beauftragt']) {
+		await options.getByLabel('Neue Option für „Stand“').fill(option);
+		await options.getByRole('button', { name: 'Option hinzufügen' }).click();
+
+		await expect(options.getByLabel(`Name der Option ${option}`)).toBeVisible();
+	}
+
+	const { page: boardPage } = board;
+	await boardPage.goto(`/aufgaben/${taskId}`);
+	const panel = region(boardPage, task);
+	const written = [
+		['Angebotsnummer', 'A-2027-14', 'A-2027-14'],
+		['Fläche in m²', '1234,50', '1.234,5'],
+		['Kosten (€)', '4711,47 €', '4.711,47'],
+		['Abnahme', '2027-03-15', '2027-03-15'],
+	] as const;
+	for (const [label, typed, shown] of written) {
+		const field = panel.getByLabel(label, { exact: true });
+		await field.fill(typed);
+		await field.press('Enter');
+
+		await expect(field).toHaveValue(shown);
+	}
+	const chosen = [
+		['Stand', 'Beauftragt'],
+		['Ansprechperson', boardName],
+		['Firma', company],
+	] as const;
+	for (const [label, option] of chosen) {
+		await panel.getByLabel(label, { exact: true }).selectOption({ label: option });
+
+		await expect(panel.getByText(`hat das Feld ${label} geändert.`)).toBeVisible();
+	}
+
+	// The history names the field, and only for an amount what it was.
+	await expect(
+		panel.getByText(/hat das Feld Kosten von leer auf 4\.711,47\s€ geändert\./u),
+	).toBeVisible();
+	await expect(panel.getByText('hat das Feld Angebotsnummer geändert.')).toBeVisible();
+
+	// A number that is not clear stays with its reason and is not saved.
+	const cost = panel.getByLabel('Kosten (€)', { exact: true });
+	await cost.fill('12.5');
+	await cost.press('Enter');
+
+	await expect(panel.getByRole('alert')).toContainText('Bitte einen Betrag eingeben');
+	await expect(cost).toHaveValue('12.5');
+
+	await boardPage.reload();
+
+	for (const [label, , shown] of written) {
+		await expect(panel.getByLabel(label, { exact: true })).toHaveValue(shown);
+	}
+	for (const [label, option] of chosen) {
+		await expect(panel.getByLabel(label, { exact: true }).locator('option:checked')).toHaveText(
+			option,
+		);
+	}
+
+	await expect(panel.getByRole('link', { name: '+49 800 5550171' })).toBeVisible();
+
+	// A copy takes the fields along, without the date and the amount.
+	await panel.getByRole('button', { name: 'Duplizieren' }).click();
+	await boardPage
+		.getByRole('dialog', { name: `„${task}“ duplizieren` })
+		.getByRole('button', { name: 'Duplizieren' })
+		.click();
+
+	await expect(boardPage.getByText(`„${task}“ ist kopiert.`)).toBeVisible();
+	await expect(boardPage).not.toHaveURL(new RegExp(taskId, 'u'));
+	await expect(panel.getByLabel('Angebotsnummer')).toHaveValue('A-2027-14');
+	await expect(panel.getByLabel('Firma').locator('option:checked')).toHaveText(company);
+	await expect(cost).toHaveValue('');
+	await expect(panel.getByLabel('Abnahme')).toHaveValue('');
+
+	await board.context.close();
+});
+
+test('a field in use is deleted with the number of its tasks', async ({
+	baseURL,
+	page,
+	request,
+}, testInfo) => {
+	const run = `${testInfo.project.name}-${testInfo.repeatEachIndex}-${testInfo.retry}`;
+	const task = `Putz ausbessern ${run}`;
+	const { fields, projectId, sectionId, taskId } = await seedFilled(request, baseURL, {
+		company: `Beispiel Putz ${run}`,
+		names: { project: `Hauswand ${run}`, task },
+	});
+	const card = await openFields(page, projectId);
+	await card.getByRole('button', { name: 'Löschen: Feld Kosten' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Feld „Kosten“ löschen?' });
+
+	await expect(dialog).toContainText('Das Feld ist in 1 Aufgabe ausgefüllt.');
+
+	// Meanwhile someone fills it in on another task: the number is wrong, and nothing goes away.
+	const other = await seedTask(request, baseURL, {
+		name: `Gerüst stellen ${run}`,
+		projectId,
+		sectionId,
+	});
+	await seedValue(request, baseURL, {
+		fieldId: fields.amount,
+		request: { type: 'amount', value: 100 },
+		taskId: other,
+	});
+	await dialog.getByRole('button', { name: 'Löschen' }).click();
+
+	await expect(dialog.getByRole('alert')).toContainText('Nicht gelöscht');
+	await expect(dialog).toContainText('Das Feld ist in 2 Aufgaben ausgefüllt.');
+
+	await dialog.getByRole('button', { name: 'Löschen' }).click();
+
+	await expect(dialog).toHaveCount(0);
+	await expect(card.getByText('Das Feld „Kosten“ ist gelöscht.')).toBeVisible();
+	await expect(card.getByLabel('Name des Feldes Kosten')).toHaveCount(0);
+
+	// An option that is chosen leaves the field empty.
+	await card.getByRole('button', { name: 'Löschen: Option Beauftragt von Stand' }).click();
+	const asking = page.getByRole('dialog', { name: 'Option „Beauftragt“ von „Stand“ löschen?' });
+
+	await expect(asking).toContainText('Die Option ist in 1 Aufgabe gewählt.');
+
+	await asking.getByRole('button', { name: 'Löschen' }).click();
+
+	await expect(asking).toHaveCount(0);
+
+	await page.goto(`/aufgaben/${taskId}`);
+	const panel = region(page, task);
+
+	await expect(panel.getByLabel('Stand').locator('option:checked')).toHaveText('Keine Angabe');
+	await expect(panel.getByLabel('Kosten (€)')).toHaveCount(0);
+	// The amount that went with the field stays in the history.
+	await expect(
+		panel.getByText(/hat ein gelöschtes Feld von 4\.711,47\s€ auf leer geändert\./u),
+	).toBeVisible();
+});
+
+test('house staff who may edit learn neither of amounts nor of contact details', async ({
+	baseURL,
+	browser,
+	request,
+}, testInfo) => {
+	const run = `${testInfo.project.name}-${testInfo.repeatEachIndex}-${testInfo.retry}`;
+	const task = `Pumpe tauschen ${run}`;
+	const company = `Beispiel Pumpen ${run}`;
+	const { fields, projectId, providerId, taskId } = await seedFilled(request, baseURL, {
+		company,
+		names: { project: `Heizungskeller ${run}`, task },
+	});
+	// So that there is an old and a new amount to find.
+	await seedValue(request, baseURL, {
+		fieldId: fields.amount,
+		request: { type: 'amount', value: 815_239 },
+		taskId,
+	});
+	const { context, page } = await member({
+		baseURL,
+		browser,
+		email: exampleEmail(testInfo, 'peter.muster', 'fields'),
+		name: `Peter Muster ${run}`,
+		request,
+		role: 'house_staff',
+	});
+	const api = context.request;
+	await letIn(request, baseURL, { level: 'write', person: api, projectId });
+	/** As the API writes them: the amount field, both amounts, phone and e-mail of the company. */
+	const secrets = ['Kosten', fields.amount, '471147', '815239', '5550177', 'info@example.org'];
+	const onPage = [...secrets, '4.711,47', '8.152,39'];
+	const taskPath = `${API_PATHS.tasks}/${taskId}`;
+	const providerPath = `${API_PATHS.providers}/${providerId}`;
+	// Someone from the Beirat gets all of it at the same addresses.
+	const known = [await request.get(taskPath), await request.get(providerPath)];
+	const told = await Promise.all(known.map(async (answer) => answer.text()));
+
+	expect(secrets.filter((secret) => !told.join('\n').includes(secret))).toStrictEqual([]);
+
+	const asked: string[] = [];
+	page.on('request', (sent) => {
+		asked.push(new URL(sent.url()).pathname);
+	});
+	await page.goto(`/aufgaben/${taskId}`);
+	const panel = region(page, task);
+
+	await expect(panel.getByLabel('Firma').locator('option:checked')).toHaveText(company);
+	await expect(panel.getByRole('link', { name: 'Zum Dienstleister' })).toHaveCount(0);
+
+	const number = panel.getByLabel('Angebotsnummer');
+	await number.fill('A-2027-15');
+	await number.press('Enter');
+
+	await expect(panel.getByText('hat das Feld Angebotsnummer geändert.')).toHaveCount(2);
+
+	await page.waitForLoadState('networkidle');
+	const shown = await page.content();
+
+	expect(onPage.filter((secret) => shown.includes(secret))).toStrictEqual([]);
+	expect(asked.filter((path) => path.startsWith(API_PATHS.providers))).toStrictEqual([]);
+
+	const headers = writeHeaders(baseURL);
+	const detail = await api.get(taskPath);
+
+	expect(detail.status()).toBe(200);
+
+	const body = taskDetailSchema.parse(await detail.json());
+
+	expect(body.fields.map(({ type }) => type)).toStrictEqual([
+		'text',
+		'number',
+		'date',
+		'choice',
+		'person',
+		'provider',
+	]);
+	expect(body.amountHistory).toStrictEqual([]);
+
+	const names = await api.get(`${API_PATHS.projects}/${projectId}/provider-names`);
+
+	expect(names.status()).toBe(200);
+	expect(await names.text()).toContain(company);
+
+	const refused = [
+		await api.get(`${API_PATHS.projects}/${projectId}/fields`),
+		await api.get(API_PATHS.providers),
+		await api.get(providerPath),
+		await api.get(`${providerPath}/tasks`),
+		await api.get(API_PATHS.auditPeople),
+		await api.delete(`${API_PATHS.fields}/${fields.amount}`, { data: { used: 1 }, headers }),
+	];
+
+	expect(refused.map((answer) => answer.status())).toStrictEqual(refused.map(() => 403));
+
+	// The amount field answers like one that does not exist, whatever is sent.
+	const value = { type: 'amount', value: 1 } as const;
+	const hidden = await sendValue(api, baseURL, { fieldId: fields.amount, request: value, taskId });
+	const unknown = await sendValue(api, baseURL, { fieldId: taskId, request: value, taskId });
+
+	expect(hidden.status()).toBe(404);
+	expect(unknown.status()).toBe(404);
+	expect(await hidden.text()).toBe(await unknown.text());
+
+	const answers = [
+		detail,
+		names,
+		hidden,
+		...refused,
+		await api.get(`${API_PATHS.projects}/${projectId}`),
+		await api.get(API_PATHS.projects),
+		await api.get(API_PATHS.myTasks),
+	];
+	const texts = await Promise.all(answers.map(async (answer) => answer.text()));
+
+	expect(secrets.filter((secret) => texts.join('\n').includes(secret))).toStrictEqual([]);
+
+	await context.close();
+});
+
+test('fields are set up, filled in and deleted with the keyboard alone', async ({
+	baseURL,
+	page,
+	request,
+}, testInfo) => {
+	const run = `${testInfo.project.name}-${testInfo.repeatEachIndex}-${testInfo.retry}`;
+	const task = `Zaun streichen ${run}`;
+	const { projectId, taskId } = await seedProject(request, baseURL, {
+		project: `Vorplatz ${run}`,
+		task,
+	});
+	const card = await openFields(page, projectId);
+	const add = card.getByRole('button', { name: 'Feld hinzufügen' });
+	const name = card.getByLabel('Name des Feldes', { exact: true });
+
+	// The name is missing first, then the type: the focus goes to what is wrong.
+	await tabTo(page, add);
+	await page.keyboard.press('Enter');
+
+	await expect(name).toBeFocused();
+
+	await page.keyboard.type('Farbe');
+	await page.keyboard.press('Enter');
+
+	await expect(card.getByLabel('Typ', { exact: true })).toBeFocused();
+
+	// A letter picks an entry of a list without opening it, on every system.
+	await page.keyboard.type('Auswahl');
+	await tabTo(page, add);
+	await page.keyboard.press('Enter');
+	const options = card.getByRole('group', { name: 'Optionen von „Farbe“' });
+	for (const option of ['Grün', 'Weiß']) {
+		await tabTo(page, options.getByLabel('Neue Option für „Farbe“'));
+		await page.keyboard.type(option);
+		await page.keyboard.press('Enter');
+
+		await expect(options.getByLabel(`Name der Option ${option}`)).toBeVisible();
+	}
+	await tabTo(page, options.getByRole('button', { name: 'Nach oben: Option Weiß' }), 'Shift+Tab');
+	await page.keyboard.press('Enter');
+
+	await expect(options.getByRole('listitem').first().getByRole('textbox')).toHaveValue('Weiß');
+
+	await page.goto(`/aufgaben/${taskId}`);
+	const panel = region(page, task);
+	const color = panel.getByLabel('Farbe');
+	await tabTo(page, color);
+	await page.keyboard.type('Weiß');
+
+	await expect(panel.getByText('hat das Feld Farbe geändert.')).toBeVisible();
+	await expect(color).toBeFocused();
+	await expect(color.locator('option:checked')).toHaveText('Weiß');
+
+	await openFields(page, projectId);
+	await tabTo(page, card.getByRole('button', { name: 'Löschen: Feld Farbe' }));
+	await page.keyboard.press('Enter');
+	const dialog = page.getByRole('dialog', { name: 'Feld „Farbe“ löschen?' });
+
+	await expect(dialog).toContainText('Das Feld ist in 1 Aufgabe ausgefüllt.');
+
+	await tabTo(page, dialog.getByRole('button', { name: 'Löschen' }));
+	await page.keyboard.press('Enter');
+
+	await expect(card.getByText('Das Feld „Farbe“ ist gelöscht.')).toBeVisible();
+	await expect(name).toBeFocused();
+});
+
+test('no axe violations on the fields in light and dark', async ({
+	baseURL,
+	browser,
+	page,
+	request,
+}, testInfo) => {
+	const run = `${testInfo.project.name}-${testInfo.repeatEachIndex}-${testInfo.retry}`;
+	const task = `Fenster prüfen ${run}`;
+	const { projectId, taskId } = await seedFilled(request, baseURL, {
+		company: `Beispiel Fensterbau ${run}`,
+		names: { project: `Fenster ${run}`, task },
+	});
+	const reader = await member({
+		baseURL,
+		browser,
+		email: exampleEmail(testInfo, 'mia.muster', 'fields'),
+		name: `Mia Muster ${run}`,
+		request,
+		role: 'house_staff',
+	});
+	const { page: readerPage } = reader;
+	await letIn(request, baseURL, { level: 'read', person: reader.context.request, projectId });
+
+	for (const colorScheme of schemes) {
+		const label = (state: string): string => `${state} (${colorScheme})`;
+		await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+		const card = await openFields(page, projectId);
+
+		await expect(page.locator(`html[data-theme="${colorScheme}"]`)).toHaveCount(1);
+
+		await card.getByRole('button', { name: 'Feld hinzufügen' }).click();
+
+		await expect(card.getByText('Bitte einen Typ wählen.')).toBeVisible();
+
+		await page.waitForLoadState('networkidle');
+		await expectNoViolations(page, label('field settings'));
+
+		await card.getByRole('button', { name: 'Löschen: Feld Kosten' }).click();
+
+		await expect(page.getByRole('dialog', { name: 'Feld „Kosten“ löschen?' })).toBeVisible();
+
+		await expectNoViolations(page, label('question before deleting a field'));
+
+		await page.goto(`/aufgaben/${taskId}`);
+		const panel = region(page, task);
+		const area = panel.getByLabel('Fläche in m²');
+		await area.fill('viel');
+		await area.press('Enter');
+
+		await expect(panel.getByRole('alert')).toContainText('Bitte eine Zahl eingeben');
+		await expect(panel.getByRole('link', { name: 'Zum Dienstleister' })).toBeVisible();
+
+		await page.waitForLoadState('networkidle');
+		await expectNoViolations(page, label('fields of a task'));
+
+		await readerPage.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+		await readerPage.goto(`/aufgaben/${taskId}`);
+
+		await expect(readerPage.getByText('A-2027-14')).toBeVisible();
+
+		await expectNoViolations(readerPage, label('fields to read only'));
+	}
+
+	await reader.context.close();
+});
+
+test('the fields fit a narrow screen with large text', async ({
+	baseURL,
+	page,
+	request,
+}, testInfo) => {
+	test.skip(testInfo.project.name !== 'phone', 'phone only');
+
+	// Invented words, too long to be in a dictionary.
+	// cspell:disable
+	const names = {
+		project: `Treppenhausbeleuchtungserneuerung${testInfo.repeatEachIndex}${testInfo.retry}`,
+		task: `Bewegungsmelderinstallationsplanung${testInfo.repeatEachIndex}${testInfo.retry}`,
+	};
+	const field = 'Kostenvoranschlagsgenehmigungsverfahren';
+	const company = `Elektroinstallationsmeisterbetriebsgesellschaft${testInfo.repeatEachIndex}${testInfo.retry}`;
+	const option = 'Eigentümerversammlungsbeschlusserforderlich';
+	// cspell:enable
+	const seeded = await seedFilled(request, baseURL, { company, names });
+	const { projectId, providerId, taskId } = seeded;
+	const fieldId = await seedField(request, baseURL, projectId, { name: field, type: 'choice' });
+	const value = await seedOption(request, baseURL, { fieldId, name: option });
+	await seedValue(request, baseURL, { fieldId, request: { type: 'choice', value }, taskId });
+	await useNarrowLargeText(page);
+	const card = await openFields(page, projectId);
+
+	await expect(card.getByLabel(`Name der Option ${option}`)).toBeVisible();
+
+	await expectFitsNarrow(page, 'field settings');
+
+	await page.goto(`/aufgaben/${taskId}`);
+
+	await expect(page.getByLabel(field)).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Zum Dienstleister' })).toBeVisible();
+
+	await expectFitsNarrow(page, 'fields of a task');
+
+	await page.goto(`/dienstleister/${providerId}`);
+
+	await expect(region(page, 'Aufgaben').getByRole('link', { name: names.task })).toBeVisible();
+
+	await expectFitsNarrow(page, 'tasks of a service provider');
+});
+
+test('two changes at once never both win, and none fails', async ({
+	baseURL,
+	request,
+}, testInfo) => {
+	test.skip(testInfo.project.name !== 'desktop', 'No page is involved: once is enough.');
+
+	const run = `${testInfo.project.name}-${testInfo.repeatEachIndex}-${testInfo.retry}`;
+	const { projectId, taskId } = await seedProject(request, baseURL, {
+		project: `Gleichzeitig ${run}`,
+		task: `Zwei auf einmal ${run}`,
+	});
+	const headers = writeHeaders(baseURL);
+	const providerField = await seedField(request, baseURL, projectId, {
+		name: 'Firma',
+		type: 'provider',
+	});
+	const outcomes = new Set<string>();
+
+	for (let round = 0; round < ROUNDS; round += 1) {
+		// A field is deleted as unused while someone fills it in. The deletion starts a little later each
+		// time, so that each of the two comes first now and then.
+		const fieldId = await seedField(request, baseURL, projectId, {
+			name: `Feld ${round}`,
+			type: 'text',
+		});
+		const text = { type: 'text', value: 'eingetragen' } as const;
+		const [filled, deleted] = await Promise.all([
+			sendValue(request, baseURL, { fieldId, request: text, taskId }),
+			setTimeout(round).then(async () =>
+				request.delete(`${API_PATHS.fields}/${fieldId}`, { data: { used: 0 }, headers }),
+			),
+		]);
+		outcomes.add(`field: ${filled.status()} and ${deleted.status()}`);
+
+		// A company is deleted while someone chooses it.
+		const providerId = await seedProvider(request, baseURL, { company: `Eilig ${round} ${run}` });
+		const provider = { type: 'provider', value: providerId } as const;
+		const [chosen, removed] = await Promise.all([
+			sendValue(request, baseURL, { fieldId: providerField, request: provider, taskId }),
+			setTimeout(round).then(async () =>
+				request.delete(`${API_PATHS.providers}/${providerId}`, { headers }),
+			),
+		]);
+		outcomes.add(`company: ${chosen.status()} and ${removed.status()}`);
+	}
+
+	// Whoever comes first wins, and the other one is told why not.
+	const allowed = new Set([
+		'company: 204 and 409',
+		'company: 409 and 204',
+		'field: 204 and 409',
+		'field: 404 and 204',
+	]);
+
+	expect([...outcomes].filter((outcome) => !allowed.has(outcome))).toStrictEqual([]);
+});

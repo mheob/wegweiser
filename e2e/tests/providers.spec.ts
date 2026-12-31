@@ -1,11 +1,12 @@
 import { API_PATHS } from '@wegweiser/shared';
 
 import { expectNoViolations } from '#support/axe';
+import { seedField, seedFilled, seedValue } from '#support/fields';
 import { exampleEmail, expect, test } from '#support/fixtures';
 import { tabTo } from '#support/keyboard';
 import { expectFitsNarrow, useNarrowLargeText } from '#support/narrow';
 import { writeHeaders } from '#support/people';
-import { member, region } from '#support/projects';
+import { member, region, seedProject, seedTask } from '#support/projects';
 import { changeProvider, openProviders, providersEntry, seedProvider } from '#support/providers';
 
 // Signed in as the first admin, who is on the Beirat too, except where a person of their own is set
@@ -252,6 +253,79 @@ test('a second save does not drop the contact someone else added', async ({
 	await expect(region(page, 'Angaben')).toContainText('Nur vormittags');
 });
 
+test('a company shows its tasks and is not deleted while a task names it', async ({
+	baseURL,
+	page,
+	request,
+}, testInfo) => {
+	const run = `${testInfo.project.name}-${testInfo.repeatEachIndex}-${testInfo.retry}`;
+	const company = `Vielbeschäftigt ${run}`;
+	const names = { project: `Aufzugsanlage ${run}`, task: `Seil tauschen ${run}` };
+	const { providerId, sectionId, projectId, taskId, fields } = await seedFilled(request, baseURL, {
+		company,
+		names,
+	});
+	const done = `Seil bestellen ${run}`;
+	const doneId = await seedTask(request, baseURL, { name: done, projectId, sectionId });
+	await seedValue(request, baseURL, {
+		fieldId: fields.provider,
+		request: { type: 'provider', value: providerId },
+		taskId: doneId,
+	});
+	const completed = await request.post(`${API_PATHS.tasks}/${doneId}/complete`, {
+		headers: writeHeaders(baseURL),
+	});
+
+	expect(completed.ok()).toBe(true);
+
+	// The list counts the open one, the page shows both.
+	await openProviders(page);
+	await page.getByLabel('Firma, Gewerk oder Kontakt suchen').fill(company);
+	const row = page.getByRole('row').filter({ hasText: company });
+
+	await expect(row.getByRole('cell').last()).toHaveText('1');
+
+	await row.getByRole('link', { name: company }).click();
+	const tasks = region(page, 'Aufgaben');
+	const link = tasks.getByRole('link', { name: names.task });
+
+	await expect(tasks.getByRole('table', { name: 'Offen' })).toContainText(names.task);
+	await expect(tasks.getByRole('table', { name: 'Offen' })).toContainText(names.project);
+	await expect(tasks.getByRole('table', { name: 'Erledigt' })).toContainText(done);
+
+	// From a task back to the company, with the focus where it was.
+	await link.click();
+
+	await expect(page).toHaveURL(new RegExp(`/aufgaben/${taskId}$`, 'u'));
+
+	await page.getByRole('button', { name: 'Schließen' }).click();
+
+	await expect(page).toHaveURL(new RegExp(`/dienstleister/${providerId}$`, 'u'));
+	await expect(link).toBeFocused();
+
+	await page.getByRole('button', { name: 'Löschen' }).click();
+	const dialog = page.getByRole('dialog', { name: `„${company}“ löschen?` });
+	await dialog.getByRole('button', { name: 'Löschen' }).click();
+
+	await expect(page.getByText('Diese Firma steht noch in Aufgaben')).toBeVisible();
+
+	// Archived, it stays in the task with a mark and cannot be chosen anew.
+	const archived = await request.post(`${API_PATHS.providers}/${providerId}/archive`, {
+		headers: writeHeaders(baseURL),
+	});
+
+	expect(archived.ok()).toBe(true);
+
+	await page.goto(`/aufgaben/${taskId}`);
+	const field = region(page, names.task).getByLabel('Firma');
+
+	await expect(field.locator('option:checked')).toHaveText(`${company} (Archiviert)`);
+
+	await field.selectOption({ label: 'Keine Angabe' });
+
+	await expect(field.locator('option').filter({ hasText: company })).toHaveCount(0);
+});
+
 test('house staff find neither entry nor page nor answer', async ({
 	baseURL,
 	browser,
@@ -320,6 +394,17 @@ test('no axe violations on the service providers in light and dark', async ({
 		phone: '+49 800 5550101',
 		trades: ['Heizung', 'Sanitär'],
 	});
+	const task = `Brenner prüfen ${run}`;
+	const { projectId, taskId } = await seedProject(request, baseURL, {
+		project: `Heizraum ${run}`,
+		task,
+	});
+	const field = { name: 'Firma', type: 'provider' } as const;
+	await seedValue(request, baseURL, {
+		fieldId: await seedField(request, baseURL, projectId, field),
+		request: { type: 'provider', value: id },
+		taskId,
+	});
 	const archivedId = await seedProvider(request, baseURL, { company: `Archivprobe ${run}` });
 	const archived = await request.post(`${API_PATHS.providers}/${archivedId}/archive`, {
 		headers: writeHeaders(baseURL),
@@ -349,6 +434,7 @@ test('no axe violations on the service providers in light and dark', async ({
 		await page.goto(`/dienstleister/${id}`);
 
 		await expect(region(page, 'Kontakte')).toContainText('Pia Probe');
+		await expect(region(page, 'Aufgaben')).toContainText(task);
 
 		await expectNoViolations(page, label('service provider'));
 
