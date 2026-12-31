@@ -11,12 +11,11 @@ import { SessionStore } from '#/auth/session-store';
 import { ADMIN_ME, BOARD_ME } from '#/auth/testing/example-people';
 import { FakeSession } from '#/auth/testing/fake-session-store';
 import { ProvidersApi } from '#/providers/providers-api';
-import { EXAMPLE_PROVIDERS } from '#/providers/testing/example-providers';
+import { EXAMPLE_PROVIDER, EXAMPLE_PROVIDERS } from '#/providers/testing/example-providers';
 
-const ID = '11111111-0000-4000-8000-000000000003';
+const ID = EXAMPLE_PROVIDER.id;
 const URL = `${API_PATHS.providers}/${ID}`;
 const LIST = { providers: EXAMPLE_PROVIDERS };
-const DETAIL = EXAMPLE_PROVIDERS.find(({ id }) => id === ID) ?? null;
 const INPUT: ProviderInput = {
 	address: null,
 	company: 'Beispiel Sanitär',
@@ -73,7 +72,7 @@ describe(ProvidersApi, () => {
 		const { provider } = TestBed.createComponent(ProviderOwner).componentInstance;
 		start();
 		http.expectOne(API_PATHS.providers).flush(LIST);
-		http.expectOne(URL).flush(DETAIL);
+		http.expectOne(URL).flush(EXAMPLE_PROVIDER);
 		await settle();
 		return provider;
 	}
@@ -122,7 +121,7 @@ describe(ProvidersApi, () => {
 
 		start();
 		http.expectOne(API_PATHS.providers).flush(LIST);
-		http.expectOne(URL).flush(DETAIL);
+		http.expectOne(URL).flush(EXAMPLE_PROVIDER);
 	});
 
 	it('loads nothing again after a creation that was refused', async () => {
@@ -177,13 +176,13 @@ describe(ProvidersApi, () => {
 
 		start();
 		http.expectOne(API_PATHS.providers).flush(LIST);
-		http.expectOne(URL).flush(DETAIL);
+		http.expectOne(URL).flush(EXAMPLE_PROVIDER);
 	});
 
 	it('reads the latest state of a provider beside what is loaded', async () => {
 		const provider = await loadBoth();
 		const result = api.latest(ID);
-		const theirs = { ...DETAIL, revision: 2 };
+		const theirs = { ...EXAMPLE_PROVIDER, revision: 2 };
 		http.expectOne(URL).flush(theirs);
 
 		await expect(result).resolves.toStrictEqual({ ok: true, value: theirs });
@@ -242,7 +241,7 @@ describe(ProvidersApi, () => {
 		const owner = TestBed.createComponent(ProviderOwner);
 		start();
 		http.expectOne(API_PATHS.providers).flush(LIST);
-		http.expectOne(URL).flush(DETAIL);
+		http.expectOne(URL).flush(EXAMPLE_PROVIDER);
 		await settle();
 		owner.destroy();
 
@@ -298,7 +297,7 @@ describe(ProvidersApi, () => {
 		expect(provider.value()).toBeUndefined();
 
 		http.expectOne(API_PATHS.providers).flush(LIST);
-		http.expectOne(URL).flush(DETAIL);
+		http.expectOne(URL).flush(EXAMPLE_PROVIDER);
 		await settle();
 
 		session.set(null);

@@ -1,4 +1,4 @@
-import type { Provider } from '@wegweiser/shared';
+import type { ListedProvider, Provider } from '@wegweiser/shared';
 
 const PLAIN: Provider = {
 	address: null,
@@ -34,26 +34,29 @@ export const EXAMPLE_PROVIDER: Provider = {
 };
 
 /** Invented companies and people, sorted by company as the API answers them. */
-export const EXAMPLE_PROVIDERS: Provider[] = [
+export const EXAMPLE_PROVIDERS: ListedProvider[] = [
 	{
 		...PLAIN,
 		company: 'Beispiel Dachbau',
 		id: '11111111-0000-4000-8000-000000000001',
+		openTasks: 0,
 		trades: ['Dach'],
 	},
 	{
 		...PLAIN,
 		company: 'Grünwerk Gartenbau',
 		id: '11111111-0000-4000-8000-000000000002',
+		openTasks: 1,
 		phone: '+49 800 5550102',
 		trades: ['Gartenpflege', 'Winterdienst'],
 	},
-	EXAMPLE_PROVIDER,
+	{ ...EXAMPLE_PROVIDER, openTasks: 3 },
 	{
 		...PLAIN,
 		archivedAt: '2026-11-02T09:00:00.000Z',
 		company: 'Straßenglanz Reinigung',
 		id: '11111111-0000-4000-8000-000000000004',
+		openTasks: 0,
 		phone: 'nur per E-Mail',
 		trades: ['Reinigung', 'Winterdienst'],
 	},

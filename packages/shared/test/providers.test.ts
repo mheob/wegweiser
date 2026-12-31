@@ -280,10 +280,20 @@ describe('provider responses', () => {
 
 	it('answers active and archived providers', () => {
 		const archived = { ...provider, archivedAt: '2027-01-08T09:00:00.000Z' };
-		const body = { providers: [provider, archived] };
+		const body = {
+			providers: [
+				{ ...provider, openTasks: 2 },
+				{ ...archived, openTasks: 0 },
+			],
+		};
 
 		expect(providerListResponseSchema.parse(body)).toStrictEqual(body);
 		expect(providerSchema.safeParse({ ...provider, archivedAt: 'gestern' }).success).toBe(false);
+	});
+
+	it('counts the open tasks only in the list', () => {
+		expect(providerListResponseSchema.safeParse({ providers: [provider] }).success).toBe(false);
+		expect(providerSchema.parse({ ...provider, openTasks: 2 })).toStrictEqual(provider);
 	});
 
 	it('reads what is stored, whatever the write limits are', () => {

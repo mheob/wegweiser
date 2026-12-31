@@ -10,7 +10,11 @@ import {
 import type { Principal } from '#/auth/principal';
 import { ApiCodeException } from '#/common/api-error';
 import { DB, type Db } from '#/db/client';
-import { type RoleLevels, createProjectsRepository } from '#/db/projects-repository';
+import {
+	type ProjectListRecord,
+	type RoleLevels,
+	createProjectsRepository,
+} from '#/db/projects-repository';
 
 /** What a person may do in a project. */
 interface Access {
@@ -44,6 +48,22 @@ function projectLevel(
 		roleLevels: { ...roleLevels, admin: DEFAULT_PROJECT_LEVELS.admin },
 		roles,
 		visibility: 'all',
+	});
+}
+
+/** A project with the person's level in it. */
+type VisibleProject = ProjectListRecord & { readonly level: AccessLevel };
+
+/**
+ * @param db - The database.
+ * @param principal - The signed-in person.
+ * @returns Every project the person has a level in, archived ones too, unsorted.
+ */
+async function visibleProjects(db: Db, principal: Principal): Promise<VisibleProject[]> {
+	const all = await createProjectsRepository(db).listFor(principal.userId);
+	return all.flatMap((project: Readonly<ProjectListRecord>) => {
+		const level = projectLevel(principal.roles, project.roleLevels, project.personLevel);
+		return level === null ? [] : [{ ...project, level }];
 	});
 }
 
@@ -92,4 +112,4 @@ class ProjectAccess {
 }
 
 export type { Access, RequireOptions };
-export { ProjectAccess, projectLevel };
+export { ProjectAccess, projectLevel, visibleProjects };

@@ -2,7 +2,7 @@
 import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import type { Provider as AngularProvider, Signal } from '@angular/core';
 import { signal } from '@angular/core';
-import type { CreatedResponse, Provider } from '@wegweiser/shared';
+import type { CreatedResponse, ListedProvider, Provider } from '@wegweiser/shared';
 
 import type { ApiResult } from '#/api/api-result';
 import { ProvidersApi } from '#/providers/providers-api';
@@ -48,7 +48,7 @@ class FakeProvidersApi {
 	private readonly one = signal(EXAMPLE_PROVIDER);
 	private readonly state = signal<ListState | null>(null);
 
-	public constructor(list: Provider[], state?: ListState, one: Provider = EXAMPLE_PROVIDER) {
+	public constructor(list: ListedProvider[], state?: ListState, one: Provider = EXAMPLE_PROVIDER) {
 		this.state.set(state ?? null);
 		this.providers = resource(signal({ providers: list }).asReadonly(), this.state);
 		this.one.set(one);
@@ -103,7 +103,7 @@ class FakeProvidersApi {
  * @returns A provider that puts the fake in place of `ProvidersApi`.
  */
 function provideProviders(
-	list: Provider[] = EXAMPLE_PROVIDERS,
+	list: ListedProvider[] = EXAMPLE_PROVIDERS,
 	state?: ListState,
 	one?: Provider,
 ): AngularProvider {

@@ -1,5 +1,6 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import {
+	type ProviderNamesResponse,
 	type SetFieldValueRequest,
 	type TaskFieldParam,
 	hasAppPermission,
@@ -7,6 +8,7 @@ import {
 
 import type { Principal } from '#/auth/principal';
 import { ApiCodeException } from '#/common/api-error';
+import { BY_NAME } from '#/common/by-name';
 import { DB, type Db } from '#/db/client';
 import { type FieldRecord, VALUE_COLUMNS, createFieldsRepository } from '#/db/fields-repository';
 import { createProjectsRepository } from '#/db/projects-repository';
@@ -150,6 +152,23 @@ export class FieldValuesService {
 		@Inject(DB) private readonly db: Db,
 		@Inject(ProjectAccess) private readonly access: ProjectAccess,
 	) {}
+
+	/**
+	 * @param principal - Someone with `write`.
+	 * @param projectId - The project, which may be archived.
+	 * @returns The providers its provider fields can be set to, by company in German order; none when
+	 *   it has no such field. Only their names: the person need not have `providers.manage`.
+	 */
+	public async providerNames(
+		principal: Principal,
+		projectId: string,
+	): Promise<ProviderNamesResponse['providers']> {
+		await this.access.require(principal, projectId, 'write');
+		const fields = await createFieldsRepository(this.db).ofProject(projectId);
+		if (!fields.some(({ type }) => type === 'provider')) return [];
+		const names = await createProvidersRepository(this.db).activeNames();
+		return names.toSorted((a, b) => BY_NAME.compare(a.company, b.company));
+	}
 
 	/**
 	 * Sets or empties a field of a task and records it. The same value again changes and records

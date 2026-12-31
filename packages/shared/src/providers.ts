@@ -21,7 +21,7 @@ import {
 
 import { addYears } from '#/add-years';
 import { toE123 } from '#/phone';
-import { oneLine, optionalText, requiredLine, withoutNull } from '#/schema-parts';
+import { countSchema, oneLine, optionalText, requiredLine, withoutNull } from '#/schema-parts';
 
 const MAX_COMPANY = 200;
 const MAX_TRADE = 60;
@@ -138,7 +138,13 @@ const providerSchema = object({
 });
 type Provider = Infer<typeof providerSchema>;
 
-const providerListResponseSchema = object({ providers: array(providerSchema) });
+const listedProviderSchema = extend(providerSchema, {
+	/** Its open tasks that the person can see, without those of archived projects. */
+	openTasks: countSchema,
+});
+type ListedProvider = Infer<typeof listedProviderSchema>;
+
+const providerListResponseSchema = object({ providers: array(listedProviderSchema) });
 type ProviderListResponse = Infer<typeof providerListResponseSchema>;
 
 /** A task or sub-task that lies with a provider, of any project the person can see. */
@@ -159,6 +165,7 @@ const providerTasksResponseSchema = object({ tasks: array(providerTaskSchema) })
 type ProviderTasksResponse = Infer<typeof providerTasksResponseSchema>;
 
 export type {
+	ListedProvider,
 	Provider,
 	ProviderContact,
 	ProviderInput,

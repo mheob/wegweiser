@@ -4,7 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ApplicationRef, Component } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { API_PATHS, type Provider } from '@wegweiser/shared';
+import { API_PATHS, type ListedProvider } from '@wegweiser/shared';
 import { afterEach, assert, beforeEach, describe, expect, it } from 'vite-plus/test';
 
 import { SessionStore } from '#/auth/session-store';
@@ -71,7 +71,7 @@ describe(ProvidersPage, () => {
 		document.body.replaceChildren();
 	});
 
-	async function answer(providers: Provider[] = EXAMPLE_PROVIDERS): Promise<void> {
+	async function answer(providers: ListedProvider[] = EXAMPLE_PROVIDERS): Promise<void> {
 		http.expectOne(API_PATHS.providers).flush({ providers });
 		await settle();
 	}
@@ -256,7 +256,7 @@ describe(ProvidersPage, () => {
 			http.expectOne(API_PATHS.providers).flush({
 				providers: [
 					...EXAMPLE_PROVIDERS,
-					{ ...EXAMPLE_PROVIDER, company: 'Beispiel Sanitär', id: NEW },
+					{ ...EXAMPLE_PROVIDER, company: 'Beispiel Sanitär', id: NEW, openTasks: 0 },
 				],
 			});
 			await saved;

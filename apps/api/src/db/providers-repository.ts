@@ -1,8 +1,20 @@
 import { sameName } from '@wegweiser/shared';
-import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, asc, countDistinct, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 
 import type { Db } from '#/db/client';
-import { serviceProviderContacts, serviceProviderTrades, serviceProviders } from '#/db/schema';
+import { isForeignKeyViolation } from '#/db/errors';
+import {
+	customFieldValues,
+	serviceProviderContacts,
+	serviceProviderTrades,
+	serviceProviders,
+	tasks,
+} from '#/db/schema';
+import type { TaskRecord } from '#/db/tasks-repository';
+
+/** The foreign key that keeps a provider while a task names it. */
+const VALUES_OF_PROVIDER = 'custom_field_values_provider_id_service_providers_id_fk';
 
 interface ContactRecord {
 	readonly name: string;
@@ -48,6 +60,15 @@ interface ProviderName {
 	readonly archived: boolean;
 }
 
+/** A task or sub-task that names a provider in a field. */
+interface TaskOfProvider extends Pick<
+	TaskRecord,
+	'completedAt' | 'due' | 'id' | 'name' | 'priority' | 'projectId'
+> {
+	/** Null for a task that is no sub-task. */
+	readonly parentName: string | null;
+}
+
 /** The data access of service providers. Every id must be a UUID. */
 interface ProvidersRepository {
 	/**
@@ -76,6 +97,20 @@ interface ProvidersRepository {
 	readonly lockForChoice: (providerId: string) => Promise<boolean>;
 	/** @returns The names of these providers, unsorted. */
 	readonly names: (providerIds: readonly string[]) => Promise<ProviderName[]>;
+	/** @returns The names of all that are not archived, unsorted. */
+	readonly activeNames: () => Promise<Pick<ProviderName, 'company' | 'id'>[]>;
+	/** @returns The tasks of these projects that name the provider, once each, unsorted. */
+	readonly tasksOf: (
+		providerId: string,
+		projectIds: readonly string[],
+	) => Promise<TaskOfProvider[]>;
+	/**
+	 * @returns How many open tasks of these projects name each provider, by its id; one without any is
+	 *   left out.
+	 */
+	readonly openTaskCounts: (projectIds: readonly string[]) => Promise<Map<string, number>>;
+	/** @returns Whether any task names the provider, whoever may see it. */
+	readonly isInUse: (providerId: string) => Promise<boolean>;
 	/**
 	 * @param exceptId - A provider to leave out, or `null` for none.
 	 * @returns The trades of all others, archived ones too, those of the oldest provider first.
@@ -104,8 +139,19 @@ interface ProvidersRepository {
 	 * @param at - When the provider was archived, or `null` to bring it back.
 	 */
 	readonly setArchived: (providerId: string, at: Readonly<Date> | null) => Promise<void>;
-	/** @returns Whether there was such a provider. Its trades and contacts go with it. */
-	readonly remove: (providerId: string) => Promise<boolean>;
+	/** Its trades and contacts go with it. A provider that a task names throws (`isStillNamed`). */
+	readonly remove: (providerId: string) => Promise<void>;
+}
+
+/**
+ * Whether `remove` failed because a task names the provider, also when it was named after `isInUse`
+ * looked.
+ *
+ * @param error - Anything thrown.
+ * @returns Whether it is the violation of the foreign key of the values.
+ */
+function isStillNamed(error: unknown): boolean {
+	return isForeignKeyViolation(error, VALUES_OF_PROVIDER);
 }
 
 /** A provider without its trades and contacts. */
@@ -218,6 +264,13 @@ function columnsOf(fields: ProviderFields): Omit<ProviderFields, 'contacts' | 't
  */
 function createProvidersRepository(db: Db): ProvidersRepository {
 	return {
+		async activeNames() {
+			return db
+				.select({ company: serviceProviders.company, id: serviceProviders.id })
+				.from(serviceProviders)
+				.where(isNull(serviceProviders.archivedAt));
+		},
+
 		async create({ createdAt, createdBy, fields }) {
 			const [{ id }] = await db
 				.insert(serviceProviders)
@@ -230,6 +283,15 @@ function createProvidersRepository(db: Db): ProvidersRepository {
 		async findById(providerId) {
 			const found = await readProviders(db, providerId);
 			return found.at(0) ?? null;
+		},
+
+		async isInUse(providerId) {
+			const rows = await db
+				.select({ taskId: customFieldValues.taskId })
+				.from(customFieldValues)
+				.where(eq(customFieldValues.providerId, providerId))
+				.limit(1);
+			return rows.length > 0;
 		},
 
 		async list() {
@@ -273,12 +335,24 @@ function createProvidersRepository(db: Db): ProvidersRepository {
 			}));
 		},
 
-		async remove(providerId) {
+		async openTaskCounts(projectIds) {
 			const rows = await db
-				.delete(serviceProviders)
-				.where(eq(serviceProviders.id, providerId))
-				.returning({ id: serviceProviders.id });
-			return rows.length > 0;
+				.select({
+					// A task can name a provider in several fields.
+					open: countDistinct(tasks.id),
+					// Of the provider, as the column of the value can be null.
+					providerId: serviceProviders.id,
+				})
+				.from(customFieldValues)
+				.innerJoin(serviceProviders, eq(serviceProviders.id, customFieldValues.providerId))
+				.innerJoin(tasks, eq(tasks.id, customFieldValues.taskId))
+				.where(and(isNull(tasks.completedAt), inArray(tasks.projectId, [...projectIds])))
+				.groupBy(serviceProviders.id);
+			return new Map(rows.map(({ open, providerId }) => [providerId, open]));
+		},
+
+		async remove(providerId) {
+			await db.delete(serviceProviders).where(eq(serviceProviders.id, providerId));
 		},
 
 		async replace(providerId, fields) {
@@ -337,6 +411,27 @@ function createProvidersRepository(db: Db): ProvidersRepository {
 				.where(eq(serviceProviders.id, providerId));
 		},
 
+		async tasksOf(providerId, projectIds) {
+			const parent = alias(tasks, 'parent');
+			const naming = db
+				.select({ taskId: customFieldValues.taskId })
+				.from(customFieldValues)
+				.where(eq(customFieldValues.providerId, providerId));
+			return db
+				.select({
+					completedAt: tasks.completedAt,
+					due: tasks.due,
+					id: tasks.id,
+					name: tasks.name,
+					parentName: parent.name,
+					priority: tasks.priority,
+					projectId: tasks.projectId,
+				})
+				.from(tasks)
+				.leftJoin(parent, eq(parent.id, tasks.parentId))
+				.where(and(inArray(tasks.id, naming), inArray(tasks.projectId, [...projectIds])));
+		},
+
 		async tradesInUse(exceptId) {
 			const rows = await db
 				.select({ trade: serviceProviderTrades.trade })
@@ -355,4 +450,4 @@ function createProvidersRepository(db: Db): ProvidersRepository {
 }
 
 export type { ProviderFields, ProviderRecord, ProviderState, ProvidersRepository };
-export { createProvidersRepository, NEXT_REVISION };
+export { createProvidersRepository, isStillNamed, NEXT_REVISION };

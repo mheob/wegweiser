@@ -16,6 +16,7 @@ import {
 	type IdParam,
 	type Provider,
 	type ProviderListResponse,
+	type ProviderTasksResponse,
 	idParamSchema,
 	providerInputSchema,
 	updateProviderSchema,
@@ -34,8 +35,8 @@ export class ProvidersController {
 	public constructor(@Inject(ProvidersService) private readonly providers: ProvidersService) {}
 
 	@Get()
-	public async list(): Promise<ProviderListResponse> {
-		return { providers: await this.providers.list() };
+	public async list(@CurrentPrincipal() principal: Principal): Promise<ProviderListResponse> {
+		return { providers: await this.providers.list(principal) };
 	}
 
 	@Post()
@@ -49,6 +50,14 @@ export class ProvidersController {
 	@Get(':id')
 	public async detail(@Param({ schema: idParamSchema }) params: IdParam): Promise<Provider> {
 		return this.providers.detail(params.id);
+	}
+
+	@Get(':id/tasks')
+	public async tasks(
+		@CurrentPrincipal() principal: Principal,
+		@Param({ schema: idParamSchema }) params: IdParam,
+	): Promise<ProviderTasksResponse> {
+		return { tasks: await this.providers.tasks(principal, params.id) };
 	}
 
 	@Put(':id')

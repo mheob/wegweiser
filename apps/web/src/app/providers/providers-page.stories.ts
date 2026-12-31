@@ -3,7 +3,7 @@ import { HttpStatusCode } from '@angular/common/http';
 import type { ApplicationConfig } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { applicationConfig } from '@storybook/angular-vite';
-import type { Provider } from '@wegweiser/shared';
+import type { ListedProvider } from '@wegweiser/shared';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { BOARD_ME } from '#/auth/testing/example-people';
@@ -23,7 +23,7 @@ const NARROW = { viewport: { isRotated: false, value: 'mobile1' } };
  * @param state - How the load stands; without it, the list is there.
  * @returns The application config.
  */
-function setup(list?: Provider[], state?: number | 'loading'): ApplicationConfig {
+function setup(list?: ListedProvider[], state?: number | 'loading'): ApplicationConfig {
 	return {
 		providers: [provideProviders(list, state), provideFakeSession(BOARD_ME), provideRouter([])],
 	};
@@ -144,6 +144,7 @@ export const Narrow = meta.story({
 					email: null,
 					id: '11111111-0000-4000-8000-000000000005',
 					note: null,
+					openTasks: 0,
 					phone: '+49 (0) 800 / 555-01 05, Durchwahl 1234567890',
 					revision: 1,
 					trades: ['Treppenhausfluruntergeschossbeleuchtungserneuerungsmassnahme'],

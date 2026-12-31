@@ -1,4 +1,3 @@
-import { PGlite } from '@electric-sql/pglite';
 import {
 	API_PATHS,
 	createdResponseSchema,
@@ -7,10 +6,11 @@ import {
 } from '@wegweiser/shared';
 import { asc, eq } from 'drizzle-orm';
 import request from 'supertest';
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, describe, expect, it } from 'vite-plus/test';
 
 import { DB, type Db } from '#/db/client';
 import { sections, taskAssignees, tasks } from '#/db/schema';
+import { countQueries } from '#test/count-queries';
 import { createProject } from '#test/projects';
 import { createTestApp, type TestApp } from '#test/test-app';
 import { type SignedIn, answerOf, signedIn, write } from '#test/users';
@@ -183,17 +183,6 @@ async function mine(setup: Setup, person: SignedIn, query = ''): Promise<MyTask[
  */
 function levelsOf(list: readonly Listed[]): string[] {
 	return list.map((task: Listed) => task.level);
-}
-
-/**
- * @param app - The app.
- * @returns The PGlite instance under its database.
- * @throws {TypeError} For another database.
- */
-function clientOf(app: TestApp): PGlite {
-	const db = app.get<Db>(DB);
-	if ('$client' in db && db.$client instanceof PGlite) return db.$client;
-	throw new TypeError('The test database is no PGlite');
 }
 
 /**
@@ -421,12 +410,8 @@ describe('my tasks', () => {
 
 	it('asks the database no more often for more tasks and projects', async () => {
 		const setup = await start();
-		const queries = vi.spyOn(clientOf(setup.app), 'query');
-		const count = async (): Promise<number> => {
-			queries.mockClear();
-			await mine(setup, setup.board, '?involved=true&done=true');
-			return queries.mock.calls.length;
-		};
+		const count = async (): Promise<number> =>
+			countQueries(setup.app, async () => mine(setup, setup.board, '?involved=true&done=true'));
 		await add(setup, 'Eins', { responsible: [setup.board] });
 		const one = await count();
 		const garden = await project(setup.app, setup.admin, 'Garten');

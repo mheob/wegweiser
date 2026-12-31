@@ -19,6 +19,7 @@ import {
 	type DeleteUsedRequest,
 	type IdParam,
 	type ProjectFieldsResponse,
+	type ProviderNamesResponse,
 	type SetFieldValueRequest,
 	type TaskFieldParam,
 	type UpdateFieldRequest,
@@ -60,6 +61,14 @@ export class FieldsController {
 		@Param({ schema: idParamSchema }) params: IdParam,
 	): Promise<ProjectFieldsResponse> {
 		return { fields: await this.fields.list(principal, params.id) };
+	}
+
+	@Get(`${PROJECTS}/:id/provider-names`)
+	public async providerNames(
+		@CurrentPrincipal() principal: Principal,
+		@Param({ schema: idParamSchema }) params: IdParam,
+	): Promise<ProviderNamesResponse> {
+		return { providers: await this.values.providerNames(principal, params.id) };
 	}
 
 	@Post(`${PROJECTS}/:id/fields`)
