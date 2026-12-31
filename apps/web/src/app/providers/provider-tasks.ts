@@ -6,7 +6,7 @@ import type { MessageKey, ProviderTask } from '@wegweiser/shared';
 import { SessionStore } from '#/auth/session-store';
 import { TPipe } from '#/i18n/t-pipe';
 import { LoadProblemComponent } from '#/projects/load-problem';
-import { loadProblem } from '#/providers/provider-problem-text';
+import { isRefusal, loadProblem } from '#/providers/provider-problem-text';
 import { ProvidersApi } from '#/providers/providers-api';
 import { isOverdue, todayInBerlin } from '#/tasks/due-date';
 import { TaskDueComponent } from '#/tasks/task-due';
@@ -59,6 +59,11 @@ class ProviderTasksComponent {
 	protected readonly tasks = computed(() =>
 		this.problem() === null && this.resource.hasValue() ? this.resource.value().tasks : null,
 	);
+	/** The answer that the person may not see the provider, or that it is gone; a new one each time. */
+	public readonly refusal = computed(() => {
+		const error = this.resource.error();
+		return isRefusal(error) ? error : null;
+	});
 	/** Whether the tasks are there, or could not be loaded. */
 	public readonly settled = computed(() => this.tasks() !== null || this.problem() !== null);
 

@@ -6,6 +6,7 @@ import {
 	Component,
 	computed,
 	DestroyRef,
+	effect,
 	type ElementRef,
 	inject,
 	Injector,
@@ -30,6 +31,7 @@ import { map } from 'rxjs';
 
 import type { ApiResult } from '#/api/api-result';
 import { isMissing } from '#/api/last-loaded';
+import { reloader } from '#/api/reloader';
 import { ProblemAlertComponent } from '#/auth/problem-alert';
 import { SessionStore } from '#/auth/session-store';
 import { I18n } from '#/i18n/i18n';
@@ -169,6 +171,12 @@ export class ProviderPage {
 		source: this.key,
 	});
 
+	/** A task that was opened here was closed: the focus went away with it. */
+	private readonly returned = inject(TaskReturn).arrive(
+		`/dienstleister/${this.id()}`,
+		() => this.loadProblem() !== null || this.tasks()?.settled() === true,
+		TASKS_TITLE,
+	);
 	/** The provider was here, so its controls may have had the focus. */
 	private readonly shown = linkedSignal<{ key: string; there: boolean }, boolean>({
 		computation: ({ key, there }, previous) =>
@@ -177,18 +185,20 @@ export class ProviderPage {
 	});
 	private readonly returnFocus = catchLostFocus(() => {
 		const says = this.problem() !== null || this.missing();
-		return this.shown() && says && this.provider() === null && this.editing() === null;
+		const lost = this.shown() || this.returned;
+		return lost && says && this.provider() === null && this.editing() === null;
 	});
 
 	public constructor() {
 		// The names and trades of the others may be from an earlier visit.
 		this.api.providers.reload();
 		if (this.status() !== null) this.focusStatus();
-		inject(TaskReturn).arrive(
-			`/dienstleister/${this.id()}`,
-			() => this.loadProblem() !== null || this.tasks()?.settled() === true,
-			TASKS_TITLE,
-		);
+		// What refuses the tasks refuses the provider too: its details must not stay. Each refusal asks
+		// once, and only for the provider: the tasks would be refused again.
+		const reload = reloader(this.resource);
+		effect(() => {
+			if ((this.tasks()?.refusal() ?? null) !== null) reload();
+		});
 	}
 
 	protected edit(): void {

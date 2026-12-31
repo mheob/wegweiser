@@ -65,11 +65,12 @@ class TaskReturn {
 	 * @param page - The page.
 	 * @param ready - Whether the tasks are there, or will not come.
 	 * @param fallback - The id of what takes the focus without a link to the task.
+	 * @returns Whether a task that was opened on the page was just closed.
 	 */
-	public arrive(page: TaskOrigin, ready: () => boolean, fallback: string): void {
+	public arrive(page: TaskOrigin, ready: () => boolean, fallback: string): boolean {
 		const { last } = this;
 		this.last = null;
-		if (last?.page !== page || last.account !== this.session.me()?.id) return;
+		if (last?.page !== page || last.account !== this.session.me()?.id) return false;
 		const watch = afterEveryRender(
 			() => {
 				if (!ready()) return;
@@ -80,6 +81,7 @@ class TaskReturn {
 			},
 			{ injector: inject(Injector) },
 		);
+		return true;
 	}
 }
 

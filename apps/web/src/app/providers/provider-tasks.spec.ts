@@ -16,14 +16,18 @@ import { FakeSession } from '#/auth/testing/fake-session-store';
 import { ProjectsApi } from '#/projects/projects-api';
 import { TASKS } from '#/projects/testing/example-project';
 import { ProviderTasksComponent } from '#/providers/provider-tasks';
-import { EXAMPLE_PROVIDER, EXAMPLE_PROVIDER_TASKS } from '#/providers/testing/example-providers';
+import {
+	EXAMPLE_PROVIDER,
+	EXAMPLE_PROVIDER_TASKS,
+	EXAMPLE_PROVIDERS,
+} from '#/providers/testing/example-providers';
 import { CHILD_ID } from '#/tasks/testing/example-task';
 import { settled } from '#/tasks/testing/settled';
 
 const URL = `${API_PATHS.providers}/${EXAMPLE_PROVIDER.id}/tasks`;
 const FAILED = 'Die Aufgaben konnten nicht geladen werden.';
 const LOADING = 'Die Aufgaben werden geladen.';
-const NONE = 'Du siehst noch keine Aufgaben mit dieser Firma.';
+const NONE = 'Es gibt keine Aufgaben mit dieser Firma, die du sehen kannst.';
 
 const textOf = (element: Element | null): string =>
 	element?.textContent.replaceAll(/\s+/gu, ' ').trim() ?? '';
@@ -160,6 +164,24 @@ describe(ProviderTasksComponent, () => {
 
 		expect(textOf(host)).toContain(NONE);
 		expect(host.querySelector('table, [role="alert"]')).toBeNull();
+	});
+
+	it('does not show a late answer at another provider', async () => {
+		const late = request();
+		fixture.componentRef.setInput('providerId', EXAMPLE_PROVIDERS[0].id);
+		await turn();
+
+		// Nothing can come of it any more.
+		expect(late.cancelled).toBe(true);
+		expect(host.querySelector('table')).toBeNull();
+		expect(textOf(host)).toContain(LOADING);
+
+		http
+			.expectOne(`${API_PATHS.providers}/${EXAMPLE_PROVIDERS[0].id}/tasks`)
+			.flush({ tasks: EXAMPLE_PROVIDER_TASKS.slice(1, 2) });
+		await turn();
+
+		expect(groups()).toStrictEqual([['Offen', ['Laub entfernen']]]);
 	});
 
 	it('says that the load failed, and tries again on request', async () => {

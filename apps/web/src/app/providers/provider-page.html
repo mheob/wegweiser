@@ -1,3 +1,6 @@
+<!-- A task that was opened here may have been closed before everything in it was saved. Above the
+     rest, so it stays when the provider turns out to be gone. -->
+<app-lost-saves />
 @if (missing()) {
 	<app-not-found-page />
 } @else {
@@ -18,9 +21,6 @@
 	@if (problem(); as key) {
 		<app-problem-alert [text]="key | t" />
 	}
-	<!-- A task that was opened here may have been closed before everything in it was saved. -->
-	<app-lost-saves />
-
 	@if (loading()) {
 		<p role="status">{{ 'providers.page.loading' | t }}</p>
 	}

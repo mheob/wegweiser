@@ -11,6 +11,7 @@ import { afterEach, assert, beforeEach, describe, expect, it } from 'vite-plus/t
 import { SessionStore } from '#/auth/session-store';
 import { ADMIN_ME, BOARD_ME } from '#/auth/testing/example-people';
 import { FakeSession } from '#/auth/testing/fake-session-store';
+import { TASKS } from '#/projects/testing/example-project';
 import { ProviderNotice } from '#/providers/provider-notice';
 import { ProviderPage } from '#/providers/provider-page';
 import { ProvidersApi } from '#/providers/providers-api';
@@ -20,6 +21,7 @@ import {
 	EXAMPLE_PROVIDERS,
 } from '#/providers/testing/example-providers';
 import { LostSaves } from '#/tasks/lost-saves';
+import { TaskReturn } from '#/tasks/task-origin';
 import { settled } from '#/tasks/testing/settled';
 
 const ID = '11111111-0000-4000-8000-000000000003';
@@ -66,6 +68,19 @@ const textOf = (element: Element | null): string =>
 	element?.textContent.replaceAll(/\s+/gu, ' ').trim() ?? '';
 
 const isChange = ({ method }: { readonly method: string }): boolean => method !== 'GET';
+
+const TYPED = 'Deine Eingabe: Rinne';
+
+/** A task that was opened here was closed, and its last save was refused. */
+function loseSave(): void {
+	TestBed.inject(LostSaves).add({
+		account: BOARD_ME.id,
+		code: 'forbidden',
+		field: 'Name',
+		name: 'Dachrinne reinigen',
+		text: 'Rinne',
+	});
+}
 
 describe(ProviderPage, () => {
 	let http: HttpTestingController;
@@ -435,16 +450,96 @@ describe(ProviderPage, () => {
 	});
 
 	it('says what could not be saved of a task that was opened here', async () => {
-		TestBed.inject(LostSaves).add({
-			account: BOARD_ME.id,
-			code: 'forbidden',
-			field: 'Name',
-			name: 'Dachrinne reinigen',
-			text: 'Rinne',
-		});
+		loseSave();
 		await show();
 
-		expect(textOf(host)).toContain('Deine Eingabe: Rinne');
+		expect(textOf(host)).toContain(TYPED);
+	});
+
+	it('keeps what could not be saved when the provider is gone', async () => {
+		loseSave();
+		await open();
+
+		expect(textOf(host)).toContain(TYPED);
+
+		http.expectOne(URL).flush({ error: 'not_found' }, NOT_FOUND);
+		await turn();
+
+		expect(textOf(host.querySelector('h1'))).toBe('Seite nicht gefunden');
+		expect(textOf(host)).toContain(TYPED);
+		expect(TestBed.inject(LostSaves).own()).toHaveLength(1);
+	});
+
+	it.each([
+		{ answered: NOT_FOUND, name: 'is gone', target: 'Seite nicht gefunden' },
+		{ answered: FORBIDDEN, name: 'may not be seen any more', target: 'Dafür fehlt dir das Recht.' },
+	])('takes the focus back from a task when the provider $name', async ({ answered, target }) => {
+		// What was lost has an alert too, but that does not say where the person is.
+		loseSave();
+		TestBed.inject(TaskReturn).leave(`/dienstleister/${ID}`, TASKS.gutter);
+		await open();
+		http.expectOne(URL).flush({ error: 'refused' }, answered);
+		await turn();
+
+		expect(document.activeElement).not.toBe(document.body);
+		expect(textOf(document.activeElement)).toContain(target);
+		expect(document.activeElement?.closest('app-lost-saves')).toBeNull();
+	});
+
+	it('leaves the focus alone when the provider is gone and no task was closed', async () => {
+		await open();
+		http.expectOne(URL).flush({ error: 'not_found' }, NOT_FOUND);
+		await turn();
+
+		expect(document.activeElement).toBe(document.body);
+	});
+
+	/**
+	 * Refuses the tasks.
+	 *
+	 * @param answered - The status.
+	 */
+	async function refuseTasks(answered: typeof FORBIDDEN): Promise<void> {
+		http.expectOne(TASKS_URL).flush({ error: 'refused' }, answered);
+		await turn();
+	}
+
+	it.each([
+		{ answered: FORBIDDEN, said: 'Dafür fehlt dir das Recht.' },
+		{ answered: NOT_FOUND, said: 'Seite nicht gefunden' },
+	])('asks for the provider again when its tasks answer $answered.status', async (refusal) => {
+		await open();
+		http.expectOne(URL).flush(MUELLER);
+		await turn();
+		await refuseTasks(refusal.answered);
+		http.expectOne(URL).flush({ error: 'refused' }, refusal.answered);
+		await turn();
+
+		expect(textOf(host)).toContain(refusal.said);
+		expect(textOf(host)).not.toContain('Özlem');
+		expect(http.match(({ url }) => url.startsWith(URL))).toHaveLength(0);
+	});
+
+	it('asks for the provider once per refusal of its tasks, and not after another failure', async () => {
+		await open();
+		http.expectOne(URL).flush(MUELLER);
+		await turn();
+		await refuseTasks(FORBIDDEN);
+		http.expectOne(URL).flush(MUELLER);
+		await turn();
+
+		expect(textOf(host)).toContain('Özlem');
+		expect(http.match(({ url }) => url.startsWith(URL))).toHaveLength(0);
+
+		await click('app-provider-tasks button');
+		await refuseTasks(FORBIDDEN);
+		http.expectOne(URL).flush(MUELLER);
+		await turn();
+		await click('app-provider-tasks button');
+		http.expectOne(TASKS_URL).error(new ProgressEvent('error'));
+		await turn();
+
+		expect(http.match(({ url }) => url.startsWith(URL))).toHaveLength(0);
 	});
 
 	it('says that a provider was created, and moves the focus there', async () => {

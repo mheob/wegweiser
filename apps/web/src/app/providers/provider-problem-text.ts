@@ -34,6 +34,16 @@ function formProblem(code: ApiErrorCode): MessageKey {
 	return FORM_KEYS[code] ?? 'providers.problem.other';
 }
 
+const REFUSALS: ReadonlySet<number> = new Set([HttpStatusCode.Forbidden, HttpStatusCode.NotFound]);
+
+/**
+ * @param error - What a load failed with, if it did.
+ * @returns Whether the API answered that the person may not see it, or that it is gone.
+ */
+function isRefusal(error: Readonly<Error> | undefined): boolean {
+	return error instanceof HttpErrorResponse && REFUSALS.has(error.status);
+}
+
 /**
  * @param error - What a load failed with, if it did.
  * @param allowed - Whether the person has the permission.
@@ -52,4 +62,4 @@ function loadProblem(
 	return error === undefined ? null : failed;
 }
 
-export { formProblem, loadProblem, pageProblem };
+export { formProblem, isRefusal, loadProblem, pageProblem };
