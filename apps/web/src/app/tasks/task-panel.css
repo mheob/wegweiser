@@ -37,6 +37,22 @@
 	gap: var(--space-4);
 }
 
+.panel-description {
+	margin-block-start: var(--space-4);
+}
+
+/* The custom fields go on with the same columns, in a list of their own (`task-fields.css`). */
+.wg-kv {
+	grid-template-columns: min(43%, 14rem) minmax(0, 1fr);
+	column-gap: var(--space-4);
+}
+
+/* On a phone, the words of a mark take two lines. */
+.wg-kv .wg-chip {
+	max-width: 100%;
+	white-space: normal;
+}
+
 .panel-person {
 	display: block;
 }

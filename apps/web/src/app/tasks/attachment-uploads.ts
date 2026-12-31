@@ -22,6 +22,7 @@ import {
 import type { ApiResult } from '#/api/api-result';
 import { PendingWork } from '#/auth/pending-work';
 import { SessionStore } from '#/auth/session-store';
+import { I18n } from '#/i18n/i18n';
 import { ProjectsApi } from '#/projects/projects-api';
 import { AttachmentsApi } from '#/tasks/attachments-api';
 import { LostSaves } from '#/tasks/lost-saves';
@@ -90,6 +91,7 @@ function problemOf(file: File, name: string): FileProblem | null {
 @Injectable({ providedIn: 'root' })
 class AttachmentUploads {
 	private readonly api = inject(AttachmentsApi);
+	private readonly i18n = inject(I18n);
 	private readonly lostSaves = inject(LostSaves);
 	private readonly projects = inject(ProjectsApi);
 	private readonly session = inject(SessionStore);
@@ -422,7 +424,7 @@ class AttachmentUploads {
 		reason?: MessageKey,
 	): void {
 		const name = this.tasks.get(this.key(account, taskId))?.name ?? '';
-		const field = 'tasks.attachments.heading';
+		const field = this.i18n.translate('tasks.attachments.heading');
 		// The reasons given here are for a file that may be attached.
 		this.lostSaves.add({ account, code, field, name, reason, text, unclear: reason !== undefined });
 	}

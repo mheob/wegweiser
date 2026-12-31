@@ -11,7 +11,7 @@ import { textOf } from '#/tasks/testing/my-pages-harness';
 const entry = (account: string, name: string): LostSave => ({
 	account,
 	code: 'forbidden',
-	field: 'tasks.panel.done',
+	field: 'Erledigt',
 	name,
 	text: '',
 });
@@ -76,7 +76,7 @@ describe(LostSavesComponent, () => {
 	])('does not claim that an unclear file is lost: $about', async ({ about, unnamed }) => {
 		TestBed.inject(LostSaves).add({
 			...entry(BOARD_ME.id, 'Rinne'),
-			field: 'tasks.attachments.heading',
+			field: 'Dateien',
 			reason: 'tasks.attachments.unclear',
 			text: 'Angebot.pdf',
 			unclear: true,

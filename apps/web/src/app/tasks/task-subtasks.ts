@@ -122,7 +122,12 @@ export class TaskSubtasksComponent {
 			// What is shown is out of date, or the rights changed.
 			this.projects.reload();
 			if (this.destroyed) {
-				this.saves.report({ code: result.error, field: 'tasks.panel.done', name, text: '' });
+				this.saves.report({
+					code: result.error,
+					field: this.i18n.translate('tasks.panel.done'),
+					name,
+					text: '',
+				});
 			}
 			this.problem.set(
 				this.i18n.translate('tasks.list.refused', {
@@ -176,7 +181,7 @@ export class TaskSubtasksComponent {
 			if (this.destroyed) {
 				this.saves.report({
 					code: result.error,
-					field: 'tasks.panel.name',
+					field: this.i18n.translate('tasks.panel.name'),
 					name: typed,
 					text: typed,
 				});

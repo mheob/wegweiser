@@ -18,6 +18,8 @@ export class TaskSaves {
 	/** What was typed belongs to this account. */
 	private readonly account = this.session.me()?.id;
 	private last: Promise<void> = Promise.resolve();
+	/** The task was deleted here: nothing typed goes anywhere. */
+	public removed = false;
 	/** A new sub-task that was refused; its name is in the field again. */
 	public refusedSubtask: { readonly name: string; readonly code: ApiErrorCode } | null = null;
 
@@ -59,11 +61,11 @@ export class TaskSaves {
 	/**
 	 * Tells the page around the panel of a change that the panel cannot show any more.
 	 *
-	 * @param lost - The field, why, the name of the task and the typed text.
+	 * @param lost - The name of the field as shown, why, the name of the task and the typed text.
 	 */
 	public report(lost: {
 		readonly code: ApiErrorCode;
-		readonly field: MessageKey;
+		readonly field: string;
 		readonly name: string;
 		readonly reason?: MessageKey;
 		readonly text: string;

@@ -175,7 +175,7 @@ describe('a task opened from a page', () => {
 
 	it('drops what was seen when the next task opens, not what waits for another account', async () => {
 		const saves = TestBed.inject(LostSaves);
-		const entry = { code: 'forbidden', field: 'tasks.panel.done', text: '' } as const;
+		const entry = { code: 'forbidden', field: 'Erledigt', text: '' } as const;
 		await pages.open('/meine-aufgaben');
 		saves.add({ ...entry, account: ADMIN_ME.id, name: 'Zaun' });
 		await openFrom('/meine-aufgaben');

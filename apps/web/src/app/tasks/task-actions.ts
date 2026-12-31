@@ -253,7 +253,8 @@ export class TaskActions {
 	 */
 	private reportTick(account: string | undefined, name: string, code: ApiErrorCode): void {
 		if (account !== undefined && account === this.session.me()?.id) {
-			this.lostSaves.add({ account, code, field: 'tasks.panel.done', name, text: '' });
+			const field = this.i18n.translate('tasks.panel.done');
+			this.lostSaves.add({ account, code, field, name, text: '' });
 		}
 		this.projectsApi.reload();
 	}

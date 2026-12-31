@@ -1,0 +1,31 @@
+:host {
+	display: block;
+	min-width: 0;
+}
+
+/* As the standard fields above. */
+.fields {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--space-4);
+	margin-block-start: var(--space-4);
+}
+
+/* One list with the standard fields above: the same columns as in `task-panel.css`. */
+.wg-kv {
+	grid-template-columns: min(43%, 14rem) minmax(0, 1fr);
+	column-gap: var(--space-4);
+	margin-block-start: var(--space-2);
+	overflow-wrap: anywhere;
+}
+
+/* On a phone, the words of a mark take two lines. */
+.wg-kv .wg-chip {
+	max-width: 100%;
+	white-space: normal;
+}
+
+.fields-typed {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}

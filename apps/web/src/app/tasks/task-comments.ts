@@ -399,7 +399,8 @@ export class TaskComments {
 	}
 
 	private report(code: ApiErrorCode, name: string, text: string): void {
-		this.saves.report({ code, field: 'tasks.comments.heading', name, text });
+		const field = this.i18n.translate('tasks.comments.heading');
+		this.saves.report({ code, field, name, text });
 	}
 
 	private problemText(problem: CommentProblem | null): string | null {

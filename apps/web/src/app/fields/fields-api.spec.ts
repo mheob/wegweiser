@@ -120,6 +120,21 @@ describe(FieldsApi, () => {
 		http.expectOne(URL).flush({ fields: [] });
 	});
 
+	it('asks for the companies to choose from only where a project is given', async () => {
+		const projectId = signal<string | null>(null);
+		const names = TestBed.runInInjectionContext(() => api.providerNames(projectId));
+		answerList();
+		http.expectNone(`${PROJECT}/provider-names`);
+
+		projectId.set(EXAMPLE_PROJECT.id);
+		TestBed.tick();
+		const providers = [{ company: 'Beispiel Dachbau', id: FIELDS.company }];
+		http.expectOne(`${PROJECT}/provider-names`).flush({ providers });
+		await TestBed.inject(ApplicationRef).whenStable();
+
+		expect(names.value()).toStrictEqual({ providers });
+	});
+
 	it('reads the fields as they are now, checked against the schema', async () => {
 		answerList();
 		const read = api.latest(EXAMPLE_PROJECT.id);

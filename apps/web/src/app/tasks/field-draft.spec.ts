@@ -111,6 +111,28 @@ describe(FieldDraft, () => {
 		expect(field.problem()).toBeNull();
 	});
 
+	it('keeps what is typed or refused, not what is on its way or saved', () => {
+		const field = new FieldDraft(same);
+
+		expect(field.kept()).toBeNull();
+
+		field.edit('b');
+
+		expect(field.kept()?.value).toBe('b');
+
+		const sent = take(field, 'a');
+
+		expect(field.kept()).toBeNull();
+
+		field.refused(sent, 'forbidden');
+
+		expect(field.kept()?.value).toBe('b');
+
+		field.succeeded(take(field, 'a'));
+
+		expect(field.kept()).toBeNull();
+	});
+
 	it('sends the old value again when it differs from what is on its way', () => {
 		const field = new FieldDraft(same);
 		field.edit('b');

@@ -7,10 +7,12 @@ import type {
 	ProjectFieldOption,
 	UpdateFieldRequest,
 } from '@wegweiser/shared';
+import { firstValueFrom, timer } from 'rxjs';
 
 import type { ApiResult } from '#/api/api-result';
 import { FieldsApi } from '#/fields/fields-api';
 import { EXAMPLE_FIELDS } from '#/fields/testing/example-fields';
+import { EXAMPLE_PROVIDERS } from '#/providers/testing/example-providers';
 
 /** How the changes of a story are answered. Without it, they work. */
 interface FieldsAnswers {
@@ -19,6 +21,9 @@ interface FieldsAnswers {
 	/** On how many tasks a field has a value by the time it is deleted, once. */
 	readonly usedMeanwhile?: number;
 }
+
+/** Longer than a frame. */
+const ANSWER_AFTER_MS = 50;
 
 const DONE: ApiResult = { ok: true, value: undefined };
 
@@ -60,6 +65,26 @@ class FakeFieldsApi {
 			hasValue: (): boolean => true,
 			value: this.list.asReadonly(),
 		};
+	}
+
+	/** @returns The companies that can be chosen, for any project. */
+	public providerNames(): object {
+		const active = EXAMPLE_PROVIDERS.filter(({ archivedAt }) => archivedAt === null);
+		const providers = active.map(({ company, id }) => ({ company, id }));
+		return {
+			error: (): undefined => undefined,
+			hasValue: (): boolean => true,
+			value: signal({ providers }).asReadonly(),
+		};
+	}
+
+	/**
+	 * @returns The answer, once the page shows the change as with a server. The task of a story does
+	 *   not load again.
+	 */
+	public async setValue(): Promise<ApiResult> {
+		await firstValueFrom(timer(ANSWER_AFTER_MS));
+		return this.answers.change ?? DONE;
 	}
 
 	public async latest(): Promise<ApiResult<readonly ProjectField[]>> {

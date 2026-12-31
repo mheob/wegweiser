@@ -1,0 +1,10 @@
+:host {
+	display: block;
+	min-width: 0;
+}
+
+/* A long name without spaces wraps instead of widening the page. */
+.wg-field {
+	grid-template-columns: minmax(0, 1fr);
+	overflow-wrap: anywhere;
+}

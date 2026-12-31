@@ -11,7 +11,7 @@ import { t } from '#storybook/translate';
 const ENTRY: LostSave = {
 	account: BOARD_ME.id,
 	code: 'forbidden',
-	field: 'tasks.panel.name',
+	field: 'Name',
 	name: 'Dachrinne reinigen',
 	text: 'Rinne',
 };

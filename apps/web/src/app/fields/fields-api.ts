@@ -9,6 +9,8 @@ import {
 	type ProjectField,
 	type ProjectFieldsResponse,
 	projectFieldsResponseSchema,
+	type ProviderNamesResponse,
+	providerNamesResponseSchema,
 	type SetFieldValueRequest,
 	type UpdateFieldRequest,
 } from '@wegweiser/shared';
@@ -36,6 +38,24 @@ export class FieldsApi {
 		return this.projects.watch<ProjectFieldsResponse>(
 			() => `${API_PATHS.projects}/${projectId()}/fields`,
 			(body) => projectFieldsResponseSchema.parse(body),
+		);
+	}
+
+	/**
+	 * The companies a provider field can be set to, by name only. Call it in an injection context.
+	 *
+	 * @param projectId - A project in which the person may write, `null` to ask nothing.
+	 * @returns The resource; loads again as `ProjectsApi.project` does.
+	 */
+	public providerNames(
+		projectId: Signal<string | null>,
+	): HttpResourceRef<ProviderNamesResponse | undefined> {
+		return this.projects.watch<ProviderNamesResponse>(
+			() => {
+				const id = projectId();
+				return id === null ? undefined : `${API_PATHS.projects}/${id}/provider-names`;
+			},
+			(body) => providerNamesResponseSchema.parse(body),
 		);
 	}
 

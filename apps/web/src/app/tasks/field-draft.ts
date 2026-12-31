@@ -58,6 +58,12 @@ export class FieldDraft<T> {
 		return draft?.state === 'editing' ? draft : null;
 	}
 
+	/** @returns What is in the field and neither saved nor on its way: still being typed, or refused. */
+	public kept(): { readonly value: T } | null {
+		const draft = this.draft();
+		return draft?.state === 'editing' || draft?.state === 'refused' ? draft : null;
+	}
+
 	/** @returns What was refused and is still in the field. */
 	public rejected(): { readonly value: T; readonly code: ApiErrorCode } | null {
 		const draft = this.draft();

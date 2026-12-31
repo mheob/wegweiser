@@ -6,6 +6,7 @@ import { assert, describe, expect, it, vi } from 'vite-plus/test';
 
 import { BOARD_ME } from '#/auth/testing/example-people';
 import { provideFakeSession } from '#/auth/testing/fake-session-store';
+import { provideFields } from '#/fields/testing/fake-fields-api';
 import { provideProjects } from '#/projects/testing/fake-projects-api';
 import { AttachmentUploads } from '#/tasks/attachment-uploads';
 import { CommentDrafts } from '#/tasks/comment-drafts';
@@ -25,6 +26,7 @@ describe(TaskPanelComponent, () => {
 		TestBed.configureTestingModule({
 			providers: [
 				provideProjects(),
+				provideFields(),
 				provideTasks(),
 				provideAttachments(),
 				provideFakeSession(BOARD_ME),
@@ -53,6 +55,7 @@ describe(TaskPanelComponent, () => {
 			deferBlockBehavior: DeferBlockBehavior.Manual,
 			providers: [
 				provideProjects(),
+				provideFields(),
 				provideTasks(),
 				provideAttachments(),
 				provideFakeSession(BOARD_ME),
@@ -81,6 +84,7 @@ describe(TaskPanelComponent, () => {
 		TestBed.configureTestingModule({
 			providers: [
 				provideProjects(),
+				provideFields(),
 				provideTasks(),
 				provideAttachments({ hold: ['send'] }),
 				provideFakeSession(BOARD_ME),

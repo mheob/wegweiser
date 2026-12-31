@@ -9,7 +9,8 @@ interface LostSave {
 	/** Whose change it was. */
 	readonly account: string;
 	readonly name: string;
-	readonly field: MessageKey;
+	/** The field as the person saw it named. */
+	readonly field: string;
 	readonly code: ApiErrorCode;
 	/** Why, where the code does not say it. */
 	readonly reason?: MessageKey;
