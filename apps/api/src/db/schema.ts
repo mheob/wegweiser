@@ -7,5 +7,6 @@ export * from '#/db/comment-tables';
 export * from '#/db/job-tables';
 export * from '#/db/notification-tables';
 export * from '#/db/project-tables';
+export * from '#/db/provider-tables';
 export * from '#/db/task-tables';
 export * from '#/db/user-tables';
