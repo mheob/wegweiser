@@ -469,6 +469,68 @@ describe(FieldSettingsComponent, () => {
 		expect(http.expectOne(optionUrl(OPTIONS.cellar)).request.body).toStrictEqual({ used: 7 });
 	});
 
+	it('leaves the dialog of another field alone when the new number comes late', async () => {
+		await open();
+		await click(`#field-delete-${FIELDS.meter}`);
+		await submit('#delete-field-confirm');
+		await refuse(fieldUrl(FIELDS.meter), 'DELETE', 'usage_changed');
+		const [read] = takeLoads();
+		await reload(without(FIELDS.meter));
+		await click(`#field-delete-${FIELDS.cost}`);
+		read.flush({ fields: withUsed(FIELDS.meter, 5) });
+		await turn();
+
+		expect(element('dialog h2').textContent).toBe(
+			t('projects.fields.deleteTitle', { name: 'Kosten' }),
+		);
+		expect(host.querySelector('dialog [role="alert"]')).toBeNull();
+	});
+
+	it('leaves the dialog of another field alone when a deletion is agreed late', async () => {
+		await open();
+		await click(`#field-delete-${FIELDS.meter}`);
+		await submit('#delete-field-confirm');
+		await reload(without(FIELDS.meter));
+		await click(`#field-delete-${FIELDS.cost}`);
+		await agree(fieldUrl(FIELDS.meter), 'DELETE');
+
+		expect(element('dialog h2').textContent).toBe(
+			t('projects.fields.deleteTitle', { name: 'Kosten' }),
+		);
+	});
+
+	describe('renamed elsewhere while the dialog is open', () => {
+		const renamed = EXAMPLE_FIELDS.map((entry) =>
+			entry.id === FIELDS.meter ? { ...entry, name: 'Stand' } : entry,
+		);
+
+		beforeEach(async () => {
+			await open();
+			await click(`#field-delete-${FIELDS.meter}`);
+			await reload(renamed);
+		});
+
+		it('says the name of the title once the field is deleted', async () => {
+			await submit('#delete-field-confirm');
+			await agree(fieldUrl(FIELDS.meter), 'DELETE');
+
+			expect(host.textContent).toContain(t('projects.fields.deleted', { name: 'Stand' }));
+		});
+
+		it('says the name of the title when the deletion finds the field gone', async () => {
+			await submit('#delete-field-confirm');
+			await refuse(fieldUrl(FIELDS.meter), 'DELETE', 'not_found');
+
+			expect(element('[role="alert"]').textContent).toContain(gone('Stand'));
+		});
+
+		it('says the name of the title when the field goes away under the dialog', async () => {
+			await reload(without(FIELDS.meter));
+
+			expect(element('[role="alert"]').textContent).toContain(gone('Stand'));
+		});
+	});
+
 	it('does not offer to delete an amount field without the right, and says why', async () => {
 		await open(FIELDS_WITHOUT_AMOUNTS);
 		const button = `#field-delete-${FIELDS.cost}`;

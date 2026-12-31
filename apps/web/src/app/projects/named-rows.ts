@@ -308,8 +308,8 @@ class NamedRows<T extends Named> {
 				return;
 			}
 			// A row that is gone takes its dialog along.
-			if (result.error === 'not_found') this.report(row.name, result.error);
-			this.deleteProblem.set(this.reason(result.error));
+			if (result.error === 'not_found') this.report(this.lastName(row), result.error);
+			if (this.asksAbout(row.id)) this.deleteProblem.set(this.reason(result.error));
 			this.closeVanished();
 			this.api.reload();
 		});
@@ -327,8 +327,21 @@ class NamedRows<T extends Named> {
 		if (latest?.ok === false) return latest;
 		const row = latest?.value;
 		if (row === undefined) return { error: 'not_found', ok: false };
-		this.asked.update((asked) => (asked === null ? null : { ...asked, row }));
+		// The row may have gone away meanwhile, and the dialog of another one be open.
+		this.asked.update((asked) => (asked?.row.id === id ? { ...asked, row } : asked));
 		return { error: 'usage_changed', ok: false };
+	}
+
+	private asksAbout(id: string): boolean {
+		return this.asked()?.row.id === id;
+	}
+
+	/**
+	 * @param row - A row as it once was.
+	 * @returns Its name in the newest load that had it: the one the dialog shows.
+	 */
+	private lastName(row: Named): string {
+		return [...this.all(), ...this.before].find(({ id }) => id === row.id)?.name ?? row.name;
 	}
 
 	/**
@@ -347,8 +360,8 @@ class NamedRows<T extends Named> {
 			shown === undefined ? index : rows.indexOf(shown),
 		);
 		this.deletedHere.add(row.id);
-		this.asked.set(null);
-		this.status.set(this.text('deleted', row.name));
+		if (this.asksAbout(row.id)) this.asked.set(null);
+		this.status.set(this.text('deleted', this.lastName(row)));
 		// The order on screen still has the deleted row: no move until it is gone.
 		this.focus(target);
 		this.pending.set(target);
@@ -415,7 +428,7 @@ class NamedRows<T extends Named> {
 		const asked = this.asked();
 		if (asked === null || this.doomed() !== null || this.deleting()) return;
 		this.asked.set(null);
-		this.report(asked.row.name, 'not_found');
+		this.report(this.lastName(asked.row), 'not_found');
 		this.focus(this.neighbor(this.all(), asked.index));
 	}
 

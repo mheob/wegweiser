@@ -1,6 +1,6 @@
 import { applicationConfig } from '@storybook/angular-vite';
 import type { ProjectField } from '@wegweiser/shared';
-import { expect, userEvent } from 'storybook/test';
+import { expect, userEvent, waitFor } from 'storybook/test';
 
 import { FIELDS, OPTIONS } from '#/fields/testing/example-fields';
 import { type FieldsAnswers, provideFields } from '#/fields/testing/fake-fields-api';
@@ -43,8 +43,10 @@ export const NoOptions = meta.story({
 			canvas.getByLabelText(t('projects.options.new', { name: 'Ort' })),
 			'Garten{Enter}',
 		);
-		await expect(await canvas.findByRole('status')).toHaveTextContent(
-			t('projects.options.added', { name: 'Garten' }),
+		await waitFor(async () =>
+			expect(canvas.getByRole('status')).toHaveTextContent(
+				t('projects.options.added', { name: 'Garten' }),
+			),
 		);
 	},
 });
