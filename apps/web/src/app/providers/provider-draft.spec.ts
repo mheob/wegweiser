@@ -99,7 +99,7 @@ describe(checkDraft, () => {
 				company: '  Müller & Söhne ',
 				email: ' info@example.org ',
 				note: '   ',
-				phone: ' +49 (0) 800 / 555-01 ',
+				phone: ' 0800 / 555-01 01 ',
 			}),
 		).input;
 
@@ -109,7 +109,7 @@ describe(checkDraft, () => {
 			contacts: [],
 			email: 'info@example.org',
 			note: null,
-			phone: '+49 (0) 800 / 555-01',
+			phone: '+49 800 5550101',
 			trades: [],
 		});
 	});
@@ -159,8 +159,17 @@ describe(checkDraft, () => {
 	});
 
 	it('names a character that cannot be stored', () => {
-		expect(problems(draft({ phone: '0800\u2028555' }))).toStrictEqual(
-			new Map([['phone', { key: 'providers.form.characterError' }]]),
+		expect(problems(draft({ company: 'Beispiel\u2028GmbH' }))).toStrictEqual(
+			new Map([['company', { key: 'providers.form.characterError' }]]),
 		);
 	});
+
+	it.each(['auf Anfrage', '110', '0800\u2028555'])(
+		'names the phone number %j as one without an international form',
+		(phone) => {
+			expect(problems(draft({ phone }))).toStrictEqual(
+				new Map([['phone', { key: 'providers.form.phoneError' }]]),
+			);
+		},
+	);
 });

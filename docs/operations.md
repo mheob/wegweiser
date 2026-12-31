@@ -18,6 +18,7 @@ The reference for running, checking, deploying and releasing WEGweiser. The [REA
 - Keep `APP_ORIGIN=http://localhost:4200` in `.env`: the browser talks to the dev server, which forwards `/api` to the API, and Better Auth and the passkeys compare `APP_ORIGIN` with the browser's origin.
 - Passkeys work on `localhost`, because browsers treat it as a secure context. A passkey belongs to the host it was created on, so one made on `localhost` works nowhere else.
 - Google and Microsoft stay off unless both variables of a provider are set.
+- `db:migrate` also rewrites what SQL cannot, such as stored phone numbers into the E.123 notation (`apps/api/src/db/phone-format.ts`); a second run changes nothing.
 - The migration and the first-admin script do not load `.env` themselves, so the README's commands start them with `node --env-file`. The first-admin command refuses a second first admin; `docker compose down -v` empties the local database.
 
 ## Commands

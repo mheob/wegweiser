@@ -36,6 +36,7 @@
 		"@wegweiser/shared": "workspace:*",
 		"better-auth": "catalog:",
 		"intl-messageformat": "catalog:",
+		"libphonenumber-js": "catalog:",
 		"rxjs": "catalog:",
 		"tslib": "catalog:",
 		"uqr": "catalog:",

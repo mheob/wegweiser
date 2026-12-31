@@ -113,15 +113,15 @@ describe(ProvidersPage, () => {
 
 		expect([...host.querySelectorAll('tbody tr')].map((row) => textOf(row))).toStrictEqual([
 			'Beispiel Dachbau Dach Keine Angabe',
-			'Grünwerk Gartenbau Gartenpflege, Winterdienst 0800 555 01 02',
-			'Müller Wärme GmbH Heizung, Ölfeuerung +49 (0) 800 / 555-01 03',
+			'Grünwerk Gartenbau Gartenpflege, Winterdienst +49 800 5550102',
+			'Müller Wärme GmbH Heizung, Ölfeuerung +49 800 5550103',
 		]);
 		expect(
 			[...host.querySelectorAll('tbody a')].map((link) => link.getAttribute('href')),
 		).toStrictEqual([
 			'/dienstleister/11111111-0000-4000-8000-000000000001',
 			'/dienstleister/11111111-0000-4000-8000-000000000002',
-			'tel:08005550102',
+			'tel:+498005550102',
 			'/dienstleister/11111111-0000-4000-8000-000000000003',
 			'tel:+498005550103',
 		]);

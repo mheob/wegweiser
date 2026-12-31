@@ -142,7 +142,7 @@ export const help = {
 	'help.guide.projectsProviders.step1.text':
 		'Open "Service providers" in the navigation. On a phone, open "Projects" and choose "Service providers" there. The list shows each company with its trades and phone number.',
 	'help.guide.projectsProviders.step2.text':
-		'Choose "Add service provider" and enter the company. Enter, a comma or "Add" adds a trade, "Add contact" adds a person. A contact needs a name, everything else can stay empty. If the company is already in the list, the form tells you. Save with "Add".',
+		'Choose "Add service provider" and enter the company. Enter, a comma or "Add" adds a trade, "Add contact" adds a person. A contact needs a name, everything else can stay empty. WEGweiser saves phone numbers in the international notation: "030 1234567" becomes "+49 30 1234567". If the company is already in the list, the form tells you. Save with "Add".',
 	'help.guide.projectsProviders.step3.text':
 		'Write in the note only what you need for the work, for example "Maintenance in autumn". Private details about people do not belong there. Everyone on the advisory board and in the property management sees notes and contacts.',
 	'help.guide.projectsProviders.step4.text':

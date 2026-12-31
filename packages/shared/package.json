@@ -26,6 +26,7 @@
 	},
 	"dependencies": {
 		"intl-messageformat": "catalog:",
+		"libphonenumber-js": "catalog:",
 		"zod": "catalog:"
 	},
 	"devDependencies": {

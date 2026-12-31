@@ -38,7 +38,7 @@ export const Create = meta.story({
 		await userEvent.type(company, '  Beispiel Sanitär ');
 		await userEvent.type(
 			dialog.getByRole('textbox', { name: t('providers.form.phone') }),
-			'+49 (0) 800 / 555-01',
+			'+49 800 5550101',
 		);
 		await userEvent.type(
 			dialog.getByRole('textbox', { name: t('providers.form.address') }),
@@ -54,7 +54,7 @@ export const Create = meta.story({
 			contacts: [],
 			email: null,
 			note: null,
-			phone: '+49 (0) 800 / 555-01',
+			phone: '+49 800 5550101',
 			trades: ['Heizung', 'Lüftung'],
 		});
 	},

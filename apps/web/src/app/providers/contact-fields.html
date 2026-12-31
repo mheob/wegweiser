@@ -17,9 +17,20 @@
 						[value]="field.value"
 						[attr.aria-required]="field.required || null"
 						[attr.aria-invalid]="field.problem !== null"
-						[attr.aria-describedby]="field.problem === null ? null : field.id + '-error'"
+						[attr.aria-describedby]="
+							field.problem !== null
+								? field.id + '-error'
+								: field.name === 'phone'
+									? field.id + '-hint'
+									: null
+						"
 						(input)="edit(row.key, field.name, $event.target)"
 					/>
+					@if (field.name === 'phone' && field.problem === null) {
+						<p class="wg-small contact__error" [id]="field.id + '-hint'">
+							{{ 'providers.form.phoneHint' | t }}
+						</p>
+					}
 					@if (field.problem; as text) {
 						<p class="wg-error contact__error" [id]="field.id + '-error'">
 							<wg-icon name="x-circle" />

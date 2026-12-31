@@ -12,9 +12,13 @@ const MASK_COLOR = '#e9e1d9';
 
 /** Invented companies for the shot of the service providers. */
 const PROVIDERS = [
-	{ company: 'Beispiel Dachbau', phone: '0800 555 01', trades: ['Dach'] },
-	{ company: 'Grünwerk Gartenbau', phone: '0800 555 02', trades: ['Gartenpflege', 'Winterdienst'] },
-	{ company: 'Müller Wärme GmbH', phone: '0800 555 03', trades: ['Heizung', 'Sanitär'] },
+	{ company: 'Beispiel Dachbau', phone: '+49 800 5550101', trades: ['Dach'] },
+	{
+		company: 'Grünwerk Gartenbau',
+		phone: '+49 800 5550102',
+		trades: ['Gartenpflege', 'Winterdienst'],
+	},
+	{ company: 'Müller Wärme GmbH', phone: '+49 800 5550103', trades: ['Heizung', 'Sanitär'] },
 ];
 
 /** Where and how a shot is taken. */

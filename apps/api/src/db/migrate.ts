@@ -5,12 +5,15 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { Client } from 'pg';
 
 import { readDatabaseConfig } from '#/config';
+import { normalizeStoredPhones } from '#/db/phone-format';
+// oxlint-disable-next-line import/no-namespace -- Drizzle takes the schema as a whole
+import * as schema from '#/db/schema';
 
 // Two levels below `apps/api`, both as `src/db/migrate.ts` (tests) and as `dist/db/migrate.js`.
 const MIGRATIONS_FOLDER = path.resolve(import.meta.dirname, '../../drizzle');
 
 /**
- * Applies the pending migrations from `MIGRATIONS_FOLDER`.
+ * Applies the pending migrations from `MIGRATIONS_FOLDER`, then rewrites what SQL cannot.
  *
  * @param databaseUrl - The connection URL of the database to migrate.
  */
@@ -18,7 +21,9 @@ async function migrateDatabase(databaseUrl: string): Promise<void> {
 	const client = new Client({ connectionString: databaseUrl });
 	await client.connect();
 	try {
-		await migrate(drizzle({ client }), { migrationsFolder: MIGRATIONS_FOLDER });
+		const db = drizzle({ client, schema });
+		await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+		await normalizeStoredPhones(db);
 	} finally {
 		await client.end();
 	}

@@ -38,14 +38,14 @@ const FULL = {
 		{
 			email: 'zoe@example.org',
 			name: 'Zoë Zimmer',
-			phone: '+49 (0) 800 / 555-01',
+			phone: '+49 800 5550101',
 			role: 'Büro',
 		},
 		{ email: null, name: 'Anton Ärmel', phone: null, role: null },
 	],
 	email: 'info@example.org',
 	note: 'Ruft zurück.\nNur vormittags.',
-	phone: '0800 555 02',
+	phone: '+49 800 5550102',
 	trades: ['Zimmerer', 'Dachdecker'],
 } satisfies ProviderInput;
 

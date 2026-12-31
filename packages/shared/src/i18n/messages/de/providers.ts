@@ -54,6 +54,10 @@ export const providers = {
 	'providers.form.note': 'Notiz',
 	'providers.form.openKnown': 'In neuem Tab öffnen: {company}',
 	'providers.form.phone': 'Telefon',
+	'providers.form.phoneError':
+		'Bitte eine vollständige Telefonnummer eingeben, zum Beispiel +49 30 1234567.',
+	'providers.form.phoneHint':
+		'Zum Beispiel +49 30 1234567. Ohne Ländervorwahl gilt die Nummer als deutsche.',
 	'providers.form.save': 'Speichern',
 	'providers.form.tooLong': 'Bitte höchstens {max} Zeichen eingeben.',
 	'providers.form.tradeAdd': 'Hinzufügen',

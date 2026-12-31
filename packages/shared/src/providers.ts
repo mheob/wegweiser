@@ -22,6 +22,7 @@ import {
 } from 'zod/mini';
 
 import { addYears } from '#/add-years';
+import { toE123 } from '#/phone';
 import { withoutNull } from '#/tasks';
 
 const MAX_COMPANY = 200;
@@ -89,8 +90,23 @@ function optionalText(text: ZodMiniType<string, string>): ZodMiniType<string | n
 }
 
 const roleSchema = optionalText(string().check(maxLength(MAX_CONTACT_TEXT), oneLine, withoutNull));
-const phoneSchema = optionalText(string().check(maxLength(MAX_PHONE), oneLine, withoutNull));
-const emailSchema = optionalText(email().check(maxLength(MAX_EMAIL)));
+const phoneNumber = refine<string>(
+	(value: string) => toE123(value) !== null,
+	'must be a phone number with an international form',
+);
+const typedPhoneSchema = string().check(maxLength(MAX_PHONE), oneLine, phoneNumber);
+const inE123 = transform((value: string | null) =>
+	value === null ? null : (toE123(value) ?? value),
+);
+/** Whatever notation is typed, E.123 international comes out. */
+const phoneSchema = pipe(optionalText(typedPhoneSchema), inE123);
+/**
+ * Zod's practical e-mail pattern, with letters of any script in the domain: people type
+ * `info@müller.example`, not its punycode form. The part before the `@` stays ASCII.
+ */
+const EMAIL_PATTERN =
+	/^(?:[\w'+-]+\.)*[\w'+-]*[\w+-]@(?:[\p{L}\p{N}][\p{L}\p{M}\p{N}-]*\.)+[\p{L}\p{M}]{2,}$/u;
+const emailSchema = optionalText(email({ pattern: EMAIL_PATTERN }).check(maxLength(MAX_EMAIL)));
 const addressSchema = optionalText(string().check(maxLength(MAX_ADDRESS), withoutNull));
 const noteSchema = optionalText(string().check(maxLength(MAX_NOTE), withoutNull));
 
