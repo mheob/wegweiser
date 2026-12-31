@@ -29,7 +29,7 @@ const MANAGEMENT_SETUP: MeResponse = {
 	...BOARD_SETUP,
 	email: 'paula@example.org',
 	name: 'Paula Probe',
-	permissions: ['amounts.read'],
+	permissions: ['amounts.read', 'providers.manage'],
 	roles: ['property_management'],
 };
 

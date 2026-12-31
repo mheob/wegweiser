@@ -14,10 +14,12 @@ import {
 	number,
 	object,
 	optional,
+	pipe,
 	refine,
 	regex,
 	string,
 	toLowerCase,
+	transform,
 	trim,
 	url,
 	uuid,
@@ -55,6 +57,15 @@ const signInMethodsSchema = object({
  */
 export const INTRODUCTION_VERSION = 2;
 
+/** Drops a permission it does not know: an app opened before an update survives a new one. */
+const permissionsSchema = pipe(
+	array(string()),
+	// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the schema hands over a mutable array
+	transform((names: string[]) =>
+		APP_PERMISSIONS.filter((permission) => names.includes(permission)),
+	),
+);
+
 export const meResponseSchema = object({
 	email: string(),
 	id: uuid(),
@@ -63,7 +74,7 @@ export const meResponseSchema = object({
 	locale: localeSchema,
 	methods: signInMethodsSchema,
 	name: string(),
-	permissions: array(zodEnum(APP_PERMISSIONS)),
+	permissions: permissionsSchema,
 	roles: array(roleSchema),
 	setupComplete: boolean(),
 });

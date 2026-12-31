@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import {
 	DEFAULT_PROJECT_LEVELS,
 	ROLES,
+	appPermissionsOf,
 	hasAppPermission,
 	hasLevel,
 	isSetupComplete,
@@ -85,6 +86,18 @@ describe(hasAppPermission, () => {
 	it('keeps amounts from admins without a money role and from owners', () => {
 		expect(hasAppPermission(['admin'], 'amounts.read')).toBe(false);
 		expect(hasAppPermission(['owner'], 'amounts.read')).toBe(false);
+	});
+});
+
+describe(appPermissionsOf, () => {
+	it('gives service providers to the board and the property management only', () => {
+		expect(appPermissionsOf(['board'])).toStrictEqual(['amounts.read', 'providers.manage']);
+		expect(appPermissionsOf(['property_management'])).toStrictEqual([
+			'amounts.read',
+			'providers.manage',
+		]);
+		expect(appPermissionsOf(['admin'])).toStrictEqual(['users.manage', 'projects.create']);
+		expect(appPermissionsOf(['owner', 'resident', 'house_staff'])).toStrictEqual([]);
 	});
 });
 

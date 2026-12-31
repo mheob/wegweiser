@@ -53,6 +53,8 @@ export const API_ERROR_CODES = [
 	'storage_off',
 	// What arrived is not the file that was announced.
 	'upload_failed',
+	// The service provider was changed since the person opened it.
+	'provider_changed',
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 
@@ -76,6 +78,7 @@ export const API_PATHS = {
 	myTasks: '/api/my-tasks',
 	notificationSettings: '/api/me/notification-settings',
 	projects: '/api/projects',
+	providers: '/api/providers',
 	sections: '/api/sections',
 	tasks: '/api/tasks',
 	users: '/api/users',

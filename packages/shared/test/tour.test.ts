@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 
 import {
+	APP_PERMISSIONS,
 	createTranslator,
 	GUIDES,
 	loadMessages,
@@ -15,17 +16,12 @@ import {
 
 const LOCALES_UNDER_TEST: readonly Locale[] = ['de', 'en'];
 
-/** Every set of permissions a person could hold: the three permissions on or off. */
-const PERMISSION_SETS: readonly (readonly AppPermission[])[] = [
-	[],
-	['users.manage'],
-	['projects.create'],
-	['amounts.read'],
-	['users.manage', 'projects.create'],
-	['users.manage', 'amounts.read'],
-	['projects.create', 'amounts.read'],
-	['users.manage', 'projects.create', 'amounts.read'],
-];
+/** Every set of permissions a person could hold: each permission on or off. */
+const PERMISSION_SETS: readonly (readonly AppPermission[])[] = Array.from(
+	{ length: 2 ** APP_PERMISSIONS.length },
+	(_, set) =>
+		APP_PERMISSIONS.filter((_permission, index) => Math.floor(set / 2 ** index) % 2 === 1),
+);
 
 const derivedKeys = (): Set<string> =>
 	new Set<string>([...TOUR_KEYS, ...TOUR_STEPS.flatMap((step) => tourStepKeys(step))]);
@@ -41,7 +37,7 @@ describe('the tour steps', () => {
 		const steps = ['purpose', 'navigation', 'help', 'settings', 'projects'];
 
 		expect(ids([])).toStrictEqual(steps);
-		expect(ids(['amounts.read'])).toStrictEqual(steps);
+		expect(ids(['amounts.read', 'providers.manage'])).toStrictEqual(steps);
 	});
 
 	it('shows the property management the projects right after the welcome', () => {

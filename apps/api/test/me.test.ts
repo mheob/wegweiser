@@ -44,7 +44,7 @@ describe('the signed-in person (GET /api/me)', () => {
 			locale: 'de',
 			methods: { passkeys: 1, password: false, sso: [], totp: false },
 			name: 'Erika Beispiel',
-			permissions: ['amounts.read'],
+			permissions: ['amounts.read', 'providers.manage'],
 			roles: ['board'],
 			setupComplete: true,
 		});
@@ -77,7 +77,7 @@ describe('the signed-in person (GET /api/me)', () => {
 		expect(res.status).toBe(200);
 		expect(res.body).not.toHaveProperty('formOfAddress');
 		expect(meResponseSchema.parse(res.body)).toMatchObject({
-			permissions: ['amounts.read'],
+			permissions: ['amounts.read', 'providers.manage'],
 			roles: ['property_management'],
 		});
 	});
