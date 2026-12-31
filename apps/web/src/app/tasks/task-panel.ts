@@ -819,9 +819,19 @@ export class TaskPanelComponent {
 				author: this.personName(event.author),
 			});
 		}
+		if (event.kind === 'field') return this.fieldEventText(event.fieldName ?? null, params);
 		return event.kind === 'attachmentAdded' || event.kind === 'attachmentRemoved'
 			? this.fileEventText(event.kind, event.file ?? null, params)
 			: this.i18n.translate(`tasks.history.${event.kind}`, params);
+	}
+
+	private fieldEventText(
+		field: string | null,
+		params: Readonly<{ actor: string; date: string }>,
+	): string {
+		return field === null
+			? this.i18n.translate('tasks.history.fieldGone', params)
+			: this.i18n.translate('tasks.history.field', { ...params, field });
 	}
 
 	// oxlint-disable-next-line max-params -- the kind, the file and what every entry names

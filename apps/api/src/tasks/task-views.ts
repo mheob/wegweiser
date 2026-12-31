@@ -11,6 +11,7 @@ import { byName } from '#/common/by-name';
 import { createAttachmentsRepository, type ListedAttachment } from '#/db/attachments-repository';
 import type { Db } from '#/db/client';
 import { createCommentsRepository, type ListedComment } from '#/db/comments-repository';
+import { createFieldsRepository } from '#/db/fields-repository';
 import {
 	type CandidateRecord,
 	type RoleLevels,
@@ -198,7 +199,7 @@ async function actorsOf(
 /**
  * @param db - The database.
  * @param taskId - The task.
- * @returns Its history, oldest first. A file is named only while it exists.
+ * @returns Its history, oldest first. A file or a field is named only while it exists.
  */
 async function historyOf(db: Db, taskId: string): Promise<TaskDetail['history']> {
 	const repository = createTasksRepository(db);
@@ -211,11 +212,16 @@ async function historyOf(db: Db, taskId: string): Promise<TaskDetail['history']>
 		data.attachment === undefined ? [] : [data.attachment],
 	);
 	const files = await createAttachmentsRepository(db).names(fileIds);
+	const fieldIds = events.flatMap(({ data }: TaskEventRecord) =>
+		data.field === undefined ? [] : [data.field],
+	);
+	const fields = await createFieldsRepository(db).historyNames([...new Set(fieldIds)]);
 	return events.map(({ actor, at, data, id, kind }: TaskEventRecord) => ({
 		actor,
 		at: at.toISOString(),
 		author: authors.find((person: Readonly<PersonRef>) => person.id === data.author),
 		due: data.due,
+		fieldName: data.field === undefined ? undefined : (fields.get(data.field) ?? null),
 		file: data.attachment === undefined ? undefined : (files.get(data.attachment) ?? null),
 		id,
 		kind,

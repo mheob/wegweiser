@@ -56,6 +56,8 @@ export const tasks = {
 	'tasks.history.created': '{date}: {actor} created the task.',
 	'tasks.history.dueRemoved': '{date}: {actor} removed the due date.',
 	'tasks.history.dueSet': '{date}: {actor} set the due date to {due}.',
+	'tasks.history.field': '{date}: {actor} changed the field {field}.',
+	'tasks.history.fieldGone': '{date}: {actor} changed a field.',
 	'tasks.history.reopened': '{date}: {actor} reopened the task.',
 	'tasks.history.responsible': '{date}: {actor} changed who is responsible.',
 	'tasks.history.section': '{date}: {actor} moved the task to the section {section}.',

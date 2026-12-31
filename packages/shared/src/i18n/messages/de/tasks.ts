@@ -56,6 +56,8 @@ export const tasks = {
 	'tasks.history.created': '{date}: {actor} hat die Aufgabe angelegt.',
 	'tasks.history.dueRemoved': '{date}: {actor} hat die Fälligkeit entfernt.',
 	'tasks.history.dueSet': '{date}: {actor} hat die Fälligkeit auf den {due} gesetzt.',
+	'tasks.history.field': '{date}: {actor} hat das Feld {field} geändert.',
+	'tasks.history.fieldGone': '{date}: {actor} hat ein Feld geändert.',
 	'tasks.history.reopened': '{date}: {actor} hat die Aufgabe wieder geöffnet.',
 	'tasks.history.responsible': '{date}: {actor} hat die Verantwortlichen geändert.',
 	'tasks.history.section': '{date}: {actor} hat die Aufgabe in den Abschnitt {section} verschoben.',

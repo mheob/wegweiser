@@ -94,12 +94,15 @@ const TASK_EVENT_KINDS = [
 	'commentDeleted',
 	'attachmentAdded',
 	'attachmentRemoved',
+	'field',
 ] as const;
 
 /** The new due date of a `due` event, null when it was removed. */
 const eventDueSchema = nullable(dateSchema);
 /** The file of an `attachment…` event, null once it no longer exists. */
 const eventFileSchema = nullable(string());
+/** The field of a `field` event, null once it no longer exists. */
+const eventFieldNameSchema = nullable(string());
 
 const taskEventSchema = object({
 	actor: personRefSchema,
@@ -107,6 +110,7 @@ const taskEventSchema = object({
 	/** Whose comment a `commentDeleted` event removed. */
 	author: optional(personRefSchema),
 	due: optional(eventDueSchema),
+	fieldName: optional(eventFieldNameSchema),
 	file: optional(eventFileSchema),
 	id: string(),
 	kind: zodEnum(TASK_EVENT_KINDS),
