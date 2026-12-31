@@ -183,6 +183,12 @@ export class TaskFieldsComponent {
 				this.moveFocus(fields);
 			});
 		});
+		effect(() => {
+			const reachable = this.editable() ? this.present() : new Set<string>();
+			untracked(() => {
+				this.dropHalfDates(reachable);
+			});
+		});
 		inject(DestroyRef).onDestroy(() => {
 			this.destroyed = true;
 			this.flush();
@@ -244,6 +250,21 @@ export class TaskFieldsComponent {
 			entry = readTyped(field.type, kept.text, this.i18n.locale());
 		}
 		if (entry !== undefined && entry.value !== before) this.draft(field).edit(entry);
+	}
+
+	/**
+	 * Parts of a date are only in its control. Kept without it, they would stand for the date that was
+	 * there before, and a new control would show and send that one.
+	 *
+	 * @param reachable - The ids of the fields that have a control.
+	 */
+	private dropHalfDates(reachable: ReadonlySet<string>): void {
+		for (const { id, type } of this.known().values()) {
+			const draft = this.drafts.get(id);
+			const kept = draft?.kept() ?? null;
+			const isHalf = type === 'date' && kept !== null && kept.value.value === undefined;
+			if (isHalf && !reachable.has(id)) draft?.drop();
+		}
 	}
 
 	/**

@@ -141,4 +141,28 @@ describe(FieldDraft, () => {
 
 		expect(field.take('a')?.value).toBe('a');
 	});
+
+	it('forgets what was typed, and shows what is on its way or saved', () => {
+		const field = new FieldDraft(same);
+		field.edit('b');
+		field.take('a');
+		field.invalid();
+		field.drop();
+
+		expect(field.problem()).toBeNull();
+		expect(field.shown('a')).toBe('a');
+
+		field.edit('b');
+		const sent = take(field, 'a');
+		field.edit('c');
+		field.drop();
+
+		expect(field.shown('a')).toBe('b');
+
+		field.succeeded(sent);
+		field.edit('c');
+		field.drop();
+
+		expect(field.shown('a')).toBe('b');
+	});
 });

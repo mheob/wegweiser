@@ -2,13 +2,13 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { applicationConfig } from '@storybook/angular-vite';
 import type { SetFieldValueRequest } from '@wegweiser/shared';
-import { expect, fn, userEvent, waitFor } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
 import { BOARD_ME } from '#/auth/testing/example-people';
 import { provideFakeSession } from '#/auth/testing/fake-session-store';
 import { provideStubRouter } from '#/auth/testing/stub-router';
 import { FIELDS } from '#/fields/testing/example-fields';
-import { TASK_FIELDS, withoutFields } from '#/fields/testing/example-task-fields';
+import { TASK_FIELDS, withFieldValue, withoutFields } from '#/fields/testing/example-task-fields';
 import { provideFields } from '#/fields/testing/fake-fields-api';
 import { provideProjects } from '#/projects/testing/fake-projects-api';
 import { provideProviders } from '#/providers/testing/fake-providers-api';
@@ -22,6 +22,8 @@ import { t } from '#storybook/translate';
 const TASK = exampleDetail({ fields: [...TASK_FIELDS] });
 const task = signal(TASK);
 const editable = signal(true);
+/** Whether the task is open: closing it sends what was typed and not left. */
+const open = signal(true);
 const sent = fn<(fieldId: string, request: SetFieldValueRequest) => void>();
 
 /**
@@ -32,17 +34,51 @@ const sent = fn<(fieldId: string, request: SetFieldValueRequest) => void>();
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	imports: [TaskFieldsComponent],
 	selector: 'app-task-fields-loads-story',
-	template: '<app-task-fields [task]="task()" [editable]="editable()" />',
+	template: '@if (open()) { <app-task-fields [task]="task()" [editable]="editable()" /> }',
 })
 class TaskFieldsLoadsStory {
 	protected readonly task = task;
 	protected readonly editable = editable;
+	protected readonly open = open;
+}
+
+/** The date of the task after someone else changed it. */
+const THEIR_DATE = '2027-05-20';
+const THEIR_FIELDS = withFieldValue(FIELDS.inspection, THEIR_DATE);
+
+/**
+ * Types a part of a date. Synthetic keys do not reach the parts of the control, so it gets the state
+ * that Chromium leaves then: no value, and `badInput`.
+ *
+ * @param control - The date field.
+ */
+function halfType(control: HTMLElement): void {
+	if (!(control instanceof HTMLInputElement)) throw new TypeError('not an input');
+	control.focus();
+	control.value = '';
+	Object.defineProperty(control, 'validity', { value: { badInput: true } });
+	control.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+/**
+ * There is no text to tell of a half-typed date.
+ *
+ * @param canvasElement - The story.
+ * @param lose - Takes the control away.
+ */
+async function loseHalfDate(canvasElement: HTMLElement, lose: () => void): Promise<void> {
+	const canvas = within(canvasElement);
+	halfType(canvas.getByLabelText('Letzte Prüfung'));
+	lose();
+	await waitFor(async () => expect(canvas.queryByLabelText('Letzte Prüfung')).toBeNull());
+	await expect(canvas.queryByRole('alert')).not.toBeInTheDocument();
 }
 
 const meta = preview.meta({
 	beforeEach() {
 		task.set(TASK);
 		editable.set(true);
+		open.set(true);
 		sent.mockClear();
 	},
 	component: TaskFieldsLoadsStory,
@@ -98,6 +134,39 @@ export const VisitedDateGone = meta.story({
 		task.set({ ...TASK, fields: withoutFields(FIELDS.inspection) });
 		await waitFor(async () => expect(canvas.getByLabelText('Ort')).toHaveFocus());
 		await expect(canvas.queryByRole('alert')).not.toBeInTheDocument();
+		await expect(sent).not.toHaveBeenCalled();
+	},
+});
+
+/** What was half typed is gone with its control: the date of someone else stays when it is back. */
+export const HalfDateLocked = meta.story({
+	async play({ canvas, canvasElement }) {
+		await loseHalfDate(canvasElement, () => {
+			editable.set(false);
+		});
+		task.set({ ...TASK, fields: THEIR_FIELDS });
+		editable.set(true);
+		const control = await canvas.findByLabelText('Letzte Prüfung');
+		await expect(control).toHaveValue(THEIR_DATE);
+		await userEvent.click(control);
+		await userEvent.type(canvas.getByLabelText('Aktenzeichen'), '-B');
+		await userEvent.tab();
+		// The changes are sent one after the other: the date would be the first.
+		await waitFor(async () => expect(sent).toHaveBeenCalled());
+		await expect(sent.mock.calls.map(([id]) => id)).toStrictEqual([FIELDS.reference]);
+	},
+});
+
+/** As above, for a field that was deleted and is there again, and a task that is closed then. */
+export const HalfDateGone = meta.story({
+	async play({ canvas, canvasElement }) {
+		await loseHalfDate(canvasElement, () => {
+			task.set({ ...TASK, fields: withoutFields(FIELDS.inspection) });
+		});
+		task.set({ ...TASK, fields: THEIR_FIELDS });
+		await expect(await canvas.findByLabelText('Letzte Prüfung')).toHaveValue(THEIR_DATE);
+		open.set(false);
+		await waitFor(async () => expect(canvas.queryByLabelText('Letzte Prüfung')).toBeNull());
 		await expect(sent).not.toHaveBeenCalled();
 	},
 });
