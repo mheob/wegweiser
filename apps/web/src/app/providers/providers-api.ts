@@ -91,6 +91,20 @@ export class ProvidersApi {
 		for (const { reload } of [this.list, ...this.open]) reload();
 	}
 
+	/**
+	 * Reads the state of a provider now, beside the resources: for a form that keeps its values until
+	 * the person asks for it.
+	 *
+	 * @param id - The id of the provider.
+	 * @returns The provider, or the code of the refusal.
+	 */
+	public async latest(id: string): Promise<ApiResult<Provider>> {
+		const sent = await this.ask(this.http.get(`${API_PATHS.providers}/${id}`));
+		if (!sent.ok) return sent;
+		const parsed = providerSchema.safeParse(sent.value);
+		return parsed.success ? { ok: true, value: parsed.data } : REQUEST_FAILED;
+	}
+
 	public async create(input: Readonly<ProviderInput>): Promise<ApiResult<CreatedResponse>> {
 		const sent = await this.send(this.http.post(API_PATHS.providers, input));
 		if (!sent.ok) return sent;
@@ -152,17 +166,30 @@ export class ProvidersApi {
 	}
 
 	/**
-	 * Sends a change and loads everything again after a success. After a 403 too, but then what was
-	 * loaded goes away at once: the person may have lost the permission.
+	 * Sends a change and loads everything again after a success.
 	 *
 	 * @param request - The request.
 	 * @returns The unchecked body, or the code of the refusal.
 	 */
 	private async send(request: Observable<unknown>): Promise<ApiResult<unknown>> {
+		const sent = await this.ask(request);
+		if (sent.ok) this.reload();
+		return sent;
+	}
+
+	/**
+	 * Sends a request. After a 403 everything loaded goes away at once and is asked for again: the
+	 * person may have lost the permission.
+	 *
+	 * @param request - The request.
+	 * @returns The unchecked body, or the code of the refusal.
+	 */
+	private async ask(request: Observable<unknown>): Promise<ApiResult<unknown>> {
 		const sent = await sendRequest(request);
-		const refused = !sent.ok && sent.error === 'forbidden';
-		if (refused) for (const { drop } of [this.list, ...this.open]) drop();
-		if (sent.ok || refused) this.reload();
+		if (!sent.ok && sent.error === 'forbidden') {
+			for (const { drop } of [this.list, ...this.open]) drop();
+			this.reload();
+		}
 		return sent;
 	}
 }

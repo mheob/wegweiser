@@ -1,0 +1,64 @@
+/* Names, addresses and notes are typed by people: they wrap, however long. */
+:host {
+	display: block;
+	overflow-wrap: anywhere;
+}
+
+.provider-back {
+	margin: 0 0 var(--space-2);
+}
+
+.wg-pagehead > div {
+	min-width: 0;
+}
+
+.wg-banner,
+.wg-card {
+	margin-block-end: var(--space-5);
+}
+
+.provider-link {
+	display: inline-flex;
+	align-items: center;
+	min-height: var(--touch-min);
+}
+
+.provider-details {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+	gap: var(--space-4) var(--space-5);
+	margin: 0;
+}
+
+.provider-details > div {
+	min-width: 0;
+}
+
+.provider-details dt {
+	font-weight: 700;
+}
+
+.provider-details dd {
+	margin: 0;
+}
+
+/* The line breaks as typed. */
+.provider-lines {
+	white-space: pre-line;
+}
+
+.contacts {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
+	gap: var(--space-5);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.contacts li {
+	display: grid;
+	align-content: start;
+	justify-items: start;
+	min-width: 0;
+}

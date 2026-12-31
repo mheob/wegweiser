@@ -154,6 +154,34 @@ describe(ProvidersApi, () => {
 		http.expectOne(URL).flush(DETAIL);
 	});
 
+	it('reads the latest state of a provider beside what is loaded', async () => {
+		const provider = await loadBoth();
+		const result = api.latest(ID);
+		const theirs = { ...DETAIL, revision: 2 };
+		http.expectOne(URL).flush(theirs);
+
+		await expect(result).resolves.toStrictEqual({ ok: true, value: theirs });
+		expect(provider.value()?.revision).toBe(1);
+	});
+
+	it('gives no latest state that does not match the schema, or that is refused', async () => {
+		const provider = await loadBoth();
+		const broken = api.latest(ID);
+		http.expectOne(URL).flush({ company: 'Ohne Kennung' });
+
+		await expect(broken).resolves.toStrictEqual({ error: 'request_failed', ok: false });
+
+		const refused = api.latest(ID);
+		http.expectOne(URL).flush({ error: 'forbidden' }, FORBIDDEN);
+
+		await expect(refused).resolves.toStrictEqual({ error: 'forbidden', ok: false });
+		expect(provider.hasValue()).toBe(false);
+
+		start();
+		http.expectOne(API_PATHS.providers).flush({ error: 'forbidden' }, FORBIDDEN);
+		http.expectOne(URL).flush({ error: 'forbidden' }, FORBIDDEN);
+	});
+
 	it('returns the code of a refusal and loads nothing again', async () => {
 		await loadBoth();
 		const result = api.archive(ID);

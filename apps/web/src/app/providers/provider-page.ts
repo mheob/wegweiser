@@ -1,0 +1,333 @@
+/* oxlint-disable typescript/prefer-readonly-parameter-types -- the shared types are mutable */
+import {
+	afterNextRender,
+	ChangeDetectionStrategy,
+	Component,
+	computed,
+	type ElementRef,
+	inject,
+	Injector,
+	linkedSignal,
+	signal,
+	untracked,
+	viewChild,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import {
+	type ApiErrorCode,
+	formatBerlinDate,
+	type MessageKey,
+	type MessageParams,
+	type Provider,
+	type ProviderContact,
+	providerDetailsUntil,
+	type ProviderInput,
+} from '@wegweiser/shared';
+import { map } from 'rxjs';
+
+import type { ApiResult } from '#/api/api-result';
+import { isMissing } from '#/api/last-loaded';
+import { ProblemAlertComponent } from '#/auth/problem-alert';
+import { SessionStore } from '#/auth/session-store';
+import { I18n } from '#/i18n/i18n';
+import { TPipe } from '#/i18n/t-pipe';
+import { NotFoundPage } from '#/pages/not-found-page';
+import { ConfirmDialogComponent } from '#/projects/confirm-dialog';
+import { phoneHref } from '#/providers/phone-href';
+import { ProviderDialogComponent } from '#/providers/provider-dialog';
+import { ProviderNotice } from '#/providers/provider-notice';
+import { loadProblem, pageProblem } from '#/providers/provider-problem-text';
+import { ProvidersApi } from '#/providers/providers-api';
+import { IconComponent } from '#/ui/icon';
+
+/** A text with its values. */
+interface Message {
+	readonly key: MessageKey;
+	readonly params?: MessageParams;
+}
+
+/** The ways to reach a company or a person, with their links. */
+interface Reach {
+	readonly email: { readonly href: string; readonly text: string } | null;
+	readonly phone: { readonly href: string | null; readonly text: string } | null;
+}
+
+interface ContactView extends Reach {
+	readonly name: string;
+	readonly role: string | null;
+}
+
+/**
+ * @param email - An e-mail address.
+ * @returns The link that writes to it.
+ */
+function mailHref(email: string): string {
+	return `mailto:${encodeURIComponent(email).replaceAll('%40', '@')}`;
+}
+
+/**
+ * @param phone - A phone number as typed, if there is one.
+ * @param email - An e-mail address, if there is one.
+ * @returns Both with their links; a phone number without a digit has none.
+ */
+function reach(phone: string | null, email: string | null): Reach {
+	return {
+		email: email === null ? null : { href: mailHref(email), text: email },
+		phone: phone === null ? null : { href: phoneHref(phone), text: phone },
+	};
+}
+
+/**
+ * @param contact - A contact.
+ * @returns What the page shows of it.
+ */
+function contactView(contact: ProviderContact): ContactView {
+	const { email, name, phone, role } = contact;
+	return { ...reach(phone, email), name, role };
+}
+
+const hasDetails = ({ address, contacts, email, note, phone }: Provider): boolean =>
+	contacts.length > 0 || [address, email, note, phone].some((detail) => detail !== null);
+
+/**
+ * One service provider with its contacts, and what can be done with it. As the list, it keeps nothing
+ * after a failed load. The form stands beside the details and holds its own values, so it stays when
+ * they go away.
+ */
+@Component({
+	changeDetection: ChangeDetectionStrategy.OnPush,
+	imports: [
+		ConfirmDialogComponent,
+		IconComponent,
+		NotFoundPage,
+		ProblemAlertComponent,
+		ProviderDialogComponent,
+		RouterLink,
+		TPipe,
+	],
+	selector: 'app-provider-page',
+	styleUrl: './provider-page.css',
+	templateUrl: './provider-page.html',
+})
+export class ProviderPage {
+	private readonly api = inject(ProvidersApi);
+	private readonly i18n = inject(I18n);
+	private readonly injector = inject(Injector);
+	private readonly router = inject(Router);
+	private readonly session = inject(SessionStore);
+	private readonly id = toSignal(
+		inject(ActivatedRoute).paramMap.pipe(map((params) => params.get('id') ?? '')),
+		{ requireSync: true },
+	);
+	/** The account and the provider: what is said, asked and typed belongs to both. */
+	private readonly key = computed(() => `${this.session.me()?.id ?? ''}/${this.id()}`);
+	/** It was just deleted: nobody asks for it again while the list opens. */
+	private readonly deleted = linkedSignal({ computation: () => false, source: this.key });
+	private readonly resource = this.api.provider(computed(() => (this.deleted() ? '' : this.id())));
+	private readonly statusRegion = viewChild<ElementRef<HTMLElement>>('statusRegion');
+
+	protected readonly missing = computed(() => isMissing(this.resource.error()));
+	private readonly loadProblem = computed(() =>
+		loadProblem(
+			this.resource.error(),
+			this.session.can('providers.manage'),
+			'providers.problem.loadOne',
+		),
+	);
+	private readonly refusal = linkedSignal<string, ApiErrorCode | null>({
+		computation: () => null,
+		source: this.key,
+	});
+	protected readonly problem = computed<MessageKey | null>(() => {
+		const refusal = this.refusal();
+		return this.loadProblem() ?? (refusal === null ? null : pageProblem(refusal));
+	});
+	protected readonly provider = computed(() =>
+		this.loadProblem() === null && this.resource.hasValue() ? this.resource.value() : null,
+	);
+	protected readonly loading = computed(
+		() => this.provider() === null && this.loadProblem() === null,
+	);
+	protected readonly view = computed(() => {
+		const provider = this.provider();
+		if (provider === null) return null;
+		const { address, archivedAt, company, contacts, email, note, phone, trades } = provider;
+		return {
+			address,
+			archived: archivedAt === null ? null : this.period(provider, archivedAt),
+			company,
+			contacts: contacts.map((contact) => contactView(contact)),
+			note,
+			trades: trades.join(', '),
+			...reach(phone, email),
+		};
+	});
+
+	protected readonly known = computed(() =>
+		this.api.providers.hasValue() ? this.api.providers.value().providers : [],
+	);
+	protected readonly asking = linkedSignal<string, 'archive' | 'delete' | null>({
+		computation: () => null,
+		source: this.key,
+	});
+	protected readonly busy = signal(false);
+	/** The state the form is based on. Only the person's wish replaces it, never a reload. */
+	protected readonly editing = linkedSignal<string, Provider | null>({
+		computation: () => null,
+		source: this.key,
+	});
+	protected readonly formProblem = signal<ApiErrorCode | null>(null);
+	protected readonly status = linkedSignal<string, Message | null>({
+		computation: (_, previous) =>
+			previous === undefined ? untracked(() => this.createdBefore()) : null,
+		source: this.key,
+	});
+
+	public constructor() {
+		// The names and trades of the others may be from an earlier visit.
+		this.api.providers.reload();
+		if (this.status() !== null) this.focusStatus();
+	}
+
+	protected edit(): void {
+		if (this.busy()) return;
+		this.clear();
+		this.formProblem.set(null);
+		this.editing.set(this.provider());
+	}
+
+	protected async save(input: ProviderInput): Promise<void> {
+		const base = this.editing();
+		if (this.busy() || base === null) return;
+		this.formProblem.set(null);
+		const result = await this.run(async () =>
+			this.api.update(base.id, { ...input, revision: base.revision }),
+		);
+		if (result === null) return;
+		if (result.ok) this.showSaved();
+		else this.refuseForm(result.error);
+	}
+
+	/** Hands the form the state someone else saved. */
+	protected async loadLatest(): Promise<void> {
+		const base = this.editing();
+		if (this.busy() || base === null) return;
+		const result = await this.run(async () => this.api.latest(base.id));
+		// The person may have closed the form in the meantime.
+		if (result === null || this.editing() !== base) return;
+		if (result.ok) {
+			this.formProblem.set(null);
+			this.editing.set(result.value);
+		} else this.formProblem.set(result.error);
+	}
+
+	protected askToDelete(): void {
+		if (!this.busy()) this.asking.set('delete');
+	}
+
+	/** Archives after a question, as that starts the period, or brings back. */
+	protected async pressArchive(): Promise<void> {
+		if (this.busy()) return;
+		if (this.provider()?.archivedAt === null) this.asking.set('archive');
+		else await this.move('restore');
+	}
+
+	protected async move(to: 'archive' | 'restore'): Promise<void> {
+		const id = this.id();
+		if (this.busy()) return;
+		this.clear();
+		const result = await this.run(async () =>
+			to === 'archive' ? this.api.archive(id) : this.api.restore(id),
+		);
+		if (result === null) return;
+		if (result.ok) {
+			this.status.set({
+				key: to === 'archive' ? 'providers.page.archived' : 'providers.page.restored',
+			});
+		} else {
+			this.refuse(result.error);
+		}
+	}
+
+	protected async remove(company: string): Promise<void> {
+		const id = this.id();
+		if (this.busy()) return;
+		this.clear();
+		const result = await this.run(async () => this.api.remove(id));
+		if (result?.ok === false) this.refuse(result.error);
+		if (result?.ok !== true) return;
+		this.deleted.set(true);
+		const info = new ProviderNotice('deleted', company);
+		await this.router.navigate(['/dienstleister'], { info });
+	}
+
+	/**
+	 * Runs one change at a time.
+	 *
+	 * @param change - The change.
+	 * @returns Its answer; null when the page shows another provider or account by now.
+	 */
+	private async run<T>(change: () => Promise<ApiResult<T>>): Promise<ApiResult<T> | null> {
+		const key = this.key();
+		this.busy.set(true);
+		const result = await change();
+		this.busy.set(false);
+		return key === this.key() ? result : null;
+	}
+
+	private showSaved(): void {
+		this.editing.set(null);
+		this.status.set({ key: 'providers.page.saved' });
+		this.focusStatus();
+	}
+
+	/** @param code - The code of a refused save. The form stays with everything typed. */
+	private refuseForm(code: ApiErrorCode): void {
+		this.formProblem.set(code);
+		// The page behind the form shows what is true now.
+		if (code === 'provider_changed' || code === 'not_found') this.api.reload();
+	}
+
+	private clear(): void {
+		this.refusal.set(null);
+		this.status.set(null);
+	}
+
+	private refuse(code: ApiErrorCode): void {
+		this.refusal.set(code);
+		this.api.reload();
+	}
+
+	/**
+	 * @param provider - An archived provider.
+	 * @param archivedAt - When it was archived.
+	 * @returns What the banner says about its details.
+	 */
+	private period(provider: Provider, archivedAt: string): Message {
+		const until = providerDetailsUntil(new Date(archivedAt));
+		const params = { date: formatBerlinDate(until, this.i18n.locale()) };
+		if (until >= new Date()) return { key: 'providers.page.periodUntil', params };
+		return {
+			key: hasDetails(provider) ? 'providers.page.periodOver' : 'providers.page.periodDeleted',
+			params,
+		};
+	}
+
+	private createdBefore(): Message | null {
+		const info: unknown = this.router.currentNavigation()?.extras.info;
+		return info instanceof ProviderNotice && info.done === 'created'
+			? { key: 'providers.page.created', params: { company: info.company } }
+			: null;
+	}
+
+	/** The control that had the focus is gone: the message takes it. */
+	private focusStatus(): void {
+		afterNextRender(
+			() => {
+				this.statusRegion()?.nativeElement.focus();
+			},
+			{ injector: this.injector },
+		);
+	}
+}

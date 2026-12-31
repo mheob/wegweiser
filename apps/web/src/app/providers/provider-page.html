@@ -1,0 +1,202 @@
+@if (missing()) {
+	<app-not-found-page />
+} @else {
+	<p class="provider-back">
+		<a class="provider-link" routerLink="/dienstleister">{{ 'providers.page.all' | t }}</a>
+	</p>
+
+	<!-- Always there: screen readers announce only what appears in a live region that already exists. -->
+	<div #statusRegion id="provider-status" role="status" tabindex="-1">
+		@if (status(); as said) {
+			<div class="wg-banner wg-banner--success">
+				<wg-icon name="check-circle" />
+				<p>{{ said.key | t: said.params }}</p>
+			</div>
+		}
+	</div>
+
+	@if (problem(); as key) {
+		<app-problem-alert [text]="key | t" />
+	}
+	@if (loading()) {
+		<p role="status">{{ 'providers.page.loading' | t }}</p>
+	}
+
+	@if (view(); as shown) {
+		<div class="wg-pagehead">
+			<div>
+				<p class="wg-overline">{{ 'providers.heading' | t }}</p>
+				<h1 class="wg-title">{{ shown.company }}</h1>
+			</div>
+			<div class="wg-pagehead__actions">
+				<button
+					id="provider-edit"
+					type="button"
+					class="wg-btn wg-btn--primary"
+					[attr.aria-disabled]="busy()"
+					(click)="edit()"
+				>
+					<wg-icon name="edit" />
+					{{ 'providers.page.edit' | t }}
+				</button>
+				<!-- One button for both, so it keeps the focus. -->
+				<button
+					id="provider-archive"
+					type="button"
+					class="wg-btn wg-btn--secondary"
+					[attr.aria-disabled]="busy()"
+					(click)="pressArchive()"
+				>
+					@if (shown.archived) {
+						{{ 'providers.page.restore' | t }}
+					} @else {
+						{{ 'providers.page.archive' | t }}
+					}
+				</button>
+				<button
+					id="provider-delete"
+					type="button"
+					class="wg-btn wg-btn--danger"
+					[attr.aria-disabled]="busy()"
+					(click)="askToDelete()"
+				>
+					{{ 'providers.page.delete' | t }}
+				</button>
+			</div>
+		</div>
+
+		@if (shown.archived; as period) {
+			<div id="provider-archived" class="wg-banner wg-banner--info">
+				<wg-icon name="lock" />
+				<div>
+					<span class="wg-banner__title">{{ 'providers.archived' | t }}</span>
+					<p>{{ period.key | t: period.params }}</p>
+				</div>
+			</div>
+		}
+
+		<section class="wg-card wg-card--outlined" aria-labelledby="provider-details-title">
+			<h2 id="provider-details-title" class="wg-card__title">
+				{{ 'providers.page.details' | t }}
+			</h2>
+			<dl class="provider-details">
+				<div>
+					<dt>{{ 'providers.form.trades' | t }}</dt>
+					<dd>
+						@if (shown.trades) {
+							{{ shown.trades }}
+						} @else {
+							<span class="wg-small">{{ 'providers.notGiven' | t }}</span>
+						}
+					</dd>
+				</div>
+				<div>
+					<dt>{{ 'providers.form.phone' | t }}</dt>
+					<dd>
+						@if (shown.phone; as phone) {
+							@if (phone.href) {
+								<a class="provider-link" [href]="phone.href">{{ phone.text }}</a>
+							} @else {
+								{{ phone.text }}
+							}
+						} @else {
+							<span class="wg-small">{{ 'providers.notGiven' | t }}</span>
+						}
+					</dd>
+				</div>
+				<div>
+					<dt>{{ 'providers.form.email' | t }}</dt>
+					<dd>
+						@if (shown.email; as email) {
+							<a class="provider-link" [href]="email.href">{{ email.text }}</a>
+						} @else {
+							<span class="wg-small">{{ 'providers.notGiven' | t }}</span>
+						}
+					</dd>
+				</div>
+				<div>
+					<dt>{{ 'providers.form.address' | t }}</dt>
+					<dd>
+						@if (shown.address) {
+							<span class="provider-lines">{{ shown.address }}</span>
+						} @else {
+							<span class="wg-small">{{ 'providers.notGiven' | t }}</span>
+						}
+					</dd>
+				</div>
+				<div>
+					<dt>{{ 'providers.form.note' | t }}</dt>
+					<dd>
+						@if (shown.note) {
+							<span class="provider-lines">{{ shown.note }}</span>
+						} @else {
+							<span class="wg-small">{{ 'providers.notGiven' | t }}</span>
+						}
+					</dd>
+				</div>
+			</dl>
+		</section>
+
+		<section class="wg-card wg-card--outlined" aria-labelledby="provider-contacts-heading">
+			<h2 id="provider-contacts-heading" class="wg-card__title">
+				{{ 'providers.page.contacts' | t }}
+			</h2>
+			@if (shown.contacts.length > 0) {
+				<ul class="contacts">
+					@for (contact of shown.contacts; track $index) {
+						<li>
+							<strong>{{ contact.name }}</strong>
+							&ngsp;
+							@if (contact.role) {
+								<span class="wg-small">{{ contact.role }}</span>
+							}
+							@if (contact.phone; as phone) {
+								@if (phone.href) {
+									<a class="provider-link" [href]="phone.href">{{ phone.text }}</a>
+								} @else {
+									<span>{{ phone.text }}</span>
+								}
+							}
+							@if (contact.email; as email) {
+								<a class="provider-link" [href]="email.href">{{ email.text }}</a>
+							}
+						</li>
+					}
+				</ul>
+			} @else {
+				<p>{{ 'providers.page.contactsNone' | t }}</p>
+			}
+		</section>
+
+		@if (asking() === 'archive') {
+			<app-confirm-dialog
+				[heading]="'providers.page.archiveTitle' | t: { company: shown.company }"
+				[text]="'providers.page.archiveText' | t"
+				[action]="'providers.page.archive' | t"
+				(confirmed)="move('archive')"
+				(dismissed)="asking.set(null)"
+			/>
+		} @else if (asking() === 'delete') {
+			<app-confirm-dialog
+				[heading]="'providers.page.deleteTitle' | t: { company: shown.company }"
+				[text]="'providers.page.deleteText' | t"
+				[action]="'providers.page.delete' | t"
+				(confirmed)="remove(shown.company)"
+				(dismissed)="asking.set(null)"
+			/>
+		}
+	}
+}
+
+<!-- Outside of what can go away behind it: a refusal must not take the typed values along. -->
+@if (editing(); as base) {
+	<app-provider-dialog
+		[busy]="busy()"
+		[known]="known()"
+		[problem]="formProblem()"
+		[provider]="base"
+		(submitted)="save($event)"
+		(latestWanted)="loadLatest()"
+		(dismissed)="editing.set(null)"
+	/>
+}

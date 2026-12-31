@@ -13,6 +13,26 @@ const PLAIN: Provider = {
 	trades: [],
 };
 
+/** An invented company with every detail. */
+export const EXAMPLE_PROVIDER: Provider = {
+	...PLAIN,
+	address: 'Musterweg 3\n12345 Musterstadt',
+	company: 'Müller Wärme GmbH',
+	contacts: [
+		{
+			email: 'oezlem@example.org',
+			name: 'Özlem Beispiel',
+			phone: '0800 555 01 04',
+			role: 'Kundendienst',
+		},
+	],
+	email: 'info@example.org',
+	id: '11111111-0000-4000-8000-000000000003',
+	note: 'Wartung im Herbst',
+	phone: '+49 (0) 800 / 555-01 03',
+	trades: ['Heizung', 'Ölfeuerung'],
+};
+
 /** Invented companies and people, sorted by company as the API answers them. */
 export const EXAMPLE_PROVIDERS: Provider[] = [
 	{
@@ -28,24 +48,7 @@ export const EXAMPLE_PROVIDERS: Provider[] = [
 		phone: '0800 555 01 02',
 		trades: ['Gartenpflege', 'Winterdienst'],
 	},
-	{
-		...PLAIN,
-		address: 'Musterweg 3\n12345 Musterstadt',
-		company: 'Müller Wärme GmbH',
-		contacts: [
-			{
-				email: 'oezlem@example.org',
-				name: 'Özlem Beispiel',
-				phone: '0800 555 01 04',
-				role: 'Kundendienst',
-			},
-		],
-		email: 'info@example.org',
-		id: '11111111-0000-4000-8000-000000000003',
-		note: 'Wartung im Herbst',
-		phone: '+49 (0) 800 / 555-01 03',
-		trades: ['Heizung', 'Ölfeuerung'],
-	},
+	EXAMPLE_PROVIDER,
 	{
 		...PLAIN,
 		archivedAt: '2026-11-02T09:00:00.000Z',

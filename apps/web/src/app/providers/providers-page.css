@@ -1,3 +1,8 @@
+.wg-banner {
+	margin-block-end: var(--space-4);
+	overflow-wrap: anywhere;
+}
+
 .providers-filter {
 	display: flex;
 	flex-wrap: wrap;

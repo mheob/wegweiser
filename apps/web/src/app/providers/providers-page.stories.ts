@@ -29,6 +29,14 @@ function setup(list?: Provider[], state?: number | 'loading'): ApplicationConfig
 	};
 }
 
+/**
+ * @param canvasElement - The story.
+ * @returns The live region with the number of providers.
+ */
+function statusOf(canvasElement: HTMLElement): HTMLElement | null {
+	return canvasElement.querySelector('.providers-status');
+}
+
 const meta = preview.meta({
 	component: ProvidersPage,
 	decorators: [applicationConfig(setup())],
@@ -36,8 +44,8 @@ const meta = preview.meta({
 });
 
 export const Filled = meta.story({
-	async play({ canvas }) {
-		const status = canvas.getByRole('status');
+	async play({ canvas, canvasElement }) {
+		const status = statusOf(canvasElement);
 		await expect(status).toHaveTextContent(t('providers.count', { count: 3 }));
 		await expect(canvas.getByRole('link', { name: '0800 555 01 02' })).toHaveAttribute(
 			'href',
@@ -60,33 +68,43 @@ export const Filled = meta.story({
 
 export const Empty = meta.story({
 	decorators: [applicationConfig(setup([]))],
-	async play({ canvas }) {
-		await expect(canvas.getByRole('status')).toHaveTextContent(t('providers.empty'));
+	async play({ canvas, canvasElement }) {
+		await expect(statusOf(canvasElement)).toHaveTextContent(t('providers.empty'));
 		await expect(canvas.queryByRole('searchbox')).toBeNull();
+
+		// The one button to add stands under the text. Closed again, the form gives it back the focus.
+		const add = canvas.getByRole('button', { name: t('providers.create') });
+		await userEvent.click(add);
+		const form = within(
+			await canvas.findByRole('dialog', { name: t('providers.form.createTitle') }),
+		);
+		await userEvent.click(form.getByRole('button', { name: t('providers.form.cancel') }));
+		await waitFor(async () => expect(canvas.queryByRole('dialog')).toBeNull());
+		await expect(add).toHaveFocus();
 	},
 });
 
 export const NoMatch = meta.story({
-	async play({ canvas }) {
+	async play({ canvas, canvasElement }) {
 		const field = canvas.getByRole('searchbox', { name: t('providers.filter.search') });
 		await userEvent.type(field, 'Aufzug');
 		await waitFor(async () =>
-			expect(canvas.getByRole('status')).toHaveTextContent(t('providers.noMatch')),
+			expect(statusOf(canvasElement)).toHaveTextContent(t('providers.noMatch')),
 		);
 		await expect(canvas.queryByRole('table')).toBeNull();
 
 		await userEvent.clear(field);
 		await userEvent.type(field, 'Straßenglanz');
 		await waitFor(async () =>
-			expect(canvas.getByRole('status')).toHaveTextContent(t('providers.noMatchArchived')),
+			expect(statusOf(canvasElement)).toHaveTextContent(t('providers.noMatchArchived')),
 		);
 	},
 });
 
 export const Loading = meta.story({
 	decorators: [applicationConfig(setup([], 'loading'))],
-	async play({ canvas }) {
-		await expect(canvas.getByRole('status')).toHaveTextContent(t('providers.loading'));
+	async play({ canvasElement }) {
+		await expect(statusOf(canvasElement)).toHaveTextContent(t('providers.loading'));
 	},
 });
 

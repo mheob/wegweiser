@@ -29,7 +29,7 @@ function walk(list: readonly RouteNode[]): readonly RouteNode[] {
 const all = walk(routes);
 const isGuard = (guard: unknown): guard is () => Promise<unknown> => typeof guard === 'function';
 const providerGuards = all
-	.filter((route) => route.path === 'dienstleister')
+	.filter((route) => (route.path ?? '').startsWith('dienstleister'))
 	.flatMap((route) => route.canActivate ?? [])
 	.filter((guard) => isGuard(guard));
 const titled = all.filter((route) => route.title !== undefined);
@@ -43,7 +43,7 @@ describe('the route table', () => {
 		// A title is a key of the German catalog, not text and not a resolver.
 		expect(titled.filter((route) => !isMessageKey(route.title))).toStrictEqual([]);
 		// The help pages are mounted twice, in the shell and in the plain layout.
-		expect(titled).toHaveLength(21);
+		expect(titled).toHaveLength(22);
 	});
 
 	it('mounts the help pages in the shell and in the plain layout', () => {
@@ -62,6 +62,10 @@ describe('the route table', () => {
 		expect(untitledPages.map((route) => route.path)).toStrictEqual(['hilfe', 'hilfe', '', '']);
 	});
 
+	it('guards the list of the service providers and the page of one', () => {
+		expect(providerGuards).toHaveLength(2);
+	});
+
 	it.each([
 		{ answer: 'true', me: BOARD_ME, name: 'opens the service providers for the board' },
 		{ answer: '/', me: ADMIN_ME, name: 'sends an admin without a further role to the overview' },
@@ -72,6 +76,6 @@ describe('the route table', () => {
 		);
 
 		// A redirect is a `UrlTree`, which writes itself as its address.
-		expect(results.map(String)).toStrictEqual([answer]);
+		expect(results.map(String)).toStrictEqual([answer, answer]);
 	});
 });

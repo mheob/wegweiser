@@ -1,0 +1,47 @@
+:host {
+	display: block;
+	min-width: 0;
+}
+
+.trades {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-2);
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+/* A long trade wraps inside its chip instead of widening the form. */
+.trades__chip {
+	max-width: 100%;
+	padding-block: 0;
+	padding-inline: var(--space-4) 0;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+.trades__name {
+	min-width: 0;
+}
+
+.trades__remove {
+	border-radius: var(--radius-pill);
+}
+
+.trades__row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-2);
+}
+
+.trades__row .wg-input {
+	flex: 1 1 10rem;
+	width: auto;
+	min-width: 0;
+}
+
+.trades__text {
+	margin: 0;
+}

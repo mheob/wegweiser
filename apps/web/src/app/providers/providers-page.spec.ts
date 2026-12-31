@@ -1,18 +1,20 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- DOM types are mutable */
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ApplicationRef } from '@angular/core';
+import { ApplicationRef, Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { API_PATHS, type Provider } from '@wegweiser/shared';
 import { assert, beforeEach, describe, expect, it } from 'vite-plus/test';
 
 import { SessionStore } from '#/auth/session-store';
 import { ADMIN_ME, BOARD_ME } from '#/auth/testing/example-people';
 import { FakeSession } from '#/auth/testing/fake-session-store';
+import { ProviderNotice } from '#/providers/provider-notice';
 import { ProvidersApi } from '#/providers/providers-api';
 import { ProvidersPage } from '#/providers/providers-page';
-import { EXAMPLE_PROVIDERS } from '#/providers/testing/example-providers';
+import { EXAMPLE_PROVIDER, EXAMPLE_PROVIDERS } from '#/providers/testing/example-providers';
+import { settled } from '#/tasks/testing/settled';
 
 const textOf = (element: Element | null): string =>
 	element?.textContent.replaceAll(/\s+/gu, ' ').trim() ?? '';
@@ -22,18 +24,27 @@ async function settle(): Promise<void> {
 	await TestBed.inject(ApplicationRef).whenStable();
 }
 
+/* The test DOM has no modal dialogs. */
+function showModal(this: HTMLDialogElement): void {
+	this.open = true;
+}
+
+@Component({ selector: 'app-stub', template: '' })
+class Stub {}
+
 describe(ProvidersPage, () => {
 	let session: FakeSession;
 	let http: HttpTestingController;
 	let host: HTMLElement;
 
 	beforeEach(() => {
+		HTMLDialogElement.prototype.showModal = showModal;
 		session = new FakeSession(BOARD_ME);
 		TestBed.configureTestingModule({
 			providers: [
 				provideHttpClient(),
 				provideHttpClientTesting(),
-				provideRouter([]),
+				provideRouter([{ component: Stub, path: 'dienstleister/:id' }]),
 				{ provide: SessionStore, useValue: session },
 			],
 		});
@@ -49,7 +60,7 @@ describe(ProvidersPage, () => {
 		await settle();
 	}
 
-	const status = (): string => textOf(host.querySelector('[role="status"]'));
+	const status = (): string => textOf(host.querySelector('.providers-status'));
 	const companies = (): string[] =>
 		[...host.querySelectorAll('tbody th')].map((cell) => textOf(cell));
 
@@ -150,8 +161,68 @@ describe(ProvidersPage, () => {
 	it('says when there are none yet, without a search', async () => {
 		await answer([]);
 
-		expect(status()).toBe('Noch sind keine Dienstleister eingetragen.');
+		expect(status()).toBe('Noch sind keine Dienstleister eingetragen. Lege den ersten an.');
 		expect(host.querySelector('input')).toBeNull();
+		// One primary button: under the text while there is nothing to list, else in the page head.
+		expect(host.querySelectorAll('.wg-btn--primary')).toHaveLength(1);
+		expect(host.querySelector('.wg-pagehead .wg-btn')).toBeNull();
+	});
+
+	async function fillIn(company: string): Promise<void> {
+		host.querySelector<HTMLElement>('#provider-create')?.click();
+		await settle();
+		const field = host.querySelector('#provider-company');
+		assert(field instanceof HTMLInputElement);
+		field.value = company;
+		field.dispatchEvent(new Event('input'));
+	}
+
+	async function save(): Promise<void> {
+		host.querySelector('dialog form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+		await settle();
+	}
+
+	it('creates a provider once and opens its page', async () => {
+		await answer();
+		await fillIn('Beispiel Sanitär');
+		const saves = [save(), save()];
+		const request = http.expectOne(({ method }) => method === 'POST');
+
+		expect(request.request.body).toMatchObject({ company: 'Beispiel Sanitär' });
+
+		request.flush({ id: EXAMPLE_PROVIDER.id }, { status: 201, statusText: 'Created' });
+		await settled();
+		http.expectOne(API_PATHS.providers).flush({ providers: EXAMPLE_PROVIDERS });
+		await Promise.all(saves);
+		const router = TestBed.inject(Router);
+
+		expect(router.url).toBe(`/dienstleister/${EXAMPLE_PROVIDER.id}`);
+		expect(router.lastSuccessfulNavigation()?.extras.info).toStrictEqual(
+			new ProviderNotice('created', 'Beispiel Sanitär'),
+		);
+	});
+
+	it('keeps the form with its values after a 403 and empties the list behind it', async () => {
+		await answer();
+		await fillIn('Beispiel Sanitär');
+		const saved = save();
+		http
+			.expectOne(({ method }) => method === 'POST')
+			.flush({ error: 'forbidden' }, { status: 403, statusText: 'Forbidden' });
+		await settled();
+		http
+			.expectOne(API_PATHS.providers)
+			.flush({ error: 'forbidden' }, { status: 403, statusText: 'Forbidden' });
+		await saved;
+		await settle();
+
+		expect(textOf(host.querySelector('dialog'))).toContain(
+			'Du darfst Dienstleister nicht mehr ändern.',
+		);
+		expect(host.querySelector<HTMLInputElement>('#provider-company')?.value).toBe(
+			'Beispiel Sanitär',
+		);
+		expect(companies()).toStrictEqual([]);
 	});
 
 	it('shows nothing of the providers after a 403', async () => {

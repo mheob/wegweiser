@@ -1,0 +1,66 @@
+<div class="wg-field" [class.wg-field--error]="error()">
+	<label class="wg-label" for="provider-trades">{{ 'providers.form.trades' | t }}</label>
+	@if (trades().length > 0) {
+		<ul class="trades" [attr.aria-label]="'providers.form.tradesChosen' | t">
+			@for (trade of trades(); track trade) {
+				<li class="wg-chip wg-chip--neutral trades__chip">
+					<span class="trades__name">{{ trade }}</span>
+					<button
+						#removeButton
+						type="button"
+						class="wg-iconbtn trades__remove"
+						[attr.aria-label]="'providers.form.tradeRemove' | t: { trade }"
+						(click)="remove($index)"
+					>
+						<wg-icon name="x" />
+					</button>
+				</li>
+			}
+		</ul>
+	}
+	<div class="trades__row">
+		<input
+			#field
+			id="provider-trades"
+			class="wg-input"
+			type="text"
+			autocomplete="off"
+			list="provider-trades-known"
+			[value]="text()"
+			[attr.aria-invalid]="error() !== null"
+			[attr.aria-describedby]="
+				error() === null ? 'provider-trades-hint' : 'provider-trades-error provider-trades-hint'
+			"
+			(input)="type()"
+			(keydown.enter)="enter($event)"
+		/>
+		<button
+			id="provider-trades-add"
+			type="button"
+			class="wg-btn wg-btn--secondary"
+			[attr.aria-label]="'providers.form.tradeAddLabel' | t"
+			(click)="press()"
+		>
+			{{ 'providers.form.tradeAdd' | t }}
+		</button>
+	</div>
+	<datalist id="provider-trades-known">
+		@for (trade of suggestions(); track trade) {
+			<option [value]="trade"></option>
+		}
+	</datalist>
+	<p id="provider-trades-hint" class="wg-hint trades__text">
+		{{ 'providers.form.tradesHint' | t }}
+	</p>
+	@if (error(); as text) {
+		<p id="provider-trades-error" class="wg-error trades__text">
+			<wg-icon name="x-circle" />
+			{{ text }}
+		</p>
+	}
+	<div role="status" [class.wg-sr]="note()?.key !== 'providers.form.tradeTwice'">
+		@if (note(); as said) {
+			<p class="wg-small trades__text">{{ said.key | t: { trade: said.trade } }}</p>
+		}
+	</div>
+</div>

@@ -1,0 +1,181 @@
+<dialog
+	#dialog
+	id="provider-form"
+	class="wg-dialog"
+	aria-labelledby="provider-form-title"
+	(close)="closed()"
+	(cancel)="closeRequest($event)"
+>
+	<form class="provider-form" novalidate (submit)="submit($event)">
+		<div class="provider-form__body">
+			<div class="provider-form__head">
+				<h2 id="provider-form-title">
+					@if (provider() === null) {
+						{{ 'providers.form.createTitle' | t }}
+					} @else {
+						{{ 'providers.form.editTitle' | t }}
+					}
+				</h2>
+
+				@if (problemKey(); as key) {
+					<app-problem-alert [text]="key | t" [takesFocus]="true" />
+				}
+				@if (outdated()) {
+					<button
+						id="provider-latest"
+						type="button"
+						class="wg-btn wg-btn--secondary provider-form__latest"
+						[attr.aria-disabled]="busy()"
+						(click)="askForLatest()"
+					>
+						{{ 'providers.form.latest' | t }}
+					</button>
+				}
+				<div role="status">
+					@if (refilled()) {
+						<p class="provider-form__text">{{ 'providers.form.latestLoaded' | t }}</p>
+					}
+				</div>
+			</div>
+
+			<div class="wg-field" [class.wg-field--error]="problems().has('company')">
+				<label class="wg-label" for="provider-company">{{ 'providers.form.company' | t }}</label>
+				<input
+					id="provider-company"
+					class="wg-input"
+					type="text"
+					autocomplete="off"
+					aria-required="true"
+					[value]="draft().company"
+					[attr.aria-invalid]="problems().has('company')"
+					[attr.aria-describedby]="problems().has('company') ? 'provider-company-error' : null"
+					(input)="edit('company', $event.target)"
+				/>
+				@if (problems().get('company'); as text) {
+					<p id="provider-company-error" class="wg-error provider-form__text">
+						<wg-icon name="x-circle" />
+						{{ text }}
+					</p>
+				}
+				<div id="provider-company-known" role="status">
+					@if (namesake(); as other) {
+						<p class="provider-form__text">
+							@if (other.archivedAt === null) {
+								{{ 'providers.form.known' | t }}
+							} @else {
+								{{ 'providers.form.knownArchived' | t }}
+							}
+							&ngsp;
+							<a
+								class="provider-form__link"
+								target="_blank"
+								rel="noopener"
+								[routerLink]="['/dienstleister', other.id]"
+								>{{ 'providers.form.openKnown' | t: { company: other.company } }}</a
+							>
+						</p>
+					}
+				</div>
+			</div>
+
+			<app-trade-input
+				[inUse]="inUse()"
+				[problem]="problems().get('trades') ?? null"
+				[text]="draft().trade"
+				[trades]="draft().trades"
+				(textChange)="patch({ trade: $event })"
+				(tradesChange)="patch({ trades: $event })"
+			/>
+
+			@for (field of lines; track field.name) {
+				<div class="wg-field" [class.wg-field--error]="problems().has(field.name)">
+					<label class="wg-label" [for]="'provider-' + field.name">{{ field.labelKey | t }}</label>
+					<input
+						class="wg-input"
+						autocomplete="off"
+						[id]="'provider-' + field.name"
+						[type]="field.type"
+						[value]="draft()[field.name]"
+						[attr.aria-invalid]="problems().has(field.name)"
+						[attr.aria-describedby]="
+							problems().has(field.name) ? 'provider-' + field.name + '-error' : null
+						"
+						(input)="edit(field.name, $event.target)"
+					/>
+					@if (problems().get(field.name); as text) {
+						<p class="wg-error provider-form__text" [id]="'provider-' + field.name + '-error'">
+							<wg-icon name="x-circle" />
+							{{ text }}
+						</p>
+					}
+				</div>
+			}
+			@for (field of texts; track field.name) {
+				<div class="wg-field" [class.wg-field--error]="problems().has(field.name)">
+					<label class="wg-label" [for]="'provider-' + field.name">{{ field.labelKey | t }}</label>
+					<textarea
+						class="wg-textarea"
+						autocomplete="off"
+						[id]="'provider-' + field.name"
+						[rows]="field.rows"
+						[value]="draft()[field.name]"
+						[attr.aria-invalid]="problems().has(field.name)"
+						[attr.aria-describedby]="
+							problems().has(field.name) ? 'provider-' + field.name + '-error' : null
+						"
+						(input)="edit(field.name, $event.target)"
+					></textarea>
+					@if (problems().get(field.name); as text) {
+						<p class="wg-error provider-form__text" [id]="'provider-' + field.name + '-error'">
+							<wg-icon name="x-circle" />
+							{{ text }}
+						</p>
+					}
+				</div>
+			}
+
+			<app-contact-fields
+				[contacts]="draft().contacts"
+				[problems]="problems()"
+				(contactsChange)="patch({ contacts: $event })"
+			/>
+		</div>
+
+		<div class="wg-dialog__actions provider-form__actions">
+			<button
+				id="provider-cancel"
+				type="button"
+				class="wg-btn wg-btn--secondary"
+				[attr.aria-disabled]="busy()"
+				(click)="cancel()"
+			>
+				{{ 'providers.form.cancel' | t }}
+			</button>
+			<button type="submit" class="wg-btn wg-btn--primary" [attr.aria-disabled]="busy()">
+				@if (provider() === null) {
+					{{ 'providers.form.create' | t }}
+				} @else {
+					{{ 'providers.form.save' | t }}
+				}
+			</button>
+		</div>
+	</form>
+</dialog>
+
+<!-- Beside the form, not inside it: its Escape key and its close event stay its own. -->
+@if (asking(); as question) {
+	<app-confirm-dialog
+		[heading]="
+			(question === 'latest' ? 'providers.form.latestTitle' : 'providers.form.discardTitle') | t
+		"
+		[text]="
+			(question === 'latest' ? 'providers.form.latestText' : 'providers.form.discardText') | t
+		"
+		[action]="
+			(question === 'latest' ? 'providers.form.latest' : 'providers.form.discardAction') | t
+		"
+		[keep]="'providers.form.keep' | t"
+		(confirmed)="agree()"
+		(dismissed)="answered()"
+	/>
+}

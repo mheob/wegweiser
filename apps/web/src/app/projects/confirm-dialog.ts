@@ -25,6 +25,8 @@ import { TPipe } from '#/i18n/t-pipe';
 })
 export class ConfirmDialogComponent {
 	public readonly action = input.required<string>();
+	/** The text of the button that changes nothing; without it, "Cancel". */
+	public readonly keep = input<string>();
 	public readonly heading = input.required<string>();
 	public readonly text = input.required<string>();
 
