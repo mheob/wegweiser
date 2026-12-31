@@ -124,6 +124,13 @@ const setFieldValueSchema = discriminatedUnion('type', [
 ]);
 type SetFieldValueRequest = Infer<typeof setFieldValueSchema>;
 
+/** The task and the field in the path of a value. Lowercased, as the database writes ids. */
+const taskFieldParamSchema = object({
+	fieldId: uuid().check(toLowerCase()),
+	id: uuid().check(toLowerCase()),
+});
+type TaskFieldParam = Infer<typeof taskFieldParamSchema>;
+
 const shownFieldShape = { id: uuid(), name: string() };
 /** Without the write limit: what is stored is always readable. */
 const shownTextSchema = nullable(string());
@@ -181,6 +188,7 @@ export type {
 	ProviderNamesResponse,
 	SetFieldValueRequest,
 	TaskField,
+	TaskFieldParam,
 	UpdateFieldRequest,
 };
 export {
@@ -199,6 +207,7 @@ export {
 	projectFieldsResponseSchema,
 	providerNamesResponseSchema,
 	setFieldValueSchema,
+	taskFieldParamSchema,
 	taskFieldSchema,
 	updateFieldSchema,
 };

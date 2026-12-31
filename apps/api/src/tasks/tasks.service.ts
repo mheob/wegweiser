@@ -5,6 +5,7 @@ import {
 	type AssigneeRole,
 	type CreateTaskRequest,
 	type DuplicateTaskRequest,
+	hasAppPermission,
 	hasText,
 	type MoveTaskRequest,
 	type RichText,
@@ -24,13 +25,15 @@ import {
 	type TasksRepository,
 	createTasksRepository,
 } from '#/db/tasks-repository';
+import { recordAmountsRemoved } from '#/fields/amount-changes';
 import { NotificationDispatcher } from '#/notifications/notification-dispatcher';
 import { ProjectAccess } from '#/projects/project-access';
 import { FILE_STORAGE, type FileStorage } from '#/storage/file-storage';
 import { removeFiles } from '#/tasks/attachment-files';
 import { duplicateTask } from '#/tasks/task-duplicate';
 import { notifyAssigned, notifyCopies, responsiblePeople } from '#/tasks/task-notifications';
-import { assignablePeople, taskDetail } from '#/tasks/task-views';
+import { assignablePeople } from '#/tasks/task-people';
+import { taskDetail } from '#/tasks/task-views';
 
 /** The changes of a task as their schema parses them, to read only. */
 interface TaskUpdate extends Readonly<Omit<UpdateTaskRequest, 'involved' | 'responsible'>> {
@@ -271,15 +274,14 @@ async function others(repository: TasksRepository, task: TaskRecord): Promise<st
 }
 
 /**
- * @param tx - The transaction of the change.
+ * @param repository - The repository of the change's transaction.
  * @param task - A task or sub-task.
- * @returns The storage keys of its files and of those of its sub-tasks.
+ * @returns Its id and those of its sub-tasks: what goes when it is deleted.
  */
-async function filesOf(tx: Db, task: TaskRecord): Promise<string[]> {
+async function withSubtasks(repository: TasksRepository, task: TaskRecord): Promise<string[]> {
 	const { id, projectId } = task;
-	const children = await createTasksRepository(tx).siblings(projectId, { parentId: id });
-	const ids = [id, ...children.map((child: TaskRecord) => child.id)];
-	return createAttachmentsRepository(tx).keysOfTasks(ids);
+	const children = await repository.siblings(projectId, { parentId: id });
+	return [id, ...children.map((child: TaskRecord) => child.id)];
 }
 
 /**
@@ -354,14 +356,17 @@ export class TasksService {
 	/**
 	 * @param principal - Someone with `read`.
 	 * @param taskId - The task.
-	 * @returns The task with its sub-tasks and history.
+	 * @returns The task with its sub-tasks, fields and history; amounts only with `amounts.read`.
 	 */
 	public async detail(principal: Principal, taskId: string): Promise<TaskDetail> {
 		const task = await this.tasks.findById(taskId);
 		if (task === null) throw notFound();
 		const access = await this.access.require(principal, task.projectId, 'read');
-		const viewing = { ...access, attachmentsEnabled: this.storage !== null };
-		return taskDetail(this.db, task, viewing);
+		return taskDetail(this.db, task, {
+			access,
+			attachmentsEnabled: this.storage !== null,
+			canReadAmounts: hasAppPermission(principal.roles, 'amounts.read'),
+		});
 	}
 
 	/**
@@ -532,23 +537,28 @@ export class TasksService {
 	}
 
 	/**
-	 * Deletes a task with its sub-tasks and their files. The project's history keeps its name.
+	 * Deletes a task with its sub-tasks and their files. The project's history keeps its name, the
+	 * audit history the amounts. The answer never tells of an amount: the person may not see it.
 	 *
 	 * @param principal - Someone with `delete`.
 	 * @param taskId - The task.
 	 */
 	public async delete(principal: Principal, taskId: string): Promise<void> {
 		const keys = await this.change(principal, taskId, 'delete', async (task, repository, tx) => {
-			// Read before the rows go with the task.
-			const files = await filesOf(tx, task);
+			const { projectId } = task;
+			const { userId: actorId } = principal;
+			// Before the rows go with the task.
+			const taskIds = await withSubtasks(repository, task);
+			const files = await createAttachmentsRepository(tx).keysOfTasks(taskIds);
+			await recordAmountsRemoved(tx, { actorId, projectId, taskIds });
 			const left = await others(repository, task);
 			await repository.remove(taskId);
 			await repository.order(left);
 			await repository.recordEvent({
-				actorId: principal.userId,
+				actorId,
 				data: { name: task.name },
 				kind: 'deleted',
-				projectId: task.projectId,
+				projectId,
 				taskId,
 			});
 			return files;

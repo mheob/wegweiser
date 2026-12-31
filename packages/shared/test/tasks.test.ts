@@ -197,6 +197,16 @@ describe('task detail schema', () => {
 	};
 	const detail = {
 		...summary,
+		amountHistory: [
+			{
+				actor: person,
+				after: 12_345,
+				at: '2027-02-03T16:00:00.000Z',
+				before: null,
+				field: 'Kosten',
+				id: '7',
+			},
+		],
 		archived: false,
 		attachments: [
 			{
@@ -224,6 +234,10 @@ describe('task detail schema', () => {
 		createdBy: person,
 		// Over the write limits, which reading does not have.
 		description: richText('a'.repeat(10_001)),
+		fields: [
+			{ id: ID, name: 'Hersteller', type: 'text', value: 'Muster GmbH' },
+			{ id: OTHER_ID, name: 'Kosten', type: 'amount', value: 12_345 },
+		],
 		history: [
 			{ actor: person, at: '2027-02-03T10:00:00.000Z', id: '1', kind: 'created' },
 			{
@@ -263,6 +277,11 @@ describe('task detail schema', () => {
 
 	it('accepts a task with its sub-tasks and history', () => {
 		expect(taskDetailSchema.parse(detail)).toStrictEqual(detail);
+	});
+
+	it.each(['amountHistory', 'fields'])('always says what the task has in %s', (key) => {
+		expect(taskDetailSchema.safeParse({ ...detail, [key]: [] }).success).toBe(true);
+		expect(taskDetailSchema.safeParse({ ...detail, [key]: undefined }).success).toBe(false);
 	});
 
 	it('knows no deletion in the history of a task', () => {

@@ -25,6 +25,7 @@ import {
 import { accessLevelSchema } from '#/access';
 import { attachmentSchema } from '#/attachments';
 import { commentSchema } from '#/comments';
+import { amountChangeSchema, taskFieldSchema } from '#/fields';
 import { personRefSchema } from '#/person-ref';
 import { richTextSchema, richTextShapeSchema } from '#/rich-text';
 import {
@@ -120,6 +121,8 @@ const taskEventSchema = object({
 type TaskEvent = Infer<typeof taskEventSchema>;
 
 const taskDetailSchema = extend(taskSummarySchema, {
+	/** Oldest first. Always empty for people without `amounts.read`. */
+	amountHistory: array(amountChangeSchema),
 	archived: boolean(),
 	/** Oldest first. */
 	attachments: array(attachmentSchema),
@@ -133,6 +136,8 @@ const taskDetailSchema = extend(taskSummarySchema, {
 	createdBy: personRefSchema,
 	/** Without the write limits: what is stored is always readable. */
 	description: nullable(richTextShapeSchema),
+	/** Every field of the project in its order, without the amount fields for people who may not know. */
+	fields: array(taskFieldSchema),
 	history: array(taskEventSchema),
 	involved: array(personRefSchema),
 	level: accessLevelSchema,

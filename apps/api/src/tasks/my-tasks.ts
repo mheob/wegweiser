@@ -12,7 +12,8 @@ import {
 } from '#/db/projects-repository';
 import { type AssigneeRecord, type TaskRecord, createTasksRepository } from '#/db/tasks-repository';
 import { projectLevel } from '#/projects/project-access';
-import { type Shown, asSeen, summaryOf, withAccess } from '#/tasks/task-views';
+import { asSeen, withAccess } from '#/tasks/task-people';
+import { type Shown, summaryOf } from '#/tasks/task-views';
 
 /** How many done tasks "my tasks" shows at most. */
 const MAX_DONE = 100;

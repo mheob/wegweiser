@@ -1,11 +1,13 @@
 import type { Db } from '#/db/client';
+import { type ValueRecord, createFieldsRepository } from '#/db/fields-repository';
+import { createProvidersRepository } from '#/db/providers-repository';
 import {
 	type AssigneeRecord,
 	type TaskPlace,
 	type TaskRecord,
 	createTasksRepository,
 } from '#/db/tasks-repository';
-import { assignablePeople } from '#/tasks/task-views';
+import { assignablePeople } from '#/tasks/task-people';
 
 /** What duplicating needs beyond the task. */
 interface Duplication {
@@ -33,6 +35,38 @@ interface Copying {
 	/** The people who may be on a copy. */
 	readonly assignable: ReadonlySet<string>;
 	readonly tx: Db;
+}
+
+/**
+ * Copies the values of the fields of a task. Dates and amounts belong to the one job and stay behind,
+ * as do people and providers that can no longer be chosen. Nothing records the copied values, and
+ * nothing tells that an amount was left out.
+ *
+ * @param copying - Who may be on a copy.
+ * @param copying.assignable - The people who may be chosen.
+ * @param copying.tx - The transaction.
+ * @param sourceId - The task.
+ * @param copyId - Its copy.
+ */
+async function copyValues(
+	{ assignable, tx }: Pick<Copying, 'assignable' | 'tx'>,
+	sourceId: string,
+	copyId: string,
+): Promise<void> {
+	const repository = createFieldsRepository(tx);
+	const values = await repository.values(sourceId);
+	const providerIds = values.flatMap(({ providerId }) => (providerId === null ? [] : [providerId]));
+	const providers = await createProvidersRepository(tx).names(providerIds);
+	const isCopied = ({ optionId, number, providerId, text, userId }: ValueRecord): boolean =>
+		text !== null ||
+		number !== null ||
+		optionId !== null ||
+		(userId !== null && assignable.has(userId)) ||
+		providers.some(({ archived, id }) => id === providerId && !archived);
+	await repository.addValues(
+		copyId,
+		values.filter((value) => isCopied(value)),
+	);
 }
 
 /**
@@ -76,13 +110,14 @@ async function copyTask(
 		taskId,
 		involved.filter((userId) => assignable.has(userId)),
 	);
+	await copyValues({ assignable, tx }, id, taskId);
 	await repository.recordEvent({ actorId, kind: 'created', projectId, taskId });
 	return { id: taskId, name };
 }
 
 /**
- * Copies a task with its sub-tasks: name, description, priority, responsible and involved. People
- * who may no longer be chosen are left off.
+ * Copies a task with its sub-tasks: name, description, priority, responsible, involved and the values
+ * of its fields as far as `copyValues` takes them. People who may no longer be chosen are left off.
  *
  * @param duplication - The task and who copies it.
  * @param duplication.actorId - Who.

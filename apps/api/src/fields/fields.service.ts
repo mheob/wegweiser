@@ -11,7 +11,6 @@ import {
 
 import type { Principal } from '#/auth/principal';
 import { ApiCodeException } from '#/common/api-error';
-import { appendAudit } from '#/db/audit';
 import { DB, type Db } from '#/db/client';
 import {
 	type FieldRecord,
@@ -20,6 +19,7 @@ import {
 	createFieldsRepository,
 } from '#/db/fields-repository';
 import { createProjectsRepository } from '#/db/projects-repository';
+import { recordAmountsGone } from '#/fields/amount-changes';
 import { ProjectAccess } from '#/projects/project-access';
 
 /** A field or an option among those beside it. */
@@ -128,27 +128,6 @@ async function changeNamed(
 }
 
 /**
- * Records every amount that goes with its field.
- *
- * @param locked - The project.
- * @param actorId - Who deletes the field.
- * @param fieldId - The amount field.
- */
-async function recordAmounts(locked: Locked, actorId: string, fieldId: string): Promise<void> {
-	const { projectId, repository, tx } = locked;
-	for (const { cents, taskId } of await repository.amounts(fieldId)) {
-		// oxlint-disable-next-line no-await-in-loop -- one transaction has one connection
-		await appendAudit(tx, {
-			action: 'task.amount_changed',
-			actorId,
-			data: { after: null, before: cents, field: fieldId },
-			projectId,
-			subject: { id: taskId, type: 'task' },
-		});
-	}
-}
-
-/**
  * The fields of projects and the options of choice fields, for people with `manage`. Every change
  * locks the project first and checks the rights inside, so that two changes at once cannot both act
  * on the same earlier state. What is in a project the person cannot see answers like something
@@ -234,18 +213,24 @@ export class FieldsService {
 		fieldId: string,
 		confirmed: number | null,
 	): Promise<void> {
-		await this.changeField(principal, fieldId, async (field, locked) => {
-			const { fields, projectId, repository } = locked;
-			const isAmount = field.type === 'amount';
-			if (isAmount && !hasAppPermission(principal.roles, 'amounts.read')) {
-				throw new ApiCodeException(HttpStatus.FORBIDDEN, 'forbidden');
-			}
-			const usage = await repository.usage(projectId);
-			requireConfirmed(usage.fields.get(field.id) ?? 0, confirmed);
-			if (isAmount) await recordAmounts(locked, principal.userId, field.id);
-			await repository.remove(field.id);
-			await repository.order(idsOf(without(fields, field.id)));
-		});
+		await this.changeField(
+			principal,
+			fieldId,
+			async (field, { fields, projectId, repository, tx }) => {
+				const isAmount = field.type === 'amount';
+				if (isAmount && !hasAppPermission(principal.roles, 'amounts.read')) {
+					throw new ApiCodeException(HttpStatus.FORBIDDEN, 'forbidden');
+				}
+				const usage = await repository.usage(projectId);
+				requireConfirmed(usage.fields.get(field.id) ?? 0, confirmed);
+				if (isAmount) {
+					const acting = { actorId: principal.userId, projectId };
+					await recordAmountsGone(tx, acting, await repository.amounts(field.id));
+				}
+				await repository.remove(field.id);
+				await repository.order(idsOf(without(fields, field.id)));
+			},
+		);
 	}
 
 	/**

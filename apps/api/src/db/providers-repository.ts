@@ -41,6 +41,13 @@ interface NewProvider {
 	readonly createdAt: Readonly<Date>;
 }
 
+/** What everyone who sees a task may know of its provider: never the contact details. */
+interface ProviderName {
+	readonly id: string;
+	readonly company: string;
+	readonly archived: boolean;
+}
+
 /** The data access of service providers. Every id must be a UUID. */
 interface ProvidersRepository {
 	/**
@@ -60,6 +67,15 @@ interface ProvidersRepository {
 	 * @returns The provider's state, or `null` when there is none.
 	 */
 	readonly lock: (providerId: string) => Promise<ProviderState | null>;
+	/**
+	 * Keeps the provider from being changed, archived or deleted until this transaction ends, while
+	 * others may choose it too. Only inside `transaction`, after the lock of the project.
+	 *
+	 * @returns Whether a task can choose it: there is such a provider, and it is not archived.
+	 */
+	readonly lockForChoice: (providerId: string) => Promise<boolean>;
+	/** @returns The names of these providers, unsorted. */
+	readonly names: (providerIds: readonly string[]) => Promise<ProviderName[]>;
 	/**
 	 * @param exceptId - A provider to leave out, or `null` for none.
 	 * @returns The trades of all others, archived ones too, those of the oldest provider first.
@@ -94,6 +110,9 @@ interface ProvidersRepository {
 
 /** A provider without its trades and contacts. */
 type ProviderRow = Omit<ProviderRecord, 'contacts' | 'trades'>;
+
+/** A provider as `names` selects it. */
+type NameRow = Pick<ProviderRow, 'archivedAt' | 'company' | 'id'>;
 
 interface TradeRow {
 	readonly providerId: string;
@@ -227,6 +246,31 @@ function createProvidersRepository(db: Db): ProvidersRepository {
 				.where(eq(serviceProviders.id, providerId))
 				.for('update');
 			return rows.at(0) ?? null;
+		},
+
+		async lockForChoice(providerId) {
+			const rows = await db
+				.select({ archivedAt: serviceProviders.archivedAt })
+				.from(serviceProviders)
+				.where(eq(serviceProviders.id, providerId))
+				.for('share');
+			return rows.some(({ archivedAt }: Pick<ProviderRow, 'archivedAt'>) => archivedAt === null);
+		},
+
+		async names(providerIds) {
+			const rows = await db
+				.select({
+					archivedAt: serviceProviders.archivedAt,
+					company: serviceProviders.company,
+					id: serviceProviders.id,
+				})
+				.from(serviceProviders)
+				.where(inArray(serviceProviders.id, [...providerIds]));
+			return rows.map(({ archivedAt, company, id }: NameRow) => ({
+				archived: archivedAt !== null,
+				company,
+				id,
+			}));
 		},
 
 		async remove(providerId) {

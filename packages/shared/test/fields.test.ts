@@ -18,6 +18,7 @@ import {
 	projectFieldsResponseSchema,
 	providerNamesResponseSchema,
 	setFieldValueSchema,
+	taskFieldParamSchema,
 	taskFieldSchema,
 	updateFieldSchema,
 } from '#/index';
@@ -292,6 +293,14 @@ describe('the answers about fields', () => {
 });
 
 describe('the api of fields', () => {
+	it('reads the ids of a task and a field in either case', () => {
+		expect(
+			taskFieldParamSchema.parse({ fieldId: OTHER_ID.toUpperCase(), id: ID.toUpperCase() }),
+		).toStrictEqual({ fieldId: OTHER_ID, id: ID });
+		expect(taskFieldParamSchema.safeParse({ fieldId: 'abc', id: ID }).success).toBe(false);
+		expect(taskFieldParamSchema.safeParse({ fieldId: ID, id: 'abc' }).success).toBe(false);
+	});
+
 	it('has its paths and error codes', () => {
 		expect(API_PATHS).toMatchObject({
 			fieldOptions: '/api/field-options',

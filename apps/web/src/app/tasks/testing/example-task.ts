@@ -59,6 +59,7 @@ function exampleAttachment(
  */
 function exampleDetail(changes: Partial<TaskDetail> = {}): TaskDetail {
 	return {
+		amountHistory: [],
 		archived: false,
 		attachmentCount: 0,
 		attachments: [],
@@ -74,6 +75,7 @@ function exampleDetail(changes: Partial<TaskDetail> = {}): TaskDetail {
 		createdBy: ERIKA,
 		description: plainTextToRichText('Vor dem Winter.\nAngebot: https://example.org/angebot.'),
 		due: '2027-01-15',
+		fields: [],
 		history: [
 			{ actor: ERIKA, at: '2027-01-04T10:00:00.000Z', id: '1', kind: 'created' },
 			{ actor: ERIKA, at: '2027-01-05T10:00:00.000Z', due: '2027-01-15', id: '2', kind: 'due' },

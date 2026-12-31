@@ -5,7 +5,7 @@ import { createCommentsRepository } from '#/db/comments-repository';
 import { notify } from '#/db/notifications';
 import { type CandidateRecord, createProjectsRepository } from '#/db/projects-repository';
 import { type AssigneeRecord, type TaskRecord, createTasksRepository } from '#/db/tasks-repository';
-import { assignablePeople, withAccess } from '#/tasks/task-views';
+import { assignablePeople, withAccess } from '#/tasks/task-people';
 
 // Who is responsible for a task, and telling them.
 

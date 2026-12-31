@@ -1,5 +1,5 @@
-import type { FieldType } from '@wegweiser/shared';
-import { and, asc, count, eq, inArray, ne } from 'drizzle-orm';
+import type { FieldType, SetFieldValueRequest } from '@wegweiser/shared';
+import { and, asc, count, eq, inArray, isNotNull, ne, sql } from 'drizzle-orm';
 
 import type { Db } from '#/db/client';
 import { customFieldOptions, customFields, customFieldValues } from '#/db/schema';
@@ -25,9 +25,27 @@ interface Usage {
 
 /** The amount a task has in a field. */
 interface TaskAmount {
+	readonly fieldId: string;
 	readonly taskId: string;
 	readonly cents: number | null;
 }
+
+/**
+ * The value of a field on a task: the column of the field's type, all others null. The `number` is in
+ * the form of `decimalSchema`.
+ */
+type ValueRecord = Readonly<Omit<typeof customFieldValues.$inferSelect, 'taskId'>>;
+
+/** Which column holds the values of a type. */
+const VALUE_COLUMNS = {
+	amount: 'cents',
+	choice: 'optionId',
+	date: 'date',
+	number: 'number',
+	person: 'userId',
+	provider: 'providerId',
+	text: 'text',
+} as const satisfies Record<FieldType, keyof ValueRecord>;
 
 /** The data access of the fields of projects. Every id must be a UUID. */
 interface FieldsRepository {
@@ -52,6 +70,21 @@ interface FieldsRepository {
 	readonly historyNames: (fieldIds: readonly string[]) => Promise<Map<string, string>>;
 	/** @returns The amounts of an amount field, one per task that has one. */
 	readonly amounts: (fieldId: string) => Promise<TaskAmount[]>;
+	/** @returns Every amount of these tasks. */
+	readonly amountsOfTasks: (taskIds: readonly string[]) => Promise<TaskAmount[]>;
+	/** @returns The values the task has, unsorted; an empty field has none. */
+	readonly values: (taskId: string) => Promise<ValueRecord[]>;
+	/**
+	 * Replaces or, with null, removes the value of a field on a task. The caller checks that the type
+	 * is the field's and that the task is in the field's project: the database does not.
+	 */
+	readonly setValue: (
+		taskId: string,
+		fieldId: string,
+		value: Readonly<SetFieldValueRequest>,
+	) => Promise<void>;
+	/** Gives values to a task that has none in these fields. */
+	readonly addValues: (taskId: string, values: readonly ValueRecord[]) => Promise<void>;
 	/** @returns The new field's id. */
 	readonly add: (field: {
 		readonly projectId: string;
@@ -134,6 +167,26 @@ async function countValues(db: Db, projectId: string): Promise<Usage> {
 	return { fields, options };
 }
 
+/** The columns of `TaskAmount`. */
+const AMOUNT_COLUMNS = {
+	cents: customFieldValues.cents,
+	fieldId: customFieldValues.fieldId,
+	taskId: customFieldValues.taskId,
+};
+
+/** The columns of `ValueRecord`. */
+const VALUE_RECORD_COLUMNS = {
+	cents: customFieldValues.cents,
+	date: customFieldValues.date,
+	fieldId: customFieldValues.fieldId,
+	// The column pads: `12.5` comes back as `12.500000`.
+	number: sql<string | null>`trim_scale(${customFieldValues.number})::text`,
+	optionId: customFieldValues.optionId,
+	providerId: customFieldValues.providerId,
+	text: customFieldValues.text,
+	userId: customFieldValues.userId,
+};
+
 /**
  * Creates the repository on a database, or on a transaction of the caller.
  *
@@ -158,11 +211,26 @@ function createFieldsRepository(db: Db): FieldsRepository {
 			return id;
 		},
 
+		async addValues(taskId, values) {
+			// Drizzle refuses an insert without rows.
+			if (values.length === 0) return;
+			await db.insert(customFieldValues).values(values.map((value) => ({ ...value, taskId })));
+		},
+
 		async amounts(fieldId) {
 			return db
-				.select({ cents: customFieldValues.cents, taskId: customFieldValues.taskId })
+				.select(AMOUNT_COLUMNS)
 				.from(customFieldValues)
 				.where(eq(customFieldValues.fieldId, fieldId));
+		},
+
+		async amountsOfTasks(taskIds) {
+			return db
+				.select(AMOUNT_COLUMNS)
+				.from(customFieldValues)
+				.where(
+					and(inArray(customFieldValues.taskId, [...taskIds]), isNotNull(customFieldValues.cents)),
+				);
 		},
 
 		async fieldProject(fieldId) {
@@ -224,6 +292,24 @@ function createFieldsRepository(db: Db): FieldsRepository {
 			await db.update(customFieldOptions).set({ name }).where(eq(customFieldOptions.id, optionId));
 		},
 
+		async setValue(taskId, fieldId, { type, value }) {
+			if (value === null) {
+				await db
+					.delete(customFieldValues)
+					.where(and(eq(customFieldValues.taskId, taskId), eq(customFieldValues.fieldId, fieldId)));
+				return;
+			}
+			// The type of a field never changes, so the row has no other column to clear.
+			const column = { [VALUE_COLUMNS[type]]: value };
+			await db
+				.insert(customFieldValues)
+				.values({ ...column, fieldId, taskId })
+				.onConflictDoUpdate({
+					set: column,
+					target: [customFieldValues.taskId, customFieldValues.fieldId],
+				});
+		},
+
 		async transaction(fn) {
 			// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Drizzle's transaction, a class
 			return db.transaction(async (tx) => fn(createFieldsRepository(tx), tx));
@@ -232,8 +318,15 @@ function createFieldsRepository(db: Db): FieldsRepository {
 		async usage(projectId) {
 			return countValues(db, projectId);
 		},
+
+		async values(taskId) {
+			return db
+				.select(VALUE_RECORD_COLUMNS)
+				.from(customFieldValues)
+				.where(eq(customFieldValues.taskId, taskId));
+		},
 	};
 }
 
-export type { FieldRecord, FieldsRepository, OptionRecord };
-export { createFieldsRepository };
+export type { FieldRecord, FieldsRepository, OptionRecord, TaskAmount, ValueRecord };
+export { createFieldsRepository, VALUE_COLUMNS };

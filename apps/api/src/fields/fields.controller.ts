@@ -9,6 +9,7 @@ import {
 	Param,
 	Patch,
 	Post,
+	Put,
 } from '@nestjs/common';
 import {
 	API_PATHS,
@@ -18,30 +19,40 @@ import {
 	type DeleteUsedRequest,
 	type IdParam,
 	type ProjectFieldsResponse,
+	type SetFieldValueRequest,
+	type TaskFieldParam,
 	type UpdateFieldRequest,
 	createFieldSchema,
 	createOptionSchema,
 	deleteUsedSchema,
 	idParamSchema,
+	setFieldValueSchema,
+	taskFieldParamSchema,
 	updateFieldSchema,
 } from '@wegweiser/shared';
 
 import { CurrentPrincipal } from '#/auth/decorators';
 import type { Principal } from '#/auth/principal';
+import { FieldValuesService } from '#/fields/field-values.service';
 import { FieldsService } from '#/fields/fields.service';
 
 // The global prefix `api` (configure-app.ts) adds the first segment of the shared paths.
 const PROJECTS = API_PATHS.projects.replace(/^\/api\//u, '');
 const FIELDS = API_PATHS.fields.replace(/^\/api\//u, '');
 const OPTIONS = API_PATHS.fieldOptions.replace(/^\/api\//u, '');
+const TASKS = API_PATHS.tasks.replace(/^\/api\//u, '');
 
 /**
- * The fields of a project and the options of its choice fields. No route needs an app permission:
- * the service checks the person's level in the project (`ProjectAccess`).
+ * The fields of a project, the options of its choice fields and the values on its tasks. No route
+ * needs an app permission: the services check the person's level in the project (`ProjectAccess`),
+ * and `amounts.read` where a field holds amounts.
  */
 @Controller()
 export class FieldsController {
-	public constructor(@Inject(FieldsService) private readonly fields: FieldsService) {}
+	public constructor(
+		@Inject(FieldsService) private readonly fields: FieldsService,
+		@Inject(FieldValuesService) private readonly values: FieldValuesService,
+	) {}
 
 	@Get(`${PROJECTS}/:id/fields`)
 	public async list(
@@ -107,5 +118,15 @@ export class FieldsController {
 		@Body({ schema: deleteUsedSchema }) body: DeleteUsedRequest,
 	): Promise<void> {
 		await this.fields.deleteOption(principal, params.id, body.used);
+	}
+
+	@Put(`${TASKS}/:id/fields/:fieldId`)
+	@HttpCode(HttpStatus.NO_CONTENT)
+	public async setValue(
+		@CurrentPrincipal() principal: Principal,
+		@Param({ schema: taskFieldParamSchema }) params: TaskFieldParam,
+		@Body({ schema: setFieldValueSchema }) body: SetFieldValueRequest,
+	): Promise<void> {
+		await this.values.set(principal, params, body);
 	}
 }
