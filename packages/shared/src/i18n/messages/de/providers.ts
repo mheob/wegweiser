@@ -76,7 +76,7 @@ export const providers = {
 	'providers.page.all': 'Alle Dienstleister',
 	'providers.page.archive': 'Archivieren',
 	'providers.page.archiveText':
-		'Der Dienstleister steht danach nur noch bei den archivierten. Kontakte, Telefon, E-Mail-Adresse, Adresse und Notiz werden drei Jahre später gelöscht. Du kannst ihn jederzeit zurückholen.',
+		'Der Dienstleister steht danach nur noch bei den archivierten. Kontakte, Telefon, E-Mail-Adresse, Adresse und Notiz werden noch drei Jahre aufbewahrt und danach gelöscht. Du kannst ihn jederzeit zurückholen.',
 	'providers.page.archiveTitle': '„{company}“ archivieren?',
 	'providers.page.archived': 'Der Dienstleister ist archiviert.',
 	'providers.page.contacts': 'Kontakte',
@@ -94,7 +94,7 @@ export const providers = {
 	'providers.page.periodOver':
 		'Die Frist endete am {date}. Die Kontaktdaten werden in der nächsten Nacht gelöscht. Neue Angaben bleiben nur, wenn du die Firma zurückholst.',
 	'providers.page.periodUntil':
-		'Kontakte, Telefon, E-Mail-Adresse, Adresse und Notiz werden am {date} gelöscht. Firma und Gewerke bleiben.',
+		'Kontakte, Telefon, E-Mail-Adresse, Adresse und Notiz werden bis zum {date} aufbewahrt und danach gelöscht. Firma und Gewerke bleiben.',
 	'providers.page.restore': 'Zurückholen',
 	'providers.page.restored': 'Der Dienstleister ist nicht mehr archiviert.',
 	'providers.page.saved': 'Die Änderungen sind gespeichert.',

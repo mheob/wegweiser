@@ -211,7 +211,7 @@ describe(ProviderPage, () => {
 		// Shortly before midnight in UTC it is the next day in Berlin.
 		await show({ ...MUELLER, archivedAt: '2126-11-02T23:30:00.000Z' });
 
-		expect(banner()).toContain('am 03.11.2129 gelöscht');
+		expect(banner()).toContain('bis zum 03.11.2129 aufbewahrt und danach gelöscht');
 	});
 
 	it.each([

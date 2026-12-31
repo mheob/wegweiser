@@ -77,7 +77,7 @@ export const providers = {
 	'providers.page.all': 'All service providers',
 	'providers.page.archive': 'Archive',
 	'providers.page.archiveText':
-		'After that, the service provider is only listed among the archived ones. Contacts, phone, e-mail address, address and note are deleted three years later. You can bring it back at any time.',
+		'After that, the service provider is only listed among the archived ones. Contacts, phone, e-mail address, address and note are kept for another three years and then deleted. You can bring it back at any time.',
 	'providers.page.archiveTitle': 'Archive “{company}”?',
 	'providers.page.archived': 'The service provider has been archived.',
 	'providers.page.contacts': 'Contacts',
@@ -94,7 +94,7 @@ export const providers = {
 	'providers.page.periodOver':
 		'The period ended on {date}. The contact details are deleted during the next night. New details stay only if you bring the company back.',
 	'providers.page.periodUntil':
-		'Contacts, phone, e-mail address, address and note are deleted on {date}. Company and trades stay.',
+		'Contacts, phone, e-mail address, address and note are kept until {date} and then deleted. Company and trades stay.',
 	'providers.page.restore': 'Bring back',
 	'providers.page.restored': 'The service provider is no longer archived.',
 	'providers.page.saved': 'The changes have been saved.',

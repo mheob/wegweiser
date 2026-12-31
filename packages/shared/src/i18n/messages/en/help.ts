@@ -152,7 +152,7 @@ export const help = {
 	'help.guide.projectsProviders.step6.text':
 		'When you no longer work with a company, choose "Archive" on its page. The list then shows it only with "Show archived". "Bring back" puts it into the normal list again.',
 	'help.guide.projectsProviders.step7.text':
-		'Three years after archiving, WEGweiser deletes contacts, phone, e-mail address, address and note automatically. Company and trades stay. The page of the company shows the exact date. If you bring it back before then, nothing is deleted.',
+		'After archiving, WEGweiser keeps contacts, phone, e-mail address, address and note for another three years and then deletes them automatically. Company and trades stay. The page of the company shows the date. If you bring it back before then, nothing is deleted. You can still edit an archived company, for example to remove a contact earlier; details you enter after the period are deleted the next night.',
 	'help.guide.projectsProviders.step8.text':
 		'"Delete" removes a company at once with all details and contacts, for example when it is in the list twice. This cannot be undone.',
 	'help.guide.projectsProviders.title': 'Keep the service providers up to date',

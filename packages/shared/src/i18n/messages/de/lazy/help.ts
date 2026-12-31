@@ -149,7 +149,7 @@ export const helpArea = {
 	'help.guide.projectsProviders.step6.text':
 		'Arbeitet ihr nicht mehr mit einer Firma, wähle auf ihrer Seite »Archivieren«. In der Liste siehst du sie dann nur noch mit »Archivierte anzeigen«. Mit »Zurückholen« ist sie wieder normal in der Liste.',
 	'help.guide.projectsProviders.step7.text':
-		'Drei Jahre nach dem Archivieren löscht WEGweiser Kontakte, Telefon, E-Mail-Adresse, Adresse und Notiz automatisch. Firma und Gewerke bleiben. Das genaue Datum steht auf der Seite der Firma. Holst du sie vorher zurück, wird nichts gelöscht.',
+		'Nach dem Archivieren bewahrt WEGweiser Kontakte, Telefon, E-Mail-Adresse, Adresse und Notiz noch drei Jahre auf und löscht sie danach automatisch. Firma und Gewerke bleiben. Das Datum steht auf der Seite der Firma. Holst du sie vorher zurück, wird nichts gelöscht. Auch eine archivierte Firma kannst du bearbeiten, zum Beispiel um einen Kontakt früher zu entfernen; Angaben, die du nach Ablauf der Frist einträgst, werden in der nächsten Nacht gelöscht.',
 	'help.guide.projectsProviders.step8.text':
 		'»Löschen« entfernt eine Firma sofort mit allen Angaben und Kontakten, zum Beispiel wenn sie doppelt in der Liste steht. Das lässt sich nicht rückgängig machen.',
 	'help.guide.projectsProviders.title': 'Dienstleister pflegen',

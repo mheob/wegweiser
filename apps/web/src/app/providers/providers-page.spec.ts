@@ -16,6 +16,8 @@ import { ProvidersPage } from '#/providers/providers-page';
 import { EXAMPLE_PROVIDER, EXAMPLE_PROVIDERS } from '#/providers/testing/example-providers';
 import { settled } from '#/tasks/testing/settled';
 
+const NEW = '11111111-0000-4000-8000-000000000009';
+
 const textOf = (element: Element | null): string =>
 	element?.textContent.replaceAll(/\s+/gu, ' ').trim() ?? '';
 
@@ -229,6 +231,55 @@ describe(ProvidersPage, () => {
 		await settled();
 
 		expect(TestBed.inject(Router).url).toBe('/');
+	});
+
+	const typed = (): string[] =>
+		[...host.querySelectorAll<HTMLInputElement>('dialog input, dialog textarea')].map(
+			({ value }) => value,
+		);
+
+	describe('after a creation whose answer is lost', () => {
+		let before: string[];
+		let saved: Promise<void>;
+
+		beforeEach(async () => {
+			await answer();
+			await fillIn('Beispiel Sanitär');
+			before = typed();
+			saved = save();
+			http.expectOne(({ method }) => method === 'POST').error(new ProgressEvent('error'));
+			await settled();
+			TestBed.tick();
+		});
+
+		it('points out the company when it was created after all', async () => {
+			http.expectOne(API_PATHS.providers).flush({
+				providers: [
+					...EXAMPLE_PROVIDERS,
+					{ ...EXAMPLE_PROVIDER, company: 'Beispiel Sanitär', id: NEW },
+				],
+			});
+			await saved;
+			await settle();
+
+			expect(textOf(host.querySelector('#provider-company-known'))).toContain(
+				'Diese Firma gibt es schon.',
+			);
+			expect(typed()).toStrictEqual(before);
+		});
+
+		it('keeps the form as it is when the list cannot be loaded either', async () => {
+			http.expectOne(API_PATHS.providers).error(new ProgressEvent('error'));
+			await saved;
+			await settle();
+
+			expect(companies()).toStrictEqual([]);
+			expect(textOf(host.querySelector('dialog [role="alert"]'))).toContain(
+				'Das hat nicht geklappt.',
+			);
+			expect(typed()).toStrictEqual(before);
+			expect(before).toContain('Beispiel Sanitär');
+		});
 	});
 
 	it('keeps the form with its values after a 403 and empties the list behind it', async () => {

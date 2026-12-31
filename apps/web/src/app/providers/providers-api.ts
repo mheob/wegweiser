@@ -105,9 +105,19 @@ export class ProvidersApi {
 		return parsed.success ? { ok: true, value: parsed.data } : REQUEST_FAILED;
 	}
 
+	/**
+	 * Creates a provider. When the answer is lost, it may exist all the same: everything is loaded
+	 * again, so that the form can point it out.
+	 *
+	 * @param input - The provider.
+	 * @returns Its id, or the code of the refusal.
+	 */
 	public async create(input: Readonly<ProviderInput>): Promise<ApiResult<CreatedResponse>> {
 		const sent = await this.send(this.http.post(API_PATHS.providers, input));
-		if (!sent.ok) return sent;
+		if (!sent.ok) {
+			if (sent.error === 'request_failed') this.reload();
+			return sent;
+		}
 		const parsed = createdResponseSchema.safeParse(sent.value);
 		return parsed.success ? { ok: true, value: parsed.data } : REQUEST_FAILED;
 	}

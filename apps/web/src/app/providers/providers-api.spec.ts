@@ -113,6 +113,32 @@ describe(ProvidersApi, () => {
 		http.expectOne(API_PATHS.providers).flush(LIST);
 	});
 
+	it('loads the list again when the answer of a creation is lost', async () => {
+		await loadBoth();
+		const lost = api.create(INPUT);
+		http.expectOne(API_PATHS.providers).error(new ProgressEvent('error'));
+
+		await expect(lost).resolves.toStrictEqual({ error: 'request_failed', ok: false });
+
+		start();
+		http.expectOne(API_PATHS.providers).flush(LIST);
+		http.expectOne(URL).flush(DETAIL);
+	});
+
+	it('loads nothing again after a creation that was refused', async () => {
+		await loadBoth();
+		const refused = api.create(INPUT);
+		http
+			.expectOne(API_PATHS.providers)
+			.flush({ error: 'invalid_request' }, { status: 400, statusText: 'Bad Request' });
+
+		await expect(refused).resolves.toStrictEqual({ error: 'invalid_request', ok: false });
+
+		start();
+
+		expect(http.match(() => true)).toHaveLength(0);
+	});
+
 	it.each([
 		{
 			body: { ...INPUT, revision: 2 },
