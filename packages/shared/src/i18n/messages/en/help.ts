@@ -110,7 +110,7 @@ export const help = {
 	'help.guide.projectsFields.step1.alt':
 		'The project settings with the card "Custom fields": fields with their name and type, and buttons to save, move and delete them.',
 	'help.guide.projectsFields.step1.text':
-		'Open the project and choose "Project settings". "Custom fields" lists the fields of the project. You need the right "Manage" to add and change them. Every field appears in all tasks and sub-tasks of this project.',
+		'Open the project and choose "Project settings". With the right "Manage" you find "Custom fields" there, with the fields of the project, and can add and change them. Every field appears in all tasks and sub-tasks of this project.',
 	'help.guide.projectsFields.step2.text':
 		'Enter a name under "Name of the field", choose the type and then "Add field". Think about the type first: it cannot be changed later. A project has at most 50 fields, and every name can be used only once.',
 	'help.guide.projectsFields.step3.text':
@@ -124,7 +124,7 @@ export const help = {
 	'help.guide.projectsFields.step7.text':
 		'The history of the task shows who changed which field and when, but not what was in it. For amounts, the advisory board and the property management also see the old and the new amount there. For everyone else this entry is missing.',
 	'help.guide.projectsFields.step8.text':
-		'In the project settings you change the name of a field and choose "Save". "Move up" and "Move down" put the fields in order. The tasks show them in the same order. You change the options of a choice in the same way.',
+		'With the right "Manage" you change the name of a field in the project settings and choose "Save". "Move up" and "Move down" put the fields in order. The tasks show them in the same order. You change the options of a choice in the same way.',
 	'help.guide.projectsFields.step9.text':
 		'When you choose "Delete", WEGweiser first tells you in how many tasks the field is filled in. Once you confirm, the field is gone with everything entered in it. If you delete an option, the field is empty in the tasks where it was chosen. Neither can be undone. Only people who may see amounts can delete a field of the type "Amount". The advisory board and the property management still see the deleted amounts in the history of the tasks.',
 	'help.guide.projectsFields.step10.text':

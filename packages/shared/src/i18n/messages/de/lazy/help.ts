@@ -107,7 +107,7 @@ export const helpArea = {
 	'help.guide.projectsFields.step1.alt':
 		'Die Projekteinstellungen mit der Karte »Eigene Felder«: Felder mit Name und Typ, dazu Schaltflächen zum Speichern, Verschieben und Löschen.',
 	'help.guide.projectsFields.step1.text':
-		'Öffne das Projekt und wähle »Projekteinstellungen«. Unter »Eigene Felder« stehen die Felder des Projekts. Um sie anzulegen und zu ändern, brauchst du das Recht »Verwalten«. Jedes Feld erscheint in allen Aufgaben und Unteraufgaben dieses Projekts.',
+		'Öffne das Projekt und wähle »Projekteinstellungen«. Mit dem Recht »Verwalten« findest du dort »Eigene Felder« mit den Feldern des Projekts und kannst sie anlegen und ändern. Jedes Feld erscheint in allen Aufgaben und Unteraufgaben dieses Projekts.',
 	'help.guide.projectsFields.step2.text':
 		'Trage bei »Name des Feldes« einen Namen ein, wähle den Typ und dann »Feld hinzufügen«. Wähle den Typ mit Bedacht: Er lässt sich später nicht ändern. Ein Projekt hat höchstens 50 Felder, und jeder Name kommt nur einmal vor.',
 	'help.guide.projectsFields.step3.text':
@@ -121,7 +121,7 @@ export const helpArea = {
 	'help.guide.projectsFields.step7.text':
 		'Im Verlauf der Aufgabe steht, wer wann welches Feld geändert hat, aber nicht, was darin stand. Bei Beträgen sehen Beirat und Hausverwaltung dort auch den alten und den neuen Betrag. Für alle anderen fehlt dieser Eintrag.',
 	'help.guide.projectsFields.step8.text':
-		'In den Projekteinstellungen änderst du den Namen eines Feldes und wählst »Speichern«. Mit »Nach oben« und »Nach unten« ordnest du die Felder. In dieser Reihenfolge stehen sie auch in den Aufgaben. Die Optionen einer Auswahl änderst du genauso.',
+		'Mit dem Recht »Verwalten« änderst du in den Projekteinstellungen den Namen eines Feldes und wählst »Speichern«. Mit »Nach oben« und »Nach unten« ordnest du die Felder. In dieser Reihenfolge stehen sie auch in den Aufgaben. Die Optionen einer Auswahl änderst du genauso.',
 	'help.guide.projectsFields.step9.text':
 		'Wählst du »Löschen«, sagt dir WEGweiser zuerst, in wie vielen Aufgaben das Feld ausgefüllt ist. Bestätigst du, ist das Feld mit allen Einträgen weg. Löschst du eine Option, ist das Feld in den Aufgaben leer, in denen sie gewählt war. Beides lässt sich nicht rückgängig machen. Ein Feld vom Typ »Betrag« kann nur löschen, wer Beträge sehen darf. Die gelöschten Beträge stehen für Beirat und Hausverwaltung weiter im Verlauf der Aufgaben.',
 	'help.guide.projectsFields.step10.text':
