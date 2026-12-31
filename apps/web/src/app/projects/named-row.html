@@ -1,0 +1,66 @@
+<form class="settings-row" novalidate (submit)="rename($event)">
+	<div class="wg-field" [class.wg-field--error]="rows().nameProblem(row()) !== null">
+		<label class="wg-label" [for]="ids().name">{{
+			rows().texts.name | t: { name: row().name }
+		}}</label>
+		<input
+			class="wg-input"
+			type="text"
+			autocomplete="off"
+			maxlength="100"
+			[id]="ids().name"
+			[value]="rows().name(row())"
+			[readOnly]="rows().archived()"
+			[attr.aria-describedby]="rows().nameProblem(row()) === null ? null : ids().error"
+			(input)="edit($event)"
+		/>
+		@if (rows().nameProblem(row()); as text) {
+			<p class="wg-error" role="alert" [id]="ids().error">
+				<wg-icon name="x-circle" />
+				{{ text }}
+			</p>
+		}
+	</div>
+	<div class="settings-actions">
+		<button
+			type="submit"
+			class="wg-btn wg-btn--secondary wg-btn--sm"
+			[attr.aria-disabled]="rows().archived()"
+			[attr.aria-label]="rows().texts.save | t: { name: row().name }"
+		>
+			{{ 'projects.settings.save' | t }}
+		</button>
+		<button
+			type="button"
+			class="wg-btn wg-btn--tertiary wg-btn--sm"
+			[id]="ids().up"
+			[attr.aria-disabled]="rows().blocked(index(), 'up')"
+			[attr.aria-label]="rows().texts.up | t: { name: row().name }"
+			(click)="move('up')"
+		>
+			{{ 'tasks.move.up' | t }}
+		</button>
+		<button
+			type="button"
+			class="wg-btn wg-btn--tertiary wg-btn--sm"
+			[id]="ids().down"
+			[attr.aria-disabled]="rows().blocked(index(), 'down')"
+			[attr.aria-label]="rows().texts.down | t: { name: row().name }"
+			(click)="move('down')"
+		>
+			{{ 'tasks.move.down' | t }}
+		</button>
+		<button
+			type="button"
+			class="wg-btn wg-btn--tertiary wg-btn--sm"
+			[id]="ids().delete"
+			[attr.aria-disabled]="rows().fixed() || keptBy() !== null"
+			[attr.aria-describedby]="keptBy()"
+			[attr.aria-label]="rows().texts.delete | t: { name: row().name }"
+			(click)="askDelete()"
+		>
+			{{ 'projects.settings.delete' | t }}
+		</button>
+		<ng-content />
+	</div>
+</form>

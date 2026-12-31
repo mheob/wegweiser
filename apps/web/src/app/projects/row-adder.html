@@ -1,0 +1,31 @@
+<form class="settings-row" novalidate (submit)="submit($event)">
+	<div class="wg-field" [class.wg-field--error]="rows().addProblem() !== null">
+		<label class="wg-label" [for]="rows().adderId">{{ label() }}</label>
+		<input
+			class="wg-input"
+			type="text"
+			autocomplete="off"
+			maxlength="100"
+			[id]="rows().adderId"
+			[value]="rows().newName()"
+			[readOnly]="rows().archived()"
+			[attr.aria-describedby]="rows().addProblem() === null ? null : rows().adderId + '-error'"
+			(input)="edit($event)"
+		/>
+		@if (rows().addProblem(); as text) {
+			<p class="wg-error" role="alert" [id]="rows().adderId + '-error'">
+				<wg-icon name="x-circle" />
+				{{ text }}
+			</p>
+		}
+	</div>
+	<ng-content />
+	<button
+		type="submit"
+		class="wg-btn wg-btn--secondary"
+		[attr.aria-disabled]="rows().archived() || rows().adding()"
+		[attr.aria-label]="actionLabel()"
+	>
+		{{ action() }}
+	</button>
+</form>
