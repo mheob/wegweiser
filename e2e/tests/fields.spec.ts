@@ -154,7 +154,14 @@ test('a manager sets up fields of every type, and a board member fills them in',
 	await expect(boardPage.getByText(`„${task}“ ist kopiert.`)).toBeVisible();
 	await expect(boardPage).not.toHaveURL(new RegExp(taskId, 'u'));
 	await expect(panel.getByLabel('Angebotsnummer')).toHaveValue('A-2027-14');
-	await expect(panel.getByLabel('Firma').locator('option:checked')).toHaveText(company);
+	await expect(panel.getByLabel('Fläche in m²')).toHaveValue('1.234,5');
+
+	for (const [label, option] of chosen) {
+		await expect(panel.getByLabel(label, { exact: true }).locator('option:checked')).toHaveText(
+			option,
+		);
+	}
+
 	await expect(cost).toHaveValue('');
 	await expect(panel.getByLabel('Abnahme')).toHaveValue('');
 
@@ -269,6 +276,7 @@ test('house staff who may edit learn neither of amounts nor of contact details',
 
 	await expect(panel.getByLabel('Firma').locator('option:checked')).toHaveText(company);
 	await expect(panel.getByRole('link', { name: 'Zum Dienstleister' })).toHaveCount(0);
+	await expect(panel.getByLabel('Kosten')).toHaveCount(0);
 
 	const number = panel.getByLabel('Angebotsnummer');
 	await number.fill('A-2027-15');
@@ -277,7 +285,14 @@ test('house staff who may edit learn neither of amounts nor of contact details',
 	await expect(panel.getByText('hat das Feld Angebotsnummer geändert.')).toHaveCount(2);
 
 	await page.waitForLoadState('networkidle');
-	const shown = await page.content();
+	// The source of the page does not hold what stands in its controls.
+	const values = await page
+		.locator('input, select, textarea')
+		.evaluateAll((controls: HTMLInputElement[]) => controls.map(({ value }) => value));
+
+	expect(values).toContain('A-2027-15');
+
+	const shown = [await page.content(), ...values].join('\n');
 
 	expect(onPage.filter((secret) => shown.includes(secret))).toStrictEqual([]);
 	expect(asked.filter((path) => path.startsWith(API_PATHS.providers))).toStrictEqual([]);
@@ -562,7 +577,9 @@ test('two changes at once never both win, and none fails', async ({
 		outcomes.add(`company: ${chosen.status()} and ${removed.status()}`);
 	}
 
-	// Whoever comes first wins, and the other one is told why not.
+	// Whoever comes first wins, and the other one is told why not. Which one that is depends on the
+	// timing, and one side may win every round. So this proves that no round ended with both changes made
+	// or with an error of the server, not that each order came up.
 	const allowed = new Set([
 		'company: 204 and 409',
 		'company: 409 and 204',
