@@ -63,6 +63,21 @@ describe(ProjectsPage, () => {
 		expect(textOf(admin.querySelector('.wg-btn--primary'))).toBe('Projekt anlegen');
 	});
 
+	it('links to the service providers only with their permission', async () => {
+		const board = await render(BOARD_ME, EXAMPLE_PROJECTS);
+
+		const link = board.querySelector('a[href="/dienstleister"]');
+
+		expect(textOf(link)).toBe('Dienstleister');
+		// The guided tour points at it on a phone.
+		expect(link?.matches('[data-tour="providers"]')).toBe(true);
+
+		TestBed.resetTestingModule();
+		const admin = await render(ADMIN_ME, EXAMPLE_PROJECTS);
+
+		expect(admin.querySelector('a[href="/dienstleister"]')).toBeNull();
+	});
+
 	it('loads the list again each time it opens, so counts and rights are current', async () => {
 		const fakes: FakeProjectsApi[] = [];
 		await render(BOARD_ME, EXAMPLE_PROJECTS, (fake) => {

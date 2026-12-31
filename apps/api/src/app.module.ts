@@ -1,3 +1,4 @@
+/* oxlint-disable import/max-dependencies -- the root module puts every module of the app together */
 import { Global, HttpStatus, Inject, Module, type OnApplicationBootstrap } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import { ServeStaticModule } from '@nestjs/serve-static';
@@ -15,6 +16,7 @@ import { JobsModule } from '#/jobs/jobs.module';
 import { MailModule } from '#/mail/mail.module';
 import { NotificationsModule } from '#/notifications/notifications.module';
 import { ProjectsModule } from '#/projects/projects.module';
+import { ProvidersModule } from '#/providers/providers.module';
 import { RetentionModule } from '#/retention/retention.module';
 import { StorageModule } from '#/storage/storage.module';
 import { TasksModule } from '#/tasks/tasks.module';
@@ -36,6 +38,7 @@ const NOT_FOUND: ApiError = { error: 'not_found' };
 		MailModule,
 		NotificationsModule,
 		ProjectsModule,
+		ProvidersModule,
 		RetentionModule,
 		StorageModule,
 		TasksModule,

@@ -18,6 +18,8 @@ export const GLOSSARY_IDS = [
 	'propertyManagement',
 	'responsible',
 	'section',
+	'serviceProvider',
+	'trade',
 	'weg',
 ] as const;
 export type GlossaryId = (typeof GLOSSARY_IDS)[number];
@@ -30,6 +32,7 @@ export const GUIDE_IDS = [
 	'projects-comments',
 	'projects-files',
 	'projects-my-tasks',
+	'projects-providers',
 	'projects-rights',
 	'projects-tasks',
 	'settings-appearance',
@@ -179,6 +182,24 @@ export const GUIDES: readonly Guide[] = [
 		topic: 'projects',
 	},
 	{
+		glossary: ['serviceProvider', 'trade', 'board', 'propertyManagement'],
+		id: 'projects-providers',
+		permission: 'providers.manage',
+		public: false,
+		related: ['projects-tasks'],
+		steps: [
+			{ screenshot: 'projects-providers-1.png' },
+			PLAIN,
+			PLAIN,
+			PLAIN,
+			PLAIN,
+			PLAIN,
+			PLAIN,
+			PLAIN,
+		],
+		topic: 'projects',
+	},
+	{
 		glossary: ['board'],
 		id: 'admin-invite',
 		permission: 'users.manage',
@@ -227,6 +248,8 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
 	{ id: 'propertyManagement', public: false },
 	{ id: 'responsible', public: false },
 	{ id: 'section', public: false },
+	{ id: 'serviceProvider', public: false },
+	{ id: 'trade', public: false },
 	{ id: 'weg', public: false },
 ];
 

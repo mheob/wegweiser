@@ -2,6 +2,7 @@
 export * from '#/api';
 export * from '#/roles';
 export * from '#/access';
+export * from '#/add-years';
 export * from '#/attachments';
 export * from '#/audit';
 export * from '#/auth-api';
@@ -18,5 +19,6 @@ export * from '#/linked-text';
 export * from '#/notifications';
 export * from '#/person-ref';
 export * from '#/projects';
+export * from '#/providers';
 export * from '#/rich-text';
 export * from '#/tasks';

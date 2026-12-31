@@ -22,6 +22,9 @@ export const tour = {
 	'tour.step.projects.text':
 		'Unter „Projekte“ findest du die Vorhaben und wie viele Aufgaben darin offen sind. Was du selbst zu tun hast, steht für alle Projekte zusammen unter „Meine Aufgaben“.',
 	'tour.step.projects.title': 'Projekte und Aufgaben',
+	'tour.step.providers.text':
+		'Unter „Dienstleister“ stehen die Firmen, mit denen ihr arbeitet, mit Gewerken und Kontakten. Auf dem Handy öffnest du die Liste über „Projekte“.',
+	'tour.step.providers.title': 'Dienstleister',
 	'tour.step.purpose.text':
 		'WEGweiser ist der gemeinsame Arbeitsplatz des Verwaltungsbeirats und der Hausverwaltung. Die Tour zeigt dir in wenigen Schritten, wo du was findest.',
 	'tour.step.purpose.title': 'Wofür WEGweiser da ist',

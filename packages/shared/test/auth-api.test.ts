@@ -127,6 +127,24 @@ describe('api error schema', () => {
 	});
 });
 
+describe('the permissions of the signed-in person', () => {
+	it('drops a permission it does not know, so an open older app survives a new one', () => {
+		const permissions = ['amounts.read', 'later.permission', 'providers.manage'];
+
+		expect(meResponseSchema.parse({ ...me, permissions }).permissions).toStrictEqual([
+			'amounts.read',
+			'providers.manage',
+		]);
+	});
+
+	it.each([undefined, 'amounts.read', [1]])(
+		'still refuses the malformed list %j',
+		(permissions) => {
+			expect(meResponseSchema.safeParse({ ...me, permissions }).success).toBe(false);
+		},
+	);
+});
+
 describe('the language of a person', () => {
 	const invitation = { email: 'erika@example.org', name: 'Erika Beispiel', roles: ['board'] };
 

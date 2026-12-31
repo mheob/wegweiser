@@ -21,6 +21,9 @@ export const tour = {
 	'tour.step.projects.text':
 		'Under “Projects” you find the undertakings and how many tasks are open in each. What you have to do yourself, across all projects, is under “My tasks”.',
 	'tour.step.projects.title': 'Projects and tasks',
+	'tour.step.providers.text':
+		'“Service providers” lists the companies you work with, with their trades and contacts. On a phone, you open the list from “Projects”.',
+	'tour.step.providers.title': 'Service providers',
 	'tour.step.purpose.text':
 		'WEGweiser is the shared workplace of the advisory board and the property management. This tour shows you in a few steps where to find what.',
 	'tour.step.purpose.title': 'What WEGweiser is for',

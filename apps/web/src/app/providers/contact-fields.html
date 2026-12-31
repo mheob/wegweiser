@@ -1,0 +1,61 @@
+<h3 id="provider-contacts-title" class="wg-h2 contacts-title">
+	{{ 'providers.form.contacts' | t }}
+</h3>
+@for (row of rows(); track row.key) {
+	<fieldset class="wg-fieldset contact">
+		<legend>{{ 'providers.form.contactNumber' | t: { number: $index + 1 } }}</legend>
+		<div class="contact__fields">
+			@for (field of row.fields; track field.name) {
+				<div class="wg-field" [class.wg-field--error]="field.problem">
+					<label class="wg-label" [for]="field.id">{{ field.labelKey | t }}</label>
+					<input
+						class="wg-input"
+						autocomplete="off"
+						[id]="field.id"
+						[type]="field.type"
+						[readOnly]="busy()"
+						[value]="field.value"
+						[attr.aria-required]="field.required || null"
+						[attr.aria-invalid]="field.problem !== null"
+						[attr.aria-describedby]="field.problem === null ? null : field.id + '-error'"
+						(input)="edit(row.key, field.name, $event.target)"
+					/>
+					@if (field.problem; as text) {
+						<p class="wg-error contact__error" [id]="field.id + '-error'">
+							<wg-icon name="x-circle" />
+							{{ text }}
+						</p>
+					}
+				</div>
+			}
+		</div>
+		<button
+			type="button"
+			class="wg-btn wg-btn--tertiary contact__remove"
+			[attr.aria-label]="
+				row.name === ''
+					? ('providers.form.contactRemoveNumber' | t: { number: $index + 1 })
+					: ('providers.form.contactRemoveName' | t: { name: row.name })
+			"
+			[attr.aria-disabled]="busy()"
+			(click)="remove($index)"
+		>
+			<wg-icon name="x" />
+			{{ 'providers.form.contactRemove' | t }}
+		</button>
+	</fieldset>
+}
+@if (full()) {
+	<p class="wg-small">{{ 'providers.form.contactsFull' | t: { max } }}</p>
+} @else {
+	<button
+		id="provider-contact-add"
+		type="button"
+		class="wg-btn wg-btn--secondary"
+		[attr.aria-disabled]="busy()"
+		(click)="add()"
+	>
+		<wg-icon name="plus" />
+		{{ 'providers.form.contactAdd' | t }}
+	</button>
+}

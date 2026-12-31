@@ -1,0 +1,78 @@
+.wg-banner {
+	margin-block-end: var(--space-4);
+	overflow-wrap: anywhere;
+}
+
+.providers-filter {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-3) var(--space-4);
+	align-items: end;
+}
+
+.providers-filter__text {
+	flex: 1 1 18rem;
+	min-width: 0;
+	max-width: 28rem;
+}
+
+/* A long trade must not widen the page. */
+.providers-filter__trade {
+	min-width: 0;
+	max-width: 100%;
+}
+
+.providers-search {
+	position: relative;
+	display: flex;
+	align-items: center;
+}
+
+.providers-search wg-icon {
+	position: absolute;
+	inset-inline-start: var(--space-3);
+	display: flex;
+	color: var(--text-muted);
+	pointer-events: none;
+}
+
+.providers-search .wg-input {
+	padding-inline-start: calc(var(--space-3) + var(--icon-m) + var(--space-2));
+}
+
+.providers-status {
+	max-width: var(--measure);
+}
+
+/* A container of this name, as the list of a project: narrow rows are stacked. */
+.wg-table-wrap {
+	position: relative;
+	container: wg-flush / inline-size;
+}
+
+/* Long names without spaces wrap instead of widening the page. */
+.wg-table tbody > tr > * {
+	overflow-wrap: anywhere;
+}
+
+.providers-link {
+	display: inline-flex;
+	align-items: center;
+	min-height: var(--touch-min);
+}
+
+.providers-company {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-1) var(--space-3);
+	align-items: center;
+}
+
+/* The columns stay where they are while a search changes the rows. */
+thead th:nth-child(1) {
+	width: 42%;
+}
+
+thead th:nth-child(2) {
+	width: 34%;
+}

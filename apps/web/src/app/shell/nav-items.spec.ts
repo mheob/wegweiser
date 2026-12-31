@@ -4,6 +4,8 @@ import { NAV_GROUPS, type NavGroup, tabItems, visibleGroups } from '#/shell/nav-
 
 const MAX_TABS = 4; // corporate design: at most four tabs, "Mehr" beyond that
 const ids = (groups: readonly NavGroup[]): readonly string[] => groups.map((group) => group.id);
+const pathsOf = (groups: readonly NavGroup[]): readonly string[] =>
+	groups.flatMap((group) => group.items.map((item) => item.path));
 
 describe('navigation groups', () => {
 	it('shows a person without permissions only the Beirat group', () => {
@@ -39,8 +41,18 @@ describe('navigation groups', () => {
 			'',
 			'meine-aufgaben',
 			'projekte',
+			'dienstleister',
 		]);
 		expect(tabItems(groups)).toHaveLength(MAX_TABS);
+	});
+
+	it('shows "Dienstleister" only with its permission, and never in the tab bar', () => {
+		const allowed = visibleGroups(NAV_GROUPS, (permission) => permission === 'providers.manage');
+		const others = visibleGroups(NAV_GROUPS, (permission) => permission !== 'providers.manage');
+
+		expect(pathsOf(allowed)).toContain('dienstleister');
+		expect(pathsOf(others)).not.toContain('dienstleister');
+		expect(tabItems(allowed).map((item) => item.path)).not.toContain('dienstleister');
 	});
 
 	it('never needs "Mehr" with the entries of today', () => {

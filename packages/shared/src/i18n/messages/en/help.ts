@@ -38,6 +38,12 @@ export const help = {
 	'help.glossary.section.term': 'Section',
 	'help.glossary.section.text':
 		'A group of tasks in a project, for example "To do" or "In progress". A new project has three sections.',
+	'help.glossary.serviceProvider.term': 'Service provider',
+	'help.glossary.serviceProvider.text':
+		'A company that works for the owners, for example a roofer or a cleaning service.',
+	'help.glossary.trade.term': 'Trade',
+	'help.glossary.trade.text':
+		'What a company specializes in, for example heating, plumbing or gardening. A company can have several trades.',
 	'help.glossary.weg.term': 'WEG',
 	'help.glossary.weg.text':
 		'The Wohnungseigentümergemeinschaft, the community of everyone who owns a flat in the building.',
@@ -129,6 +135,27 @@ export const help = {
 	'help.guide.projectsMyTasks.step6.text':
 		'The page "Overview" shows your next five tasks and your projects with the number of open tasks.',
 	'help.guide.projectsMyTasks.title': 'My tasks',
+	'help.guide.projectsProviders.lead':
+		'The advisory board and the property management keep one shared list of the companies they work with.',
+	'help.guide.projectsProviders.step1.alt':
+		'The page "Service providers" with the search, the choice "Trade" and a list of companies.',
+	'help.guide.projectsProviders.step1.text':
+		'Open "Service providers" in the navigation. On a phone, open "Projects" and choose "Service providers" there. The list shows each company with its trades and phone number.',
+	'help.guide.projectsProviders.step2.text':
+		'Choose "Add service provider" and enter the company. Enter, a comma or "Add" adds a trade, "Add contact" adds a person. A contact needs a name, everything else can stay empty. If the company is already in the list, the form tells you. Save with "Add".',
+	'help.guide.projectsProviders.step3.text':
+		'Write in the note only what you need for the work, for example "Maintenance in autumn". Private details about people do not belong there. Everyone on the advisory board and in the property management sees notes and contacts.',
+	'help.guide.projectsProviders.step4.text':
+		'To find a company, type into "Search company, trade or contact" or pick one under "Trade". Choose its name to see all details.',
+	'help.guide.projectsProviders.step5.text':
+		'"Edit" changes the details and removes contacts that are no longer right. If someone else has saved in the meantime, the form tells you and keeps what you entered. "Load current state" replaces it with what is saved.',
+	'help.guide.projectsProviders.step6.text':
+		'When you no longer work with a company, choose "Archive" on its page. The list then shows it only with "Show archived". "Bring back" puts it into the normal list again.',
+	'help.guide.projectsProviders.step7.text':
+		'After archiving, WEGweiser keeps contacts, phone, e-mail address, address and note for another three years and then deletes them automatically. Company and trades stay. The page of the company shows the date. If you bring it back before then, nothing is deleted. You can still edit an archived company, for example to remove a contact earlier; details you enter after the period are deleted the next night.',
+	'help.guide.projectsProviders.step8.text':
+		'"Delete" removes a company at once with all details and contacts, for example when it is in the list twice. This cannot be undone.',
+	'help.guide.projectsProviders.title': 'Keep the service providers up to date',
 	'help.guide.projectsRights.lead':
 		'Admins create projects. Whoever may manage a project decides who can see and change it.',
 	'help.guide.projectsRights.step1.alt': 'The page "Projects" with the button "Create project".',

@@ -55,12 +55,18 @@ export function hasLevel(actual: AccessLevel | null, needed: AccessLevel): boole
 	return accessLevelRank(actual) >= accessLevelRank(needed);
 }
 
-export const APP_PERMISSIONS = ['users.manage', 'projects.create', 'amounts.read'] as const;
+export const APP_PERMISSIONS = [
+	'users.manage',
+	'projects.create',
+	'amounts.read',
+	'providers.manage',
+] as const;
 export type AppPermission = (typeof APP_PERMISSIONS)[number];
 
 export const APP_PERMISSION_ROLES: Readonly<Record<AppPermission, readonly Role[]>> = {
 	'amounts.read': ['board', 'property_management'],
 	'projects.create': ['admin'],
+	'providers.manage': ['board', 'property_management'],
 	'users.manage': ['admin'],
 };
 

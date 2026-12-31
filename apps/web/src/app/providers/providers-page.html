@@ -1,0 +1,144 @@
+<div class="wg-pagehead">
+	<div>
+		<p class="wg-overline">{{ 'providers.overline' | t }}</p>
+		<h1 id="providers-title" class="wg-title" tabindex="-1">{{ 'providers.heading' | t }}</h1>
+	</div>
+	@if (mayCreate() && !empty()) {
+		<div class="wg-pagehead__actions">
+			<button
+				id="provider-create"
+				type="button"
+				class="wg-btn wg-btn--primary"
+				(click)="openForm()"
+			>
+				<wg-icon name="plus" />
+				{{ 'providers.create' | t }}
+			</button>
+		</div>
+	}
+</div>
+
+<!-- Always there: screen readers announce only what appears in a live region that already exists. -->
+<div #notice role="status" tabindex="-1">
+	@if (deleted(); as company) {
+		<div class="wg-banner wg-banner--success">
+			<wg-icon name="check-circle" />
+			<p>{{ 'providers.deleted' | t: { company } }}</p>
+		</div>
+	}
+</div>
+
+@if (problem(); as key) {
+	<app-problem-alert [text]="key | t" />
+}
+
+@if (providers().length > 0) {
+	<div class="providers-filter" role="search" aria-labelledby="providers-title">
+		<div class="wg-field providers-filter__text">
+			<label class="wg-label" for="providers-search">{{ 'providers.filter.search' | t }}</label>
+			<div class="providers-search">
+				<wg-icon name="search" />
+				<input
+					id="providers-search"
+					type="search"
+					class="wg-input"
+					autocomplete="off"
+					[value]="text()"
+					(input)="search($event.target)"
+				/>
+			</div>
+		</div>
+		<div class="wg-field providers-filter__trade">
+			<label class="wg-label" for="providers-trade">{{ 'providers.filter.trade' | t }}</label>
+			<select id="providers-trade" class="wg-select" (change)="chooseTrade($event.target)">
+				<option value="" [selected]="trade() === ''">{{ 'providers.filter.tradeAll' | t }}</option>
+				@for (option of trades(); track option) {
+					<option [value]="option" [selected]="trade() === option">{{ option }}</option>
+				}
+			</select>
+		</div>
+		<label class="wg-check">
+			<input type="checkbox" [checked]="archived()" (change)="showArchived($event.target)" />
+			{{ 'providers.filter.archived' | t }}
+		</label>
+	</div>
+}
+
+<p class="providers-status" role="status">
+	@if (loading()) {
+		{{ 'providers.loading' | t }}
+	} @else if (rows().length > 0) {
+		{{ 'providers.count' | t: { count: rows().length } }}
+	} @else if (providers().length > 0) {
+		{{ noMatch() | t }}
+	} @else if (empty()) {
+		{{ 'providers.empty' | t }}
+	}
+</p>
+@if (empty()) {
+	<button id="provider-create" type="button" class="wg-btn wg-btn--primary" (click)="openForm()">
+		<wg-icon name="plus" />
+		{{ 'providers.create' | t }}
+	</button>
+}
+
+@if (rows().length > 0) {
+	<div class="wg-table-wrap">
+		<table class="wg-table wg-table--stack" aria-labelledby="providers-title">
+			<thead>
+				<tr>
+					<th scope="col">{{ 'providers.column.company' | t }}</th>
+					<th scope="col">{{ 'providers.column.trades' | t }}</th>
+					<th scope="col">{{ 'providers.column.phone' | t }}</th>
+				</tr>
+			</thead>
+			<tbody>
+				@for (row of rows(); track row.id) {
+					<tr>
+						<th scope="row">
+							<div class="providers-company">
+								<a class="providers-link" [routerLink]="['/dienstleister', row.id]">{{
+									row.company
+								}}</a>
+								@if (row.archived) {
+									&ngsp;
+									<span class="wg-chip wg-chip--neutral">
+										<wg-icon name="lock" />
+										{{ 'providers.archived' | t }}
+									</span>
+								}
+							</div>
+						</th>
+						<td [attr.data-label]="'providers.column.trades' | t">
+							@if (row.trades) {
+								{{ row.trades }}
+							} @else {
+								<span class="wg-small">{{ 'providers.notGiven' | t }}</span>
+							}
+						</td>
+						<td [attr.data-label]="'providers.column.phone' | t">
+							@if (row.phoneHref; as href) {
+								<a class="providers-link" [href]="href">{{ row.phone }}</a>
+							} @else if (row.phone) {
+								{{ row.phone }}
+							} @else {
+								<span class="wg-small">{{ 'providers.notGiven' | t }}</span>
+							}
+						</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	</div>
+}
+
+@if (creating()) {
+	<app-provider-dialog
+		[busy]="busy()"
+		[known]="providers()"
+		[problem]="formProblem()"
+		[provider]="null"
+		(submitted)="create($event)"
+		(dismissed)="closeForm()"
+	/>
+}

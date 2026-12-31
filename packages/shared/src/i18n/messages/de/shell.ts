@@ -13,6 +13,7 @@ export const shell = {
 	'shell.nav.overview': 'Übersicht',
 	'shell.nav.people': 'Personen',
 	'shell.nav.projects': 'Projekte',
+	'shell.nav.providers': 'Dienstleister',
 	'shell.nav.settings': 'Einstellungen',
 	'shell.navLabel': 'Hauptnavigation',
 	'shell.profileLink': 'Deine Einstellungen',

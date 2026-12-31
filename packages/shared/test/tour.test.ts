@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 
 import {
+	APP_PERMISSIONS,
 	createTranslator,
 	GUIDES,
 	loadMessages,
@@ -15,17 +16,12 @@ import {
 
 const LOCALES_UNDER_TEST: readonly Locale[] = ['de', 'en'];
 
-/** Every set of permissions a person could hold: the three permissions on or off. */
-const PERMISSION_SETS: readonly (readonly AppPermission[])[] = [
-	[],
-	['users.manage'],
-	['projects.create'],
-	['amounts.read'],
-	['users.manage', 'projects.create'],
-	['users.manage', 'amounts.read'],
-	['projects.create', 'amounts.read'],
-	['users.manage', 'projects.create', 'amounts.read'],
-];
+/** Every set of permissions a person could hold: each permission on or off. */
+const PERMISSION_SETS: readonly (readonly AppPermission[])[] = Array.from(
+	{ length: 2 ** APP_PERMISSIONS.length },
+	(_, set) =>
+		APP_PERMISSIONS.filter((_permission, index) => Math.floor(set / 2 ** index) % 2 === 1),
+);
 
 const derivedKeys = (): Set<string> =>
 	new Set<string>([...TOUR_KEYS, ...TOUR_STEPS.flatMap((step) => tourStepKeys(step))]);
@@ -37,11 +33,33 @@ const ids = (permissions: readonly AppPermission[]): string[] =>
 	tourSteps(permissions, []).map((step) => step.id);
 
 describe('the tour steps', () => {
-	it('gives a person without the invite right five steps', () => {
+	it('gives a person without a right of their own five steps', () => {
 		const steps = ['purpose', 'navigation', 'help', 'settings', 'projects'];
 
 		expect(ids([])).toStrictEqual(steps);
 		expect(ids(['amounts.read'])).toStrictEqual(steps);
+	});
+
+	it('shows the service providers after the projects to those who may see them', () => {
+		expect(ids(['amounts.read', 'providers.manage'])).toStrictEqual([
+			'purpose',
+			'navigation',
+			'help',
+			'settings',
+			'projects',
+			'providers',
+		]);
+		expect(ids(['providers.manage', 'users.manage']).slice(-3)).toStrictEqual([
+			'projects',
+			'providers',
+			'people',
+		]);
+	});
+
+	it('looks for the service providers on the projects page, where a phone has the link', () => {
+		const step = TOUR_STEPS.find(({ id }) => id === 'providers');
+
+		expect(step).toMatchObject({ anchor: 'providers', route: 'projekte' });
 	});
 
 	it('shows the property management the projects right after the welcome', () => {
@@ -61,11 +79,11 @@ describe('the tour steps', () => {
 		]);
 	});
 
-	it('shows three to six steps for every set of permissions', () => {
+	it('shows three to seven steps for every set of permissions', () => {
 		const counts = PERMISSION_SETS.map((set) => tourSteps(set, []).length);
 
 		expect(Math.min(...counts)).toBeGreaterThanOrEqual(3);
-		expect(Math.max(...counts)).toBeLessThanOrEqual(6);
+		expect(Math.max(...counts)).toBeLessThanOrEqual(7);
 	});
 
 	it('links only to guides that exist', () => {
@@ -83,7 +101,10 @@ describe('the tour steps', () => {
 	});
 
 	it('keeps the step of a permission out of the list of everyone else', () => {
-		expect(TOUR_STEPS.filter((step) => step.permission !== undefined)).toHaveLength(1);
+		const guarded = TOUR_STEPS.filter((step) => step.permission !== undefined);
+
+		expect(guarded.map((step) => step.id)).toStrictEqual(['providers', 'people']);
+		expect(ids([])).not.toContain('providers');
 		expect(ids([])).not.toContain('people');
 	});
 });

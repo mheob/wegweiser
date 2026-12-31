@@ -9,6 +9,7 @@ import { notification } from '#/i18n/messages/en/notification';
 import { pages } from '#/i18n/messages/en/pages';
 import { people } from '#/i18n/messages/en/people';
 import { projects } from '#/i18n/messages/en/projects';
+import { providers } from '#/i18n/messages/en/providers';
 import { roles } from '#/i18n/messages/en/roles';
 import { security } from '#/i18n/messages/en/security';
 import { settings } from '#/i18n/messages/en/settings';
@@ -34,6 +35,7 @@ export const en: Messages = {
 	...pages,
 	...people,
 	...projects,
+	...providers,
 	...roles,
 	...security,
 	...settings,

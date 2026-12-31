@@ -63,10 +63,20 @@ describe(HelpAccess, () => {
 		]);
 		expect(ids(access)).toContain('settings-notifications');
 		expect(ids(access).filter((id) => id.startsWith('admin-'))).toStrictEqual([]);
-		expect(access.glossary()).toHaveLength(11);
+		expect(access.glossary()).toHaveLength(13);
 	});
 
-	it('shows an admin every guide', () => {
+	it('shows the guide about service providers only to those who may see them', () => {
+		expect(ids(accessFor(BOARD_ME))).toContain('projects-providers');
+
+		TestBed.resetTestingModule();
+		const admin = accessFor(ADMIN_ME);
+
+		expect(ids(admin)).not.toContain('projects-providers');
+		expect(admin.canSee(guideOf('projects-providers'))).toBe(false);
+	});
+
+	it('shows an admin the guides of the administration', () => {
 		const access = accessFor(ADMIN_ME);
 
 		expect(access.groups().map((group) => group.topic)).toStrictEqual([
