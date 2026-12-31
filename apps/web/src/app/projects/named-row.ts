@@ -20,6 +20,8 @@ export class NamedRowComponent {
 	public readonly index = input.required<number>();
 	/** The id of the text that says why the row cannot be deleted; `null` if it can. */
 	public readonly keptBy = input<string | null>(null);
+	/** What else there is to know about the row. */
+	public readonly note = input<string | null>(null);
 	public readonly row = input.required<Named>();
 	public readonly rows = input.required<NamedRows<Named>>();
 
@@ -31,8 +33,19 @@ export class NamedRowComponent {
 			down: rows.elementId('down', row),
 			error: rows.elementId('error', row),
 			name: rows.elementId('name', row),
+			note: rows.elementId('note', row),
 			up: rows.elementId('up', row),
 		};
+	});
+
+	/** The ids of the texts that describe the field. */
+	protected readonly describedBy = computed(() => {
+		const { error, note } = this.ids();
+		const shown = [
+			...(this.note() === null ? [] : [note]),
+			...(this.rows().nameProblem(this.row()) === null ? [] : [error]),
+		];
+		return shown.length === 0 ? null : shown.join(' ');
 	});
 
 	protected edit(event: Event): void {

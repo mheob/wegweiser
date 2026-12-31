@@ -128,7 +128,7 @@ class NamedRows<T extends Named> {
 	 * @param row - The row.
 	 * @returns The id of that element.
 	 */
-	public elementId(part: 'delete' | 'error' | 'name' | Direction, row: Named): string {
+	public elementId(part: 'delete' | 'error' | 'name' | 'note' | Direction, row: Named): string {
 		return `${this.setup.prefix}-${part}-${row.id}`;
 	}
 
@@ -349,7 +349,7 @@ class NamedRows<T extends Named> {
 	 * @param onlyIfLost - Whether a person who is somewhere else by then stays there.
 	 */
 	private focus(id: string, onlyIfLost = false): void {
-		// A late answer: the person has left the page.
+		// A late answer: the person has left the page, and Angular refuses to render for it.
 		if (this.destroyed) return;
 		afterNextRender(
 			() => {

@@ -8,6 +8,7 @@ function asKey(key: string): MessageKey {
 
 /** The ids of the info-i hints (#125), one per term or consequence that needs a word of explanation. */
 export const HINT_IDS = [
+	'amountField',
 	'authenticatorCode',
 	'history',
 	'notifications',
@@ -29,6 +30,7 @@ export interface Hint {
 }
 
 export const HINTS: readonly Hint[] = [
+	{ guide: 'projects-tasks', id: 'amountField' },
 	{ guide: 'sign-in-authenticator', id: 'authenticatorCode' },
 	{ guide: 'admin-history', id: 'history' },
 	{ guide: 'settings-notifications', id: 'notifications' },

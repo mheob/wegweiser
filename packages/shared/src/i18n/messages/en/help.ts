@@ -272,6 +272,9 @@ export const help = {
 	'help.guide.signInSso.step3.text':
 		'If WEGweiser says that the account is linked to no access, set up the access through the invitation link first and link the account in the settings.',
 	'help.guide.signInSso.title': 'Sign in with Google or Microsoft',
+	'help.hint.amountField.label': 'Which type fits costs?',
+	'help.hint.amountField.text':
+		'Amounts in euros belong in the type "Amount": only the board and the property management see them. Everyone in the project sees a field of the type "Text" or "Number".',
 	'help.hint.authenticatorCode.label': 'What is the code with six digits?',
 	'help.hint.authenticatorCode.text':
 		'The authenticator app on your phone shows a code with six digits. It changes every 30 seconds. Enter the code that is shown right now.',

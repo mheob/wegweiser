@@ -20,6 +20,7 @@ import { afterEach, assert, beforeEach, describe, expect, it } from 'vite-plus/t
 import { SessionStore } from '#/auth/session-store';
 import { ADMIN_ME, BOARD_ME } from '#/auth/testing/example-people';
 import { FakeSession } from '#/auth/testing/fake-session-store';
+import { EXAMPLE_FIELDS, FIELDS } from '#/fields/testing/example-fields';
 import { ProjectSettingsPage } from '#/projects/project-settings-page';
 import { ProjectsApi } from '#/projects/projects-api';
 import { EXAMPLE_PROJECT, SECTIONS } from '#/projects/testing/example-project';
@@ -29,6 +30,7 @@ const ID = EXAMPLE_PROJECT.id;
 const URL = `${API_PATHS.projects}/${ID}`;
 const RIGHTS_URL = `${URL}/rights`;
 const CANDIDATES_URL = `${URL}/rights/candidates`;
+const FIELDS_URL = `${URL}/fields`;
 const HISTORY_URL = `${URL}/history`;
 const NO_CONTENT = { status: 204, statusText: 'No Content' };
 
@@ -119,6 +121,7 @@ describe(ProjectSettingsPage, () => {
 			flush(URL, detail);
 			flush(RIGHTS_URL, rights);
 			flush(CANDIDATES_URL, { people });
+			flush(FIELDS_URL, { fields: EXAMPLE_FIELDS });
 			flush(HISTORY_URL, {
 				entries: [{ actor: ERIKA, at: '2027-01-04T10:00:00.000Z', id: '1', taskName: 'Laub' }],
 			});
@@ -227,6 +230,23 @@ describe(ProjectSettingsPage, () => {
 
 		http.expectNone(RIGHTS_URL);
 		http.expectNone(CANDIDATES_URL);
+	});
+
+	it('shows the fields with manage, and asks for none without it', async () => {
+		await open();
+
+		expect(host.querySelector(`#field-name-${FIELDS.cost}`)).not.toBeNull();
+
+		TestBed.inject(ProjectsApi).reload();
+		await turn();
+		flush(URL, project('delete'));
+		await turn();
+		http.match(FIELDS_URL);
+		TestBed.inject(ProjectsApi).reload();
+		await turn();
+		http.expectNone(FIELDS_URL);
+
+		expect(host.querySelector('app-field-settings')).toBeNull();
 	});
 
 	it('leads back to the project below delete', async () => {

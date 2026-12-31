@@ -1,0 +1,109 @@
+<section class="wg-card wg-card--outlined" aria-labelledby="settings-fields-heading">
+	<h2 id="settings-fields-heading" class="wg-card__title">
+		{{ 'projects.fields.heading' | t }}
+	</h2>
+
+	@if (rows.notice(); as text) {
+		<app-problem-alert [text]="text" />
+	}
+	@if (failed()) {
+		<app-problem-alert [text]="'projects.fields.loadError' | t" />
+		<button
+			id="fields-retry"
+			type="button"
+			class="wg-btn wg-btn--secondary settings-retry"
+			(click)="retry()"
+		>
+			{{ 'projects.settings.retry' | t }}
+		</button>
+	}
+
+	@if (fields()) {
+		<ul class="wg-list settings-rows">
+			@for (field of rows.all(); track field.id; let index = $index) {
+				<li class="settings-group">
+					<app-named-row
+						[rows]="rows"
+						[row]="field"
+						[index]="index"
+						[note]="'projects.fields.typeOf' | t: { type: (typeLabels[field.type] | t) }"
+						[keptBy]="field.used === null ? 'field-kept-' + field.id : null"
+					>
+						@if (field.used === null) {
+							<p class="wg-hint settings-text" [id]="'field-kept-' + field.id">
+								{{ 'projects.fields.deleteAmount' | t }}
+							</p>
+						}
+					</app-named-row>
+					@if (field.type === 'choice') {
+						<app-field-options [field]="field" [archived]="project().archived" />
+					}
+				</li>
+			}
+		</ul>
+		@if (rows.all().length === 0) {
+			<p>{{ 'projects.fields.none' | t }}</p>
+		}
+
+		<app-row-adder
+			[rows]="rows"
+			[label]="'projects.fields.name' | t"
+			[action]="'projects.fields.add' | t"
+			(submitted)="add()"
+		>
+			<div class="wg-field settings-field" [class.wg-field--error]="typeMissing()">
+				<div class="wg-heading-row">
+					<label class="wg-label" for="field-new-type">{{ 'projects.fields.type' | t }}</label>
+					<app-info-hint hint="amountField" />
+				</div>
+				<p id="field-new-type-hint" class="wg-hint">{{ 'projects.fields.typeHint' | t }}</p>
+				<select
+					#type
+					id="field-new-type"
+					class="wg-select"
+					[disabled]="project().archived"
+					[attr.aria-invalid]="typeMissing()"
+					[attr.aria-describedby]="
+						typeMissing() ? 'field-new-type-hint field-new-type-error' : 'field-new-type-hint'
+					"
+					(change)="pickType($event)"
+				>
+					<option value="" [selected]="newType() === null">
+						{{ 'projects.fields.typePick' | t }}
+					</option>
+					@for (option of types; track option) {
+						<option [value]="option" [selected]="newType() === option">
+							{{ typeLabels[option] | t }}
+						</option>
+					}
+				</select>
+				@if (typeMissing()) {
+					<p id="field-new-type-error" class="wg-error">
+						<wg-icon name="x-circle" />
+						{{ 'projects.fields.typeError' | t }}
+					</p>
+				}
+			</div>
+		</app-row-adder>
+	} @else if (!failed()) {
+		<p>{{ 'projects.settings.loading' | t }}</p>
+	}
+
+	<div role="status">
+		@if (rows.status(); as text) {
+			<p class="wg-small settings-text">{{ text }}</p>
+		}
+	</div>
+
+	@if (rows.doomed(); as field) {
+		<app-delete-field-dialog
+			kind="field"
+			[name]="field.name"
+			[used]="field.used"
+			[busy]="rows.deleting()"
+			[problem]="rows.deleteProblem()"
+			(confirmed)="remove()"
+			(dismissed)="rows.dismiss()"
+		/>
+	}
+</section>

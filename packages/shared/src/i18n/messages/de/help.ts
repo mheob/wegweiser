@@ -12,6 +12,9 @@ export const help = {
 		'Die Kontaktadresse ließ sich nicht laden. Sprich bitte jemanden aus dem Verwaltungsbeirat an.',
 	'help.contact.warning':
 		'Gib niemandem dein Passwort, einen Code aus der Authenticator-App oder einen Link aus einer Einladung weiter, auch uns nicht.',
+	'help.hint.amountField.label': 'Welcher Typ passt für Kosten?',
+	'help.hint.amountField.text':
+		'Beträge in Euro gehören in den Typ »Betrag«: Nur Beirat und Hausverwaltung sehen sie. Ein Feld vom Typ »Text« oder »Zahl« sehen alle im Projekt.',
 	'help.hint.authenticatorCode.label': 'Was ist der Code mit sechs Ziffern?',
 	'help.hint.authenticatorCode.text':
 		'Den Code mit sechs Ziffern zeigt die Authenticator-App auf deinem Handy. Er wechselt alle 30 Sekunden. Gib den Code ein, der gerade angezeigt wird.',

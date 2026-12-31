@@ -36,6 +36,7 @@
 		}
 		<app-section-settings [project]="entry.project" />
 		@if (entry.manages) {
+			<app-field-settings [project]="entry.project" />
 			<app-rights-settings [project]="entry.project" />
 			<app-archive-settings [project]="entry.project" />
 		}

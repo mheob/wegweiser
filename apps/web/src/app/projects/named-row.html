@@ -3,6 +3,9 @@
 		<label class="wg-label" [for]="ids().name">{{
 			rows().texts.name | t: { name: row().name }
 		}}</label>
+		@if (note(); as text) {
+			<p class="wg-small" [id]="ids().note">{{ text }}</p>
+		}
 		<input
 			class="wg-input"
 			type="text"
@@ -11,7 +14,7 @@
 			[id]="ids().name"
 			[value]="rows().name(row())"
 			[readOnly]="rows().archived()"
-			[attr.aria-describedby]="rows().nameProblem(row()) === null ? null : ids().error"
+			[attr.aria-describedby]="describedBy()"
 			(input)="edit($event)"
 		/>
 		@if (rows().nameProblem(row()); as text) {
