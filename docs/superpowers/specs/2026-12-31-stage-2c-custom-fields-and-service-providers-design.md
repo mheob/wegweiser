@@ -1,6 +1,6 @@
 # Stage 2c: Custom Fields and Service Providers – Design
 
-Status: 2026-12-31. Written in a brainstorming with Alex for the stage 2c epic (#168). Points marked **(Alex)** are Alex's decisions; everything else is the builder's call and can be corrected when Alex reviews this document. The main design is `2026-12-01-wegweiser-design.md` (the spec); this document details its stage 2 and builds on the designs of 2a and 2b.
+Status: 2026-12-31, approved by Alex. Written in a brainstorming with Alex for the stage 2c epic (#168). Points marked **(Alex)** are Alex's decisions; everything else is the builder's call and can still be corrected. The main design is `2026-12-01-wegweiser-design.md` (the spec); this document details its stage 2 and builds on the designs of 2a and 2b.
 
 ## 1. Intent
 
