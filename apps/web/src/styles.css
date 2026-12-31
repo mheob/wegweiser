@@ -71,3 +71,13 @@ html:has(.wg-app) {
 .drop-line[hidden] {
 	display: none;
 }
+
+/* The fields of a service provider while the form is sent (`providers/provider-dialog.ts`): read-only,
+   so they keep the focus, but quiet, so nobody types into them. The text stays readable, it is not
+   disabled. Here, because the fields belong to three components. An error keeps its border. */
+:where(.provider-form .wg-input, .provider-form .wg-textarea):read-only {
+	border-color: var(--line);
+	background: var(--surface);
+	color: var(--text-muted);
+	cursor: default;
+}

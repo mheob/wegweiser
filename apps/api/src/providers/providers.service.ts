@@ -27,12 +27,13 @@ function toProvider(record: ProviderRecord): Provider {
 }
 
 /**
+ * Nothing locks across providers: two people who save the same new trade at the same moment in
+ * different spellings can both store theirs. The next save of one of the two aligns it.
+ *
  * @param fields - A provider as a person saves it.
  * @param inUse - The trades of all other providers.
  * @returns It with each trade in the spelling already in use, if there is one.
  */
-// Nothing locks across providers: two people who save the same new trade at the same moment in
-// different spellings can both store theirs. The next save of one of the two aligns it.
 function withSpellingInUse(fields: ProviderFields, inUse: readonly string[]): ProviderFields {
 	const trades = fields.trades.map(
 		(trade) => inUse.find((other) => sameName(other, trade)) ?? trade,

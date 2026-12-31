@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { API_PATHS, AUTO_ANONYMIZE_REASON } from '@wegweiser/shared';
-import { desc, eq, inArray } from 'drizzle-orm';
+import { desc, eq, inArray, sql } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { DB, type Db } from '#/db/client';
@@ -30,6 +30,7 @@ import {
 } from '#/db/schema';
 import { RetentionService } from '#/retention/retention.service';
 import { FILE_STORAGE, type FileStorage } from '#/storage/file-storage';
+import { asOwner } from '#test/db-roles';
 import { captureLogs } from '#test/logs';
 import { addWaiting } from '#test/notifications';
 import { createProject } from '#test/projects';
@@ -753,6 +754,22 @@ describe('retention of service providers', () => {
 
 		await expect(retention.run()).resolves.toStrictEqual(NOTHING);
 		await expect(stored(db, id)).resolves.toStrictEqual(CLEANED);
+	});
+
+	it('deletes nothing when it fails after the contacts', async () => {
+		const { db, retention, userId } = await start();
+		const id = await addProvider(db, userId, yearsAgo(4));
+		// Refuses the new revision, the last step of the rule.
+		await asOwner(db, async () =>
+			db.execute(
+				sql`alter table service_providers add constraint first_revision check (revision = 1)`,
+			),
+		);
+		const logged = captureLogs();
+
+		await expect(retention.run()).rejects.toThrow('archivedProviders');
+		expect(logged()).toContain('Retention rule archivedProviders failed');
+		await expect(stored(db, id)).resolves.toStrictEqual(KEPT);
 	});
 
 	it('stops with a restore, and counts from the new date after another archive', async () => {

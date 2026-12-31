@@ -177,6 +177,11 @@ export const Saving = meta.story({
 			'aria-disabled',
 			'true',
 		);
+		// No field looks as if it could be edited: that one has the ground of the dialog.
+		const ground = getComputedStyle(await canvas.findByRole('dialog')).backgroundColor;
+		const fields = [...form.getAllByRole('textbox'), trades];
+		const editable = fields.filter((field) => getComputedStyle(field).backgroundColor === ground);
+		await expect(editable).toHaveLength(0);
 	},
 });
 
