@@ -44,7 +44,7 @@ export const tasks = {
 	'tasks.duplicate.section': 'Abschnitt für die Kopie',
 	'tasks.duplicate.sectionsError': 'Die Abschnitte konnten nicht geladen werden.',
 	'tasks.duplicate.text':
-		'Die Kopie ist offen und ohne Datum. Auch die Unteraufgaben werden kopiert.',
+		'Die Kopie ist offen und ohne Datum, und eigene Felder vom Typ „Betrag“ bleiben leer. Auch die Unteraufgaben werden kopiert.',
 	'tasks.duplicate.title': '„{name}“ duplizieren',
 	'tasks.duplicate.unsaved': 'Nicht kopiert: {field} ist noch nicht gespeichert.',
 	'tasks.fields.amountError': 'Bitte einen Betrag eingeben, zum Beispiel {example}.',

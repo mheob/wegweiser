@@ -44,7 +44,8 @@ export const tasks = {
 	'tasks.duplicate.loading': 'Loading the sections.',
 	'tasks.duplicate.section': 'Section for the copy',
 	'tasks.duplicate.sectionsError': 'The sections could not be loaded.',
-	'tasks.duplicate.text': 'The copy is open and has no date. Sub-tasks are copied too.',
+	'tasks.duplicate.text':
+		'The copy is open and has no date, and custom fields of the type “Amount” stay empty. Sub-tasks are copied too.',
 	'tasks.duplicate.title': 'Duplicate “{name}”',
 	'tasks.duplicate.unsaved': 'Not copied: {field} is not saved yet.',
 	'tasks.fields.amountError': 'Please enter an amount, for example {example}.',
