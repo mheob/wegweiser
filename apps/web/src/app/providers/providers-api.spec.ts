@@ -220,6 +220,10 @@ describe(ProvidersApi, () => {
 
 		await expect(result).resolves.toStrictEqual({ error: 'forbidden', ok: false });
 
+		// At once, not only when the loads that follow have answered.
+		expect(api.providers.hasValue()).toBe(false);
+		expect(provider.hasValue()).toBe(false);
+
 		start();
 		http.expectOne(API_PATHS.providers).flush({ error: 'forbidden' }, FORBIDDEN);
 		http.expectOne(URL).flush({ error: 'forbidden' }, FORBIDDEN);

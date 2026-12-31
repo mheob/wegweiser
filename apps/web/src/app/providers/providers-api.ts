@@ -20,6 +20,25 @@ import { type ApiResult, REQUEST_FAILED, sendRequest } from '#/api/api-result';
 import { reloader } from '#/api/reloader';
 import { SessionStore } from '#/auth/session-store';
 
+/** What the api does with a resource after a change. */
+interface Held {
+	readonly drop: () => void;
+	readonly reload: () => void;
+}
+
+/**
+ * @param resource - A resource; call it in an injection context.
+ * @returns How to forget what it loaded, and how to load it again.
+ */
+function held<T>(resource: HttpResourceRef<T | undefined>): Held {
+	return {
+		drop: () => {
+			resource.set(undefined);
+		},
+		reload: reloader(resource),
+	};
+}
+
 /**
  * The service providers. Every answer is checked against its schema. A successful change loads the
  * list and every open provider again. The answers hold contact details of people: they belong to the
@@ -43,9 +62,9 @@ export class ProvidersApi {
 		(body) => providerListResponseSchema.parse(body),
 	);
 
-	private readonly reloadList = reloader(this.providers);
-	/** The reload of each provider resource whose owner still lives. */
-	private readonly open = new Set<() => void>();
+	private readonly list = held(this.providers);
+	/** Each provider resource whose owner still lives. */
+	private readonly open = new Set<Held>();
 
 	/**
 	 * One provider. Call it in an injection context, such as a field of a component: the resource
@@ -59,18 +78,17 @@ export class ProvidersApi {
 			() => (id() === '' ? undefined : `${API_PATHS.providers}/${id()}`),
 			(body) => providerSchema.parse(body),
 		);
-		const reload = reloader(resource);
-		this.open.add(reload);
+		const entry = held(resource);
+		this.open.add(entry);
 		inject(DestroyRef).onDestroy(() => {
-			this.open.delete(reload);
+			this.open.delete(entry);
 		});
 		return resource;
 	}
 
 	/** Loads the list and every open provider again, after a change elsewhere or a stale answer. */
 	public reload(): void {
-		this.reloadList();
-		for (const reload of this.open) reload();
+		for (const { reload } of [this.list, ...this.open]) reload();
 	}
 
 	public async create(input: Readonly<ProviderInput>): Promise<ApiResult<CreatedResponse>> {
@@ -134,15 +152,17 @@ export class ProvidersApi {
 	}
 
 	/**
-	 * Sends a change and loads everything again after a success. After a 403 too: the person may have
-	 * lost the permission, and the refused load then takes the details off the screen.
+	 * Sends a change and loads everything again after a success. After a 403 too, but then what was
+	 * loaded goes away at once: the person may have lost the permission.
 	 *
 	 * @param request - The request.
 	 * @returns The unchecked body, or the code of the refusal.
 	 */
 	private async send(request: Observable<unknown>): Promise<ApiResult<unknown>> {
 		const sent = await sendRequest(request);
-		if (sent.ok || sent.error === 'forbidden') this.reload();
+		const refused = !sent.ok && sent.error === 'forbidden';
+		if (refused) for (const { drop } of [this.list, ...this.open]) drop();
+		if (sent.ok || refused) this.reload();
 		return sent;
 	}
 }

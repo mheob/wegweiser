@@ -22,7 +22,7 @@ function isGone(error: unknown): boolean {
  * @param resource - The resource.
  * @returns The function that asks.
  */
-function reloader(resource: HttpResourceRef<unknown>): () => void {
+export function reloader(resource: HttpResourceRef<unknown>): () => void {
 	const stale = signal(false);
 	effect(() => {
 		if (!stale() || resource.isLoading()) return;
@@ -35,5 +35,3 @@ function reloader(resource: HttpResourceRef<unknown>): () => void {
 		stale.set(true);
 	};
 }
-
-export { isGone, reloader };

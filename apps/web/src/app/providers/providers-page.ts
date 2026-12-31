@@ -1,6 +1,13 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- DOM types are mutable */
 import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+	ChangeDetectionStrategy,
+	Component,
+	computed,
+	inject,
+	linkedSignal,
+	signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { intlTag, type MessageKey } from '@wegweiser/shared';
 
@@ -31,9 +38,12 @@ export class ProvidersPage {
 	private readonly session = inject(SessionStore);
 	private readonly tag = computed(() => intlTag(this.i18n.locale()));
 
+	private readonly account = computed(() => this.session.me()?.id);
+
 	protected readonly archived = signal(false);
-	protected readonly text = signal('');
-	protected readonly trade = signal('');
+	/** What was searched and chosen belongs to the account, as the list does. */
+	protected readonly text = linkedSignal({ computation: () => '', source: this.account });
+	protected readonly trade = linkedSignal({ computation: () => '', source: this.account });
 
 	protected readonly problem = computed<MessageKey | null>(() => {
 		const error = this.api.providers.error();

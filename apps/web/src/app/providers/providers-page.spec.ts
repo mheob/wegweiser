@@ -188,6 +188,36 @@ describe(ProvidersPage, () => {
 		await answer([]);
 	});
 
+	it('forgets the search and the chosen trade when the account changes', async () => {
+		await answer();
+		await type('Grünwerk');
+		await chooseTrade('Winterdienst');
+		session.set({ ...BOARD_ME, id: ADMIN_ME.id });
+		TestBed.tick();
+		await answer();
+
+		expect(host.querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe('');
+		expect(host.querySelector('select')?.value).toBe('');
+		expect(status()).toBe('3 Dienstleister');
+	});
+
+	it('takes the rows away when a later load fails', async () => {
+		await answer();
+
+		expect(companies()).toHaveLength(3);
+
+		TestBed.inject(ProvidersApi).reload();
+		TestBed.tick();
+		http.expectOne(API_PATHS.providers).error(new ProgressEvent('error'));
+		await settle();
+
+		expect(companies()).toStrictEqual([]);
+		expect(textOf(host.querySelector('[role="alert"]'))).toContain(
+			'Die Dienstleister konnten nicht geladen werden.',
+		);
+		expect(textOf(host)).not.toContain('Müller');
+	});
+
 	it('says that the list could not be loaded', async () => {
 		http.expectOne(API_PATHS.providers).error(new ProgressEvent('error'));
 		await settle();
