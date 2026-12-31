@@ -104,8 +104,9 @@ async function takeShot(page: Page, shot: Shot, context: ShotContext): Promise<v
 		mask: shot.mask === undefined ? [] : [page.getByText(shot.mask)],
 		// A neutral tone of the app's surfaces, not Playwright's pink.
 		maskColor: MASK_COLOR,
-		// A little room for anti-aliasing; a changed screen is far above it.
-		maxDiffPixelRatio: 0.002,
+		// A little room for anti-aliasing. A count, not a share of the image, and a small one: one new
+		// word, such as an entry in the sidebar, changes a few hundred pixels.
+		maxDiffPixels: 50,
 	});
 }
 
