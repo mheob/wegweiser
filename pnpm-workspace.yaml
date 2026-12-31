@@ -85,6 +85,8 @@ catalog:
   helmet: ^9.0.0
   intl-messageformat: ^13.0.0
   jsdom: ^31.3.0
+  # Parses and formats phone numbers (E.123); only `packages/shared/src/phone.ts` imports it.
+  libphonenumber-js: ^1.13.19
   # TOTP codes in the API tests only.
   otpauth: ^9.6.0
   pg: ^8.23.1

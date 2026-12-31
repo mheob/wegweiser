@@ -22,14 +22,14 @@ export const EXAMPLE_PROVIDER: Provider = {
 		{
 			email: 'oezlem@example.org',
 			name: 'Özlem Beispiel',
-			phone: '0800 555 01 04',
+			phone: '+49 800 5550104',
 			role: 'Kundendienst',
 		},
 	],
 	email: 'info@example.org',
 	id: '11111111-0000-4000-8000-000000000003',
 	note: 'Wartung im Herbst',
-	phone: '+49 (0) 800 / 555-01 03',
+	phone: '+49 800 5550103',
 	trades: ['Heizung', 'Ölfeuerung'],
 };
 
@@ -45,7 +45,7 @@ export const EXAMPLE_PROVIDERS: Provider[] = [
 		...PLAIN,
 		company: 'Grünwerk Gartenbau',
 		id: '11111111-0000-4000-8000-000000000002',
-		phone: '0800 555 01 02',
+		phone: '+49 800 5550102',
 		trades: ['Gartenpflege', 'Winterdienst'],
 	},
 	EXAMPLE_PROVIDER,

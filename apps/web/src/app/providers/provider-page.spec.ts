@@ -175,7 +175,7 @@ describe(ProviderPage, () => {
 		).toStrictEqual([
 			'tel:+498005550103',
 			'mailto:info@example.org',
-			'tel:08005550104',
+			'tel:+498005550104',
 			'mailto:oezlem@example.org',
 		]);
 		expect(textOf(host.querySelector('.contacts'))).toContain('Özlem Beispiel Kundendienst');

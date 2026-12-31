@@ -103,10 +103,19 @@
 						[value]="draft()[field.name]"
 						[attr.aria-invalid]="problems().has(field.name)"
 						[attr.aria-describedby]="
-							problems().has(field.name) ? 'provider-' + field.name + '-error' : null
+							problems().has(field.name)
+								? 'provider-' + field.name + '-error'
+								: field.name === 'phone'
+									? 'provider-phone-hint'
+									: null
 						"
 						(input)="edit(field.name, $event.target)"
 					/>
+					@if (field.name === 'phone' && !problems().has('phone')) {
+						<p id="provider-phone-hint" class="wg-small provider-form__text">
+							{{ 'providers.form.phoneHint' | t }}
+						</p>
+					}
 					@if (problems().get(field.name); as text) {
 						<p class="wg-error provider-form__text" [id]="'provider-' + field.name + '-error'">
 							<wg-icon name="x-circle" />

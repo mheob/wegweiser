@@ -167,7 +167,10 @@ function problemOf(issue: Issue): FieldProblem {
 		const isList = path.length === 1 && path[0] === 'trades';
 		return { key: isList ? 'providers.form.tradesMany' : 'providers.form.tooLong', params };
 	}
-	const needed = NEEDS.get([...path].pop() ?? '');
+	const field = [...path].pop() ?? '';
+	// Every other rule of a phone number is the one of its notation.
+	if (field === 'phone') return { key: 'providers.form.phoneError' };
+	const needed = NEEDS.get(field);
 	return {
 		key: code === 'custom' || needed === undefined ? 'providers.form.characterError' : needed,
 	};

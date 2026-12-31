@@ -139,7 +139,7 @@ export const helpArea = {
 	'help.guide.projectsProviders.step1.text':
 		'Öffne »Dienstleister« in der Navigation. Auf dem Handy öffnest du »Projekte« und wählst dort »Dienstleister«. Die Liste zeigt jede Firma mit ihren Gewerken und der Telefonnummer.',
 	'help.guide.projectsProviders.step2.text':
-		'Wähle »Dienstleister anlegen« und trage die Firma ein. Ein Gewerk fügst du mit Enter, einem Komma oder »Hinzufügen« hinzu, eine Person mit »Kontakt hinzufügen«. Bei einem Kontakt ist der Name nötig, alles andere kannst du weglassen. Gibt es die Firma schon, weist das Formular darauf hin. Speichere mit »Anlegen«.',
+		'Wähle »Dienstleister anlegen« und trage die Firma ein. Ein Gewerk fügst du mit Enter, einem Komma oder »Hinzufügen« hinzu, eine Person mit »Kontakt hinzufügen«. Bei einem Kontakt ist der Name nötig, alles andere kannst du weglassen. Telefonnummern speichert WEGweiser in der internationalen Schreibweise: Aus »030 1234567« wird »+49 30 1234567«. Gibt es die Firma schon, weist das Formular darauf hin. Speichere mit »Anlegen«.',
 	'help.guide.projectsProviders.step3.text':
 		'Schreib in die Notiz nur, was ihr für die Arbeit braucht, zum Beispiel »Wartung im Herbst«. Private Angaben über Personen gehören nicht hinein. Notiz und Kontakte sehen alle aus Beirat und Hausverwaltung.',
 	'help.guide.projectsProviders.step4.text':

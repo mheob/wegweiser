@@ -36,7 +36,7 @@ test('a company is created, found, changed, archived, brought back and deleted',
 
 	await expect(form.getByRole('list', { name: 'Eingetragene Gewerke' })).toContainText('Sanitär');
 
-	await form.getByLabel('Telefon').fill('+49 (0) 800 / 555-01');
+	await form.getByLabel('Telefon').fill('0800 / 555-01 01');
 	await form.getByLabel('Adresse', { exact: true }).fill('Musterweg 3\n12345 Musterstadt');
 	await form.getByRole('button', { name: 'Kontakt hinzufügen' }).click();
 	const first = form.getByRole('group', { name: 'Kontakt 1' });
@@ -59,10 +59,9 @@ test('a company is created, found, changed, archived, brought back and deleted',
 	await expect(page.locator('#provider-status')).toHaveText(`„${company}“ ist angelegt.`);
 	await expect(page).toHaveURL(/\/dienstleister\/[\da-f-]{36}$/u);
 	await expect(region(page, 'Angaben')).toContainText('Heizung, Sanitär');
-	await expect(region(page, 'Angaben').getByRole('link', { name: '+49 (0) 800' })).toHaveAttribute(
-		'href',
-		'tel:+4980055501',
-	);
+	await expect(
+		region(page, 'Angaben').getByRole('link', { name: '+49 800 5550101' }),
+	).toHaveAttribute('href', 'tel:+498005550101');
 
 	const contacts = region(page, 'Kontakte').getByRole('listitem');
 
@@ -260,7 +259,7 @@ test('house staff find neither entry nor page nor answer', async ({
 }, testInfo) => {
 	const run = `${testInfo.project.name}-${testInfo.repeatEachIndex}-${testInfo.retry}`;
 	const company = `Verborgen ${run}`;
-	const id = await seedProvider(request, baseURL, { company, phone: '0800 555 09' });
+	const id = await seedProvider(request, baseURL, { company, phone: '+49 800 5550109' });
 	const { context, page } = await member({
 		baseURL,
 		browser,
@@ -313,10 +312,12 @@ test('no axe violations on the service providers in light and dark', async ({
 	const id = await seedProvider(request, baseURL, {
 		address: 'Musterweg 3\n12345 Musterstadt',
 		company,
-		contacts: [{ email: 'pia@example.org', name: 'Pia Probe', phone: '0800 555 02', role: 'Büro' }],
+		contacts: [
+			{ email: 'pia@example.org', name: 'Pia Probe', phone: '+49 800 5550102', role: 'Büro' },
+		],
 		email: 'info@example.org',
 		note: 'Wartung im Herbst',
-		phone: '0800 555 01',
+		phone: '+49 800 5550101',
 		trades: ['Heizung', 'Sanitär'],
 	});
 	const archivedId = await seedProvider(request, baseURL, { company: `Archivprobe ${run}` });
@@ -383,7 +384,7 @@ test('the service providers fit a narrow screen with large text', async ({
 	const id = await seedProvider(request, baseURL, {
 		company,
 		contacts: [{ email: `${'a'.repeat(50)}@example.org`, name: trade, phone: null, role: null }],
-		phone: '+49 (0) 800 / 555-01 02 03 04 05 06 07 08 09',
+		phone: '+49 800 555010203040',
 		trades: [trade],
 	});
 	await useNarrowLargeText(page);

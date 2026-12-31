@@ -47,9 +47,9 @@ export const Filled = meta.story({
 	async play({ canvas, canvasElement }) {
 		const status = statusOf(canvasElement);
 		await expect(status).toHaveTextContent(t('providers.count', { count: 3 }));
-		await expect(canvas.getByRole('link', { name: '0800 555 01 02' })).toHaveAttribute(
+		await expect(canvas.getByRole('link', { name: '+49 800 5550102' })).toHaveAttribute(
 			'href',
-			'tel:08005550102',
+			'tel:+498005550102',
 		);
 
 		await userEvent.click(canvas.getByRole('checkbox', { name: t('providers.filter.archived') }));

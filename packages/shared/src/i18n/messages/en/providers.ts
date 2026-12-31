@@ -55,6 +55,9 @@ export const providers = {
 	'providers.form.note': 'Note',
 	'providers.form.openKnown': 'Open in a new tab: {company}',
 	'providers.form.phone': 'Phone',
+	'providers.form.phoneError': 'Please enter a complete phone number, for example +49 30 1234567.',
+	'providers.form.phoneHint':
+		'For example +49 30 1234567. Without a country code the number counts as German.',
 	'providers.form.save': 'Save',
 	'providers.form.tooLong': 'Please enter at most {max} characters.',
 	'providers.form.tradeAdd': 'Add',

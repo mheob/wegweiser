@@ -19,7 +19,7 @@ import {
 const contact = {
 	email: 'max@example.org',
 	name: 'Max Muster',
-	phone: '+49 (0) 800 / 555-01',
+	phone: '+49 800 5550101',
 	role: 'Bauleitung',
 };
 
@@ -29,7 +29,7 @@ const input = {
 	contacts: [contact],
 	email: 'info@example.org',
 	note: 'Erreichbar ab 8 Uhr.\nBitte vorher anrufen.',
-	phone: '0800 555 0100',
+	phone: '+49 800 5550100',
 	trades: ['Dachdecker', 'Klempner'],
 };
 
@@ -76,20 +76,27 @@ describe('provider input schema', () => {
 				address: ' Musterstraße 1\n12345 Musterstadt\n',
 				company: ' Beispiel GmbH ',
 				contacts: [
-					{ email: ' max@example.org ', name: ' Max Muster ', phone: ' 0800 ', role: ' Büro ' },
+					{
+						email: ' max@example.org ',
+						name: ' Max Muster ',
+						phone: ' +49 800 5550101 ',
+						role: ' Büro ',
+					},
 				],
 				email: ' info@example.org ',
 				note: ' Notiz ',
-				phone: ' 0800 555 ',
+				phone: ' +49 800 5550100 ',
 				trades: [' Dachdecker '],
 			}),
 		).toStrictEqual({
 			address: 'Musterstraße 1\n12345 Musterstadt',
 			company: 'Beispiel GmbH',
-			contacts: [{ email: 'max@example.org', name: 'Max Muster', phone: '0800', role: 'Büro' }],
+			contacts: [
+				{ email: 'max@example.org', name: 'Max Muster', phone: '+49 800 5550101', role: 'Büro' },
+			],
 			email: 'info@example.org',
 			note: 'Notiz',
-			phone: '0800 555',
+			phone: '+49 800 5550100',
 			trades: ['Dachdecker'],
 		});
 	});
@@ -130,16 +137,46 @@ describe('provider input schema', () => {
 		expect(acceptsContact({ [field]: 'a\u0000b' })).toBe(false);
 	});
 
+	it('writes every phone number in the international notation', () => {
+		const contacts = [{ ...contact, phone: '02631 / 123-45' }];
+		const parsed = providerInputSchema.parse({ ...input, contacts, phone: '0800 555 0100' });
+
+		expect(parsed.phone).toBe('+49 800 5550100');
+		expect(parsed.contacts[0]?.phone).toBe('+49 2631 12345');
+	});
+
+	it.each(['auf Anfrage', '110', '0800 555 0100 (24h)', `+49 800 5550100${' '.repeat(40)}x`])(
+		'refuses the phone number %j',
+		(phone) => {
+			expect(accepts({ phone })).toBe(false);
+			expect(acceptsContact({ phone })).toBe(false);
+		},
+	);
+
 	it('refuses a line break in a phone number and a function', () => {
 		expect(accepts({ phone: '0800\n555' })).toBe(false);
 		expect(acceptsContact({ phone: '0800\n555' })).toBe(false);
 		expect(acceptsContact({ role: 'Bau\nLeitung' })).toBe(false);
 	});
 
-	it.each(['max@', 'max', '@example.org', 'max@example org'])('refuses the e-mail %j', (email) => {
-		expect(accepts({ email })).toBe(false);
-		expect(acceptsContact({ email })).toBe(false);
+	it.each([
+		'info@müller-wärme.example',
+		// The umlaut as two characters, as macOS writes it.
+		'info@müller.example'.normalize('NFD'),
+		'info@xn--mller-kva.example',
+		'info@beispiel.köln',
+	])('takes an umlaut in the domain of the e-mail %j', (email) => {
+		expect(accepts({ email })).toBe(true);
+		expect(acceptsContact({ email })).toBe(true);
 	});
+
+	it.each(['max@', 'max', '@example.org', 'max@example org', 'müller@example.org', 'max@-ä.de'])(
+		'refuses the e-mail %j',
+		(email) => {
+			expect(accepts({ email })).toBe(false);
+			expect(acceptsContact({ email })).toBe(false);
+		},
+	);
 
 	it.each([
 		['the same', ['Dachdecker', 'Dachdecker']],
@@ -162,7 +199,6 @@ describe('provider input schema', () => {
 describe('the limits of a provider', () => {
 	it.each([
 		['company', MAX_COMPANY, 200],
-		['phone', 50, 50],
 		['address', 500, 500],
 		['note', 2000, 2000],
 	])('takes %s up to its limit', (field, limit, expected) => {
@@ -174,7 +210,6 @@ describe('the limits of a provider', () => {
 	it.each([
 		['name', 100],
 		['role', 100],
-		['phone', 50],
 	])('takes %s of a contact up to its limit', (field, limit) => {
 		expect(acceptsContact({ [field]: 'a'.repeat(limit) })).toBe(true);
 		expect(acceptsContact({ [field]: 'a'.repeat(limit + 1) })).toBe(false);
