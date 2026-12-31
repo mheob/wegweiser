@@ -10,7 +10,7 @@ on:
     # title lint below must see the final title.
     types: [opened, synchronize, reopened, edited]
 
-# Read-only token for every job; no job needs more.
+# Read-only token for every job; only `changes` also reads the earlier runs.
 permissions:
   contents: read
 
@@ -26,9 +26,53 @@ env:
 # Every action is pinned to the commit of its release (Renovate updates the pins, see docs/operations.md).
 # setup-vp installs Vite+, Node from `engines.node` in package.json and pnpm from `packageManager`,
 # restores the dependency cache and installs with the lockfile as it is.
-# The root script `ci` runs the commands of all four jobs locally, except the network and
-# pull-request-only steps of `check`; keep both in step (scripts/workflows.test.ts checks it).
+# The root script `ci` runs the commands of `check`, `test`, `build` and `e2e` locally, except the
+# network and pull-request-only steps of `check`; keep both in step (scripts/workflows.test.ts
+# checks it).
 jobs:
+  # When only documentation changed, `test`, `build`, `e2e` and `screenshots` are skipped. A job
+  # condition, not a `paths` filter of the workflow: GitHub and Kodiak count a skipped required
+  # check as passed, but wait forever for one that never starts. If this job fails, they all run.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # A pull request is compared as a whole with its base. A push to main is compared with the
+      # last green run on main, not with the previous commit: otherwise a docs commit would turn
+      # main green, and so deploy it, while the code before it is still untested or broken.
+      - name: Look for changes outside the documentation
+        id: diff
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          DOCS_PATTERN: '\.md$|^docs/|^LICENSE$'
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            range="$BASE_SHA...$HEAD_SHA"
+          else
+            green="$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0].head_sha')"
+            range="$green..$GITHUB_SHA"
+          fi
+          # --no-renames: a source file renamed to *.md still counts as a change of code.
+          files="$(git diff --name-only --no-renames "$range")"
+          if [ -n "$files" ] && ! grep -qvE "$DOCS_PATTERN" <<< "$files"; then
+            echo "::notice::Only documentation changed: test, build, e2e and screenshots are skipped."
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          fi
+
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -85,6 +129,8 @@ jobs:
   # repository secret SONAR_TOKEN and Automatic Analysis switched off in SonarQube Cloud (it can't
   # import coverage reports).
   test:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -124,6 +170,8 @@ jobs:
 
   # Builds shared, the web app and the API, as the deploy workflow does.
   build:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -146,6 +194,8 @@ jobs:
   # The Playwright tests against the Docker image with its own Postgres (compose.yaml). The image
   # is built and tested here, not published.
   e2e:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -182,7 +232,8 @@ jobs:
   screenshots:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    needs: e2e
+    needs: [changes, e2e]
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' && needs.e2e.result == 'success' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
