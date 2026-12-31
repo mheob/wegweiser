@@ -16,6 +16,8 @@ export const tasks = {
 	'tasks.attachments.sending': 'Wird hochgeladen: {percent} %',
 	'tasks.attachments.tooLarge': 'Die Datei ist größer als {max}.',
 	'tasks.attachments.type': 'Dieser Dateityp ist nicht erlaubt.',
+	'tasks.attachments.unclear':
+		'Es ist unklar, ob die Datei angehängt ist. Bitte sieh in der Aufgabe nach.',
 	'tasks.attachments.uploaded': '„{name}“ ist hochgeladen.',
 	'tasks.board.count': '{count, plural, one {# Aufgabe} other {# Aufgaben}}',
 	'tasks.column.actions': 'Aktionen',

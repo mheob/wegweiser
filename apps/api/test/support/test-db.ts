@@ -5,7 +5,7 @@ import path from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
-import { inject } from 'vite-plus/test';
+import { inject, onTestFinished } from 'vite-plus/test';
 import { z } from 'zod';
 
 import type { Db } from '#/db/client';
@@ -33,7 +33,8 @@ async function migrateFromScratch(): Promise<{ client: PGlite; db: Db }> {
  * @returns The migrated database.
  */
 async function createMigratedTestDb(): Promise<Db> {
-	const { db } = await migrateFromScratch();
+	const { client, db } = await migrateFromScratch();
+	onTestFinished(async () => client.close());
 	return db;
 }
 
@@ -55,13 +56,15 @@ async function journalLength(): Promise<number> {
  * Creates an isolated, migrated in-memory Postgres for one test. Starting Postgres and migrating
  * it take the most of the time of a test app, so the global setup (`global-setup.ts`) does both
  * once per run and every call loads that dump into a new PGlite. A test never shares data with
- * another one.
+ * another one. It is closed after the test and its `afterEach` hooks: each PGlite holds a Postgres of
+ * its own, hundreds of megabytes, and unclosed ones pile up until a CI runner runs out of memory.
  *
  * @returns A migrated database of its own.
  */
 async function createTestDb(): Promise<Db> {
 	cache.dump ??= openAsBlob(inject('migratedDbDump'));
 	const client = new PGlite({ loadDataDir: await cache.dump });
+	onTestFinished(async () => client.close());
 	const db = drizzle({ client, schema });
 	// A guard against a dump that is older than the migrations folder.
 	const applied = await db.execute(
@@ -76,13 +79,4 @@ async function createTestDb(): Promise<Db> {
 	return db;
 }
 
-/**
- * Ends a database from `createTestDb` and frees its memory.
- *
- * @param db - The database.
- */
-async function closeTestDb(db: Db): Promise<void> {
-	if ('$client' in db && db.$client instanceof PGlite) await db.$client.close();
-}
-
-export { closeTestDb, createMigratedTestDb, createTestDb };
+export { createMigratedTestDb, createTestDb };

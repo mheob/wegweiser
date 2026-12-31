@@ -31,16 +31,21 @@ export class LostSavesComponent {
 
 	protected readonly entries = computed(() =>
 		this.saves.own().map((entry) => {
-			const params = {
-				field: this.i18n.translate(entry.field),
-				name: entry.name,
-				reason:
-					entry.reason === undefined
-						? projectsProblemText(entry.code, (key, values) => this.i18n.translate(key, values))
-						: this.i18n.translate(entry.reason),
-			};
 			// Without access, or without the task, only the person's own text is shown, not its name.
 			const unnamed = this.unnamed() || entry.code === 'not_found';
+			const field = this.i18n.translate(entry.field);
+			const reason =
+				entry.reason === undefined
+					? projectsProblemText(entry.code, (key, values) => this.i18n.translate(key, values))
+					: this.i18n.translate(entry.reason);
+			if (entry.unclear === true) {
+				const name = unnamed ? field : entry.name;
+				return {
+					text: this.i18n.translate('tasks.list.refused', { name, reason }),
+					typed: entry.text,
+				};
+			}
+			const params = { field, name: entry.name, reason };
 			return {
 				text: this.i18n.translate(unnamed ? 'tasks.panel.unsaved' : 'tasks.panel.lost', params),
 				typed: entry.text,

@@ -1,12 +1,13 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- test doubles are mutable */
 import { TestBed } from '@angular/core/testing';
 import { MAX_ATTACHMENT_BYTES } from '@wegweiser/shared';
-import { assert, describe, expect, it } from 'vite-plus/test';
+import { assert, describe, expect, it, vi } from 'vite-plus/test';
 
 import { PendingWork } from '#/auth/pending-work';
 import { SessionStore } from '#/auth/session-store';
 import { ADMIN_ME, BOARD_ME } from '#/auth/testing/example-people';
 import { FakeSession, provideFakeSession } from '#/auth/testing/fake-session-store';
+import { ProjectsApi } from '#/projects/projects-api';
 import { provideProjects } from '#/projects/testing/fake-projects-api';
 import { AttachmentUploads } from '#/tasks/attachment-uploads';
 import { LostSaves } from '#/tasks/lost-saves';
@@ -192,7 +193,7 @@ describe(AttachmentUploads, () => {
 		api.of('confirm')[0]?.answer('request_failed');
 		await settled();
 
-		expect(uploads.uploads('one')()).toMatchObject([{ problem: 'request_failed' }]);
+		expect(uploads.uploads('one')()).toMatchObject([{ problem: 'unclear' }]);
 
 		for (const { id } of uploads.uploads('one')()) uploads.retry(id);
 		await settled();
@@ -299,7 +300,7 @@ describe(AttachmentUploads, () => {
 		await settled();
 
 		expect(TestBed.inject(LostSaves).own()).toMatchObject([
-			{ reason: 'tasks.attachments.notRemoved', text: 'a.pdf' },
+			{ reason: 'tasks.attachments.notRemoved', text: 'a.pdf', unclear: true },
 		]);
 	});
 
@@ -321,17 +322,99 @@ describe(AttachmentUploads, () => {
 		expect(lost()).toStrictEqual([]);
 	});
 
-	it('takes back a file whose confirmation had no answer when it is given up', async () => {
+	it('never removes a file that may be attached when its failure is dismissed', async () => {
 		const { api, uploads } = create({ refuse: { confirm: 'request_failed' } });
 		uploads.add('one', [exampleFile('a.pdf')]);
 		await settled();
-
-		expect(api.of('remove')).toStrictEqual([]);
+		const reload = vi.spyOn(TestBed.inject(ProjectsApi), 'reload');
 
 		for (const { id } of uploads.uploads('one')()) uploads.cancel(id);
 		await settled();
 
-		expect(api.of('remove').map(({ args }) => args)).toStrictEqual([['file-1']]);
+		expect(uploads.uploads('one')()).toStrictEqual([]);
+		expect(api.of('remove')).toStrictEqual([]);
+		// So that the task lists the file, if it is attached.
+		expect(reload).toHaveBeenCalledOnce();
+	});
+
+	it('says that it is unclear when the answer was lost after the task was closed', async () => {
+		const { api, uploads } = create({ hold: ['confirm'] });
+		const panel = {};
+		uploads.open(panel, TASK);
+		uploads.add('one', [exampleFile('a.pdf')]);
+		await settled();
+		uploads.close(panel);
+
+		api.of('confirm')[0]?.answer('request_failed');
+		await settled();
+
+		expect(TestBed.inject(LostSaves).own()).toMatchObject([
+			{ reason: 'tasks.attachments.unclear', text: 'a.pdf', unclear: true },
+		]);
+	});
+
+	it('stays unclear when the second confirmation is refused', async () => {
+		const { api, uploads } = create({ hold: ['confirm'] });
+		uploads.add('one', [exampleFile('a.pdf')]);
+		await settled();
+		api.of('confirm')[0]?.answer('request_failed');
+		await settled();
+		for (const { id } of uploads.uploads('one')()) uploads.retry(id);
+		await settled();
+		api.of('confirm')[1]?.answer('project_archived');
+		await settled();
+
+		expect(uploads.uploads('one')()).toMatchObject([{ problem: 'unclear' }]);
+	});
+
+	it('says that it is unclear when the account changes during the confirmation', async () => {
+		const { uploads } = create({ hold: ['confirm'] });
+		uploads.open({}, TASK);
+		uploads.add('one', [exampleFile('a.pdf')]);
+		await settled();
+
+		changeAccount(null);
+		changeAccount(BOARD_ME);
+
+		expect(TestBed.inject(LostSaves).own()).toMatchObject([
+			{ reason: 'tasks.attachments.unclear', text: 'a.pdf', unclear: true },
+		]);
+	});
+
+	it('sends three files at a time, and the next one when one ends', async () => {
+		const { api, uploads } = create({ hold: ['send'] });
+		const files = ['a.pdf', 'b.pdf', 'c.pdf', 'd.pdf', 'e.pdf'].map((name) => exampleFile(name));
+		uploads.add('one', files);
+		await settled();
+
+		expect(
+			uploads
+				.uploads('one')()
+				.map(({ state }) => state),
+		).toStrictEqual(files.map(() => 'sending'));
+		// An address is good for an hour only: none is asked for before its turn.
+		expect(api.of('announce')).toHaveLength(3);
+
+		api.of('send')[1]?.answer('upload_failed');
+		await settled();
+
+		expect(api.of('send').map(({ args }) => args[1])).toStrictEqual(files.slice(0, 4));
+	});
+
+	it('never sends a file that was cancelled while it waited', async () => {
+		const { api, uploads } = create({ hold: ['send'] });
+		const files = ['a.pdf', 'b.pdf', 'c.pdf', 'd.pdf', 'e.pdf'].map((name) => exampleFile(name));
+		uploads.add('one', files);
+		await settled();
+
+		uploads.cancel(uploads.uploads('one')()[3].id);
+		api.of('send')[0]?.answer();
+		await settled();
+
+		expect(api.of('send').map(({ args }) => args[1])).toStrictEqual([
+			...files.slice(0, 3),
+			files[4],
+		]);
 	});
 
 	it('asks before the tab is closed when a file failed after its task was closed', async () => {

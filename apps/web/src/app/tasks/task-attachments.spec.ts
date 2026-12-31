@@ -267,17 +267,17 @@ describe(TaskAttachments, () => {
 		expect(document.activeElement?.id).toBe('file-add');
 	});
 
-	it('takes the file back when the task does not list it', async () => {
+	it('says that it is unclear, and dismisses the row without removing the file', async () => {
 		const rendered = await render({}, { refuse: { confirm: 'request_failed' } });
 		await choose(rendered, exampleFile('a.pdf'));
-		rendered.fixture.componentRef.setInput('task', withFiles([QUOTE]));
-		await through(rendered.fixture);
+
+		expect(rows(rendered.host)[0]).toContain('Es ist unklar, ob die Datei angehängt ist.');
 
 		find(rendered.host, '[data-cancel]').click();
 		await through(rendered.fixture);
 
 		expect(rows(rendered.host)).toStrictEqual([]);
-		expect(rendered.api.of('remove').map(({ args }) => args)).toStrictEqual([['file-1']]);
+		expect(rendered.api.of('remove')).toStrictEqual([]);
 	});
 
 	it('takes dropped files, and leaves everything else that is dragged alone', async () => {

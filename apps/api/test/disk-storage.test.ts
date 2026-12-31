@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { systemClock } from '#/common/clock';
 import { DiskStorage } from '#/storage/disk-storage';
 import type { StoredFile } from '#/storage/file-storage';
+import { captureLogs } from '#test/logs';
 
 // An invented test value, never used outside the tests.
 const AUTH_SECRET = 'Beispiel-Geheimnis-nur-fuer-Tests-9f3c2a7e';
@@ -160,6 +161,19 @@ describe(DiskStorage, () => {
 			await expect(readdir(incoming)).resolves.toStrictEqual(['jung']);
 		},
 	);
+
+	it('stores and lists all the same when cleaning up fails, and logs it', async () => {
+		// Only files belong there: removing a folder fails.
+		const stray = path.join(folder, 'incoming', 'folder');
+		await mkdir(stray, { recursive: true });
+		await utimes(stray, new Date(0), new Date(0));
+		const logs = captureLogs();
+		const key = newKey();
+
+		await expect(save(key)).resolves.toBe('stored');
+		await expect(storage.list()).resolves.toMatchObject({ files: [{ key }] });
+		expect(logs().match(/Removing incomplete uploads failed/gu)).toHaveLength(2);
+	});
 
 	it('lists only storage keys', async () => {
 		const key = newKey();
