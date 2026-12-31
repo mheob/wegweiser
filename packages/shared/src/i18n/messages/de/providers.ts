@@ -105,7 +105,7 @@ export const providers = {
 	'providers.page.saved': 'Die Änderungen sind gespeichert.',
 	'providers.page.tasks': 'Aufgaben',
 	'providers.page.tasksLoading': 'Die Aufgaben werden geladen.',
-	'providers.page.tasksNone': 'Es gibt keine Aufgaben mit dieser Firma, die du sehen kannst.',
+	'providers.page.tasksNone': 'Du kannst keine Aufgaben mit dieser Firma sehen.',
 	'providers.problem.forbidden': 'Dafür fehlt dir das Recht.',
 	'providers.problem.gone': 'Diesen Dienstleister gibt es nicht mehr.',
 	'providers.problem.inUse':

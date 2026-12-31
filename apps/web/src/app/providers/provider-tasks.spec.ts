@@ -27,7 +27,7 @@ import { settled } from '#/tasks/testing/settled';
 const URL = `${API_PATHS.providers}/${EXAMPLE_PROVIDER.id}/tasks`;
 const FAILED = 'Die Aufgaben konnten nicht geladen werden.';
 const LOADING = 'Die Aufgaben werden geladen.';
-const NONE = 'Es gibt keine Aufgaben mit dieser Firma, die du sehen kannst.';
+const NONE = 'Du kannst keine Aufgaben mit dieser Firma sehen.';
 
 const textOf = (element: Element | null): string =>
 	element?.textContent.replaceAll(/\s+/gu, ' ').trim() ?? '';

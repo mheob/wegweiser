@@ -104,7 +104,7 @@ export const providers = {
 	'providers.page.saved': 'The changes have been saved.',
 	'providers.page.tasks': 'Tasks',
 	'providers.page.tasksLoading': 'Loading the tasks.',
-	'providers.page.tasksNone': 'There are no tasks with this company that you can see.',
+	'providers.page.tasksNone': 'You cannot see any tasks with this company.',
 	'providers.problem.forbidden': 'You do not have the right to do that.',
 	'providers.problem.gone': 'This service provider no longer exists.',
 	'providers.problem.inUse':
