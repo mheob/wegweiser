@@ -3,6 +3,7 @@ import { IntlMessageFormat } from 'intl-messageformat';
 import { intlTag } from '#/i18n/format';
 import { DEFAULT_LOCALE, type Locale } from '#/i18n/locales';
 import { de } from '#/i18n/messages/de/index';
+import type { helpArea } from '#/i18n/messages/de/lazy/help';
 
 const formatters = new Map<string, IntlMessageFormat>();
 
@@ -40,7 +41,10 @@ function tryFormat(locale: Locale, text: string, params?: MessageParams): string
 // A static `import()` per language, so every bundler splits a chunk without a glob. A new language
 // must name its loader here: the record is typed by `Locale`.
 const LOADERS: Readonly<Record<Locale, () => Messages | Promise<Messages>>> = {
-	de: () => de,
+	de: async () => {
+		const { helpArea: area } = await import('#/i18n/messages/de/lazy/help');
+		return { ...de, ...area };
+	},
 	en: async () => {
 		const { en } = await import('#/i18n/messages/en/index');
 		return en;
@@ -50,8 +54,11 @@ const LOADERS: Readonly<Record<Locale, () => Messages | Promise<Messages>>> = {
 const translators = new Map<Locale, Translator>();
 const pending = new Map<Locale, Promise<Translator>>();
 
+/** The German texts that are loaded: the fallback of every language. The help area adds its own. */
+const german: Record<string, string> = { ...de };
+
 /** Every key of the German catalog, each with its text. */
-export type Messages = { readonly [K in keyof typeof de]: string };
+export type Messages = Readonly<Record<keyof typeof de | keyof typeof helpArea, string>>;
 export type MessageKey = keyof Messages;
 
 /** The values a message takes. Typed text is a value, so ICU characters in it stay as typed. */
@@ -68,7 +75,6 @@ export function createTranslator(
 	locale: Locale,
 	messages: Readonly<Record<string, string>>,
 ): Translator {
-	const german: Readonly<Record<string, string>> = de;
 	return (key, params) => {
 		const own = messages[key];
 		const text = own === undefined ? undefined : tryFormat(locale, own, params);
@@ -83,18 +89,27 @@ export function createTranslator(
 }
 
 /**
+ * Adds German texts that are not in the initial bundle. From then on every translator knows them.
+ *
+ * @param texts - The texts by key.
+ */
+export function addGermanTexts(texts: Readonly<Record<string, string>>): void {
+	Object.assign(german, texts);
+}
+
+/**
  * @param value - Anything, for example the `title` of a route.
- * @returns Whether the value is a key of the catalog.
+ * @returns Whether the value is a key of the catalog, as far as it is loaded.
  */
 export function isMessageKey(value: unknown): value is MessageKey {
-	return typeof value === 'string' && Object.hasOwn(de, value);
+	return typeof value === 'string' && Object.hasOwn(german, value);
 }
 
 export const germanTranslator: Translator = createTranslator(DEFAULT_LOCALE, de);
 
 /**
  * @param locale - The language to load.
- * @returns Its catalog. German answers at once, the others by dynamic `import()`.
+ * @returns Its whole catalog, the help area included.
  */
 export async function loadMessages(locale: Locale): Promise<Messages> {
 	return LOADERS[locale]();

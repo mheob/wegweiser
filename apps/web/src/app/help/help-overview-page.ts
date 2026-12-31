@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { guideTitleKey, topicKey } from '@wegweiser/shared';
+import { guideTitleKey, registerHelpTexts, topicKey } from '@wegweiser/shared';
 
 import { ContactBlock } from '#/help/contact-block';
 import { HelpAccess } from '#/help/help-access';
@@ -20,4 +20,8 @@ export class HelpOverviewPage {
 	protected readonly tour = inject(Tour);
 	protected readonly guideTitleKey = guideTitleKey;
 	protected readonly topicKey = topicKey;
+
+	public constructor() {
+		registerHelpTexts();
+	}
 }

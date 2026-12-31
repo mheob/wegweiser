@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { glossaryTermKey, glossaryTextKey } from '@wegweiser/shared';
+import { glossaryTermKey, glossaryTextKey, registerHelpTexts } from '@wegweiser/shared';
 
 import { ContactBlock } from '#/help/contact-block';
 import { HelpAccess } from '#/help/help-access';
@@ -18,4 +18,8 @@ export class GlossaryPage {
 	protected readonly access = inject(HelpAccess);
 	protected readonly glossaryTermKey = glossaryTermKey;
 	protected readonly glossaryTextKey = glossaryTextKey;
+
+	public constructor() {
+		registerHelpTexts();
+	}
 }

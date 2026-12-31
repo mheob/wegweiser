@@ -10,6 +10,7 @@ export * from '#/help/hints';
 export * from '#/help/tour';
 export * from '#/help/keys';
 export * from '#/help/registry';
+export * from '#/help/texts';
 export * from '#/i18n/format';
 export * from '#/i18n/locales';
 export * from '#/i18n/translator';

@@ -292,7 +292,7 @@ describe('the message catalog', () => {
 
 	it('keys start with their file name', () => {
 		const files = import.meta.glob<Readonly<Record<string, Catalog>>>(
-			['../src/i18n/messages/de/*.ts', '!../src/i18n/messages/de/index.ts'],
+			['../src/i18n/messages/de/**/*.ts', '!../src/i18n/messages/de/index.ts'],
 			{ eager: true },
 		);
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vite-plus/test';
+import { beforeAll, describe, expect, it } from 'vite-plus/test';
 
 import {
 	APP_PERMISSIONS,
@@ -10,6 +10,7 @@ import {
 	glossaryKeys,
 	guideKeys,
 	loadMessages,
+	registerHelpTexts,
 	TOPICS,
 	topicKey,
 	type Guide,
@@ -71,6 +72,10 @@ const misnamedShots = (guide: Guide): string[] =>
 	);
 
 describe('the help registry', () => {
+	beforeAll(() => {
+		registerHelpTexts();
+	});
+
 	it('names every screenshot after its guide and step', () => {
 		expect(GUIDES.flatMap((guide) => misnamedShots(guide))).toStrictEqual([]);
 	});

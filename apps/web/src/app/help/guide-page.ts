@@ -6,6 +6,7 @@ import {
 	glossaryTermKey,
 	guideLeadKey,
 	guideTitleKey,
+	registerHelpTexts,
 	stepAltKey,
 	stepTextKey,
 } from '@wegweiser/shared';
@@ -56,6 +57,10 @@ export class GuidePage {
 	protected readonly guideTitleKey = guideTitleKey;
 	protected readonly stepAltKey = stepAltKey;
 	protected readonly stepTextKey = stepTextKey;
+
+	public constructor() {
+		registerHelpTexts();
+	}
 
 	/**
 	 * @param file - The file name of a step's screenshot.

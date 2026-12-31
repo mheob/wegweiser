@@ -7,6 +7,7 @@ import {
 	isMessageKey,
 	loadMessages,
 	peekTranslator,
+	registerHelpTexts,
 	type MessageKey,
 } from '#/index';
 
@@ -68,12 +69,14 @@ describe(germanTranslator, () => {
 });
 
 describe(loadMessages, () => {
-	it('answers German at once and English by import', async () => {
+	it('answers the whole catalog of a language, the help area included', async () => {
 		const german = await loadMessages('de');
 		const english = await loadMessages('en');
 
 		expect(german['roles.owner']).toBe('Eigentümer');
 		expect(english['roles.owner']).toBe('Owner');
+		expect(german['help.glossary.passkey.term']).toBe('Passkey');
+		expect(Object.keys(german)).toHaveLength(Object.keys(english).length);
 	});
 });
 
@@ -100,5 +103,20 @@ describe(isMessageKey, () => {
 		// Properties every object has are no keys.
 		expect(isMessageKey('toString')).toBe(false);
 		expect(isMessageKey('__proto__')).toBe(false);
+	});
+});
+
+describe(registerHelpTexts, () => {
+	it('makes the German guides and terms known, which are not loaded with the app', () => {
+		const english = createTranslator('en', {});
+
+		expect(isMessageKey('help.glossary.passkey.term')).toBe(false);
+		expect(germanTranslator('help.glossary.passkey.term')).toBe('help.glossary.passkey.term');
+
+		registerHelpTexts();
+
+		expect(isMessageKey('help.glossary.passkey.term')).toBe(true);
+		expect(germanTranslator('help.glossary.passkey.term')).toBe('Passkey');
+		expect(english('help.glossary.passkey.term')).toBe('Passkey');
 	});
 });

@@ -1,6 +1,6 @@
 # Help: guides, terms and hints
 
-Read this when you add or change a feature people see. The design is `docs/superpowers/specs/2026-12-19-help-area-design.md`; the registry is `packages/shared/src/help/registry.ts`, the texts are in the `help` namespace of the catalog (`packages/shared/src/i18n/messages/{de,en}/help.ts`).
+Read this when you add or change a feature people see. The design is `docs/superpowers/specs/2026-12-19-help-area-design.md`; the registry is `packages/shared/src/help/registry.ts`, the texts are in the `help` namespace of the catalog (`packages/shared/src/i18n/messages/{de,en}/help.ts`; the German guides and terms in `de/lazy/help.ts`, which loads with the help pages: `docs/agents/i18n.md`, "Bundle").
 
 ## Rules
 
