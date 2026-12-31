@@ -30,7 +30,7 @@ export interface Hint {
 }
 
 export const HINTS: readonly Hint[] = [
-	{ guide: 'projects-tasks', id: 'amountField' },
+	{ guide: 'projects-fields', id: 'amountField' },
 	{ guide: 'sign-in-authenticator', id: 'authenticatorCode' },
 	{ guide: 'admin-history', id: 'history' },
 	{ guide: 'settings-notifications', id: 'notifications' },

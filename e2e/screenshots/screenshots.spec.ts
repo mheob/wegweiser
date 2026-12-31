@@ -16,10 +16,16 @@ test('every step with a screenshot has a shot, and every shot has a step', () =>
 	expect(SHOTS.map((shot) => shot.file).toSorted()).toStrictEqual([...STEP_FILES].toSorted());
 });
 
-for (const language of LANGUAGES) {
-	test.describe(language, () => {
-		for (const shot of SHOTS) {
-			test.describe(shot.file, () => {
+/** The shots with a project come last in all languages: from then on the other pages show it too. */
+const PASSES = [
+	SHOTS.filter((shot) => shot.fields !== true),
+	SHOTS.filter((shot) => shot.fields === true),
+];
+
+for (const shots of PASSES) {
+	for (const language of LANGUAGES) {
+		for (const shot of shots) {
+			test.describe(`${language} ${shot.file}`, () => {
 				test.use(shot.signedOut === true ? { storageState: SIGNED_OUT } : {});
 
 				test('matches the checked-in image', async ({ baseURL, page }) => {
@@ -27,5 +33,5 @@ for (const language of LANGUAGES) {
 				});
 			});
 		}
-	});
+	}
 }

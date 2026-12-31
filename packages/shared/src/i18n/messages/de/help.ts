@@ -34,7 +34,7 @@ export const help = {
 		'Du lädst eine Person mit Namen, E-Mail-Adresse und Rolle ein. Die Person bekommt einen Link, der nur einmal funktioniert und 7 Tage gültig ist. Gib ihn nur der Person selbst.',
 	'help.hint.projectRights.label': 'Was bedeuten die Rechte?',
 	'help.hint.projectRights.text':
-		'»Lesen« heißt ansehen, »Kommentieren« auch Kommentare schreiben, »Bearbeiten« Aufgaben anlegen und ändern, »Löschen« auch Aufgaben löschen und Abschnitte verwalten, »Verwalten« auch Name, Rechte und Archiv. Wer mehrere Rollen hat, bekommt das höchste Recht.',
+		'»Lesen« heißt ansehen, »Kommentieren« auch Kommentare schreiben, »Bearbeiten« Aufgaben anlegen und ändern, »Löschen« auch Aufgaben löschen und Abschnitte verwalten, »Verwalten« auch Name, eigene Felder, Rechte und Archiv. Wer mehrere Rollen hat, bekommt das höchste Recht.',
 	'help.hint.securityAccess.label': 'Warum brauche ich einen zweiten Zugang?',
 	'help.hint.securityAccess.text':
 		'Mit einem zweiten Anmeldeweg kommst du auch dann hinein, wenn du ein Gerät verlierst. Richte dafür zum Beispiel einen weiteren Passkey oder eine Authenticator-App ein.',
