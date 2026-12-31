@@ -266,4 +266,4 @@ function createProvidersRepository(db: Db): ProvidersRepository {
 }
 
 export type { ProviderFields, ProviderRecord, ProviderState, ProvidersRepository };
-export { createProvidersRepository };
+export { createProvidersRepository, NEXT_REVISION };

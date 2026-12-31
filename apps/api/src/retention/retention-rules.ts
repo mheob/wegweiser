@@ -1,8 +1,9 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the context holds a database and a storage */
-import { AUTO_ANONYMIZE_REASON } from '@wegweiser/shared';
+import { AUTO_ANONYMIZE_REASON, addYears } from '@wegweiser/shared';
 
 import { deleteAbandonedUploads, deleteExpiredAttachments } from '#/db/attachment-retention';
 import type { Db } from '#/db/client';
+import { deleteProviderDetails } from '#/db/provider-retention';
 import {
 	deleteDigestClaims,
 	deleteExpiredSignInData,
@@ -55,19 +56,6 @@ function daysBefore(now: Readonly<Date>, days: number): Date {
 }
 
 /**
- * @param now - The time.
- * @param years - A number of calendar years.
- * @returns That long before; for 29 February in a year without it, 28 February.
- */
-function yearsBefore(now: Readonly<Date>, years: number): Date {
-	const date = new Date(now);
-	date.setUTCFullYear(date.getUTCFullYear() - years);
-	// 29 February rolled into March: day 0 is the last day of the month before.
-	if (date.getUTCMonth() !== now.getUTCMonth()) date.setUTCDate(0);
-	return date;
-}
-
-/**
  * Removes the files of rows that a rule has deleted. A failure fails the rule; the files then have
  * no row, and `orphanedFiles` removes them.
  *
@@ -108,7 +96,7 @@ const RETENTION_RULES: readonly RetentionRule[] = [
 	{
 		name: 'deactivatedPeople',
 		async run({ db, now, users }) {
-			const before = yearsBefore(now, DEACTIVATED_YEARS);
+			const before = addYears(now, -DEACTIVATED_YEARS);
 			const ids = await peopleToAnonymize(db, before, PEOPLE_PER_RUN);
 			for (const id of ids) {
 				// One transaction per person, one after another.
@@ -118,12 +106,16 @@ const RETENTION_RULES: readonly RetentionRule[] = [
 			return ids.length;
 		},
 	},
+	{
+		name: 'archivedProviders',
+		run: async ({ db, now }) => deleteProviderDetails(db, now),
+	},
 	// Rows first, then files: a file without a row is removed later, a row without its file never.
 	{
 		name: 'attachments',
 		async run({ db, now, storage }) {
 			if (storage === null) return 0;
-			const before = yearsBefore(now, ATTACHMENT_RETENTION_YEARS);
+			const before = addYears(now, -ATTACHMENT_RETENTION_YEARS);
 			return removeDeleted(storage, await deleteExpiredAttachments(db, before));
 		},
 	},

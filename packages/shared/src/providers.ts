@@ -21,6 +21,7 @@ import {
 	type ZodMiniType,
 } from 'zod/mini';
 
+import { addYears } from '#/add-years';
 import { withoutNull } from '#/tasks';
 
 const MAX_COMPANY = 200;
@@ -33,6 +34,8 @@ const MAX_PHONE = 50;
 const MAX_EMAIL = 254;
 const MAX_ADDRESS = 500;
 const MAX_NOTE = 2000;
+/** How long the contacts, phone, e-mail, address and note of an archived provider are kept. */
+const PROVIDER_CONTACT_YEARS = 3;
 
 function comparable(name: string): string {
 	return name.trim().normalize('NFC').toLowerCase();
@@ -48,6 +51,16 @@ function comparable(name: string): string {
  */
 function sameName(a: string, b: string): boolean {
 	return comparable(a) === comparable(b);
+}
+
+/**
+ * The one rule for the retention job and for the date a page shows.
+ *
+ * @param archivedAt - When a provider was archived.
+ * @returns Until when its contacts, phone, e-mail, address and note are kept.
+ */
+function providerDetailsUntil(archivedAt: Readonly<Date>): Date {
+	return addYears(archivedAt, PROVIDER_CONTACT_YEARS);
 }
 
 const oneLine = refine<string>(
@@ -156,6 +169,8 @@ export {
 	MAX_PHONE,
 	MAX_TRADE,
 	MAX_TRADES,
+	PROVIDER_CONTACT_YEARS,
+	providerDetailsUntil,
 	providerInputSchema,
 	providerListResponseSchema,
 	providerSchema,

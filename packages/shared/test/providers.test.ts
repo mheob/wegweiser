@@ -7,6 +7,8 @@ import {
 	MAX_CONTACTS,
 	MAX_TRADE,
 	MAX_TRADES,
+	PROVIDER_CONTACT_YEARS,
+	providerDetailsUntil,
 	providerInputSchema,
 	providerListResponseSchema,
 	providerSchema,
@@ -274,5 +276,28 @@ describe('the api of providers', () => {
 	it('has its path and error code', () => {
 		expect(API_PATHS.providers).toBe('/api/providers');
 		expect(API_ERROR_CODES).toContain('provider_changed');
+	});
+});
+
+describe(providerDetailsUntil, () => {
+	it.each([
+		['2027-03-01T09:30:00.000Z', '2030-03-01T09:30:00.000Z'],
+		// 2031 has no 29 February: the last day of the month.
+		['2028-02-29T09:30:00.000Z', '2031-02-28T09:30:00.000Z'],
+		// 2032 has one, and it does not move the date.
+		['2029-02-28T09:30:00.000Z', '2032-02-28T09:30:00.000Z'],
+	])('keeps the details of a provider archived at %s until %s', (archivedAt, until) => {
+		expect(providerDetailsUntil(new Date(archivedAt)).toISOString()).toBe(until);
+	});
+
+	it('keeps them for three years', () => {
+		expect(PROVIDER_CONTACT_YEARS).toBe(3);
+	});
+
+	it('leaves its argument alone', () => {
+		const archivedAt = new Date('2027-03-01T09:30:00.000Z');
+		providerDetailsUntil(archivedAt);
+
+		expect(archivedAt.toISOString()).toBe('2027-03-01T09:30:00.000Z');
 	});
 });

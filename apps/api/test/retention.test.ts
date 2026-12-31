@@ -4,8 +4,8 @@ import { mkdir, mkdtemp, readdir, rm, utimes, writeFile } from 'node:fs/promises
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { AUTO_ANONYMIZE_REASON } from '@wegweiser/shared';
-import { desc, eq } from 'drizzle-orm';
+import { API_PATHS, AUTO_ANONYMIZE_REASON } from '@wegweiser/shared';
+import { desc, eq, inArray } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { DB, type Db } from '#/db/client';
@@ -18,6 +18,9 @@ import {
 	notificationDigests,
 	notifications,
 	sections,
+	serviceProviderContacts,
+	serviceProviderTrades,
+	serviceProviders,
 	sessions,
 	taskAttachments,
 	taskEvents,
@@ -31,12 +34,13 @@ import { captureLogs } from '#test/logs';
 import { addWaiting } from '#test/notifications';
 import { createProject } from '#test/projects';
 import { createTestApp, type TestApp } from '#test/test-app';
-import { createUser, signedIn } from '#test/users';
+import { answerOf, createUser, signInAs, signedIn, write } from '#test/users';
 
 const NOW = new Date('2027-06-01T03:00:00Z');
 const DAY_MS = 86_400_000;
 const NOTHING = {
 	abandonedUploads: 0,
+	archivedProviders: 0,
 	attachments: 0,
 	deactivatedPeople: 0,
 	expiredSignInData: 0,
@@ -632,5 +636,175 @@ describe('retention of attachments', () => {
 		expect(left).toHaveLength(102);
 		expect(left).toContain(youngest);
 		await expect(files.retention.run()).resolves.toMatchObject({ orphanedFiles: 1 });
+	});
+});
+
+const DETAILS = {
+	address: 'Musterstraße 1\n12345 Musterstadt',
+	email: 'info@example.org',
+	note: 'Nur vormittags.',
+	phone: '0800 555 02',
+};
+const NO_DETAILS = { address: null, email: null, note: null, phone: null };
+
+/**
+ * Adds a provider with every detail, a trade and a contact.
+ *
+ * @param db - The database.
+ * @param createdBy - Who created it.
+ * @param archivedAt - When it was archived, or null.
+ * @returns Its id.
+ */
+async function addProvider(db: Db, createdBy: string, archivedAt: Date | null): Promise<string> {
+	const [{ id }] = await db
+		.insert(serviceProviders)
+		.values({ ...DETAILS, archivedAt, company: 'Beispiel GmbH', createdBy })
+		.returning({ id: serviceProviders.id });
+	await db
+		.insert(serviceProviderTrades)
+		.values({ position: 0, providerId: id, trade: 'Dachdecker' });
+	await db
+		.insert(serviceProviderContacts)
+		.values({ name: 'Max Muster', phone: '0800 555 03', position: 0, providerId: id });
+	return id;
+}
+
+/**
+ * @param db - The database.
+ * @param id - A provider.
+ * @returns What is stored of it.
+ */
+async function stored(db: Db, id: string): Promise<object> {
+	const [row] = await db.select().from(serviceProviders).where(eq(serviceProviders.id, id));
+	const { address, company, email, note, phone, revision } = row;
+	return {
+		address,
+		company,
+		contacts: await db.$count(serviceProviderContacts, eq(serviceProviderContacts.providerId, id)),
+		email,
+		note,
+		phone,
+		revision,
+		trades: await db.$count(serviceProviderTrades, eq(serviceProviderTrades.providerId, id)),
+	};
+}
+
+const KEPT = { ...DETAILS, company: 'Beispiel GmbH', contacts: 1, revision: 1, trades: 1 };
+const CLEANED = { ...KEPT, ...NO_DETAILS, contacts: 0, revision: 2 };
+
+describe('retention of service providers', () => {
+	let app: TestApp | undefined;
+
+	async function start(now = NOW): Promise<{
+		app: TestApp;
+		db: Db;
+		retention: RetentionService;
+		userId: string;
+	}> {
+		app = await createTestApp({ clock: { now: () => now } });
+		const { id: userId } = await createUser(app, { methods: ['passkey'] });
+		return { app, db: app.get<Db>(DB), retention: app.get(RetentionService), userId };
+	}
+
+	afterEach(async () => {
+		await app?.close();
+		app = undefined;
+	});
+
+	it('deletes the details three years after the archive, and keeps company and trades', async () => {
+		const { db, retention, userId } = await start();
+		const old = await addProvider(db, userId, yearsAgo(3, 1));
+		const young = await addProvider(db, userId, yearsAgo(3, -1));
+		const used = await addProvider(db, userId, null);
+
+		await expect(retention.run()).resolves.toStrictEqual({ ...NOTHING, archivedProviders: 1 });
+		await expect(stored(db, old)).resolves.toStrictEqual(CLEANED);
+		await expect(stored(db, young)).resolves.toStrictEqual(KEPT);
+		await expect(stored(db, used)).resolves.toStrictEqual(KEPT);
+	});
+
+	it('counts only providers that still hold a detail', async () => {
+		const { db, retention, userId } = await start();
+		const onlyContact = await addProvider(db, userId, yearsAgo(4));
+		const onlyNote = await addProvider(db, userId, yearsAgo(4));
+		const nothing = await addProvider(db, userId, yearsAgo(4));
+		await db
+			.update(serviceProviders)
+			.set(NO_DETAILS)
+			.where(inArray(serviceProviders.id, [onlyContact, nothing]));
+		await db
+			.update(serviceProviders)
+			.set({ ...NO_DETAILS, note: 'Nur vormittags.' })
+			.where(eq(serviceProviders.id, onlyNote));
+		await db
+			.delete(serviceProviderContacts)
+			.where(inArray(serviceProviderContacts.providerId, [onlyNote, nothing]));
+
+		await expect(retention.run()).resolves.toStrictEqual({ ...NOTHING, archivedProviders: 2 });
+		await expect(stored(db, onlyContact)).resolves.toStrictEqual(CLEANED);
+		await expect(stored(db, onlyNote)).resolves.toStrictEqual(CLEANED);
+		await expect(stored(db, nothing)).resolves.toStrictEqual({ ...CLEANED, revision: 1 });
+	});
+
+	it('finds nothing in a second run', async () => {
+		const { db, retention, userId } = await start();
+		const id = await addProvider(db, userId, yearsAgo(4));
+		await retention.run();
+
+		await expect(retention.run()).resolves.toStrictEqual(NOTHING);
+		await expect(stored(db, id)).resolves.toStrictEqual(CLEANED);
+	});
+
+	it('stops with a restore, and counts from the new date after another archive', async () => {
+		const { app: current, db, retention, userId } = await start();
+		const restored = await addProvider(db, userId, yearsAgo(4));
+		const again = await addProvider(db, userId, yearsAgo(4));
+		const cookie = await signInAs(current, userId);
+		const post = async (id: string, action: string): Promise<number> => {
+			const route = ['post', `${API_PATHS.providers}/${id}/${action}`] as const;
+			const res = await write(current, cookie, route);
+			return res.status;
+		};
+
+		const statuses = [
+			await post(restored, 'restore'),
+			await post(again, 'restore'),
+			await post(again, 'archive'),
+		];
+
+		expect(statuses).toStrictEqual([204, 204, 204]);
+		await expect(retention.run()).resolves.toMatchObject({ archivedProviders: 0 });
+		await expect(stored(db, restored)).resolves.toStrictEqual({ ...KEPT, revision: 2 });
+		await expect(stored(db, again)).resolves.toStrictEqual({ ...KEPT, revision: 3 });
+	});
+
+	it('refuses a save based on the state before', async () => {
+		const { app: current, db, retention, userId } = await start();
+		const id = await addProvider(db, userId, yearsAgo(4));
+		await retention.run();
+		// The run also deletes sessions, by the time of the test.
+		const cookie = await signInAs(current, userId);
+
+		const res = await write(current, cookie, ['put', `${API_PATHS.providers}/${id}`]).send({
+			...DETAILS,
+			company: 'Beispiel GmbH',
+			contacts: [],
+			revision: 1,
+			trades: [],
+		});
+
+		expect(answerOf(res)).toStrictEqual({ body: { error: 'provider_changed' }, status: 409 });
+		await expect(stored(db, id)).resolves.toStrictEqual(CLEANED);
+	});
+
+	// The page shows the same date (`providerDetailsUntil`).
+	it.each([
+		['2031-02-28T09:00:00Z', 0],
+		['2031-02-28T11:00:00Z', 1],
+	])('takes 28 February for an archive on 29 February: %s', async (now, count) => {
+		const { db, retention, userId } = await start(new Date(now));
+		await addProvider(db, userId, new Date('2028-02-29T10:00:00Z'));
+
+		await expect(retention.run()).resolves.toMatchObject({ archivedProviders: count });
 	});
 });
