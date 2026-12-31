@@ -5,6 +5,7 @@ import type {
 	CreateFieldRequest,
 	ProjectField,
 	ProjectFieldOption,
+	SetFieldValueRequest,
 	UpdateFieldRequest,
 } from '@wegweiser/shared';
 import { firstValueFrom, timer } from 'rxjs';
@@ -18,6 +19,8 @@ import { EXAMPLE_PROVIDERS } from '#/providers/testing/example-providers';
 interface FieldsAnswers {
 	/** The refusal of every change. */
 	readonly change?: ApiResult<never>;
+	/** Called with every value of a task that is sent. */
+	readonly sent?: (fieldId: string, request: SetFieldValueRequest) => void;
 	/** On how many tasks a field has a value by the time it is deleted, once. */
 	readonly usedMeanwhile?: number;
 }
@@ -79,10 +82,18 @@ class FakeFieldsApi {
 	}
 
 	/**
+	 * @param _taskId - The task.
+	 * @param fieldId - The field.
+	 * @param request - Its new value.
 	 * @returns The answer, once the page shows the change as with a server. The task of a story does
 	 *   not load again.
 	 */
-	public async setValue(): Promise<ApiResult> {
+	public async setValue(
+		_taskId: string,
+		fieldId: string,
+		request: SetFieldValueRequest,
+	): Promise<ApiResult> {
+		this.answers.sent?.(fieldId, request);
 		await firstValueFrom(timer(ANSWER_AFTER_MS));
 		return this.answers.change ?? DONE;
 	}

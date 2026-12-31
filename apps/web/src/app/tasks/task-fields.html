@@ -15,7 +15,7 @@
 					[chosen]="row.chosen"
 					[problem]="row.problem"
 					(typed)="type(row.field, $event)"
-					(left)="save(row.field)"
+					(left)="leave(row.field, $event)"
 					(picked)="choose(row.field, $event)"
 				>
 					@if (row.provider; as provider) {

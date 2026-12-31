@@ -70,6 +70,15 @@ const entriesOf = (page: HTMLElement): string[] =>
 const lost = (field: string): string =>
 	t('tasks.panel.unsaved', { field, reason: t('tasks.fields.gone') });
 
+/**
+ * @param field - A date field that is emptied or half typed: it has no value then.
+ * @param validity - What the browser says of it.
+ */
+function setDate(field: HTMLInputElement, validity: Readonly<{ badInput: boolean }>): void {
+	field.value = '';
+	Object.defineProperty(field, 'validity', { configurable: true, value: validity });
+}
+
 /** Lets changes reach the page and the requests leave. */
 async function turn(): Promise<void> {
 	await settled();
@@ -460,8 +469,10 @@ describe('custom fields of an open task', () => {
 
 		it('sends nothing for a field that was only visited or typed back', async () => {
 			await open();
-			input(FIELDS.cost).focus();
-			input(FIELDS.cost).blur();
+			for (const id of [FIELDS.cost, FIELDS.inspection]) {
+				input(id).focus();
+				input(id).blur();
+			}
 			await fill(FIELDS.meter, '1234,50');
 
 			expect(changes()).toHaveLength(0);
@@ -599,6 +610,38 @@ describe('custom fields of an open task', () => {
 			// Anything written into the control would take the typed parts away.
 			expect(field.value).toBe('');
 
+			field.blur();
+			await turn();
+
+			expect(changes()).toHaveLength(0);
+			expect(element(errorOf(FIELDS.inspection)).textContent).toContain(t('tasks.panel.dateError'));
+		});
+
+		/*
+		 * Chromium tells only of the first part of a date that is emptied, and nothing of parts that are
+		 * typed into an empty date: the control says more than its events.
+		 */
+		it('saves a date that was emptied part by part', async () => {
+			await open();
+			const field = input(FIELDS.inspection);
+			field.focus();
+			setDate(field, { badInput: true });
+			field.dispatchEvent(new Event('input'));
+			await turn();
+			setDate(field, { badInput: false });
+			field.blur();
+			await turn();
+
+			expect(change(FIELDS.inspection).request.body).toStrictEqual({ type: 'date', value: null });
+			expect(field.value).toBe('');
+			expect(alerts()).toBe('');
+		});
+
+		it('refuses parts of a date in an empty field', async () => {
+			await open({ fields: withFieldValue(FIELDS.inspection, null) });
+			const field = input(FIELDS.inspection);
+			field.focus();
+			setDate(field, { badInput: true });
 			field.blur();
 			await turn();
 
@@ -880,6 +923,18 @@ describe('custom fields of an open task', () => {
 			expect(change(id).request.body).toStrictEqual(body);
 		});
 
+		it('sends that a date was emptied, also when only the control says so', async () => {
+			await open();
+			const field = input(FIELDS.inspection);
+			field.focus();
+			setDate(field, { badInput: true });
+			field.dispatchEvent(new Event('input'));
+			setDate(field, { badInput: false });
+			await leaveTask();
+
+			expect(change(FIELDS.inspection).request.body).toStrictEqual({ type: 'date', value: null });
+		});
+
 		it('sends what was typed when Escape closes the task', async () => {
 			await open();
 			const field = await type(FIELDS.cost, '12,5');
@@ -912,6 +967,15 @@ describe('custom fields of an open task', () => {
 				t('tasks.panel.unsaved', { field: 'Letzte Prüfung', reason: t('tasks.fields.gone') }),
 			);
 			expect(host.textContent).toContain(t('tasks.panel.typed', { text: '01.02.2027' }));
+		});
+
+		it('sends a number that is clear in the language the person changed to', async () => {
+			await open();
+			await fill(FIELDS.cost, '12.5');
+			await TestBed.inject(I18n).use('en');
+			await leaveTask();
+
+			expect(change(FIELDS.cost).request.body).toStrictEqual({ type: 'amount', value: 1250 });
 		});
 
 		it('tells an unclear number, which was never sent', async () => {
@@ -1039,6 +1103,16 @@ describe('custom fields of an open task', () => {
 
 			expect(copies()).toHaveLength(0);
 			expect(dialog()).toContain(t('tasks.duplicate.unsaved', { field: 'Kosten' }));
+		});
+
+		it('does not copy while parts of a date are missing', async () => {
+			await open({ fields: withFieldValue(FIELDS.inspection, null) });
+			input(FIELDS.inspection).focus();
+			setDate(input(FIELDS.inspection), { badInput: true });
+			await duplicate();
+
+			expect(copies()).toHaveLength(0);
+			expect(dialog()).toContain(t('tasks.duplicate.unsaved', { field: 'Letzte Prüfung' }));
 		});
 
 		it.each([

@@ -52,8 +52,8 @@ export class TaskFieldComponent {
 
 	/** The control after every keystroke. */
 	public readonly typed = output<HTMLInputElement>();
-	/** The typing is over: the field was left, or Enter pressed. */
-	public readonly left = output();
+	/** The control when the typing is over: the field was left, or Enter pressed. */
+	public readonly left = output<HTMLInputElement>();
 	/** The id of the option, `null` for none. */
 	public readonly picked = output<string | null>();
 
@@ -70,6 +70,10 @@ export class TaskFieldComponent {
 
 	protected type(control: EventTarget | null): void {
 		if (control instanceof HTMLInputElement) this.typed.emit(control);
+	}
+
+	protected leave(control: EventTarget | null): void {
+		if (control instanceof HTMLInputElement) this.left.emit(control);
 	}
 
 	protected pick(control: EventTarget | null): void {

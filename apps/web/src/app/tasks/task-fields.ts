@@ -193,9 +193,10 @@ export class TaskFieldsComponent {
 	/** Sends what was typed and not left yet. */
 	public flush(): void {
 		this.told = new Set(this.settledFields());
-		if (this.saves.removed || this.state.deleting() === this.task().id) return;
-		if (!this.saves.isSameAccount() || !this.editable()) return;
 		for (const field of this.task().fields) {
+			const control = this.control(field.id);
+			if (control instanceof HTMLInputElement && this.canSave(field))
+				this.readAgain(field, control);
 			if (this.drafts.get(field.id)?.unsent()) this.save(field);
 		}
 	}
@@ -220,22 +221,54 @@ export class TaskFieldsComponent {
 		}
 	}
 
+	protected leave(field: TaskField, control: HTMLInputElement): void {
+		if (!this.canSave(field)) return;
+		this.readAgain(field, control);
+		this.save(field);
+	}
+
+	/**
+	 * What was typed can mean something else once the typing is over. The browser does not tell of
+	 * every part of a date that is typed or emptied: only the control knows whether it is complete. An
+	 * unclear number can be clear in the language the person has changed to.
+	 *
+	 * @param field - A field of the loaded task.
+	 * @param control - Its control.
+	 */
+	private readAgain(field: TaskField, control: HTMLInputElement): void {
+		const kept = this.draft(field).kept()?.value;
+		const before = kept === undefined ? this.valueOf(field) : kept.value;
+		let entry = kept;
+		if (field.type === 'date') entry = readDate(control, this.textOf(field));
+		else if (isWritten(field.type) && kept !== undefined && before === undefined) {
+			entry = readTyped(field.type, kept.text, this.i18n.locale());
+		}
+		if (entry !== undefined && entry.value !== before) this.draft(field).edit(entry);
+	}
+
+	/**
+	 * A browser fires `blur` also for a control that is taken away with the focus, because its field or
+	 * the right to write is gone. What was typed stays then, and is told.
+	 *
+	 * @param field - A field that had a control.
+	 * @returns Whether its value may go to the server.
+	 */
+	private canSave(field: Known): boolean {
+		if (this.saves.removed || this.state.deleting() === this.task().id) return false;
+		return this.saves.isSameAccount() && this.editable() && this.present().has(field.id);
+	}
+
 	protected choose(field: TaskField, id: string | null): void {
 		this.draft(field).edit(untyped(id));
 		this.save(field);
 	}
 
-	protected save(field: TaskField): void {
+	private save(field: TaskField): void {
+		if (!this.canSave(field)) return;
 		const draft = this.draft(field);
 		const kept = draft.kept();
 		if (kept === null) return;
-		let { value } = kept.value;
-		if (value === undefined && isWritten(field.type)) {
-			// It can be clear in the language the person has changed to.
-			const entry = readTyped(field.type, kept.value.text, this.i18n.locale());
-			draft.edit(entry);
-			({ value } = entry);
-		}
+		const { value } = kept.value;
 		const request = setFieldValueSchema.safeParse({ type: field.type, value });
 		if (request.success) this.send(field, request.data);
 		else draft.invalid();
