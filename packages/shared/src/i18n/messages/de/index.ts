@@ -9,6 +9,7 @@ import { notification } from '#/i18n/messages/de/notification';
 import { pages } from '#/i18n/messages/de/pages';
 import { people } from '#/i18n/messages/de/people';
 import { projects } from '#/i18n/messages/de/projects';
+import { providers } from '#/i18n/messages/de/providers';
 import { roles } from '#/i18n/messages/de/roles';
 import { security } from '#/i18n/messages/de/security';
 import { settings } from '#/i18n/messages/de/settings';
@@ -33,6 +34,7 @@ export const de = {
 	...pages,
 	...people,
 	...projects,
+	...providers,
 	...roles,
 	...security,
 	...settings,

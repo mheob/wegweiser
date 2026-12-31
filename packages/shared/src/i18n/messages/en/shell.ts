@@ -14,6 +14,7 @@ export const shell = {
 	'shell.nav.overview': 'Overview',
 	'shell.nav.people': 'People',
 	'shell.nav.projects': 'Projects',
+	'shell.nav.providers': 'Service providers',
 	'shell.nav.settings': 'Settings',
 	'shell.navLabel': 'Main navigation',
 	'shell.profileLink': 'Your settings',

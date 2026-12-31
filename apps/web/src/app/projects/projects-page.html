@@ -3,12 +3,20 @@
 		<p class="wg-overline">{{ 'projects.overline' | t }}</p>
 		<h1 id="projects-title" class="wg-title">{{ 'projects.heading' | t }}</h1>
 	</div>
-	@if (canCreate()) {
+	@if (canCreate() || canSeeProviders()) {
 		<div class="wg-pagehead__actions">
-			<button type="button" class="wg-btn wg-btn--primary" (click)="openDialog()">
-				<wg-icon name="plus" />
-				{{ 'projects.create' | t }}
-			</button>
+			@if (canSeeProviders()) {
+				<a class="wg-btn wg-btn--secondary projects-providers" routerLink="/dienstleister">
+					<wg-icon name="building" />
+					{{ 'shell.nav.providers' | t }}
+				</a>
+			}
+			@if (canCreate()) {
+				<button type="button" class="wg-btn wg-btn--primary" (click)="openDialog()">
+					<wg-icon name="plus" />
+					{{ 'projects.create' | t }}
+				</button>
+			}
 		</div>
 	}
 </div>

@@ -236,6 +236,7 @@ describe(Shell, () => {
 			'Übersicht',
 			'Meine Aufgaben',
 			'Projekte',
+			'Dienstleister',
 		]);
 		expect(texts(host, '.wg-tabbar a')).toStrictEqual(['Übersicht', 'Projekte', 'Einstellungen']);
 	});

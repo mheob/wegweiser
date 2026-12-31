@@ -89,6 +89,15 @@ export const routes: Routes = [
 				title: 'pages.title.projectSettings',
 			},
 			{
+				canActivate: [permissionGuard('providers.manage')],
+				loadComponent: async () => {
+					const { ProvidersPage } = await import('#/providers/providers-page');
+					return ProvidersPage;
+				},
+				path: 'dienstleister',
+				title: 'pages.title.providers',
+			},
+			{
 				// One component for both, so the list stays as it is while a task opens and closes.
 				children: [
 					{ children: [], path: 'projekte/:id', title: 'pages.title.project' },

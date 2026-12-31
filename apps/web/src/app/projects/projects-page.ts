@@ -49,6 +49,8 @@ export class ProjectsPage {
 	/** The name of the project created last. */
 	protected readonly createdName = signal<string | null>(null);
 	protected readonly canCreate = computed(() => this.session.can('projects.create'));
+	/** The tab bar has no room for the service providers: this page links to them. */
+	protected readonly canSeeProviders = computed(() => this.session.can('providers.manage'));
 	protected readonly dialogProblem = computed(() => {
 		const code = this.problemCode();
 		return code === null ? null : projectsProblemText(code, this.translator);

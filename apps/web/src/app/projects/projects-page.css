@@ -2,6 +2,13 @@
 	margin-block-end: var(--space-4);
 }
 
+/* The sidebar has the entry; below 960 px, as in bundle.css, the tab bar has no room for it. */
+@media (min-width: 961px) {
+	.projects-providers {
+		display: none;
+	}
+}
+
 .projects-list {
 	margin: 0;
 	padding: 0;

@@ -58,6 +58,18 @@ export const WithoutCreatePermission = meta.story({
 	decorators: [applicationConfig(setup(BOARD_ME))],
 	async play({ canvas }) {
 		await expect(canvas.queryByRole('button', { name: t('projects.create') })).toBeNull();
+		// The sidebar has the entry on a wide screen.
+		await expect(canvas.queryByRole('link', { name: t('shell.nav.providers') })).toBeNull();
+	},
+});
+
+/** On a phone the tab bar has no room for the service providers: this page links to them. */
+export const ProvidersLinkNarrow = meta.story({
+	decorators: [applicationConfig(setup(BOARD_ME))],
+	globals: { viewport: { isRotated: false, value: 'mobile1' } },
+	async play({ canvas }) {
+		await expect(canvas.getByRole('link', { name: t('shell.nav.providers') })).toBeVisible();
+		await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
 	},
 });
 

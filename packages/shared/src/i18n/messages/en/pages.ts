@@ -19,6 +19,7 @@ export const pages = {
 	'pages.title.project': 'Project – WEGweiser',
 	'pages.title.projectSettings': 'Project settings – WEGweiser',
 	'pages.title.projects': 'Projects – WEGweiser',
+	'pages.title.providers': 'Service providers – WEGweiser',
 	'pages.title.security': 'Security – WEGweiser',
 	'pages.title.settings': 'Settings – WEGweiser',
 	'pages.title.setup': 'Set up access – WEGweiser',
