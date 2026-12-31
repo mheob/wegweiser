@@ -48,7 +48,7 @@ const providerInputSchema; // { company; trades: string[]; contacts: { name; rol
 const updateProviderSchema; // providerInputSchema plus revision: int ≥ 1
 const providerSchema; // the input's fields plus { id; revision; archivedAt: iso | null }
 const providerListResponseSchema; // { providers: Provider[] }
-// Case-insensitive and trimmed, for the hint and for trades: 'Müller GmbH ' equals 'müller gmbh'.
+// Case-insensitive and trimmed, for the hint and for trades: 'Example Electrics ' equals 'example electrics'.
 function sameName(a: string, b: string): boolean;
 ```
 
