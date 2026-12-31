@@ -141,6 +141,7 @@ export class TaskRoute {
 	protected readonly hidden = computed(() => this.projectPage()?.missing() === true);
 
 	public constructor() {
+		this.state.watchMissing(this.missing);
 		effect(() => {
 			const taskId = this.taskId();
 			const missing = this.missing();

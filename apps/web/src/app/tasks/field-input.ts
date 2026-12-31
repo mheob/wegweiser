@@ -27,7 +27,7 @@ interface FieldEntry {
 	readonly value: FieldValue | undefined;
 }
 
-/** The types whose text a person writes, so that a refused one stays. */
+/** The types whose text a person writes. */
 type WrittenType = 'amount' | 'number' | 'text';
 
 const isWritten = (type: FieldType): type is WrittenType =>
@@ -54,14 +54,13 @@ function readTyped(type: WrittenType, text: string, locale: Locale): FieldEntry 
 /**
  * @param control - The date field, after a keystroke in it.
  * @param shown - The text it was given last.
- * @returns The date. Without a complete one the control reads as empty: the text stays then, as a new
- *   one would be written into the control and take away what is typed.
+ * @returns The date. An unfinished one reads as empty: the text stays then, as a new one would be
+ *   written into the control and take away what is typed.
  */
 function readDate(control: HTMLInputElement, shown: string): FieldEntry {
 	const { value } = control;
-	const text = value === '' ? shown : value;
-	if (isUnfinished(control)) return { text, value: undefined };
-	return { text, value: value === '' ? null : value };
+	if (isUnfinished(control)) return { text: value === '' ? shown : value, value: undefined };
+	return { text: value, value: value === '' ? null : value };
 }
 
 /**

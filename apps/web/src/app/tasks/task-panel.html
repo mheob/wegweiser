@@ -138,7 +138,7 @@
 				<p class="panel-typed">{{ 'tasks.panel.typed' | t: { text: entry.typed } }}</p>
 			}
 		}
-		<dl class="wg-kv">
+		<dl class="wg-kv task-values">
 			<dt>{{ 'tasks.panel.done' | t }}</dt>
 			<dd>
 				<wg-icon [name]="task().completedAt === null ? 'circle-dashed' : 'check-circle'" />
@@ -186,7 +186,12 @@
 		</dl>
 	}
 
-	<app-task-fields [task]="task()" [editable]="canWrite()" [people]="offered()" />
+	<app-task-fields
+		[task]="task()"
+		[editable]="canWrite()"
+		[people]="offered()"
+		(unfocused)="focusTitle()"
+	/>
 
 	@if (canWrite()) {
 		<div class="wg-field panel-description">

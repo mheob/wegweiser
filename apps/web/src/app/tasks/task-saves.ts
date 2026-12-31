@@ -61,13 +61,15 @@ export class TaskSaves {
 	/**
 	 * Tells the page around the panel of a change that the panel cannot show any more.
 	 *
-	 * @param lost - The name of the field as shown, why, the name of the task and the typed text.
+	 * @param lost - The name of the field as shown, why, the name of the task, whether it is still there, and
+	 *   the typed text.
 	 */
 	public report(lost: {
 		readonly code: ApiErrorCode;
 		readonly field: string;
 		readonly name: string;
 		readonly reason?: MessageKey;
+		readonly taskVisible?: boolean;
 		readonly text: string;
 	}): void {
 		const account = this.session.me()?.id;

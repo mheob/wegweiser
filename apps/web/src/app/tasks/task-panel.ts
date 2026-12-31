@@ -44,6 +44,7 @@ import { lastLoaded } from '#/api/last-loaded';
 import { ProblemAlertComponent } from '#/auth/problem-alert';
 import { I18n } from '#/i18n/i18n';
 import { TPipe } from '#/i18n/t-pipe';
+import { personName } from '#/people/person-name';
 import { ProjectsApi } from '#/projects/projects-api';
 import { projectsProblemText } from '#/projects/projects-problem-text';
 import { RichTextEditorComponent } from '#/rich-text/rich-text-editor';
@@ -269,12 +270,12 @@ export class TaskPanelComponent {
 	protected readonly readPeople = computed(() => ({
 		involved: this.task().involved.map((person) => ({
 			inactive: !person.active,
-			name: this.personName(person),
+			name: personName(person, this.translator),
 		})),
 		responsible: this.task().responsible.map((entry) =>
 			entry.kind === 'role'
 				? { inactive: false, name: this.i18n.translate(roleLabelKey(entry.role)) }
-				: { inactive: !entry.person.active, name: this.personName(entry.person) },
+				: { inactive: !entry.person.active, name: personName(entry.person, this.translator) },
 		),
 	}));
 
@@ -331,7 +332,7 @@ export class TaskPanelComponent {
 			// Only where the person is not in another field: a load must not take the focus.
 			const focused = document.activeElement;
 			if (focused === document.body || focused?.id.startsWith('task-link-') === true) {
-				this.title().nativeElement.focus();
+				this.focusTitle();
 			}
 		});
 		const destroyRef = inject(DestroyRef);
@@ -341,6 +342,10 @@ export class TaskPanelComponent {
 			this.flush();
 			this.keepRefused();
 		});
+	}
+
+	protected focusTitle(): void {
+		this.title().nativeElement.focus();
 	}
 
 	protected problemText(field: FieldName): string | null {
@@ -795,12 +800,8 @@ export class TaskPanelComponent {
 			id: person.id,
 			inactive: !person.active,
 			kind: 'person',
-			name: this.personName(person),
+			name: personName(person, this.translator),
 		}));
-	}
-
-	private personName(person: PersonRef): string {
-		return person.name ?? this.i18n.translate('audit.deletedPerson');
 	}
 
 	private date(due: string | null): string | null {
@@ -818,7 +819,7 @@ export class TaskPanelComponent {
 		readonly date: string;
 	} {
 		return {
-			actor: this.personName(actor),
+			actor: personName(actor, this.translator),
 			date: formatBerlinDate(new Date(at), this.i18n.locale()),
 		};
 	}
@@ -846,7 +847,7 @@ export class TaskPanelComponent {
 		if (event.kind === 'commentDeleted' && event.author !== undefined) {
 			return this.i18n.translate('tasks.history.commentDeleted', {
 				...params,
-				author: this.personName(event.author),
+				author: personName(event.author, this.translator),
 			});
 		}
 		if (event.kind === 'field') return this.fieldEventText(event.fieldName ?? null, params);

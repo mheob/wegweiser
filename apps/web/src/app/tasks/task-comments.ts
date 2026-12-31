@@ -21,7 +21,6 @@ import {
 	createCommentSchema,
 	formatBerlinDateTime,
 	hasLevel,
-	type PersonRef,
 	type RichText,
 	richTextToPlainText,
 	sameRichText,
@@ -34,6 +33,7 @@ import { ProblemAlertComponent } from '#/auth/problem-alert';
 import { SessionStore } from '#/auth/session-store';
 import { I18n } from '#/i18n/i18n';
 import { TPipe } from '#/i18n/t-pipe';
+import { personName } from '#/people/person-name';
 import { ProjectsApi } from '#/projects/projects-api';
 import { projectsProblemText } from '#/projects/projects-problem-text';
 import { RichTextEditorComponent } from '#/rich-text/rich-text-editor';
@@ -161,7 +161,7 @@ export class TaskComments {
 				editable: canWrite && mine,
 				edited: comment.editedAt !== null,
 				id: comment.id,
-				name: this.personName(comment.author),
+				name: personName(comment.author, this.translator),
 				// The rights or the archive took the editor away: what was typed is still said.
 				stranded:
 					!canWrite && body !== null && !sameRichText(body, draft?.original ?? null)
@@ -407,10 +407,6 @@ export class TaskComments {
 		if (problem === null) return null;
 		if (problem === 'invalid') return this.i18n.translate('tasks.panel.textTooLong');
 		return projectsProblemText(problem, this.translator);
-	}
-
-	private personName(person: PersonRef): string {
-		return person.name ?? this.i18n.translate('audit.deletedPerson');
 	}
 
 	/** Whoever is writing the new comment keeps the focus when its editor is replaced. */

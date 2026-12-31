@@ -48,17 +48,19 @@ const MAX_FIELD_NAME = 100;
 const MAX_FIELD_TEXT = 500;
 /** 999,999,999.99 euros, for both signs: a credit note is negative. */
 const MAX_CENTS = 99_999_999_999;
+/** The most digits of a number before its decimals. */
+const MAX_WHOLE_DIGITS = 12;
 /** The most decimals of a number. */
 const MAX_DECIMALS = 6;
 
 // The last decimal is not 0, so one fewer comes before it.
 const DECIMAL = new RegExp(
-	String.raw`^(?!-0$)-?(?:0|[1-9]\d{0,11})(?:\.\d{0,${String(MAX_DECIMALS - 1)}}[1-9])?$`,
+	String.raw`^(?!-0$)-?(?:0|[1-9]\d{0,${String(MAX_WHOLE_DIGITS - 1)}})(?:\.\d{0,${String(MAX_DECIMALS - 1)}}[1-9])?$`,
 	'u',
 );
 /**
- * A number of a field, as text so that no digit is lost: up to 12 digits before and `MAX_DECIMALS`
- * after the point. Every number has exactly one form (no `007`, `1.50` or `-0`), so equal numbers
+ * A number of a field, as text so that no digit is lost: up to `MAX_WHOLE_DIGITS` before and
+ * `MAX_DECIMALS` after the point. Every number has exactly one form (no `007`, `1.50` or `-0`), so equal numbers
  * are equal texts.
  */
 const decimalSchema = string().check(regex(DECIMAL));
@@ -200,6 +202,7 @@ export {
 	FIELD_TYPES,
 	MAX_CENTS,
 	MAX_DECIMALS,
+	MAX_WHOLE_DIGITS,
 	MAX_FIELD_NAME,
 	MAX_FIELD_TEXT,
 	MAX_FIELDS,

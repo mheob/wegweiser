@@ -63,7 +63,8 @@ describe(readDate, () => {
 
 	it('reads a date and an emptied field', () => {
 		expect(readDate(dateField('2027-02-01'), '').value).toBe('2027-02-01');
-		expect(readDate(dateField(''), '2027-01-08').value).toBeNull();
+		// With the old date as its text, a refused one would stand in the control again.
+		expect(readDate(dateField(''), '2027-01-08')).toStrictEqual({ text: '', value: null });
 	});
 });
 

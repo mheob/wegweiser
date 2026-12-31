@@ -90,6 +90,24 @@ describe(LostSavesComponent, () => {
 		expect(text(fixture)).not.toContain('nicht gespeichert');
 	});
 
+	it.each([
+		{ named: false, taskVisible: false, unnamed: false },
+		{ named: true, taskVisible: true, unnamed: false },
+		{ named: false, taskVisible: true, unnamed: true },
+	])('names the task only while it can be seen: $taskVisible, $unnamed', async (row) => {
+		TestBed.inject(LostSaves).add({
+			...entry(BOARD_ME.id, 'Rinne'),
+			code: 'not_found',
+			taskVisible: row.taskVisible,
+		});
+		const fixture = TestBed.createComponent(LostSavesComponent);
+		fixture.componentRef.setInput('unnamed', row.unnamed);
+		await fixture.whenStable();
+
+		expect(text(fixture)).toContain('Erledigt: nicht gespeichert.');
+		expect(text(fixture).includes('Rinne')).toBe(row.named);
+	});
+
 	it('keeps what its owner has not seen', async () => {
 		TestBed.inject(LostSaves).add(entry(ADMIN_ME.id, 'Hecke'));
 		const before = await show();

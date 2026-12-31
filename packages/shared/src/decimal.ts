@@ -1,4 +1,4 @@
-import { decimalSchema, MAX_CENTS } from '#/fields';
+import { decimalSchema, MAX_CENTS, MAX_DECIMALS } from '#/fields';
 import { intlTag } from '#/i18n/format';
 import type { Locale } from '#/i18n/locales';
 
@@ -22,17 +22,14 @@ function separators(locale: Locale): { readonly group: string; readonly decimal:
 }
 
 /**
- * Reads a number as people type it, by the rules of the given language. A text that does not fit them
- * is refused, such as `12.5` or `0.123` in German.
+ * Reads a number of any size, see `parseDecimal`.
  *
- * @param text - The typed text. Groups of three digits may be separated as the language does it or by
- *   spaces; the minus may be the typographic one.
+ * @param text - The typed text.
  * @param locale - The language it is typed in.
- * @param places - The most decimals, typed zeros included.
- * @returns The number in the form of `decimalSchema`, or null when the text does not fit the rules
- *   or the number does not fit into a field.
+ * @param places - The most decimals.
+ * @returns The number, or null when the text does not fit the rules.
  */
-function parseDecimal(text: string, locale: Locale, places: number): string | null {
+function readDecimal(text: string, locale: Locale, places: number): string | null {
 	const { decimal, group } = separators(locale);
 	const plain = text
 		.trim()
@@ -48,7 +45,22 @@ function parseDecimal(text: string, locale: Locale, places: number): string | nu
 	const digits = whole.replaceAll(/\D/gu, '').replace(/^0+(?=\d)/u, '');
 	const fraction = decimals.replace(/0+$/u, '');
 	const size = fraction === '' ? digits : `${digits}.${fraction}`;
-	const value = size === '0' ? size : sign + size;
+	return size === '0' ? size : sign + size;
+}
+
+/**
+ * Reads a number as people type it, by the rules of the given language. A text that does not fit them
+ * is refused, such as `12.5` or `0.123` in German.
+ *
+ * @param text - The typed text. Groups of three digits may be separated as the language does it or by
+ *   spaces; the minus may be the typographic one.
+ * @param locale - The language it is typed in.
+ * @param places - The most decimals, typed zeros included.
+ * @returns The number in the form of `decimalSchema`, or null when the text does not fit the rules
+ *   or the number does not fit into a field.
+ */
+function parseDecimal(text: string, locale: Locale, places: number): string | null {
+	const value = readDecimal(text, locale, places);
 	return decimalSchema.safeParse(value).success ? value : null;
 }
 
@@ -65,6 +77,16 @@ function formatDecimal(value: string, locale: Locale): string {
 }
 
 /**
+ * @param text - An amount in euros as people type it.
+ * @returns The number without its `€`. At most one: a second one is left for the reader to refuse.
+ */
+function withoutEuro(text: string): string {
+	const typed = text.trim();
+	const withoutLeading = typed.replace(/^(?<minus>[-\u2212]?)€\s*/u, '$<minus>');
+	return withoutLeading === typed ? typed.replace(/€$/u, '') : withoutLeading;
+}
+
+/**
  * Reads an amount in euros as people type it, with or without a `€` before or after it.
  *
  * @param text - The typed text.
@@ -73,16 +95,26 @@ function formatDecimal(value: string, locale: Locale): string {
  *   or the amount does not fit into a field.
  */
 function parseCents(text: string, locale: Locale): number | null {
-	const typed = text.trim();
-	const withoutLeading = typed.replace(/^(?<minus>[-\u2212]?)€\s*/u, '$<minus>');
-	// At most one sign: what still ends with one after a leading one is refused below.
-	const number = withoutLeading === typed ? typed.replace(/€$/u, '') : withoutLeading;
-	const value = parseDecimal(number, locale, CENT_PLACES);
+	const value = parseDecimal(withoutEuro(text), locale, CENT_PLACES);
 	if (value === null) return null;
 	const [euros = '', decimals = ''] = value.split('.');
 	// Joined as text: 1.15 * 100 is 114.99999999999999.
 	const cents = Number(euros + decimals.padEnd(CENT_PLACES, '0'));
 	return Math.abs(cents) > MAX_CENTS ? null : cents;
+}
+
+/**
+ * @param type - What is typed.
+ * @param text - The typed text.
+ * @param locale - The language it is typed in.
+ * @returns Whether it fits the rules of the language and is refused only for its size.
+ */
+function isTooLarge(type: 'amount' | 'number', text: string, locale: Locale): boolean {
+	return type === 'amount'
+		? readDecimal(withoutEuro(text), locale, CENT_PLACES) !== null &&
+				parseCents(text, locale) === null
+		: readDecimal(text, locale, MAX_DECIMALS) !== null &&
+				parseDecimal(text, locale, MAX_DECIMALS) === null;
 }
 
 /**
@@ -97,4 +129,4 @@ function formatCents(cents: number, locale: Locale): string {
 	return format.format(cents / CENTS_PER_EURO);
 }
 
-export { formatCents, formatDecimal, parseCents, parseDecimal };
+export { formatCents, formatDecimal, isTooLarge, parseCents, parseDecimal };

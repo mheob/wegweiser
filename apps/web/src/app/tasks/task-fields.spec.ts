@@ -523,6 +523,30 @@ describe('custom fields of an open task', () => {
 			expect(input(row.id).value).toBe('12.5');
 		});
 
+		it.each([
+			{ id: FIELDS.meter, text: 'höchstens 12 Stellen vor dem Komma', typed: '1234567890123' },
+			{ id: FIELDS.cost, text: 'und 999.999.999,99 € liegen', typed: '1.000.000.000' },
+		])('names the limit for $typed, which is clear but too large', async (row) => {
+			await open();
+			await fill(row.id, row.typed);
+
+			expect(changes()).toHaveLength(0);
+			expect(element(errorOf(row.id)).textContent.replaceAll('\u00A0', ' ')).toContain(row.text);
+			expect(input(row.id).value).toBe(row.typed);
+		});
+
+		it('is read again in the language the person changed to', async () => {
+			await open();
+			await fill(FIELDS.cost, '12.5');
+			await TestBed.inject(I18n).use('en');
+			await turn();
+			input(FIELDS.cost).focus();
+			input(FIELDS.cost).blur();
+			await turn();
+
+			expect(change(FIELDS.cost).request.body).toStrictEqual({ type: 'amount', value: 1250 });
+		});
+
 		it('follows the language of the person', async () => {
 			await TestBed.inject(I18n).use('en');
 			await open();
@@ -671,15 +695,26 @@ describe('custom fields of an open task', () => {
 			expect(select(id).getAttribute('aria-describedby')).toBe(`task-field-${id}-error`);
 		});
 
-		it('takes a date back', async () => {
+		it.each([
+			{ sent: '2027-02-01', typed: '2027-02-01' },
+			// The control must not show the old date again: the next blur would delete a date they see.
+			{ sent: null, typed: '' },
+		])('keeps the date "$typed" and sends it again', async ({ sent, typed }) => {
 			await open();
-			await fill(FIELDS.inspection, '2027-02-01');
+			await fill(FIELDS.inspection, typed);
 			await refuse(FIELDS.inspection, 'request_failed', 500);
+			await answer();
 
-			expect(input(FIELDS.inspection).value).toBe('2027-01-08');
+			expect(input(FIELDS.inspection).value).toBe(typed);
 			expect(element(errorOf(FIELDS.inspection)).textContent).toContain(
 				t('projects.problem.other'),
 			);
+
+			input(FIELDS.inspection).focus();
+			input(FIELDS.inspection).blur();
+			await turn();
+
+			expect(change(FIELDS.inspection).request.body).toStrictEqual({ type: 'date', value: sent });
 		});
 
 		it('leaves the other fields to be saved', async () => {
@@ -768,6 +803,43 @@ describe('custom fields of an open task', () => {
 			await reload({ fields: withoutFields(FIELDS.cost, FIELDS.meter) });
 
 			expect(document.activeElement).toBe(input(FIELDS.inspection));
+		});
+
+		it('hands the focus to the message about this field, not to an older one', async () => {
+			await open();
+			await type(FIELDS.reference, 'AZ 13');
+			await reload({ fields: withoutFields(FIELDS.reference) });
+			await type(FIELDS.cost, '12,5');
+			await reload({ fields: withoutFields(FIELDS.reference, FIELDS.cost) });
+
+			expect(document.activeElement?.textContent).toContain('Kosten');
+		});
+
+		it('hands the focus to the message about a choice that was taken back', async () => {
+			await open();
+			select(FIELDS.place).focus();
+			await choose(FIELDS.place, OPTIONS.attic);
+			await refuse(FIELDS.place, 'not_found', 404);
+			server = { ...server, fields: withoutFields(FIELDS.place) };
+			await answer();
+
+			expect(document.activeElement?.textContent).toContain(lost('Ort'));
+		});
+
+		it('hands the focus back when the last field goes away, also from a link in it', async () => {
+			await open();
+			element('app-task-field-provider a').focus();
+			await reload({ fields: withoutFields(FIELDS.company) });
+
+			expect(document.activeElement).toBe(select(FIELDS.contact));
+		});
+
+		it('hands the focus to the title of the task when no field is left', async () => {
+			await open({ fields: TASK_FIELDS.filter(({ id }) => id === FIELDS.cost) });
+			input(FIELDS.cost).focus();
+			await reload({ fields: [] });
+
+			expect(document.activeElement?.id).toBe('task-panel-title');
 		});
 
 		it('does not take the focus from another field', async () => {
@@ -866,6 +938,31 @@ describe('custom fields of an open task', () => {
 
 			expect(host.textContent).toContain(t('tasks.panel.typed', { text: 'AZ 13' }));
 			expect(host.textContent).toContain(t('tasks.panel.typed', { text: '12,5' }));
+		});
+
+		it('names the task when only the field is gone', async () => {
+			await open();
+			await type(FIELDS.cost, '12,5');
+			await reload({ fields: withoutFields(FIELDS.cost) });
+			await leaveTask();
+			await answer();
+
+			expect(alerts()).toContain('„Dachrinne reinigen“, Kosten: nicht gespeichert.');
+			expect(alerts()).toContain(t('tasks.fields.gone'));
+		});
+
+		it('does not name a task that is gone too', async () => {
+			await open();
+			await type(FIELDS.cost, '12,5');
+			await reload({ fields: withoutFields(FIELDS.cost) });
+			TestBed.inject(ProjectsApi).reload();
+			await turn();
+			http.expectOne(TASK_URL).flush({ error: 'not_found' }, { status: 404, statusText: 'No' });
+			await answer();
+
+			expect(host.textContent).toContain(t('tasks.panel.typed', { text: '12,5' }));
+			expect(alerts()).toContain('Kosten');
+			expect(alerts()).not.toContain('Dachrinne reinigen');
 		});
 
 		it('never sends a half-typed year, and says nothing of it', async () => {

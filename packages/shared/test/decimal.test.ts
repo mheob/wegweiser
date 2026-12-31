@@ -4,6 +4,7 @@ import {
 	decimalSchema,
 	formatCents,
 	formatDecimal,
+	isTooLarge,
 	type Locale,
 	LOCALES,
 	MAX_CENTS,
@@ -219,6 +220,23 @@ describe(parseCents, () => {
 		expect(parseCents('-999.999.999,99', 'de')).toBe(-MAX_CENTS);
 		expect(parseCents('1.000.000.000', 'de')).toBeNull();
 		expect(parseCents('-1.000.000.000', 'de')).toBeNull();
+	});
+});
+
+describe(isTooLarge, () => {
+	it.each<{ large: boolean; text: string; type: 'amount' | 'number' }>([
+		{ large: true, text: '1234567890123', type: 'number' },
+		{ large: true, text: '-1.234.567.890.123,5', type: 'number' },
+		{ large: false, text: '999.999.999.999,999999', type: 'number' },
+		{ large: true, text: '1.000.000.000', type: 'amount' },
+		{ large: true, text: '-1234567890123 €', type: 'amount' },
+		{ large: false, text: '999.999.999,99', type: 'amount' },
+		// Not clear, so their size is not known.
+		{ large: false, text: '12.5', type: 'number' },
+		{ large: false, text: '1.000.000.000,123', type: 'amount' },
+		{ large: false, text: 'viel', type: 'amount' },
+	])('says $large for the $type $text', ({ large, text, type }) => {
+		expect(isTooLarge(type, text, 'de')).toBe(large);
 	});
 });
 
