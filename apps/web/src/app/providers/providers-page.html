@@ -1,7 +1,7 @@
 <div class="wg-pagehead">
 	<div>
 		<p class="wg-overline">{{ 'providers.overline' | t }}</p>
-		<h1 id="providers-title" class="wg-title">{{ 'providers.heading' | t }}</h1>
+		<h1 id="providers-title" class="wg-title" tabindex="-1">{{ 'providers.heading' | t }}</h1>
 	</div>
 	@if (mayCreate() && !empty()) {
 		<div class="wg-pagehead__actions">
@@ -139,6 +139,6 @@
 		[problem]="formProblem()"
 		[provider]="null"
 		(submitted)="create($event)"
-		(dismissed)="creating.set(false)"
+		(dismissed)="closeForm()"
 	/>
 }

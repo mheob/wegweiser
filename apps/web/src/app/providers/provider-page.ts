@@ -4,6 +4,7 @@ import {
 	ChangeDetectionStrategy,
 	Component,
 	computed,
+	DestroyRef,
 	type ElementRef,
 	inject,
 	Injector,
@@ -34,6 +35,7 @@ import { I18n } from '#/i18n/i18n';
 import { TPipe } from '#/i18n/t-pipe';
 import { NotFoundPage } from '#/pages/not-found-page';
 import { ConfirmDialogComponent } from '#/projects/confirm-dialog';
+import { catchLostFocus } from '#/providers/lost-focus';
 import { phoneHref } from '#/providers/phone-href';
 import { ProviderDialogComponent } from '#/providers/provider-dialog';
 import { ProviderNotice } from '#/providers/provider-notice';
@@ -113,6 +115,7 @@ const hasDetails = ({ address, contacts, email, note, phone }: Provider): boolea
 export class ProviderPage {
 	private readonly api = inject(ProvidersApi);
 	private readonly i18n = inject(I18n);
+	private readonly destroyRef = inject(DestroyRef);
 	private readonly injector = inject(Injector);
 	private readonly router = inject(Router);
 	private readonly session = inject(SessionStore);
@@ -184,6 +187,17 @@ export class ProviderPage {
 		source: this.key,
 	});
 
+	/** The provider was here, so its controls may have had the focus. */
+	private readonly shown = linkedSignal<{ key: string; there: boolean }, boolean>({
+		computation: ({ key, there }, previous) =>
+			there || (previous?.value === true && previous.source.key === key),
+		source: () => ({ key: this.key(), there: this.provider() !== null }),
+	});
+	private readonly returnFocus = catchLostFocus(() => {
+		const says = this.problem() !== null || this.missing();
+		return this.shown() && says && this.provider() === null && this.editing() === null;
+	});
+
 	public constructor() {
 		// The names and trades of the others may be from an earlier visit.
 		this.api.providers.reload();
@@ -195,6 +209,11 @@ export class ProviderPage {
 		this.clear();
 		this.formProblem.set(null);
 		this.editing.set(this.provider());
+	}
+
+	protected closeForm(): void {
+		this.editing.set(null);
+		this.returnFocus('provider-edit');
 	}
 
 	protected async save(input: ProviderInput): Promise<void> {
@@ -213,13 +232,12 @@ export class ProviderPage {
 	protected async loadLatest(): Promise<void> {
 		const base = this.editing();
 		if (this.busy() || base === null) return;
+		this.formProblem.set(null);
 		const result = await this.run(async () => this.api.latest(base.id));
 		// The person may have closed the form in the meantime.
 		if (result === null || this.editing() !== base) return;
-		if (result.ok) {
-			this.formProblem.set(null);
-			this.editing.set(result.value);
-		} else this.formProblem.set(result.error);
+		if (result.ok) this.editing.set(result.value);
+		else this.formProblem.set(result.error);
 	}
 
 	protected askToDelete(): void {
@@ -266,14 +284,15 @@ export class ProviderPage {
 	 * Runs one change at a time.
 	 *
 	 * @param change - The change.
-	 * @returns Its answer; null when the page shows another provider or account by now.
+	 * @returns Its answer; null when the person left the page, or it shows another
+	 * provider or account by now.
 	 */
 	private async run<T>(change: () => Promise<ApiResult<T>>): Promise<ApiResult<T> | null> {
 		const key = this.key();
 		this.busy.set(true);
 		const result = await change();
 		this.busy.set(false);
-		return key === this.key() ? result : null;
+		return !this.destroyRef.destroyed && key === this.key() ? result : null;
 	}
 
 	private showSaved(): void {

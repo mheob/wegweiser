@@ -25,6 +25,7 @@ const NOT_FOUND = { status: 404, statusText: 'Not Found' };
 const CONFLICT = { status: 409, statusText: 'Conflict' };
 
 const MUELLER = EXAMPLE_PROVIDER;
+const LOADING = 'Der aktuelle Stand wird geladen.';
 const EMPTY = { address: null, contacts: [], email: null, note: null, phone: null };
 
 @Component({ selector: 'app-stub', template: '' })
@@ -49,6 +50,12 @@ async function turn(): Promise<void> {
 	TestBed.tick();
 }
 
+/** Opens another page, as a click in the sidebar does. */
+async function leave(): Promise<void> {
+	await TestBed.inject(Router).navigateByUrl('/aufgaben');
+	await turn();
+}
+
 const textOf = (element: Element | null): string =>
 	element?.textContent.replaceAll(/\s+/gu, ' ').trim() ?? '';
 
@@ -70,6 +77,7 @@ describe(ProviderPage, () => {
 				provideRouter([
 					{ component: ProviderPage, path: 'dienstleister/:id' },
 					{ component: Stub, path: 'dienstleister' },
+					{ component: Stub, path: 'aufgaben' },
 				]),
 				{ provide: SessionStore, useValue: session },
 			],
@@ -134,6 +142,21 @@ describe(ProviderPage, () => {
 		await turn();
 	}
 
+	/**
+	 * Refuses the change that waits, and every load after it.
+	 *
+	 * @param code - The code of the refusal.
+	 * @param answered - Its status.
+	 */
+	async function refuse(code: string, answered: typeof FORBIDDEN): Promise<void> {
+		http.expectOne((candidate) => isChange(candidate)).flush({ error: code }, answered);
+		await turn();
+		for (const request of http.match(() => true)) request.flush({ error: code }, answered);
+		await turn();
+	}
+
+	const locked = (): boolean | undefined =>
+		host.querySelector<HTMLTextAreaElement>('#provider-note')?.readOnly;
 	const valueOf = (selector: string): string | undefined =>
 		host.querySelector<HTMLInputElement>(selector)?.value;
 	const banner = (): string => textOf(host.querySelector('#provider-archived'));
@@ -247,6 +270,59 @@ describe(ProviderPage, () => {
 		expect(http.match(({ url }) => url === URL)).toHaveLength(0);
 	});
 
+	it('leaves a person alone who went to another page before the deletion was answered', async () => {
+		await show();
+		await click('#provider-delete');
+		await click('#confirm-action');
+		await leave();
+		http.expectOne((candidate) => isChange(candidate)).flush(null, NO_CONTENT);
+		await turn();
+
+		expect(TestBed.inject(Router).url).toBe('/aufgaben');
+	});
+
+	it('takes the answer of a save after the person left the page', async () => {
+		await show();
+		await click('#provider-edit');
+		await type('#provider-note', 'Neu');
+		await save();
+		await leave();
+		http.expectOne((candidate) => isChange(candidate)).flush(null, NO_CONTENT);
+		await turn();
+
+		expect(TestBed.inject(Router).url).toBe('/aufgaben');
+	});
+
+	it.each([
+		{ answered: FORBIDDEN, code: 'forbidden', id: '#provider-archive', target: 'DIV' },
+		{ answered: NOT_FOUND, code: 'not_found', id: '#provider-delete', target: 'H1' },
+	])('moves the focus on when $code takes $id away', async ({ answered, code, id, target }) => {
+		await show();
+		host.querySelector<HTMLElement>(id)?.focus();
+		await click(id);
+		await click('#confirm-action');
+		await refuse(code, answered);
+
+		expect(host.querySelector(id)).toBeNull();
+		expect(document.activeElement?.tagName).toBe(target);
+	});
+
+	it.each([
+		{ answered: FORBIDDEN, code: 'forbidden', target: 'DIV' },
+		{ answered: NOT_FOUND, code: 'not_found', target: 'H1' },
+	])('moves the focus on when the form closes after $code', async ({ answered, code, target }) => {
+		await show();
+		await click('#provider-edit');
+		await type('#provider-note', 'Neu');
+		await save();
+		await refuse(code, answered);
+		await click('#provider-cancel');
+		await click('#confirm-action');
+
+		expect(host.querySelector('dialog')).toBeNull();
+		expect(document.activeElement?.tagName).toBe(target);
+	});
+
 	it('says that a provider was created, and moves the focus there', async () => {
 		await open(new ProviderNotice('created', 'Müller Wärme GmbH'));
 		await answer();
@@ -277,6 +353,21 @@ describe(ProviderPage, () => {
 		expect(document.activeElement?.id).toBe('provider-status');
 		expect(textOf(host)).toContain('Neu');
 	});
+
+	/** Asks for their state, and the load fails. */
+	async function failToLoad(): Promise<void> {
+		await click('#provider-latest');
+		await click('#confirm-action');
+
+		expect(host.querySelector('dialog [role="alert"]')).toBeNull();
+		expect(textOf(host.querySelector('dialog'))).toContain(LOADING);
+
+		http.expectOne(URL).error(new ProgressEvent('error'));
+		await turn();
+
+		expect(textOf(document.activeElement)).toContain('Das hat nicht geklappt.');
+		expect(textOf(host.querySelector('dialog'))).not.toContain(LOADING);
+	}
 
 	describe('after someone else saved', () => {
 		const theirs: Provider = {
@@ -310,6 +401,31 @@ describe(ProviderPage, () => {
 			expect(valueOf('#provider-note')).toBe('Neu');
 			expect(host.querySelectorAll('.contact')).toHaveLength(1);
 			await expect(saveAndRefuse()).resolves.toMatchObject({ note: 'Neu', revision: 1 });
+		});
+
+		it('says each time that their state is loading, and that it failed', async () => {
+			await saveAndRefuse();
+			await failToLoad();
+			// The same failure again: the alert goes and comes back, so it is announced.
+			await failToLoad();
+
+			expect(host.querySelector('#provider-latest')).not.toBeNull();
+			expect(valueOf('#provider-note')).toBe('Neu');
+		});
+
+		it('takes no typing while it saves or loads their state', async () => {
+			await save();
+
+			expect(locked()).toBe(true);
+
+			await saveAndRefuse();
+
+			expect(locked()).toBe(false);
+
+			await click('#provider-latest');
+			await click('#confirm-action');
+
+			expect(locked()).toBe(true);
 		});
 
 		it('loads their state into the form on request and saves on top of it', async () => {

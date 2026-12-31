@@ -26,7 +26,7 @@
 		<div class="wg-pagehead">
 			<div>
 				<p class="wg-overline">{{ 'providers.heading' | t }}</p>
-				<h1 class="wg-title">{{ shown.company }}</h1>
+				<h1 class="wg-title" tabindex="-1">{{ shown.company }}</h1>
 			</div>
 			<div class="wg-pagehead__actions">
 				<button
@@ -197,6 +197,6 @@
 		[provider]="base"
 		(submitted)="save($event)"
 		(latestWanted)="loadLatest()"
-		(dismissed)="editing.set(null)"
+		(dismissed)="closeForm()"
 	/>
 }

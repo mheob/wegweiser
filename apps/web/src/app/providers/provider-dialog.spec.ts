@@ -290,6 +290,62 @@ describe(ProviderDialogComponent, () => {
 		expect(dismissed).toBe(0);
 	});
 
+	it('takes nothing new while it saves, and keeps the focus', async () => {
+		await render(MUELLER);
+		await type('#provider-trades', 'Aufzug');
+		field('#provider-trades').focus();
+		await set('busy', true);
+		const fields = [...host.querySelectorAll<HTMLInputElement>('input, textarea')];
+
+		expect(fields.filter(({ readOnly }) => !readOnly)).toStrictEqual([]);
+		expect(document.activeElement?.id).toBe('provider-trades');
+		// Neither a new trade nor a sent form.
+		await expect(press('#provider-trades', 'Enter')).resolves.toBe(false);
+
+		await type('#provider-trades', 'Aufzug,');
+		await click('#provider-trades-add');
+		await click('.trades__remove');
+		await click('.contact__remove');
+		await click('#provider-contact-add');
+
+		expect(chips()).toStrictEqual(['Heizung', 'Ölfeuerung']);
+		expect(host.querySelectorAll('.contact')).toHaveLength(1);
+	});
+
+	it.each([
+		{ init: { isComposing: true }, name: 'during the composition' },
+		{ init: { keyCode: 229 }, name: 'right after it, as Safari sends it' },
+	])('leaves the keys of an input method alone $name', async ({ init }) => {
+		await render(MUELLER);
+		await type('#provider-trades', 'Aufzug');
+		for (const key of ['Enter', 'Escape']) {
+			element('#provider-trades').dispatchEvent(
+				new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key, ...init }),
+			);
+		}
+		await fixture.whenStable();
+
+		expect(chips()).toStrictEqual(['Heizung', 'Ölfeuerung']);
+		expect(asks()).toBe(false);
+	});
+
+	it('adds a trade with a comma only once its composition is done', async () => {
+		await render();
+		const trades = field('#provider-trades');
+		trades.value = 'Aufzug,';
+		trades.dispatchEvent(new InputEvent('input', { isComposing: true }));
+		await fixture.whenStable();
+
+		expect(chips()).toStrictEqual([]);
+		expect(trades.value).toBe('Aufzug,');
+
+		trades.dispatchEvent(new CompositionEvent('compositionend'));
+		await fixture.whenStable();
+
+		expect(chips()).toStrictEqual(['Aufzug']);
+		expect(trades.value).toBe('');
+	});
+
 	it('never takes a reloaded provider into the fields by itself', async () => {
 		await render(MUELLER);
 		await type('#provider-note', 'Neu');

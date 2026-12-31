@@ -4,6 +4,7 @@ import {
 	ChangeDetectionStrategy,
 	Component,
 	computed,
+	DestroyRef,
 	type ElementRef,
 	inject,
 	linkedSignal,
@@ -18,6 +19,7 @@ import { ProblemAlertComponent } from '#/auth/problem-alert';
 import { SessionStore } from '#/auth/session-store';
 import { I18n } from '#/i18n/i18n';
 import { TPipe } from '#/i18n/t-pipe';
+import { catchLostFocus } from '#/providers/lost-focus';
 import { phoneHref } from '#/providers/phone-href';
 import { ProviderDialogComponent } from '#/providers/provider-dialog';
 import { ProviderNotice } from '#/providers/provider-notice';
@@ -41,6 +43,7 @@ import { IconComponent } from '#/ui/icon';
 export class ProvidersPage {
 	private readonly api = inject(ProvidersApi);
 	private readonly i18n = inject(I18n);
+	private readonly destroyRef = inject(DestroyRef);
 	private readonly router = inject(Router);
 	private readonly session = inject(SessionStore);
 	private readonly tag = computed(() => intlTag(this.i18n.locale()));
@@ -100,6 +103,19 @@ export class ProvidersPage {
 		this.found(true).length > 0 ? 'providers.noMatchArchived' : 'providers.noMatch',
 	);
 
+	/** The list was here, so its controls may have had the focus. */
+	private readonly shown = linkedSignal<{ account: string | undefined; there: boolean }, boolean>({
+		computation: ({ account, there }, previous) =>
+			there || (previous?.value === true && previous.source.account === account),
+		source: () => ({
+			account: this.account(),
+			there: this.problem() === null && !this.loading(),
+		}),
+	});
+	private readonly returnFocus = catchLostFocus(
+		() => this.shown() && this.problem() !== null && !this.creating(),
+	);
+
 	public constructor() {
 		// The list may be from an earlier visit.
 		this.api.providers.reload();
@@ -117,6 +133,11 @@ export class ProvidersPage {
 		this.creating.set(true);
 	}
 
+	protected closeForm(): void {
+		this.creating.set(false);
+		this.returnFocus('provider-create');
+	}
+
 	protected async create(input: ProviderInput): Promise<void> {
 		if (this.busy()) return;
 		const account = this.account();
@@ -124,7 +145,8 @@ export class ProvidersPage {
 		this.formProblem.set(null);
 		const result = await this.api.create(input);
 		this.busy.set(false);
-		if (account !== this.account()) return;
+		// The person may be on another page by now, or be another one.
+		if (this.destroyRef.destroyed || account !== this.account()) return;
 		if (result.ok) await this.showCreated(result.value.id, input.company);
 		else this.formProblem.set(result.error);
 	}

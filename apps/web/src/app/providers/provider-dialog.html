@@ -32,7 +32,9 @@
 					</button>
 				}
 				<div role="status">
-					@if (refilled()) {
+					@if (loadingLatest()) {
+						<p class="provider-form__text">{{ 'providers.form.latestLoading' | t }}</p>
+					} @else if (refilled()) {
 						<p class="provider-form__text">{{ 'providers.form.latestLoaded' | t }}</p>
 					}
 				</div>
@@ -46,6 +48,7 @@
 					type="text"
 					autocomplete="off"
 					aria-required="true"
+					[readOnly]="busy()"
 					[value]="draft().company"
 					[attr.aria-invalid]="problems().has('company')"
 					[attr.aria-describedby]="problems().has('company') ? 'provider-company-error' : null"
@@ -79,6 +82,7 @@
 			</div>
 
 			<app-trade-input
+				[busy]="busy()"
 				[inUse]="inUse()"
 				[problem]="problems().get('trades') ?? null"
 				[text]="draft().trade"
@@ -95,6 +99,7 @@
 						autocomplete="off"
 						[id]="'provider-' + field.name"
 						[type]="field.type"
+						[readOnly]="busy()"
 						[value]="draft()[field.name]"
 						[attr.aria-invalid]="problems().has(field.name)"
 						[attr.aria-describedby]="
@@ -118,6 +123,7 @@
 						autocomplete="off"
 						[id]="'provider-' + field.name"
 						[rows]="field.rows"
+						[readOnly]="busy()"
 						[value]="draft()[field.name]"
 						[attr.aria-invalid]="problems().has(field.name)"
 						[attr.aria-describedby]="
@@ -135,6 +141,7 @@
 			}
 
 			<app-contact-fields
+				[busy]="busy()"
 				[contacts]="draft().contacts"
 				[problems]="problems()"
 				(contactsChange)="patch({ contacts: $event })"

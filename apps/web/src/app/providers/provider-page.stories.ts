@@ -23,7 +23,7 @@ const NO_DETAILS = { address: null, contacts: [], email: null, note: null, phone
  * @param state - How the load stands; without it, the provider is there.
  * @returns The application config.
  */
-function setup(provider?: Provider, state?: number | 'loading'): ApplicationConfig {
+function setup(provider?: Provider, state?: number | 'loading' | 'refusing'): ApplicationConfig {
 	return {
 		providers: [
 			provideProviders(EXAMPLE_PROVIDERS, state, provider),
@@ -90,6 +90,21 @@ export const DiscardedForm = meta.story({
 		);
 		await waitFor(async () => expect(canvas.queryByRole('dialog')).toBeNull());
 		await expect(edit).toHaveFocus();
+	},
+});
+
+/** The button that opened the form is gone when it closes: the focus goes to what says why. */
+export const LostPermission = meta.story({
+	decorators: [applicationConfig(setup(undefined, 'refusing'))],
+	async play({ canvas }) {
+		await userEvent.click(canvas.getByRole('button', { name: t('providers.page.edit') }));
+		const form = within(await canvas.findByRole('dialog'));
+		await userEvent.click(form.getByRole('button', { name: t('providers.form.save') }));
+		await expect(await form.findByText(t('providers.form.forbidden'))).toBeVisible();
+		await userEvent.click(form.getByRole('button', { name: t('providers.form.cancel') }));
+		await waitFor(async () => expect(canvas.queryByRole('dialog')).toBeNull());
+		await waitFor(async () => expect(canvas.getByRole('alert')).toHaveFocus());
+		await expect(canvas.getByRole('alert')).toHaveTextContent(t('providers.problem.forbidden'));
 	},
 });
 

@@ -18,6 +18,7 @@ import { MAX_TRADE, type MessageKey, sameName } from '@wegweiser/shared';
 
 import { I18n } from '#/i18n/i18n';
 import { TPipe } from '#/i18n/t-pipe';
+import { isComposing } from '#/providers/composing';
 import { addTrades } from '#/providers/provider-draft';
 import { IconComponent } from '#/ui/icon';
 
@@ -39,6 +40,8 @@ interface Note {
 	templateUrl: './trade-input.html',
 })
 export class TradeInputComponent {
+	/** The form is being sent: nothing can be changed. */
+	public readonly busy = input(false);
 	/** The trades of the other providers: a typed trade takes their spelling. */
 	public readonly inUse = input<readonly string[]>([]);
 	/** The text of an error of the form. */
@@ -66,10 +69,15 @@ export class TradeInputComponent {
 		this.inUse().filter((known) => !this.trades().some((trade) => sameName(trade, known))),
 	);
 
-	protected type(): void {
+	/**
+	 * A comma adds the trade, but not while an input method still composes the text.
+	 *
+	 * @param event - The input, or the end of a composition.
+	 */
+	protected type(event: Event): void {
 		const { value } = this.field().nativeElement;
 		this.note.set(null);
-		if (value.includes(',')) this.add(value);
+		if (value.includes(',') && !isComposing(event) && !this.busy()) this.add(value);
 		else this.text.set(value);
 	}
 
@@ -79,18 +87,20 @@ export class TradeInputComponent {
 	 * @param event - The key press.
 	 */
 	protected enter(event: Event): void {
-		// While a composed character is open, Enter only confirms it.
-		if (event instanceof KeyboardEvent && event.isComposing) return;
+		// Then it only confirms a character.
+		if (isComposing(event)) return;
 		event.preventDefault();
-		this.add(this.text());
+		if (!this.busy()) this.add(this.text());
 	}
 
 	protected press(): void {
+		if (this.busy()) return;
 		this.add(this.text());
 		this.field().nativeElement.focus();
 	}
 
 	protected remove(at: number): void {
+		if (this.busy()) return;
 		const trade = this.trades().at(at);
 		if (trade === undefined) return;
 		this.trades.set(this.trades().filter((_, index) => index !== at));

@@ -2,10 +2,10 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef, Component } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { API_PATHS, type Provider } from '@wegweiser/shared';
-import { assert, beforeEach, describe, expect, it } from 'vite-plus/test';
+import { afterEach, assert, beforeEach, describe, expect, it } from 'vite-plus/test';
 
 import { SessionStore } from '#/auth/session-store';
 import { ADMIN_ME, BOARD_ME } from '#/auth/testing/example-people';
@@ -29,6 +29,12 @@ function showModal(this: HTMLDialogElement): void {
 	this.open = true;
 }
 
+function close(this: HTMLDialogElement): void {
+	if (!this.open) return;
+	this.open = false;
+	this.dispatchEvent(new Event('close'));
+}
+
 @Component({ selector: 'app-stub', template: '' })
 class Stub {}
 
@@ -36,9 +42,11 @@ describe(ProvidersPage, () => {
 	let session: FakeSession;
 	let http: HttpTestingController;
 	let host: HTMLElement;
+	let fixture: ComponentFixture<ProvidersPage>;
 
 	beforeEach(() => {
 		HTMLDialogElement.prototype.showModal = showModal;
+		HTMLDialogElement.prototype.close = close;
 		session = new FakeSession(BOARD_ME);
 		TestBed.configureTestingModule({
 			providers: [
@@ -49,10 +57,16 @@ describe(ProvidersPage, () => {
 			],
 		});
 		http = TestBed.inject(HttpTestingController);
-		const root: unknown = TestBed.createComponent(ProvidersPage).nativeElement;
+		fixture = TestBed.createComponent(ProvidersPage);
+		const root: unknown = fixture.nativeElement;
 		assert(root instanceof HTMLElement);
 		host = root;
+		document.body.append(host);
 		TestBed.tick();
+	});
+
+	afterEach(() => {
+		document.body.replaceChildren();
 	});
 
 	async function answer(providers: Provider[] = EXAMPLE_PROVIDERS): Promise<void> {
@@ -202,6 +216,21 @@ describe(ProvidersPage, () => {
 		);
 	});
 
+	it('opens no page when the person left before the creation was answered', async () => {
+		await answer();
+		await fillIn('Beispiel Sanitär');
+		const saved = save();
+		const request = http.expectOne(({ method }) => method === 'POST');
+		fixture.destroy();
+		request.flush({ id: EXAMPLE_PROVIDER.id }, { status: 201, statusText: 'Created' });
+		await settled();
+		http.expectOne(API_PATHS.providers).flush({ providers: EXAMPLE_PROVIDERS });
+		await saved;
+		await settled();
+
+		expect(TestBed.inject(Router).url).toBe('/');
+	});
+
 	it('keeps the form with its values after a 403 and empties the list behind it', async () => {
 		await answer();
 		await fillIn('Beispiel Sanitär');
@@ -223,6 +252,15 @@ describe(ProvidersPage, () => {
 			'Beispiel Sanitär',
 		);
 		expect(companies()).toStrictEqual([]);
+
+		// The button that opened the form is gone: the focus goes to what says why.
+		host.querySelector<HTMLElement>('#provider-cancel')?.click();
+		await settle();
+		host.querySelector<HTMLElement>('#confirm-action')?.click();
+		await settle();
+
+		expect(host.querySelector('dialog')).toBeNull();
+		expect(document.activeElement?.getAttribute('role')).toBe('alert');
 	});
 
 	it('shows nothing of the providers after a 403', async () => {

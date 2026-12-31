@@ -29,6 +29,7 @@ import { ProblemAlertComponent } from '#/auth/problem-alert';
 import { I18n } from '#/i18n/i18n';
 import { TPipe } from '#/i18n/t-pipe';
 import { ConfirmDialogComponent } from '#/projects/confirm-dialog';
+import { isComposing } from '#/providers/composing';
 import { ContactFieldsComponent } from '#/providers/contact-fields';
 import {
 	addTrades,
@@ -100,7 +101,8 @@ export class ProviderDialogComponent {
 	private readonly base = signal<ProviderDraft | null>(null);
 	/** The fields a save was refused for: an error shows there until the field is right. */
 	private readonly refused = signal<ReadonlySet<string>>(new Set());
-	private waitsForLatest = false;
+	private readonly waitsForLatest = signal(false);
+	protected readonly loadingLatest = computed(() => this.busy() && this.waitsForLatest());
 	/** The person answered the question, or nothing would be lost. */
 	private mayClose = false;
 
@@ -125,10 +127,14 @@ export class ProviderDialogComponent {
 		const code = this.problem();
 		return code === null ? null : formProblem(code);
 	});
-	/** Someone else saved. It stays so while their state could not be loaded. */
+	/**
+	 * Someone else saved. It stays so until their state is in the form: a new attempt clears the
+	 * problem first, and it may fail.
+	 */
 	protected readonly outdated = linkedSignal<ApiErrorCode | null, boolean>({
 		computation: (code, previous) =>
-			code === 'provider_changed' || (code === 'request_failed' && previous?.value === true),
+			code === 'provider_changed' ||
+			((code === null || code === 'request_failed') && previous?.value === true),
 		source: this.problem,
 	});
 	protected readonly problems = computed<ReadonlyMap<string, string>>(() => {
@@ -146,7 +152,7 @@ export class ProviderDialogComponent {
 			const provider = this.provider();
 			untracked(() => {
 				if (this.base() === null) this.fill(provider);
-				else if (this.waitsForLatest) this.refill(provider);
+				else if (this.waitsForLatest()) this.refill(provider);
 			});
 		});
 		afterNextRender(() => {
@@ -170,7 +176,7 @@ export class ProviderDialogComponent {
 	protected submit(event: Event): void {
 		event.preventDefault();
 		if (this.busy()) return;
-		this.waitsForLatest = false;
+		this.waitsForLatest.set(false);
 		const { input: provider, problems } = checkDraft(this.complete());
 		this.refused.set(new Set(problems.keys()));
 		if (provider === null) this.focusLater('[aria-invalid="true"]');
@@ -192,6 +198,8 @@ export class ProviderDialogComponent {
 	 */
 	protected escape(event: Event): void {
 		const { target } = event;
+		// Then it only drops a character that is being composed.
+		if (isComposing(event)) return;
 		if (target instanceof Node && this.dialog().nativeElement.contains(target)) {
 			this.closeRequest(event);
 		}
@@ -239,7 +247,7 @@ export class ProviderDialogComponent {
 	}
 
 	private wantLatest(): void {
-		this.waitsForLatest = true;
+		this.waitsForLatest.set(true);
 		this.latestWanted.emit();
 	}
 
@@ -263,8 +271,9 @@ export class ProviderDialogComponent {
 	}
 
 	private refill(provider: Provider | null): void {
-		this.waitsForLatest = false;
+		this.waitsForLatest.set(false);
 		this.fill(provider);
+		this.outdated.set(false);
 		this.refilled.set(true);
 		this.focusLater('#provider-company');
 	}

@@ -1,5 +1,5 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- stories build mutable doubles */
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import type { Provider as AngularProvider, Signal } from '@angular/core';
 import { signal } from '@angular/core';
 import type { CreatedResponse, Provider } from '@wegweiser/shared';
@@ -8,8 +8,11 @@ import type { ApiResult } from '#/api/api-result';
 import { ProvidersApi } from '#/providers/providers-api';
 import { EXAMPLE_PROVIDER, EXAMPLE_PROVIDERS } from '#/providers/testing/example-providers';
 
-/** How a load stands: on its way, or the status it failed with. */
-type ListState = 'loading' | number;
+/**
+ * How a load stands: on its way, or the status it failed with. With `refusing` the value is there, and
+ * the first change takes the permission away.
+ */
+type ListState = 'loading' | 'refusing' | number;
 
 const DONE: ApiResult = { ok: true, value: undefined };
 
@@ -23,14 +26,16 @@ interface FakeResource<T> {
 
 /**
  * @param value - What the resource holds.
- * @param state - How its load stands; without it, the value is there.
+ * @param state - How its load stands; null when the value is there.
  * @returns The resource.
  */
-function resource<T>(value: Signal<T>, state?: ListState): FakeResource<T> {
+function resource<T>(value: Signal<T>, state: Signal<ListState | null>): FakeResource<T> {
 	return {
-		error: (): Error | undefined =>
-			typeof state === 'number' ? new HttpErrorResponse({ status: state }) : undefined,
-		hasValue: (): boolean => state === undefined,
+		error: (): Error | undefined => {
+			const status = state();
+			return typeof status === 'number' ? new HttpErrorResponse({ status }) : undefined;
+		},
+		hasValue: (): boolean => state() === null || state() === 'refusing',
 		reload: (): boolean => true,
 		value,
 	};
@@ -41,13 +46,11 @@ class FakeProvidersApi {
 	public readonly providers;
 
 	private readonly one = signal(EXAMPLE_PROVIDER);
+	private readonly state = signal<ListState | null>(null);
 
-	public constructor(
-		list: Provider[],
-		private readonly state?: ListState,
-		one: Provider = EXAMPLE_PROVIDER,
-	) {
-		this.providers = resource(signal({ providers: list }).asReadonly(), state);
+	public constructor(list: Provider[], state?: ListState, one: Provider = EXAMPLE_PROVIDER) {
+		this.state.set(state ?? null);
+		this.providers = resource(signal({ providers: list }).asReadonly(), this.state);
 		this.one.set(one);
 	}
 
@@ -71,6 +74,10 @@ class FakeProvidersApi {
 
 	public async update(_: string, input: Partial<Provider>): Promise<ApiResult> {
 		await Promise.resolve();
+		if (this.state() === 'refusing') {
+			this.state.set(HttpStatusCode.Forbidden);
+			return { error: 'forbidden', ok: false };
+		}
 		this.one.update((provider) => ({ ...provider, ...input }));
 		return DONE;
 	}
@@ -100,7 +107,10 @@ function provideProviders(
 	state?: ListState,
 	one?: Provider,
 ): AngularProvider {
-	return { provide: ProvidersApi, useFactory: () => new FakeProvidersApi(list, state, one) };
+	return {
+		provide: ProvidersApi,
+		useFactory: () => new FakeProvidersApi(list, state, one),
+	};
 }
 
 export { provideProviders };

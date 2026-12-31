@@ -48,6 +48,7 @@ export const providers = {
 	'providers.form.knownArchived': 'Diese Firma gibt es schon, sie ist archiviert.',
 	'providers.form.latest': 'Aktuellen Stand laden',
 	'providers.form.latestLoaded': 'Der aktuelle Stand ist geladen.',
+	'providers.form.latestLoading': 'Der aktuelle Stand wird geladen.',
 	'providers.form.latestText': 'Der aktuelle Stand ersetzt alles, was du eingegeben hast.',
 	'providers.form.latestTitle': 'Eingaben ersetzen?',
 	'providers.form.note': 'Notiz',

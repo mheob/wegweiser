@@ -53,6 +53,8 @@ function withText(contact: ContactDraft, field: ContactField, value: string): Co
 	templateUrl: './contact-fields.html',
 })
 export class ContactFieldsComponent {
+	/** The form is being sent: nothing can be changed. */
+	public readonly busy = input(false);
 	public readonly contacts = model.required<readonly ContactDraft[]>();
 	/** The texts of the errors by field, as `checkDraft` names them. */
 	public readonly problems = input<ReadonlyMap<string, string>>(new Map());
@@ -89,12 +91,14 @@ export class ContactFieldsComponent {
 	}
 
 	protected add(): void {
+		if (this.busy()) return;
 		const contact = blankContact();
 		this.contacts.set([...this.contacts(), contact]);
 		this.focusNameOf(contact);
 	}
 
 	protected remove(at: number): void {
+		if (this.busy()) return;
 		const left = this.contacts().filter((_, index) => index !== at);
 		this.contacts.set(left);
 		this.focusNameOf(left[at]);

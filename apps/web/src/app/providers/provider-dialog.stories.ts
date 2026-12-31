@@ -164,6 +164,22 @@ export const Conflict = meta.story({
 	},
 });
 
+/** While it is sent, the form can be read but not changed: nothing typed gets lost. */
+export const Saving = meta.story({
+	args: { busy: true, provider: EXAMPLE_PROVIDER },
+	async play({ canvas }) {
+		const form = within(await canvas.findByRole('dialog'));
+		const trades = form.getByRole('combobox', { name: t('providers.form.trades') });
+		await userEvent.type(trades, 'Aufzug,{Enter}');
+		await expect(trades).toHaveValue('');
+		await expect(trades).toHaveFocus();
+		await expect(form.getByRole('button', { name: t('providers.form.save') })).toHaveAttribute(
+			'aria-disabled',
+			'true',
+		);
+	},
+});
+
 export const NotAllowedAnyMore = meta.story({
 	args: { problem: 'forbidden', provider: EXAMPLE_PROVIDER },
 	async play({ canvas }) {

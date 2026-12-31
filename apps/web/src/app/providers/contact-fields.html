@@ -13,6 +13,7 @@
 						autocomplete="off"
 						[id]="field.id"
 						[type]="field.type"
+						[readOnly]="busy()"
 						[value]="field.value"
 						[attr.aria-required]="field.required || null"
 						[attr.aria-invalid]="field.problem !== null"
@@ -36,6 +37,7 @@
 					? ('providers.form.contactRemoveNumber' | t: { number: $index + 1 })
 					: ('providers.form.contactRemoveName' | t: { name: row.name })
 			"
+			[attr.aria-disabled]="busy()"
 			(click)="remove($index)"
 		>
 			<wg-icon name="x" />
@@ -46,7 +48,13 @@
 @if (full()) {
 	<p class="wg-small">{{ 'providers.form.contactsFull' | t: { max } }}</p>
 } @else {
-	<button id="provider-contact-add" type="button" class="wg-btn wg-btn--secondary" (click)="add()">
+	<button
+		id="provider-contact-add"
+		type="button"
+		class="wg-btn wg-btn--secondary"
+		[attr.aria-disabled]="busy()"
+		(click)="add()"
+	>
 		<wg-icon name="plus" />
 		{{ 'providers.form.contactAdd' | t }}
 	</button>

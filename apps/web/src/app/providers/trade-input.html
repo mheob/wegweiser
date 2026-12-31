@@ -10,6 +10,7 @@
 						type="button"
 						class="wg-iconbtn trades__remove"
 						[attr.aria-label]="'providers.form.tradeRemove' | t: { trade }"
+						[attr.aria-disabled]="busy()"
 						(click)="remove($index)"
 					>
 						<wg-icon name="x" />
@@ -26,12 +27,14 @@
 			type="text"
 			autocomplete="off"
 			list="provider-trades-known"
+			[readOnly]="busy()"
 			[value]="text()"
 			[attr.aria-invalid]="error() !== null"
 			[attr.aria-describedby]="
 				error() === null ? 'provider-trades-hint' : 'provider-trades-error provider-trades-hint'
 			"
-			(input)="type()"
+			(input)="type($event)"
+			(compositionend)="type($event)"
 			(keydown.enter)="enter($event)"
 		/>
 		<button
@@ -39,6 +42,7 @@
 			type="button"
 			class="wg-btn wg-btn--secondary"
 			[attr.aria-label]="'providers.form.tradeAddLabel' | t"
+			[attr.aria-disabled]="busy()"
 			(click)="press()"
 		>
 			{{ 'providers.form.tradeAdd' | t }}
