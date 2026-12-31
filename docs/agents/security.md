@@ -32,8 +32,9 @@ Read this before you touch headers, cookies, sign-in, sessions, roles, rights, u
 - Roles come only from the table `user_roles`.
 - Rights are checked only through the functions of `packages/shared` (`resolveAccessLevel`, `hasLevel`, `hasAppPermission`). Code never compares role strings itself: no `roles.includes('admin')` outside `packages/shared`. A route that needs an app permission says so with `@RequireAppPermission()` (403 `forbidden`).
 - Every route of a project, its sections and its tasks checks the person's level with `ProjectAccess.require` (`apps/api/src/projects/project-access.ts`): 404 `not_found` without any level, 403 `forbidden` below the needed one, 409 `project_archived` for a write (`write: true`) on an archived project. A change passes its transaction (`tx`) after locking the project row.
-- Amounts (costs, reserve) are readable only with `amounts.read` (Beirat and HV), also for an admin without one of these roles. This applies from stage 2 on, where amounts first appear.
+- Amounts (costs, reserve) are readable only with `amounts.read` (Beirat and HV), also for an admin without one of these roles. The API decides it, not the page: without the permission no answer about a task holds an amount field, its value or its history (`taskFields` and `amountHistory`, called in `apps/api/src/tasks/task-views.ts`), and writing one answers 404, like a field that does not exist (`fieldFor` in `apps/api/src/fields/field-values.service.ts`). Whoever manages a project without the permission sees name and type of the field in its settings, but not in how many tasks it is filled in, and cannot delete it (403, `apps/api/src/fields/fields.service.ts`).
 - Service providers (`/api/providers`) need `providers.manage` on every route, reads included: Beirat and HV hold it, an admin without one of these roles does not. Their contact details appear in no log, history, URL, error or notification.
+- Without `providers.manage`, people learn only the names of companies: with a task that names one (`shownProviderSchema` in `packages/shared/src/fields.ts`: id, company, archived or not) and, with the level `write`, from `GET /api/projects/:id/provider-names`, to choose one. Both read through `names` and `activeNames` of `apps/api/src/db/providers-repository.ts`, which never select contact details. A new answer for people without the permission uses the same two.
 
 ## Secrets, tokens and links
 
@@ -51,7 +52,8 @@ Read this before you touch headers, cookies, sign-in, sessions, roles, rights, u
 - The history stores codes and ids, not names or addresses, so that anonymizing a person reaches the older entries too.
 - **`/api/jobs/*`** answers only to `CRON_SECRET`, compared in constant time, and 404 when it is not set.
 - **Mail logs** hold the HTTP status, never an address, a subject or content.
-- **Amounts** in history entries and notifications are readable only with `amounts.read`, as everywhere.
+- **Amounts** in history entries and notifications are readable only with `amounts.read`, as everywhere. A changed amount of a task goes only into this history (`apps/api/src/fields/amount-changes.ts`), never into `task_events`, which everyone in the project reads.
+- **Accepted:** the ids of the entries in the history of people are consecutive, so a gap can hint that other entries exist, such as changed amounts. It shows no values.
 - **Retention:** a feature that stores data with a period adds its rule to `RETENTION_RULES` (`apps/api/src/retention/retention-rules.ts`) and to the table in [docs/operations.md](../operations.md#retention).
 
 ## Files
