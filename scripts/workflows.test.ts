@@ -116,8 +116,9 @@ const ciRuns = workflows['ci.yml']
 	.map((line) => line.slice('run: '.length));
 
 describe('ci.yml', () => {
-	it('has the jobs check, test, build, e2e and screenshots', () => {
+	it('has the jobs changes, check, test, build, e2e and screenshots', () => {
 		expect(jobNames(workflows['ci.yml'])).toStrictEqual([
+			'changes',
 			'check',
 			'test',
 			'build',
@@ -156,6 +157,71 @@ describe('ci.yml', () => {
 		expect(lines.map((line) => line.trim())).toStrictEqual([
 			`PR_TITLE: \${{ github.event.pull_request.title }}`,
 		]);
+	});
+});
+
+describe('ci.yml docs-only changes', () => {
+	const text = workflows['ci.yml'];
+	const changes = job(text, 'changes');
+	const pattern = new RegExp(
+		/DOCS_PATTERN: '(?<pattern>[^']+)'/u.exec(changes)?.[1] ?? '(?!)',
+		'u',
+	);
+	const condition = "!cancelled() && needs.changes.outputs.code != 'false'";
+
+	it.each([
+		'README.md',
+		'docs/agents/ui.md',
+		'docs/mockups/board.png',
+		'.changeset/a.md',
+		'LICENSE',
+	])('treats %s as documentation', (path) => {
+		expect(pattern.test(path)).toBe(true);
+	});
+
+	it.each([
+		'apps/web/src/app/app.ts',
+		'.github/workflows/ci.yml',
+		'.github/CODEOWNERS',
+		'pnpm-lock.yaml',
+		'.changeset/config.json',
+		'apps/web/src/app/docs/page.ts',
+		'notes.mdx',
+	])('treats %s as code', (path) => {
+		expect(pattern.test(path)).toBe(false);
+	});
+
+	// A workflow path filter would leave the required checks pending; a skipped job counts as passed.
+	it('filters jobs, never the workflow', () => {
+		expect(text).not.toMatch(/^\s+paths(?:-ignore)?:/mu);
+	});
+
+	// A failed `changes` job skips its dependents by default, and a skipped required check passes.
+	it.each(['test', 'build', 'e2e'])(
+		'runs %s unless changes says that only docs changed',
+		(name) => {
+			expect(job(text, name)).toContain(`    needs: changes\n    if: \${{ ${condition} }}`);
+		},
+	);
+
+	it('runs screenshots after a successful e2e under the same condition', () => {
+		expect(job(text, 'screenshots')).toContain(
+			`    needs: [changes, e2e]\n    if: \${{ ${condition} && needs.e2e.result == 'success' }}`,
+		);
+	});
+
+	it('always runs check', () => {
+		expect(job(text, 'check')).not.toMatch(/^ {4}(?:needs|if):/mu);
+	});
+
+	// A docs commit must not turn `main` green, and so deploy, while the code before it is untested.
+	it('compares a push with the last green run on main, not with the previous commit', () => {
+		expect(changes).toContain('runs?branch=main&event=push&status=success&per_page=1');
+		expect(text).not.toContain('github.event.before');
+	});
+
+	it('counts a renamed file under both names', () => {
+		expect(changes).toContain('git diff --name-only --no-renames');
 	});
 });
 
