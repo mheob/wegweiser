@@ -312,7 +312,7 @@ export class TaskAttachments {
 	}
 
 	private reason(problem: UploadProblem): string {
-		if (problem === 'empty' || problem === 'type') {
+		if (problem === 'empty' || problem === 'type' || problem === 'unclear') {
 			return this.i18n.translate(`tasks.attachments.${problem}`);
 		}
 		return problem === 'tooLarge'

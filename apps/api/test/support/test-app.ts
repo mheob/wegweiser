@@ -13,7 +13,7 @@ import { RUNTIME_ROLE_CHECK_TIMEOUT_MS } from '#/db/runtime-role';
 import { DisabledMailSender } from '#/mail/disabled-mail-sender';
 import { MAIL_SENDER, MAIL_SEND_BUDGET_MS, type MailSender } from '#/mail/mail-sender';
 import { becomeAppRole } from '#test/db-roles';
-import { closeTestDb, createTestDb } from '#test/test-db';
+import { createTestDb } from '#test/test-db';
 
 const ROLE_CHECK_TIMEOUT_MS = 100;
 // Short, so that a test with a hanging mail service stays quick.
@@ -40,23 +40,6 @@ async function createAppDb(role: 'app' | 'owner'): Promise<Db> {
 	const db = await createTestDb();
 	if (role === 'app') await becomeAppRole(db);
 	return db;
-}
-
-/**
- * Lets `app.close()` end the database that was made for the app. Each PGlite holds a Postgres of its
- * own, hundreds of megabytes, and the module closes only a real pool: unclosed ones pile up until a
- * CI runner runs out of memory.
- *
- * @param app - The app.
- * @param db - Its own database.
- */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- an app and a database
-function closeWithApp(app: TestApp, db: Db): void {
-	const close = app.close.bind(app);
-	app.close = async (): Promise<void> => {
-		await close();
-		await closeTestDb(db);
-	};
 }
 
 /** The configuration of the app under test; `createTestApp` takes overrides. */
@@ -94,13 +77,12 @@ export type TestApp = NestExpressApplication;
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- holds a database and classes
 export async function createTestApp(options: TestAppOptions = {}): Promise<TestApp> {
 	const { mailSender = new DisabledMailSender() } = options;
-	const own = options.db === undefined ? await createAppDb(options.dbRole ?? 'app') : undefined;
 	const builder = Test.createTestingModule({
 		controllers: [...(options.controllers ?? [])],
 		imports: [AppModule],
 	})
 		.overrideProvider(DB)
-		.useValue(options.db ?? own)
+		.useValue(options.db ?? (await createAppDb(options.dbRole ?? 'app')))
 		.overrideProvider(APP_CONFIG)
 		.useValue({ ...TEST_CONFIG, ...options.config })
 		.overrideProvider(CLOCK)
@@ -124,6 +106,5 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
 	const app = moduleRef.createNestApplication<TestApp>({ bodyParser: false });
 	configureApp(app);
 	await app.init();
-	if (own !== undefined) closeWithApp(app, own);
 	return app;
 }

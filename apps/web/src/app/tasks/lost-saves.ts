@@ -13,6 +13,8 @@ interface LostSave {
 	readonly code: ApiErrorCode;
 	/** Why, where the code does not say it. */
 	readonly reason?: MessageKey;
+	/** Whether "not saved" could be wrong: then only the reason is shown. */
+	readonly unclear?: boolean;
 	/** What was typed, so it is not gone; empty for a choice. */
 	readonly text: string;
 }

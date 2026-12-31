@@ -70,6 +70,26 @@ describe(LostSavesComponent, () => {
 		expect(text(await show())).toBe('');
 	});
 
+	it.each([
+		{ about: '„Rinne“', unnamed: false },
+		{ about: '„Dateien“', unnamed: true },
+	])('does not claim that an unclear file is lost: $about', async ({ about, unnamed }) => {
+		TestBed.inject(LostSaves).add({
+			...entry(BOARD_ME.id, 'Rinne'),
+			field: 'tasks.attachments.heading',
+			reason: 'tasks.attachments.unclear',
+			text: 'Angebot.pdf',
+			unclear: true,
+		});
+		const fixture = TestBed.createComponent(LostSavesComponent);
+		fixture.componentRef.setInput('unnamed', unnamed);
+		await fixture.whenStable();
+
+		expect(text(fixture)).toContain(`${about}: Es ist unklar, ob die Datei angehängt ist.`);
+		expect(text(fixture)).toContain('Angebot.pdf');
+		expect(text(fixture)).not.toContain('nicht gespeichert');
+	});
+
 	it('keeps what its owner has not seen', async () => {
 		TestBed.inject(LostSaves).add(entry(ADMIN_ME.id, 'Hecke'));
 		const before = await show();

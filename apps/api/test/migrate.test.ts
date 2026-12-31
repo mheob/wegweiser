@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { PGlite } from '@electric-sql/pglite';
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it, onTestFinished } from 'vite-plus/test';
 
 import { MIGRATIONS_FOLDER } from '#/db/migrate';
 import { createMigratedTestDb } from '#test/test-db';
@@ -32,6 +32,7 @@ describe('migrations', () => {
 
 	it('gives a person who exists before 0002 the language German', async () => {
 		const client = new PGlite();
+		onTestFinished(async () => client.close());
 		// A migration file is plain SQL: drizzle's breakpoint markers are comments.
 		const run = async (file: string): Promise<void> => {
 			await client.exec(await readFile(path.join(MIGRATIONS_FOLDER, file), 'utf8'));

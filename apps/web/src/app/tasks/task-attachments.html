@@ -106,7 +106,14 @@
 
 	<!-- For the browser's choice of files only: the button opens it. Always there, because the choice
 	     may still be open when adding is switched off. -->
-	<input #chooser hidden multiple type="file" (change)="choose(chooser)" />
+	<input
+		#chooser
+		hidden
+		multiple
+		type="file"
+		aria-labelledby="task-files-title"
+		(change)="choose(chooser)"
+	/>
 	@if (canAdd()) {
 		<div class="drop" [class.drop--over]="over()">
 			<button

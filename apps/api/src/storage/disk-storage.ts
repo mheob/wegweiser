@@ -5,7 +5,10 @@ import { randomUUID } from 'node:crypto';
 import { type FileHandle, link, mkdir, open, readdir, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 
+import { Logger } from '@nestjs/common';
+
 import type { Clock } from '#/common/clock';
+import { logError } from '#/common/error-log';
 import {
 	type FilePage,
 	type FileStorage,
@@ -23,6 +26,8 @@ const LEFTOVER_AGE_MS = 86_400_000;
 // The folder of the keys (their first part), and the one of uploads that are not complete yet.
 const FILES = 'attachments';
 const INCOMING = 'incoming';
+
+const logger = new Logger('DiskStorage');
 
 /** What became of the bytes sent for a key. */
 export type SaveResult = 'exists' | 'stored' | 'too_large' | 'too_small';
@@ -139,7 +144,9 @@ export class DiskStorage implements FileStorage {
 			.map((name) => `${FILES}/${name}`)
 			// A stray file (`.DS_Store`) is not ours, and `remove` would refuse it.
 			.filter((key) => isStorageKey(key) && (cursor === undefined || key > cursor))
-			.toSorted();
+			// By code units, like the cursor above; `localeCompare` would skip files.
+			// oxlint-disable-next-line eslint/no-magic-numbers -- no two are the same
+			.toSorted((one, other) => (one < other ? -1 : 1));
 		const keys = rest.slice(0, this.options.pageSize ?? PAGE_SIZE);
 		const files = await Promise.all(
 			keys.map(async (key) => {
@@ -157,9 +164,18 @@ export class DiskStorage implements FileStorage {
 
 	/**
 	 * Removes what a crash left among the incomplete uploads: half a file, or a second name of a
-	 * stored one, which would keep its content after the file is removed.
+	 * stored one, which would keep its content after the file is removed. A failure is only logged: it
+	 * must not stop an upload or the list, and the next call tries again.
 	 */
 	private async removeLeftovers(): Promise<void> {
+		try {
+			await this.removeOldIncoming();
+		} catch (error) {
+			logError(logger, 'Removing incomplete uploads failed', error);
+		}
+	}
+
+	private async removeOldIncoming(): Promise<void> {
 		const incoming = path.join(this.options.folder, INCOMING);
 		const names = (await orNull(readdir(incoming))) ?? [];
 		const oldest = this.options.clock.now().getTime() - LEFTOVER_AGE_MS;
@@ -203,7 +219,20 @@ export class DiskStorage implements FileStorage {
 			if (hasCode(error, 'EEXIST')) return 'exists';
 			throw error;
 		} finally {
-			await rm(temporary, { force: true });
+			await this.removeTemporary(temporary);
+		}
+	}
+
+	/**
+	 * A failure is only logged: the file may be stored already, and `removeLeftovers` tries again.
+	 *
+	 * @param file - The path of an upload that has ended.
+	 */
+	private async removeTemporary(file: string): Promise<void> {
+		try {
+			await rm(file, { force: true });
+		} catch (error) {
+			logError(logger, 'Removing an incomplete upload failed', error);
 		}
 	}
 
