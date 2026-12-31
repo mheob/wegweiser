@@ -882,6 +882,17 @@ describe('the values of fields on tasks', () => {
 			expect(logs()).not.toContain(String(CENTS));
 			expect(valuesOf(await detail(setup, setup.subtask))).toMatchObject({ amount: CENTS });
 		});
+
+		it('records no amount when the task cannot be deleted', async () => {
+			await put(setup, setup.task, amountOf(CENTS));
+			await refuseInserts(setup, 'task_events');
+			captureLogs();
+
+			expect(answerOf(await remove(setup, setup.task, setup.board))).toStrictEqual(FAILED);
+			expect(valuesOf(await detail(setup, setup.task))).toMatchObject({ amount: CENTS });
+			// Only the entry of setting it.
+			await expect(amountEntries(setup)).resolves.toHaveLength(1);
+		});
 	});
 
 	describe('duplicating a task', () => {

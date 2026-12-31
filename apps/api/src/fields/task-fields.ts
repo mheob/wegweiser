@@ -28,12 +28,17 @@ interface Named {
 async function namedIn(db: Db, projectId: string, values: readonly ValueRecord[]): Promise<Named> {
 	const userIds = values.flatMap(({ userId }) => (userId === null ? [] : [userId]));
 	const providerIds = values.flatMap(({ providerId }) => (providerId === null ? [] : [providerId]));
-	const people = await createTasksRepository(db).people(userIds);
-	const providers = await createProvidersRepository(db).names(providerIds);
-	return {
-		people: asSeen(people, await assignablePeople(db, projectId)),
-		providers: new Map(providers.map((provider) => [provider.id, provider])),
-	};
+	// Most tasks name nobody, so nothing is asked for them.
+	const people =
+		userIds.length === 0
+			? new Map<string, PersonRef>()
+			: asSeen(
+					await createTasksRepository(db).people(userIds),
+					await assignablePeople(db, projectId),
+				);
+	const providers =
+		providerIds.length === 0 ? [] : await createProvidersRepository(db).names(providerIds);
+	return { people, providers: new Map(providers.map((provider) => [provider.id, provider])) };
 }
 
 type Values = Omit<ValueRecord, 'fieldId'>;
