@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vite-plus/test';
 
-import { type AuditEntry, auditEntrySchema, auditListQuerySchema } from '#/audit';
+import {
+	AUDIT_DATA_SCHEMAS,
+	type AuditEntry,
+	auditEntrySchema,
+	auditListQuerySchema,
+} from '#/audit';
 
 const ROLE_CHANGE: AuditEntry = {
 	action: 'user.roles_changed',
@@ -45,5 +50,27 @@ describe('audit list query schema', () => {
 
 	it.each(['', '-1', '1; drop', '99999999999999999999'])('rejects %j', (before) => {
 		expect(() => auditListQuerySchema.parse({ before })).toThrow(/before/u);
+	});
+});
+
+describe('the audit data of an amount', () => {
+	const schema = AUDIT_DATA_SCHEMAS['task.amount_changed'];
+	const field = '0b1f6c1e-3f3a-4f43-9a58-6f2f1d0a1a11';
+
+	it('holds the field and the cents before and after', () => {
+		const set = { after: 123_456, before: null, field };
+		const removed = { after: null, before: -500, field };
+
+		expect(schema.parse(set)).toStrictEqual(set);
+		expect(schema.parse(removed)).toStrictEqual(removed);
+	});
+
+	it.each([
+		['a name', { after: 1, before: null, field, name: 'Kosten' }],
+		['a part of a cent', { after: 1.5, before: null, field }],
+		['a missing side', { after: 1, field }],
+		['a field that is no id', { after: 1, before: null, field: 'Kosten' }],
+	])('refuses %s', (_case, data) => {
+		expect(schema.safeParse(data).success).toBe(false);
 	});
 });

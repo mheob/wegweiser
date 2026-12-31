@@ -30,6 +30,7 @@ import { attachmentSchema } from '#/attachments';
 import { commentSchema } from '#/comments';
 import { personRefSchema } from '#/person-ref';
 import { richTextSchema, richTextShapeSchema } from '#/rich-text';
+import { chosenDateSchema, positionSchema, somethingToChange, withoutNull } from '#/schema-parts';
 
 const MAX_TASK_NAME_LENGTH = 200;
 
@@ -61,8 +62,6 @@ const responsibleSchema = discriminatedUnion('kind', [
 ]);
 
 const countSchema = number().check(int(), gte(0));
-/** A place in a list, counted from 0. */
-const positionSchema = number().check(int(), gte(0));
 const dateSchema = iso.date();
 const timestampSchema = iso.datetime();
 
@@ -156,12 +155,6 @@ const myTasksQuerySchema = object({
 });
 type MyTasksQuery = Infer<typeof myTasksQuerySchema>;
 
-// Postgres text cannot hold the null character.
-const withoutNull = refine<string>(
-	(value: string) => !value.includes('\u0000'),
-	'must not contain a null character',
-);
-
 const taskNameSchema = string().check(
 	trim(),
 	minLength(1),
@@ -198,18 +191,8 @@ const responsibleChangeSchema = array(assigneeSchema).check(distinctAssignees);
 const involvedChangeSchema = array(personIdSchema).check(distinctIds);
 /** Null removes the description. */
 const descriptionSchema = nullable(richTextSchema);
-// Postgres has no year 0, which ISO 8601 allows.
-const afterYearZero = refine<string>(
-	(date: string) => !date.startsWith('0000'),
-	'year out of range',
-);
 /** Null removes the date. */
-const dueChangeSchema = nullable(dateSchema.check(afterYearZero));
-
-const somethingToChange = refine<object>(
-	(changes: Readonly<object>) => Object.keys(changes).length > 0,
-	'nothing to change',
-);
+const dueChangeSchema = nullable(chosenDateSchema);
 
 /** Only the fields sent change; at least one. */
 const updateTaskSchema = object({
@@ -250,13 +233,10 @@ export {
 	myTasksQuerySchema,
 	myTasksResponseSchema,
 	personIdSchema,
-	positionSchema,
 	PRIORITIES,
-	somethingToChange,
 	TASK_EVENT_KINDS,
 	taskDetailSchema,
 	taskEventSchema,
 	taskSummarySchema,
 	updateTaskSchema,
-	withoutNull,
 };

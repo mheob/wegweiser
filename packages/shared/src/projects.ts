@@ -24,13 +24,8 @@ import {
 import { type AccessLevel, accessLevelSchema } from '#/access';
 import { personRefSchema } from '#/person-ref';
 import { type Role, roleSchema } from '#/roles';
-import {
-	personIdSchema,
-	positionSchema,
-	somethingToChange,
-	taskSummarySchema,
-	withoutNull,
-} from '#/tasks';
+import { positionSchema, somethingToChange, withoutNull } from '#/schema-parts';
+import { personIdSchema, taskSummarySchema } from '#/tasks';
 
 const MAX_PROJECT_NAME_LENGTH = 100;
 

@@ -2,7 +2,7 @@ import type { AuditData } from '@wegweiser/shared';
 import { asc, sql } from 'drizzle-orm';
 import { afterEach, describe, expect, it } from 'vite-plus/test';
 
-import { redactAmounts } from '#/audit/audit-actions';
+import { AUDIT_AMOUNT_FIELDS, redactAmounts } from '#/audit/audit-actions';
 import { type NewAuditEntry, appendAudit } from '#/db/audit';
 import { DB, type Db } from '#/db/client';
 import { auditEntries } from '#/db/schema';
@@ -98,5 +98,13 @@ describe(redactAmounts, () => {
 
 		expect(redactAmounts(data, ['amount'], false)).toStrictEqual({ note: 'Angebot' });
 		expect(redactAmounts(data, ['amount'], true)).toStrictEqual(data);
+	});
+
+	it('drops both sides of a changed amount', () => {
+		const data = { after: 123_456, before: null, field: SUBJECT.id };
+
+		expect(redactAmounts(data, AUDIT_AMOUNT_FIELDS['task.amount_changed'], false)).toStrictEqual({
+			field: SUBJECT.id,
+		});
 	});
 });

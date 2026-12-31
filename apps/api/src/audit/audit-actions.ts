@@ -2,7 +2,7 @@ import type { AuditAction } from '@wegweiser/shared';
 
 /**
  * The fields of an entry's data that hold amounts, per action. Only people with `amounts.read` see
- * them. An action that gets such a field declares it optional in `AUDIT_DATA_SCHEMAS`.
+ * them: an answer that lists such an action to other people declares these fields optional.
  */
 export const AUDIT_AMOUNT_FIELDS: Readonly<Record<AuditAction, readonly string[]>> = {
 	'project.archived': [],
@@ -10,6 +10,7 @@ export const AUDIT_AMOUNT_FIELDS: Readonly<Record<AuditAction, readonly string[]
 	'project.renamed': [],
 	'project.restored': [],
 	'project.rights_changed': [],
+	'task.amount_changed': ['before', 'after'],
 	'user.access_reset': [],
 	'user.anonymized': [],
 	'user.deactivated': [],

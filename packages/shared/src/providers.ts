@@ -1,13 +1,13 @@
 // zod/mini with named imports, as in `#/api`.
 import {
 	array,
+	boolean,
 	email,
 	extend,
 	gte,
 	int32,
 	iso,
 	maxLength,
-	minLength,
 	nullable,
 	object,
 	pipe,
@@ -15,15 +15,13 @@ import {
 	strictObject,
 	string,
 	transform,
-	trim,
 	uuid,
 	type infer as Infer,
-	type ZodMiniType,
 } from 'zod/mini';
 
 import { addYears } from '#/add-years';
 import { toE123 } from '#/phone';
-import { withoutNull } from '#/tasks';
+import { oneLine, optionalText, requiredLine, withoutNull } from '#/schema-parts';
 
 const MAX_COMPANY = 200;
 const MAX_TRADE = 60;
@@ -43,8 +41,8 @@ function comparable(name: string): string {
 }
 
 /**
- * Whether two names of a company or a trade are the same: case, spaces around them and the Unicode
- * form of an umlaut do not count.
+ * Whether two names, for example of a company, a trade or a field, are the same: case, spaces around
+ * them and the Unicode form of an umlaut do not count.
  *
  * @param a - A name.
  * @param b - Another name.
@@ -62,31 +60,6 @@ function sameName(a: string, b: string): boolean {
  */
 function providerDetailsUntil(archivedAt: Readonly<Date>): Date {
 	return addYears(archivedAt, PROVIDER_CONTACT_YEARS);
-}
-
-const oneLine = refine<string>(
-	(value: string) => !/[\n\r\u2028\u2029]/u.test(value),
-	'must not contain a line break',
-);
-
-/**
- * @param max - The most characters.
- * @returns The schema of a required text on one line, trimmed.
- */
-function requiredLine(max: number): ZodMiniType<string> {
-	return string().check(trim(), minLength(1), maxLength(max), oneLine, withoutNull);
-}
-
-const trimmedSchema = string().check(trim());
-const blankToNull = transform((value: string | null) => (value === '' ? null : value));
-
-/**
- * @param text - The checks of the text, once it is trimmed.
- * @returns The schema of an optional text: trimmed, and null when nothing is left.
- */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a schema is a mutable type
-function optionalText(text: ZodMiniType<string, string>): ZodMiniType<string | null> {
-	return pipe(pipe(nullable(trimmedSchema), blankToNull), nullable(text));
 }
 
 const roleSchema = optionalText(string().check(maxLength(MAX_CONTACT_TEXT), oneLine, withoutNull));
@@ -168,11 +141,30 @@ type Provider = Infer<typeof providerSchema>;
 const providerListResponseSchema = object({ providers: array(providerSchema) });
 type ProviderListResponse = Infer<typeof providerListResponseSchema>;
 
+/** A task or sub-task that lies with a provider, of any project the person can see. */
+const providerTaskSchema = object({
+	completedAt: nullable(iso.datetime()),
+	due: nullable(iso.date()),
+	id: uuid(),
+	name: string(),
+	/** The name of the parent of a sub-task, else null. */
+	parentName: nullable(string()),
+	projectArchived: boolean(),
+	projectId: uuid(),
+	projectName: string(),
+});
+type ProviderTask = Infer<typeof providerTaskSchema>;
+
+const providerTasksResponseSchema = object({ tasks: array(providerTaskSchema) });
+type ProviderTasksResponse = Infer<typeof providerTasksResponseSchema>;
+
 export type {
 	Provider,
 	ProviderContact,
 	ProviderInput,
 	ProviderListResponse,
+	ProviderTask,
+	ProviderTasksResponse,
 	UpdateProviderRequest,
 };
 export {
@@ -190,6 +182,7 @@ export {
 	providerInputSchema,
 	providerListResponseSchema,
 	providerSchema,
+	providerTasksResponseSchema,
 	sameName,
 	updateProviderSchema,
 };

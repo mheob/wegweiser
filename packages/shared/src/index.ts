@@ -7,6 +7,8 @@ export * from '#/attachments';
 export * from '#/audit';
 export * from '#/auth-api';
 export * from '#/comments';
+export * from '#/decimal';
+export * from '#/fields';
 export * from '#/help/hints';
 export * from '#/help/tour';
 export * from '#/help/keys';

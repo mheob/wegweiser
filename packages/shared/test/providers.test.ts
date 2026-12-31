@@ -12,6 +12,7 @@ import {
 	providerInputSchema,
 	providerListResponseSchema,
 	providerSchema,
+	providerTasksResponseSchema,
 	sameName,
 	updateProviderSchema,
 } from '#/index';
@@ -289,6 +290,29 @@ describe('provider responses', () => {
 		const stored = { ...provider, company: 'a'.repeat(MAX_COMPANY + 1), email: 'max@' };
 
 		expect(providerSchema.parse(stored)).toStrictEqual(stored);
+	});
+
+	it('answers the tasks that lie with a provider', () => {
+		const task = {
+			completedAt: null,
+			due: '2027-01-08',
+			id: '0b1f6c1e-3f3a-4f43-9a58-6f2f1d0a1a11',
+			name: 'Dachrinne reinigen',
+			parentName: null,
+			projectArchived: false,
+			projectId: '7d3c2b1a-5e4f-4a3b-8c2d-1e0f9a8b7c6d',
+			projectName: 'Instandhaltung',
+		};
+		const done = {
+			...task,
+			completedAt: '2027-01-08T09:00:00.000Z',
+			due: null,
+			parentName: 'Dach',
+			projectArchived: true,
+		};
+		const body = { tasks: [task, done] };
+
+		expect(providerTasksResponseSchema.parse(body)).toStrictEqual(body);
 	});
 });
 
