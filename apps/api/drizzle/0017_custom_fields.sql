@@ -29,7 +29,6 @@ CREATE TABLE "custom_fields" (
 	CONSTRAINT "custom_fields_type_check" CHECK ("custom_fields"."type" in ('text', 'number', 'amount', 'date', 'choice', 'person', 'provider'))
 );
 --> statement-breakpoint
-ALTER TABLE "task_events" DROP CONSTRAINT "task_events_kind_check";--> statement-breakpoint
 ALTER TABLE "custom_field_options" ADD CONSTRAINT "custom_field_options_field_id_custom_fields_id_fk" FOREIGN KEY ("field_id") REFERENCES "public"."custom_fields"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "custom_field_values" ADD CONSTRAINT "custom_field_values_task_id_tasks_id_fk" FOREIGN KEY ("task_id") REFERENCES "public"."tasks"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "custom_field_values" ADD CONSTRAINT "custom_field_values_field_id_custom_fields_id_fk" FOREIGN KEY ("field_id") REFERENCES "public"."custom_fields"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -40,4 +39,5 @@ ALTER TABLE "custom_fields" ADD CONSTRAINT "custom_fields_project_id_projects_id
 CREATE INDEX "custom_field_values_field_id_option_id_idx" ON "custom_field_values" USING btree ("field_id","option_id");--> statement-breakpoint
 CREATE INDEX "custom_field_values_provider_id_idx" ON "custom_field_values" USING btree ("provider_id");--> statement-breakpoint
 CREATE INDEX "custom_fields_project_id_idx" ON "custom_fields" USING btree ("project_id");--> statement-breakpoint
+ALTER TABLE "task_events" DROP CONSTRAINT "task_events_kind_check";--> statement-breakpoint
 ALTER TABLE "task_events" ADD CONSTRAINT "task_events_kind_check" CHECK ("task_events"."kind" in ('created', 'responsible', 'due', 'section', 'completed', 'reopened', 'commentDeleted', 'attachmentAdded', 'attachmentRemoved', 'field', 'deleted'));
