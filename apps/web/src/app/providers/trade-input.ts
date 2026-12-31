@@ -42,8 +42,10 @@ interface Note {
 export class TradeInputComponent {
 	/** The form is being sent: nothing can be changed. */
 	public readonly busy = input(false);
-	/** The trades of the other providers: a typed trade takes their spelling. */
+	/** The trades of the other providers, offered as suggestions. */
 	public readonly inUse = input<readonly string[]>([]);
+	/** The spellings a typed trade takes. */
+	public readonly spellings = input<readonly string[]>([]);
 	/** The text of an error of the form. */
 	public readonly problem = input<string | null>(null);
 	/** What stands in the field and is no trade yet. */
@@ -115,7 +117,7 @@ export class TradeInputComponent {
 
 	private add(typed: string): void {
 		const before = this.trades();
-		const { rest, trades } = addTrades(before, typed, this.inUse());
+		const { rest, trades } = addTrades(before, typed, this.spellings());
 		const text = rest.join(', ');
 		const added = trades.slice(before.length).join(', ');
 		const tidy = typed.replaceAll(',', ' ').trim();

@@ -188,6 +188,28 @@ describe(ProviderDialogComponent, () => {
 		expect(chips()).toStrictEqual(['Ölfeuerung', 'HEIZUNG']);
 	});
 
+	it('lets a person respell a trade it has, though another provider shares it', async () => {
+		await render(MUELLER);
+		await set('known', [MUELLER, { ...MUELLER, company: 'Zweite GmbH', id: 'other' }]);
+		await click('.trades__remove');
+		await type('#provider-trades', 'HEIZUNG');
+		await press('#provider-trades', 'Enter');
+
+		expect(chips()).toStrictEqual(['Ölfeuerung', 'HEIZUNG']);
+
+		await save();
+
+		expect(sent.map(({ trades }) => trades)).toStrictEqual([['Ölfeuerung', 'HEIZUNG']]);
+	});
+
+	it('gives a trade the provider did not have the spelling in use', async () => {
+		await render(MUELLER);
+		await type('#provider-trades', 'DACH');
+		await press('#provider-trades', 'Enter');
+
+		expect(chips()).toContain('Dach');
+	});
+
 	it('points out another provider of the same name, not the one it edits', async () => {
 		await render(MUELLER);
 

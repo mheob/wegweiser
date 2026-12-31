@@ -145,7 +145,7 @@ export const helpArea = {
 	'help.guide.projectsProviders.step4.text':
 		'Um eine Firma zu finden, tippe in »Firma, Gewerk oder Kontakt suchen« oder wähle unter »Gewerk« eines aus. Wähle den Namen der Firma, um alle Angaben zu sehen.',
 	'help.guide.projectsProviders.step5.text':
-		'Mit »Bearbeiten« änderst du die Angaben und entfernst Kontakte, die nicht mehr stimmen. Hat in der Zwischenzeit jemand anderes gespeichert, sagt dir das Formular Bescheid und deine Eingaben bleiben stehen. »Aktuellen Stand laden« ersetzt sie durch das, was gespeichert ist.',
+		'Mit »Bearbeiten« änderst du die Angaben und entfernst Kontakte, die nicht mehr stimmen. Hat in der Zwischenzeit jemand anderes gespeichert, sagt dir das Formular Bescheid und deine Eingaben bleiben stehen. »Aktuellen Stand laden« ersetzt sie durch das, was gespeichert ist. Ein Gewerk schreibst du anders, indem du es entfernst und neu eingibst. Die neue Schreibweise gilt dann für alle Firmen mit diesem Gewerk.',
 	'help.guide.projectsProviders.step6.text':
 		'Arbeitet ihr nicht mehr mit einer Firma, wähle auf ihrer Seite »Archivieren«. In der Liste siehst du sie dann nur noch mit »Archivierte anzeigen«. Mit »Zurückholen« ist sie wieder normal in der Liste.',
 	'help.guide.projectsProviders.step7.text':
