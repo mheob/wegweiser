@@ -96,6 +96,37 @@ function idsOf(entries: readonly Named[]): string[] {
 	return entries.map(({ id }) => id);
 }
 
+/** Fields or options as the repository changes them. */
+interface Changing {
+	readonly rename: (id: string, name: string) => Promise<void>;
+	readonly order: (ids: readonly string[]) => Promise<void>;
+}
+
+/**
+ * Renames and moves a field or an option, as far as the changes say so.
+ *
+ * @param present - The fields of the project, or the options of the field.
+ * @param id - The one that changes.
+ * @param changes - Its new name and its new place; a place past the end is the end.
+ * @param changing - How to store it.
+ * @throws {ApiCodeException} 409 `name_taken`.
+ */
+// oxlint-disable-next-line max-params -- which one among which, what changes and how
+async function changeNamed(
+	present: readonly Named[],
+	id: string,
+	changes: Readonly<UpdateFieldRequest>,
+	changing: Changing,
+): Promise<void> {
+	const { index, name } = changes;
+	const others = without(present, id);
+	if (name !== undefined) {
+		requireFreeName(others, name);
+		await changing.rename(id, name);
+	}
+	if (index !== undefined) await changing.order(idsOf(others).toSpliced(index, 0, id));
+}
+
 /**
  * Records every amount that goes with its field.
  *
@@ -185,15 +216,7 @@ export class FieldsService {
 		changes: Readonly<UpdateFieldRequest>,
 	): Promise<void> {
 		await this.changeField(principal, fieldId, async (field, { fields, repository }) => {
-			const { index, name } = changes;
-			const others = without(fields, field.id);
-			if (name !== undefined) {
-				requireFreeName(others, name);
-				await repository.rename(field.id, name);
-			}
-			if (index !== undefined) {
-				await repository.order(idsOf(others).toSpliced(index, 0, field.id));
-			}
+			await changeNamed(fields, field.id, changes, repository);
 		});
 	}
 
@@ -255,15 +278,10 @@ export class FieldsService {
 		changes: Readonly<UpdateFieldRequest>,
 	): Promise<void> {
 		await this.changeOption(principal, optionId, async (options, { repository }) => {
-			const { index, name } = changes;
-			const others = without(options, optionId);
-			if (name !== undefined) {
-				requireFreeName(others, name);
-				await repository.renameOption(optionId, name);
-			}
-			if (index !== undefined) {
-				await repository.orderOptions(idsOf(others).toSpliced(index, 0, optionId));
-			}
+			await changeNamed(options, optionId, changes, {
+				order: repository.orderOptions,
+				rename: repository.renameOption,
+			});
 		});
 	}
 

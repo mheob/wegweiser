@@ -1,4 +1,4 @@
-import { FIELD_TYPES } from '@wegweiser/shared';
+import { FIELD_TYPES, MAX_DECIMALS } from '@wegweiser/shared';
 import { sql } from 'drizzle-orm';
 import {
 	bigint,
@@ -23,8 +23,8 @@ import { tasks } from '#/db/task-tables';
 
 // The fields a project adds to its tasks, and their values.
 
-// As many digits as `decimalSchema` takes: 12 before and 6 after the point.
-const NUMBER_DIGITS = { precision: 18, scale: 6 };
+// As many digits as `decimalSchema` takes: 12 before and `MAX_DECIMALS` after the point.
+const NUMBER_DIGITS = { precision: 18, scale: MAX_DECIMALS };
 
 export const customFields = pgTable(
 	'custom_fields',

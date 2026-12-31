@@ -577,6 +577,23 @@ describe('the fields of a project', () => {
 		await expect(tasksWithValue(setup)).resolves.toStrictEqual([setup.other]);
 	});
 
+	it('deletes a choice field with its options and values', async () => {
+		const state = await addField(setup, 'Zustand', 'choice');
+		const urgency = await addField(setup, 'Dringlichkeit', 'choice');
+		const good = await addOption(setup, state, 'Gut');
+		const high = await addOption(setup, urgency, 'Hoch');
+		await store(
+			setup,
+			{ fieldId: state, optionId: good, taskId: setup.task },
+			{ fieldId: urgency, optionId: high, taskId: setup.other },
+		);
+
+		await expect(send(setup, ['delete', field(state)], { used: 1 })).resolves.toMatchObject(DONE);
+		await expect(storedFields(setup)).resolves.toStrictEqual([['Dringlichkeit', 0]]);
+		await expect(storedOptions(setup)).resolves.toStrictEqual([['Hoch', 0]]);
+		await expect(tasksWithValue(setup)).resolves.toStrictEqual([setup.other]);
+	});
+
 	it.each(FIELD_TYPES.filter((type) => type !== 'choice'))(
 		'gives a field of the type %s no options',
 		async (type) => {

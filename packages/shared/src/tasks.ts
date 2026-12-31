@@ -101,7 +101,7 @@ const TASK_EVENT_KINDS = [
 const eventDueSchema = nullable(dateSchema);
 /** The file of an `attachment…` event, null once it no longer exists. */
 const eventFileSchema = nullable(string());
-/** The field of a `field` event, null once it no longer exists. */
+/** The field of a `field` event, null once it no longer exists, and always for an amount field. */
 const eventFieldNameSchema = nullable(string());
 
 const taskEventSchema = object({
