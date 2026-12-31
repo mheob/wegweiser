@@ -9,12 +9,13 @@ import type { TaskRecord } from '#/db/tasks-repository';
 const BEFORE = -1;
 
 /** What the order depends on. */
-type Ordered = Pick<TaskRecord, 'completedAt' | 'due' | 'name' | 'priority'>;
+type Ordered = Pick<TaskRecord, 'completedAt' | 'due' | 'id' | 'name' | 'priority'>;
 
 /**
  * @param a - A task.
  * @param b - Another task.
- * @returns By due date (none last), then the higher priority, then the name.
+ * @returns By due date (none last), then the higher priority, then the name. Tasks
+ *   alike in all of that go by id, so that their order stays the same.
  */
 function compareOpen(a: Ordered, b: Ordered): number {
 	if (a.due !== b.due) {
@@ -26,17 +27,20 @@ function compareOpen(a: Ordered, b: Ordered): number {
 	// `PRIORITIES` goes from the lowest to the highest.
 	return (
 		PRIORITIES.indexOf(b.priority) - PRIORITIES.indexOf(a.priority) ||
-		BY_NAME.compare(a.name, b.name)
+		BY_NAME.compare(a.name, b.name) ||
+		a.id.localeCompare(b.id)
 	);
 }
 
 /**
  * @param a - A done task.
  * @param b - Another done task.
- * @returns The one completed later first.
+ * @returns The one completed later first, then by id.
  */
 function compareDone(a: Ordered, b: Ordered): number {
-	return (b.completedAt?.getTime() ?? 0) - (a.completedAt?.getTime() ?? 0);
+	return (
+		(b.completedAt?.getTime() ?? 0) - (a.completedAt?.getTime() ?? 0) || a.id.localeCompare(b.id)
+	);
 }
 
 /**

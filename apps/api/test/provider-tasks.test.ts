@@ -40,6 +40,8 @@ const IN_USE = { body: { error: 'provider_in_use' }, status: 409 };
 const EARLIER = new Date('2027-01-01T09:00:00.000Z');
 const LATER = new Date('2027-02-01T09:00:00.000Z');
 const UNKNOWN = randomUUID();
+/** So many that they are not in the order of their random ids by chance. */
+const ALIKE = 8;
 
 /** A project with two provider fields. */
 interface Project {
@@ -368,6 +370,21 @@ describe('the tasks of a provider', () => {
 		});
 	});
 
+	it('shows and counts a project that only a personal exception opens', async () => {
+		const { board, garden, management, provider } = setup;
+		await add(setup, garden, 'Hecke', { providers: [provider] });
+		const route: Route = ['put', `${API_PATHS.projects}/${garden.id}/rights`];
+		const res = await write(setup.app, setup.admin.cookie, route).send({
+			people: [{ id: management.id, level: 'read' }],
+			roles: {},
+		});
+
+		expect(answerOf(res)).toStrictEqual(DONE);
+		await expect(taskNames(setup, management)).resolves.toStrictEqual(['Hecke']);
+		await expect(openTasks(setup, management)).resolves.toMatchObject({ 'Muster Dachbau': 1 });
+		await expect(taskNames(setup, board)).resolves.toStrictEqual([]);
+	});
+
 	it('lists and counts a task once that names the company twice', async () => {
 		const { board, other, provider, roof } = setup;
 		await add(setup, roof, 'Rinne', { providers: [provider, provider] });
@@ -412,6 +429,27 @@ describe('the tasks of a provider', () => {
 			'Alt',
 		]);
 		await expect(openTasks(setup, board)).resolves.toMatchObject({ 'Muster Dachbau': 3 });
+	});
+
+	it('keeps a fixed order among tasks that are alike', async () => {
+		const { board, provider, roof } = setup;
+		const open: string[] = [];
+		const done: string[] = [];
+		for (let count = 0; count < ALIKE; count += 1) {
+			// oxlint-disable-next-line eslint/no-await-in-loop -- one after the other, as people create them
+			open.push(await add(setup, roof, 'Rinne', { providers: [provider] }));
+			done.push(
+				// oxlint-disable-next-line eslint/no-await-in-loop -- as above
+				await add(setup, roof, 'Rinne', { completedAt: LATER, providers: [provider] }),
+			);
+		}
+
+		const list = await tasksOf(setup, board);
+
+		expect(list.map(({ id }: Readonly<ProviderTask>) => id)).toStrictEqual([
+			...open.toSorted(),
+			...done.toSorted(),
+		]);
 	});
 
 	it('asks the database no more often for more providers, projects and tasks', async () => {
@@ -535,6 +573,20 @@ describe('the tasks of a provider', () => {
 				},
 				status: 200,
 			});
+		});
+
+		it('keep a fixed order among companies of the same name', async () => {
+			const { board, db, management, roof } = setup;
+			const ids: string[] = [];
+			for (let count = 0; count < ALIKE; count += 1) {
+				// oxlint-disable-next-line eslint/no-await-in-loop -- one after the other, as people create them
+				ids.push(await addProvider(db, board.id, 'Anton Muster'));
+			}
+
+			const res = await get(setup, management, namesPath(roof.id));
+			const { providers } = providerNamesResponseSchema.parse(res.body);
+
+			expect(providers.slice(0, ALIKE).map(({ id }) => id)).toStrictEqual(ids.toSorted());
 		});
 
 		it('are none in a project without a provider field', async () => {

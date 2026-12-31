@@ -167,7 +167,9 @@ export class FieldValuesService {
 		const fields = await createFieldsRepository(this.db).ofProject(projectId);
 		if (!fields.some(({ type }) => type === 'provider')) return [];
 		const names = await createProvidersRepository(this.db).activeNames();
-		return names.toSorted((a, b) => BY_NAME.compare(a.company, b.company));
+		return names.toSorted(
+			(a, b) => BY_NAME.compare(a.company, b.company) || a.id.localeCompare(b.id),
+		);
 	}
 
 	/**
