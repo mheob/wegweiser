@@ -120,7 +120,7 @@ export const Options = meta.story({
 		);
 		await expect(await options.findByLabelText(optionOf('Garten'))).toBeVisible();
 
-		const up = { name: t('projects.options.upLabel', { name: 'Garten' }) };
+		const up = { name: t('projects.options.upLabel', { field: 'Ort', name: 'Garten' }) };
 		options.getByRole('button', up).focus();
 		await userEvent.keyboard('{Enter}');
 		await waitFor(async () => {
@@ -134,7 +134,9 @@ export const DeleteOption = meta.story({
 	decorators: [setup()],
 	async play({ canvas }) {
 		await userEvent.click(
-			canvas.getByRole('button', { name: t('projects.options.deleteLabel', { name: 'Keller' }) }),
+			canvas.getByRole('button', {
+				name: t('projects.options.deleteLabel', { field: 'Ort', name: 'Keller' }),
+			}),
 		);
 		await expect(canvas.getByRole('dialog')).toHaveAccessibleDescription(
 			t('projects.options.deleteText', { count: 2 }),

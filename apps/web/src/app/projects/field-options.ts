@@ -27,10 +27,19 @@ export class FieldOptionsComponent {
 	private readonly api = inject(FieldsApi);
 	public readonly archived = input(false);
 	public readonly field = input.required<ProjectField>();
+	public readonly projectId = input.required<string>();
 
-	protected readonly rows = new NamedRows<ProjectFieldOption>({
+	/** Public for the list of the fields: it takes over when the field goes away. */
+	public readonly rows = new NamedRows<ProjectFieldOption>({
 		adderId: () => `option-new-${this.field().id}`,
 		archived: () => this.archived(),
+		context: () => ({ field: this.field().name }),
+		latest: async (id) => {
+			const fields = await this.api.latest(this.projectId());
+			if (!fields.ok) return fields;
+			const options = fields.value.flatMap((field) => field.options);
+			return { ok: true, value: options.find((option) => option.id === id) };
+		},
 		parse: (name) => updateFieldSchema.safeParse({ name }).data?.name,
 		prefix: 'option',
 		rows: () => this.field().options,

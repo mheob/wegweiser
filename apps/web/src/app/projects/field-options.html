@@ -35,9 +35,9 @@
 
 	@if (rows.doomed(); as option) {
 		<app-delete-field-dialog
-			kind="option"
 			[name]="option.name"
-			[used]="option.used"
+			[field]="field().name"
+			[used]="rows.told()?.used ?? null"
 			[busy]="rows.deleting()"
 			[problem]="rows.deleteProblem()"
 			(confirmed)="remove()"

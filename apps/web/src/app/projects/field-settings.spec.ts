@@ -1,6 +1,10 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- DOM types are mutable */
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+	HttpTestingController,
+	provideHttpClientTesting,
+	type TestRequest,
+} from '@angular/common/http/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -53,6 +57,25 @@ function withUsed(id: string, used: number): ProjectField[] {
 	return EXAMPLE_FIELDS.map((field) => (field.id === id ? { ...field, used } : field));
 }
 
+/**
+ * @param used - On how many tasks every option is chosen by now.
+ * @returns The example fields with that number.
+ */
+function optionsUsed(used: number): ProjectField[] {
+	return EXAMPLE_FIELDS.map((entry) => ({
+		...entry,
+		options: entry.options.map((option) => ({ ...option, used })),
+	}));
+}
+
+/**
+ * @param name - A field.
+ * @returns What the page says when it is gone.
+ */
+function gone(name: string): string {
+	return t('projects.settings.refused', { name, reason: t('projects.problem.notFound') });
+}
+
 function without(id: string): ProjectField[] {
 	return EXAMPLE_FIELDS.filter((field) => field.id !== id);
 }
@@ -88,14 +111,18 @@ describe(FieldSettingsComponent, () => {
 		document.body.replaceChildren();
 	});
 
+	/** @returns The loads of the fields that wait; they leave the queue. */
+	function takeLoads(): TestRequest[] {
+		return http.match(({ method, url }) => method === 'GET' && url === URL);
+	}
+
 	/** @param fields - What every load that waits answers. */
 	async function answer(fields: readonly ProjectField[] = EXAMPLE_FIELDS): Promise<void> {
 		for (let round = 0; round < 2; round += 1) {
 			// oxlint-disable-next-line eslint/no-await-in-loop -- one round after the other
 			await turn();
 			for (const request of http.match(API_PATHS.projects)) request.flush({ projects: [] });
-			const loads = http.match(({ method, url }) => method === 'GET' && url === URL);
-			for (const request of loads) request.flush({ fields });
+			for (const request of takeLoads()) request.flush({ fields });
 		}
 		await turn();
 	}
@@ -235,13 +262,20 @@ describe(FieldSettingsComponent, () => {
 		expect(host.textContent).not.toContain(t('projects.fields.typeError'));
 	});
 
-	it('names both when the name and the type are missing', async () => {
+	it('announces a missing name and a missing type, and goes to the first', async () => {
 		await open();
+		element('#field-new-type').focus();
 		await submit('#field-new');
 		http.expectNone({ method: 'POST', url: URL });
+		const alerts = [...host.querySelectorAll('[role="alert"]')].map((alert) =>
+			alert.textContent.trim(),
+		);
 
-		expect(host.textContent).toContain(t('projects.settings.nameError'));
-		expect(host.textContent).toContain(t('projects.fields.typeError'));
+		expect(alerts).toStrictEqual([
+			t('projects.settings.nameError'),
+			t('projects.fields.typeError'),
+		]);
+		expect(document.activeElement).toBe(element('#field-new'));
 	});
 
 	it.each([
@@ -352,12 +386,39 @@ describe(FieldSettingsComponent, () => {
 		expect(host.textContent).toContain(t('projects.fields.none'));
 	});
 
-	it('stays open with the new number when more tasks have a value meanwhile', async () => {
+	it('sends the number it showed, not the one of a reload under the click', async () => {
+		await open();
+		await click(`#field-delete-${FIELDS.meter}`);
+		await reload(withUsed(FIELDS.meter, 5));
+
+		expect(element('dialog').textContent).toContain(t('projects.fields.deleteText', { count: 1 }));
+
+		await submit('#delete-field-confirm');
+
+		expect(http.expectOne(fieldUrl(FIELDS.meter)).request.body).toStrictEqual({ used: 1 });
+	});
+
+	it('takes the new number only from a read after the refusal, with the reason', async () => {
 		await open();
 		await click(`#field-delete-${FIELDS.meter}`);
 		await submit('#delete-field-confirm');
+		// A load from before the refusal is still on its way.
+		TestBed.inject(ProjectsApi).reload();
+		await turn();
+		const [older] = takeLoads();
 		await refuse(fieldUrl(FIELDS.meter), 'DELETE', 'usage_changed');
-		await answer(withUsed(FIELDS.meter, 5));
+		const [read] = takeLoads();
+		older.flush({ fields: EXAMPLE_FIELDS });
+		await turn();
+
+		// Until the number is there, the dialog waits and does not ask to check it.
+		expect(element('#delete-field-confirm').getAttribute('aria-disabled')).toBe('true');
+		expect(host.querySelector('dialog [role="alert"]')).toBeNull();
+
+		await submit('#delete-field-confirm');
+		http.expectNone(fieldUrl(FIELDS.meter));
+		read.flush({ fields: withUsed(FIELDS.meter, 5) });
+		await turn();
 
 		expect(element('dialog [role="alert"]').textContent).toContain(
 			t('projects.problem.usageChanged'),
@@ -367,6 +428,45 @@ describe(FieldSettingsComponent, () => {
 		await submit('#delete-field-confirm');
 
 		expect(http.expectOne(fieldUrl(FIELDS.meter)).request.body).toStrictEqual({ used: 5 });
+	});
+
+	it('does not ask to check a number that could not be loaded', async () => {
+		await open();
+		await click(`#field-delete-${FIELDS.meter}`);
+		await submit('#delete-field-confirm');
+		await refuse(fieldUrl(FIELDS.meter), 'DELETE', 'usage_changed');
+		for (const read of takeLoads())
+			read.flush({ error: 'request_failed' }, { status: 500, statusText: 'No' });
+		await turn();
+
+		expect(element('dialog [role="alert"]').textContent).toContain(t('projects.problem.other'));
+		expect(element('#delete-field-confirm').getAttribute('aria-disabled')).toBe('false');
+	});
+
+	it('sends the number of an option as it showed it', async () => {
+		await open();
+		await click(`#option-delete-${OPTIONS.cellar}`);
+		await reload(optionsUsed(7));
+
+		expect(element('dialog').textContent).toContain(t('projects.options.deleteText', { count: 2 }));
+
+		await submit('#delete-field-confirm');
+
+		expect(http.expectOne(optionUrl(OPTIONS.cellar)).request.body).toStrictEqual({ used: 2 });
+	});
+
+	it('asks again with the new number of an option', async () => {
+		await open();
+		await click(`#option-delete-${OPTIONS.cellar}`);
+		await submit('#delete-field-confirm');
+		await refuse(optionUrl(OPTIONS.cellar), 'DELETE', 'usage_changed');
+		await answer(optionsUsed(7));
+
+		expect(element('dialog').textContent).toContain(t('projects.options.deleteText', { count: 7 }));
+
+		await submit('#delete-field-confirm');
+
+		expect(http.expectOne(optionUrl(OPTIONS.cellar)).request.body).toStrictEqual({ used: 7 });
 	});
 
 	it('does not offer to delete an amount field without the right, and says why', async () => {
@@ -441,6 +541,173 @@ describe(FieldSettingsComponent, () => {
 		await turn();
 
 		expect(document.activeElement).toBe(element(`#option-name-${OPTIONS.stairs}`));
+	});
+
+	it('goes to the next field when a load shows the deletion before its answer', async () => {
+		await open();
+		await click(`#field-delete-${FIELDS.meter}`);
+		await submit('#delete-field-confirm');
+		await reload(without(FIELDS.meter));
+		await agree(fieldUrl(FIELDS.meter), 'DELETE');
+
+		expect(document.activeElement).toBe(element(`#field-name-${FIELDS.cost}`));
+	});
+
+	it('says that a field to rename is gone', async () => {
+		await open();
+		await type(`#field-name-${FIELDS.meter}`, 'Stand');
+		await submit(`#field-name-${FIELDS.meter}`);
+		await refuse(fieldUrl(FIELDS.meter), 'PATCH', 'not_found');
+		await answer(without(FIELDS.meter));
+
+		expect(element('[role="alert"]').textContent).toContain(gone('Zählerstand in kWh'));
+	});
+
+	it.each([
+		{ first: 'answer', meanwhile: turn },
+		{ first: 'load', meanwhile: async (): Promise<void> => reload(without(FIELDS.meter)) },
+	])('says that a field to delete is gone, with the $first first', async ({ meanwhile }) => {
+		await open();
+		await click(`#field-delete-${FIELDS.meter}`);
+		await submit('#delete-field-confirm');
+		await meanwhile();
+		await refuse(fieldUrl(FIELDS.meter), 'DELETE', 'not_found');
+		await answer(without(FIELDS.meter));
+
+		expect(host.querySelector('dialog')).toBeNull();
+		expect(element('[role="alert"]').textContent).toContain(gone('Zählerstand in kWh'));
+		expect(document.activeElement).toBe(element(`#field-name-${FIELDS.cost}`));
+	});
+
+	it('takes over when a field goes away under the open dialog of its option', async () => {
+		await open();
+		element(`#option-delete-${OPTIONS.cellar}`).focus();
+		await click(`#option-delete-${OPTIONS.cellar}`);
+		await reload(without(FIELDS.place));
+
+		expect(host.querySelector('dialog')).toBeNull();
+		expect(element('[role="alert"]').textContent).toContain(gone('Ort'));
+		expect(document.activeElement).toBe(element(`#field-name-${FIELDS.contact}`));
+	});
+
+	it('takes over a refused deletion of an option whose field is gone', async () => {
+		await open();
+		await click(`#option-delete-${OPTIONS.cellar}`);
+		element('#delete-field-confirm').focus();
+		await submit('#delete-field-confirm');
+		await refuse(optionUrl(OPTIONS.cellar), 'DELETE', 'not_found');
+		await answer(without(FIELDS.place));
+
+		expect(element('[role="alert"]').textContent).toContain(gone('Ort'));
+		expect(document.activeElement).toBe(element(`#field-name-${FIELDS.contact}`));
+	});
+
+	it.each([
+		{ method: 'PATCH', selector: `#option-name-${OPTIONS.cellar}`, url: optionUrl(OPTIONS.cellar) },
+		{
+			method: 'POST',
+			selector: `#option-new-${FIELDS.place}`,
+			url: `${fieldUrl(FIELDS.place)}/options`,
+		},
+	])('takes over a refused $method of an option whose field is gone', async (row) => {
+		await open();
+		await type(row.selector, 'Garten');
+		element(row.selector).focus();
+		await submit(row.selector);
+		await refuse(row.url, row.method, 'not_found');
+		await answer(without(FIELDS.place));
+
+		expect(element('[role="alert"]').textContent).toContain(gone('Ort'));
+		expect(document.activeElement).toBe(element(`#field-name-${FIELDS.contact}`));
+	});
+
+	it('takes over when a field goes away before the answer about its option', async () => {
+		await open();
+		await type(`#option-name-${OPTIONS.cellar}`, 'Garten');
+		await submit(`#option-name-${OPTIONS.cellar}`);
+		await reload(without(FIELDS.place));
+
+		expect(element('[role="alert"]').textContent).toContain(gone('Ort'));
+
+		await refuse(optionUrl(OPTIONS.cellar), 'PATCH', 'not_found');
+		await answer(without(FIELDS.place));
+
+		expect(host.querySelectorAll('[role="alert"]')).toHaveLength(1);
+	});
+
+	it('takes over when a field goes away with a refused name of its option', async () => {
+		await open();
+		await type(`#option-name-${OPTIONS.cellar}`, 'Treppenhaus');
+		await submit(`#option-name-${OPTIONS.cellar}`);
+		await refuse(optionUrl(OPTIONS.cellar), 'PATCH', 'name_taken');
+		await answer();
+		await reload(without(FIELDS.place));
+
+		expect(element('[role="alert"]').textContent).toContain(gone('Ort'));
+	});
+
+	it('takes over when a field goes away with a refused move of its option', async () => {
+		await open();
+		await click(`#option-down-${OPTIONS.cellar}`);
+		await refuse(optionUrl(OPTIONS.cellar), 'PATCH', 'not_found');
+		await answer(without(FIELDS.place));
+
+		expect(element('[role="alert"]').textContent).toContain(gone('Ort'));
+	});
+
+	it('closes the dialog of a field that is gone without waiting for a load', async () => {
+		await open();
+		await click(`#field-delete-${FIELDS.meter}`);
+		element('#delete-field-confirm').focus();
+		await submit('#delete-field-confirm');
+		await reload(without(FIELDS.meter));
+		await refuse(fieldUrl(FIELDS.meter), 'DELETE', 'not_found');
+
+		expect(document.activeElement).toBe(element(`#field-name-${FIELDS.cost}`));
+	});
+
+	it.each([
+		{ first: 'answer', meanwhile: turn },
+		{ first: 'load', meanwhile: async (): Promise<void> => reload(without(FIELDS.place)) },
+	])(
+		'says nothing more about a field deleted here with a refused option, $first first',
+		async ({ meanwhile }) => {
+			await open();
+			await type(`#option-name-${OPTIONS.cellar}`, 'Treppenhaus');
+			await submit(`#option-name-${OPTIONS.cellar}`);
+			await refuse(optionUrl(OPTIONS.cellar), 'PATCH', 'name_taken');
+			await answer();
+			await click(`#field-delete-${FIELDS.place}`);
+			await submit('#delete-field-confirm');
+			await meanwhile();
+			await agree(fieldUrl(FIELDS.place), 'DELETE');
+			await answer(without(FIELDS.place));
+
+			expect(host.querySelector('[role="alert"]')).toBeNull();
+			expect(element('[role="status"]').textContent).toContain('Ort');
+		},
+	);
+
+	it('names the field of an option on its buttons, in the dialog and after deleting', async () => {
+		await open();
+
+		for (const part of ['up', 'down', 'delete']) {
+			const button = element(`#option-${part}-${OPTIONS.cellar}`);
+
+			expect(button.getAttribute('aria-label')).toContain('Option Keller von Ort');
+		}
+
+		await click(`#option-delete-${OPTIONS.cellar}`);
+		const params = { field: 'Ort', name: 'Keller' };
+
+		expect(element('dialog h2').textContent).toBe(t('projects.options.deleteTitle', params));
+
+		await submit('#delete-field-confirm');
+		await agree(optionUrl(OPTIONS.cellar), 'DELETE');
+
+		expect(element('app-field-options [role="status"]').textContent.trim()).toBe(
+			t('projects.options.deleted', params),
+		);
 	});
 
 	it('shows an archived project read-only', async () => {

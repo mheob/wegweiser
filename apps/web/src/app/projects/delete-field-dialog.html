@@ -6,7 +6,7 @@
 	(close)="dismissed.emit()"
 	(cancel)="keepOpenWhileBusy($event)"
 >
-	<h2 id="delete-field-title">{{ title() | t: { name: name() } }}</h2>
+	<h2 id="delete-field-title">{{ title() }}</h2>
 	<!-- The number can change while the dialog is open. -->
 	<p id="delete-field-text" aria-live="polite">
 		{{ consequence() }}

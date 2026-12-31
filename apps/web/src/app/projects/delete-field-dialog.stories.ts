@@ -8,7 +8,6 @@ const meta = preview.meta({
 	args: {
 		confirmed: fn<() => void>(),
 		dismissed: fn<() => void>(),
-		kind: 'field',
 		name: 'Kosten',
 		used: 4,
 	},
@@ -27,11 +26,13 @@ export const Field = meta.story({
 });
 
 export const OptionWithoutTasks = meta.story({
-	args: { kind: 'option', name: 'Keller', used: 0 },
+	args: { field: 'Ort', name: 'Keller', used: 0 },
 	async play({ args, canvas }) {
-		await expect(canvas.getByRole('dialog')).toHaveAccessibleDescription(
-			t('projects.options.deleteText', { count: 0 }),
-		);
+		await expect(
+			canvas.getByRole('dialog', {
+				name: t('projects.options.deleteTitle', { field: 'Ort', name: 'Keller' }),
+			}),
+		).toHaveAccessibleDescription(t('projects.options.deleteText', { count: 0 }));
 		await userEvent.click(canvas.getByRole('button', { name: t('projects.cancel') }));
 		await waitFor(async () => expect(args.dismissed).toHaveBeenCalledOnce());
 	},

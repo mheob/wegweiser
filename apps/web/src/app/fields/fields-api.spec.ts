@@ -120,6 +120,19 @@ describe(FieldsApi, () => {
 		http.expectOne(URL).flush({ fields: [] });
 	});
 
+	it('reads the fields as they are now, checked against the schema', async () => {
+		answerList();
+		const read = api.latest(EXAMPLE_PROJECT.id);
+		http.expectOne(URL).flush({ fields: EXAMPLE_FIELDS });
+
+		await expect(read).resolves.toStrictEqual({ ok: true, value: EXAMPLE_FIELDS });
+
+		const unreadable = api.latest(EXAMPLE_PROJECT.id);
+		http.expectOne(URL).flush({ fields: [{}] });
+
+		await expect(unreadable).resolves.toStrictEqual({ error: 'request_failed', ok: false });
+	});
+
 	it.each(CHANGES)('sends $name and loads projects and tasks again', async (change) => {
 		answerList();
 		await TestBed.inject(ApplicationRef).whenStable();

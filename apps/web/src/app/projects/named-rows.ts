@@ -10,7 +10,7 @@ import {
 	signal,
 	untracked,
 } from '@angular/core';
-import type { ApiErrorCode, MessageKey } from '@wegweiser/shared';
+import type { ApiErrorCode, MessageKey, MessageParams } from '@wegweiser/shared';
 
 import type { ApiResult } from '#/api/api-result';
 import { I18n } from '#/i18n/i18n';
@@ -25,7 +25,7 @@ interface Named {
 	readonly name: string;
 }
 
-/** What the rows are called. Each text takes the `name` of its row. */
+/** What the rows are called. Each text takes the `name` of its row, and the `context`. */
 interface RowTexts {
 	readonly added: MessageKey;
 	readonly delete: MessageKey;
@@ -40,6 +40,15 @@ interface RowsSetup<T extends Named> {
 	/** The id of the field for a new name. */
 	readonly adderId: () => string;
 	readonly archived: () => boolean;
+	/** What else the texts name, such as the field of an option. */
+	readonly context?: () => MessageParams;
+	/**
+	 * @returns Whether a row that a load no longer has takes something along that the person must hear
+	 *   of here, such as an open dialog inside it.
+	 */
+	readonly engaged?: (id: string) => boolean;
+	/** Reads a row as it is now, for the new number after `usage_changed`; `undefined` if it is gone. */
+	readonly latest?: (id: string) => Promise<ApiResult<T | undefined>>;
 	/** The start of the ids of the elements of a row. */
 	readonly prefix: string;
 	/** In their order. Every load answers with a new list. */
@@ -86,18 +95,26 @@ class NamedRows<T extends Named> {
 	public readonly notice = signal<string | null>(null);
 	public readonly status = signal<string | null>(null);
 
-	/** The row the dialog was opened for, and its place then. */
-	private asked: { readonly index: number; readonly row: Named } | null = null;
-	private readonly doomedId = signal<string | null>(null);
+	/** The rows of the load before. */
+	private before: readonly T[] = [];
+	/** The rows deleted here: that they go away is no news. */
+	private readonly deletedHere = new Set<string>();
+	/** Changes whose answer is not there yet. */
+	private unanswered = 0;
+
+	/** What the open dialog asks about: the row as the person was told of it, and its place then. */
+	private readonly asked = signal<{ readonly index: number; readonly row: T } | null>(null);
 	public readonly deleting = signal(false);
 	public readonly deleteProblem = signal<string | null>(null);
 
 	public readonly all = computed(() => this.setup.rows());
 	public readonly archived = computed(() => this.setup.archived());
-	/** The row the dialog asks about. */
+	/** The row the dialog asks about, as last loaded. */
 	public readonly doomed = computed(
-		() => this.all().find((row) => row.id === this.doomedId()) ?? null,
+		() => this.all().find((row) => row.id === this.asked()?.row.id) ?? null,
 	);
+	/** The same row as the person was told of it: a load does not change it under their click. */
+	public readonly told = computed(() => this.asked()?.row ?? null);
 	/** No row can be moved or deleted: the project is archived, or the order is about to change. */
 	public readonly fixed = computed(() => this.archived() || this.pending() !== null);
 
@@ -111,6 +128,8 @@ class NamedRows<T extends Named> {
 				for (const { id, name } of rows) this.drafts.get(id)?.loaded(name);
 				this.settleOrder();
 				this.closeVanished();
+				this.takeOver();
+				this.before = rows;
 			});
 		});
 	}
@@ -119,8 +138,29 @@ class NamedRows<T extends Named> {
 		return this.setup.adderId();
 	}
 
-	public get texts(): RowTexts {
-		return this.setup.texts;
+	/**
+	 * @param part - Which text.
+	 * @param name - The name of the row.
+	 * @returns The text in the language shown.
+	 */
+	public text(part: keyof RowTexts, name: string): string {
+		return this.i18n.translate(this.setup.texts[part], { ...this.setup.context?.(), name });
+	}
+
+	/** @returns Whether a dialog is open, an answer is missing or a refusal is on screen. */
+	public engaged(): boolean {
+		return (
+			this.asked() !== null ||
+			this.unanswered > 0 ||
+			this.notice() !== null ||
+			this.addProblem() !== null ||
+			[...this.drafts.values()].some((draft) => draft.rejected() !== null)
+		);
+	}
+
+	/** Moves the focus to the field for a new name. */
+	public focusAdder(): void {
+		this.focus(this.adderId);
 	}
 
 	/**
@@ -155,7 +195,7 @@ class NamedRows<T extends Named> {
 		if (sent === null) return;
 		this.status.set(null);
 		this.notice.set(null);
-		await this.inTurn(async () => {
+		await this.queue(async () => {
 			const result = await this.setup.update(row.id, { name: sent.value });
 			if (result.ok) {
 				draft.succeeded(sent);
@@ -184,7 +224,7 @@ class NamedRows<T extends Named> {
 		this.pending.set(this.elementId(direction, row));
 		this.notice.set(null);
 		this.status.set(null);
-		await this.inTurn(async () => {
+		await this.queue(async () => {
 			const result = await this.setup.update(row.id, { index: index + STEPS[direction] });
 			if (result.ok) {
 				this.reorderAgreed = true;
@@ -219,13 +259,13 @@ class NamedRows<T extends Named> {
 	public async add(name: string, create: () => Promise<ApiResult<unknown>>): Promise<void> {
 		const typed = this.newName();
 		this.adding.set(true);
-		await this.inTurn(async () => {
+		await this.queue(async () => {
 			const result = await create();
 			this.adding.set(false);
 			if (result.ok) {
 				// What was typed meanwhile stays.
 				if (this.newName() === typed) this.newName.set('');
-				this.status.set(this.i18n.translate(this.texts.added, { name }));
+				this.status.set(this.text('added', name));
 				return;
 			}
 			this.addProblem.set(this.reason(result.error));
@@ -233,53 +273,82 @@ class NamedRows<T extends Named> {
 		});
 	}
 
-	public askDelete(row: Named): void {
-		if (this.fixed()) return;
+	public askDelete({ id }: Named): void {
+		const row = this.all().find((entry) => entry.id === id);
+		if (this.fixed() || row === undefined) return;
 		this.deleteProblem.set(null);
 		this.status.set(null);
 		this.notice.set(null);
-		this.asked = { index: this.all().findIndex(({ id }) => id === row.id), row };
-		this.doomedId.set(row.id);
+		this.asked.set({ index: this.all().indexOf(row), row });
 	}
 
 	public dismiss(): void {
-		this.doomedId.set(null);
+		this.asked.set(null);
 	}
 
-	/** @param send - Sends the deletion of the row the dialog asks about. */
+	/**
+	 * After `usage_changed` the dialog stays busy until the new number is there: the reason and the
+	 * number belong together.
+	 *
+	 * @param send - Sends the deletion of the row, given as the person was told of it.
+	 */
 	public async remove(send: (row: T) => Promise<ApiResult>): Promise<void> {
-		const row = this.doomed();
-		if (row === null || this.deleting()) return;
+		const asked = this.asked();
+		if (asked === null || this.deleting()) return;
+		const { row } = asked;
 		this.deleting.set(true);
 		this.deleteProblem.set(null);
-		await this.inTurn(async () => {
-			const result = await send(row);
+		await this.queue(async () => {
+			const answer = await send(row);
+			const result =
+				!answer.ok && answer.error === 'usage_changed' ? await this.askAnew(row.id) : answer;
 			this.deleting.set(false);
 			if (result.ok) {
-				this.deleted(row);
+				this.deleted(asked);
 				return;
 			}
 			// A row that is gone takes its dialog along.
 			if (result.error === 'not_found') this.report(row.name, result.error);
 			this.deleteProblem.set(this.reason(result.error));
+			this.closeVanished();
 			this.api.reload();
 		});
 	}
 
 	/**
+	 * Reads the row anew for the dialog. It is a request of its own, sent after the refusal: a load
+	 * that was on its way before may still have the old number.
+	 *
+	 * @param id - The row whose number has changed.
+	 * @returns The refusal to show; `usage_changed` only once the dialog has the new number.
+	 */
+	private async askAnew(id: string): Promise<ApiResult<never>> {
+		const latest = await this.setup.latest?.(id);
+		if (latest?.ok === false) return latest;
+		const row = latest?.value;
+		if (row === undefined) return { error: 'not_found', ok: false };
+		this.asked.update((asked) => (asked === null ? null : { ...asked, row }));
+		return { error: 'usage_changed', ok: false };
+	}
+
+	/**
 	 * Closes the dialog; the focus goes to the row after the deleted one, or before it.
 	 *
-	 * @param row - The deleted row, maybe still on screen.
+	 * @param asked - What the dialog asked about.
+	 * @param asked.index - The place of the row when the dialog opened.
+	 * @param asked.row - The deleted row, maybe still on screen.
 	 */
-	private deleted(row: Named): void {
+	private deleted({ index, row }: { readonly index: number; readonly row: Named }): void {
 		const rows = this.all();
-		const index = rows.findIndex(({ id }) => id === row.id);
+		const shown = rows.find(({ id }) => id === row.id);
 		const target = this.neighbor(
 			rows.filter(({ id }) => id !== row.id),
-			index,
+			// A load may have shown the deletion before its answer came.
+			shown === undefined ? index : rows.indexOf(shown),
 		);
-		this.doomedId.set(null);
-		this.status.set(this.i18n.translate(this.texts.deleted, { name: row.name }));
+		this.deletedHere.add(row.id);
+		this.asked.set(null);
+		this.status.set(this.text('deleted', row.name));
 		// The order on screen still has the deleted row: no move until it is gone.
 		this.focus(target);
 		this.pending.set(target);
@@ -313,6 +382,13 @@ class NamedRows<T extends Named> {
 		return draft.take(row.name);
 	}
 
+	/** @param change - Sends a change, once every earlier one has its answer. */
+	private async queue(change: () => Promise<void>): Promise<void> {
+		this.unanswered += 1;
+		await this.inTurn(change);
+		this.unanswered -= 1;
+	}
+
 	private draft(id: string): FieldDraft<string> {
 		let draft = this.drafts.get(id);
 		if (draft === undefined) {
@@ -336,12 +412,29 @@ class NamedRows<T extends Named> {
 	 * goes to the row now in its place.
 	 */
 	private closeVanished(): void {
-		const { asked } = this;
-		if (asked === null || this.doomedId() === null || this.doomed() !== null) return;
-		if (this.deleting()) return;
-		this.doomedId.set(null);
+		const asked = this.asked();
+		if (asked === null || this.doomed() !== null || this.deleting()) return;
+		this.asked.set(null);
 		this.report(asked.row.name, 'not_found');
 		this.focus(this.neighbor(this.all(), asked.index));
+	}
+
+	/**
+	 * A row went away with something inside it that the person was busy with: the list says so, and
+	 * catches the focus if it was in there.
+	 */
+	private takeOver(): void {
+		const present = new Set(this.all().map(({ id }) => id));
+		const row = this.before.find(
+			({ id }) =>
+				!present.has(id) &&
+				!this.deletedHere.has(id) &&
+				id !== this.asked()?.row.id &&
+				this.setup.engaged?.(id) === true,
+		);
+		if (row === undefined) return;
+		this.report(row.name, 'not_found');
+		this.focus(this.neighbor(this.all(), this.before.indexOf(row)), true);
 	}
 
 	/**
@@ -371,5 +464,5 @@ class NamedRows<T extends Named> {
 	}
 }
 
-export type { Direction, Named, RowTexts };
+export type { Direction, Named };
 export { NamedRows };

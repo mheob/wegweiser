@@ -62,6 +62,11 @@ class FakeFieldsApi {
 		};
 	}
 
+	public async latest(): Promise<ApiResult<readonly ProjectField[]>> {
+		await Promise.resolve();
+		return { ok: true, value: this.list().fields };
+	}
+
 	public async create(_projectId: string, field: CreateFieldRequest): Promise<ApiResult> {
 		return this.change((fields) => [
 			...fields,
@@ -77,7 +82,9 @@ class FakeFieldsApi {
 		const used = this.answers.usedMeanwhile;
 		if (used !== undefined && !this.grown) {
 			this.grown = true;
-			this.show((fields) => fields.map((field) => (field.id === id ? { ...field, used } : field)));
+			this.list.update(({ fields }) => ({
+				fields: fields.map((field) => (field.id === id ? { ...field, used } : field)),
+			}));
 			await Promise.resolve();
 			return { error: 'usage_changed', ok: false };
 		}

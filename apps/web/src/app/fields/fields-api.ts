@@ -6,6 +6,7 @@ import {
 	type CreateFieldRequest,
 	type CreateOptionRequest,
 	type DeleteUsedRequest,
+	type ProjectField,
 	type ProjectFieldsResponse,
 	projectFieldsResponseSchema,
 	type SetFieldValueRequest,
@@ -13,7 +14,7 @@ import {
 } from '@wegweiser/shared';
 import type { Observable } from 'rxjs';
 
-import { type ApiResult, sendRequest } from '#/api/api-result';
+import { type ApiResult, REQUEST_FAILED, sendRequest } from '#/api/api-result';
 import { ProjectsApi } from '#/projects/projects-api';
 
 /**
@@ -36,6 +37,19 @@ export class FieldsApi {
 			() => `${API_PATHS.projects}/${projectId()}/fields`,
 			(body) => projectFieldsResponseSchema.parse(body),
 		);
+	}
+
+	/**
+	 * Reads the fields beside the resource, for a dialog that must know the number as it is now.
+	 *
+	 * @param projectId - The id of a project the person may manage.
+	 * @returns Its fields, or the code of the refusal.
+	 */
+	public async latest(projectId: string): Promise<ApiResult<readonly ProjectField[]>> {
+		const sent = await sendRequest(this.http.get(`${API_PATHS.projects}/${projectId}/fields`));
+		if (!sent.ok) return sent;
+		const parsed = projectFieldsResponseSchema.safeParse(sent.value);
+		return parsed.success ? { ok: true, value: parsed.data.fields } : REQUEST_FAILED;
 	}
 
 	public async create(projectId: string, field: Readonly<CreateFieldRequest>): Promise<ApiResult> {

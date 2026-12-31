@@ -36,7 +36,11 @@
 						}
 					</app-named-row>
 					@if (field.type === 'choice') {
-						<app-field-options [field]="field" [archived]="project().archived" />
+						<app-field-options
+							[projectId]="project().id"
+							[field]="field"
+							[archived]="project().archived"
+						/>
 					}
 				</li>
 			}
@@ -78,7 +82,7 @@
 					}
 				</select>
 				@if (typeMissing()) {
-					<p id="field-new-type-error" class="wg-error">
+					<p id="field-new-type-error" class="wg-error" role="alert">
 						<wg-icon name="x-circle" />
 						{{ 'projects.fields.typeError' | t }}
 					</p>
@@ -97,9 +101,8 @@
 
 	@if (rows.doomed(); as field) {
 		<app-delete-field-dialog
-			kind="field"
 			[name]="field.name"
-			[used]="field.used"
+			[used]="used()"
 			[busy]="rows.deleting()"
 			[problem]="rows.deleteProblem()"
 			(confirmed)="remove()"

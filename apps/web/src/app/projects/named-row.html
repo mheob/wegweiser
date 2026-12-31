@@ -1,8 +1,6 @@
 <form class="settings-row" novalidate (submit)="rename($event)">
 	<div class="wg-field" [class.wg-field--error]="rows().nameProblem(row()) !== null">
-		<label class="wg-label" [for]="ids().name">{{
-			rows().texts.name | t: { name: row().name }
-		}}</label>
+		<label class="wg-label" [for]="ids().name">{{ rows().text('name', row().name) }}</label>
 		@if (note(); as text) {
 			<p class="wg-small" [id]="ids().note">{{ text }}</p>
 		}
@@ -29,7 +27,7 @@
 			type="submit"
 			class="wg-btn wg-btn--secondary wg-btn--sm"
 			[attr.aria-disabled]="rows().archived()"
-			[attr.aria-label]="rows().texts.save | t: { name: row().name }"
+			[attr.aria-label]="rows().text('save', row().name)"
 		>
 			{{ 'projects.settings.save' | t }}
 		</button>
@@ -38,7 +36,7 @@
 			class="wg-btn wg-btn--tertiary wg-btn--sm"
 			[id]="ids().up"
 			[attr.aria-disabled]="rows().blocked(index(), 'up')"
-			[attr.aria-label]="rows().texts.up | t: { name: row().name }"
+			[attr.aria-label]="rows().text('up', row().name)"
 			(click)="move('up')"
 		>
 			{{ 'tasks.move.up' | t }}
@@ -48,7 +46,7 @@
 			class="wg-btn wg-btn--tertiary wg-btn--sm"
 			[id]="ids().down"
 			[attr.aria-disabled]="rows().blocked(index(), 'down')"
-			[attr.aria-label]="rows().texts.down | t: { name: row().name }"
+			[attr.aria-label]="rows().text('down', row().name)"
 			(click)="move('down')"
 		>
 			{{ 'tasks.move.down' | t }}
@@ -59,7 +57,7 @@
 			[id]="ids().delete"
 			[attr.aria-disabled]="rows().fixed() || keptBy() !== null"
 			[attr.aria-describedby]="keptBy()"
-			[attr.aria-label]="rows().texts.delete | t: { name: row().name }"
+			[attr.aria-label]="rows().text('delete', row().name)"
 			(click)="askDelete()"
 		>
 			{{ 'projects.settings.delete' | t }}

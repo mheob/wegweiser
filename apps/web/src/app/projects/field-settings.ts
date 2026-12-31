@@ -9,6 +9,7 @@ import {
 	linkedSignal,
 	signal,
 	viewChild,
+	viewChildren,
 } from '@angular/core';
 import {
 	FIELD_TYPES,
@@ -81,6 +82,13 @@ export class FieldSettingsComponent {
 	protected readonly rows = new NamedRows<ProjectField>({
 		adderId: () => 'field-new',
 		archived: () => this.project().archived,
+		engaged: (id) => this.options().some((list) => list.field().id === id && list.rows.engaged()),
+		latest: async (id) => {
+			const fields = await this.api.latest(this.project().id);
+			return fields.ok
+				? { ok: true, value: fields.value.find((field) => field.id === id) }
+				: fields;
+		},
 		parse: (name) => updateFieldSchema.safeParse({ name }).data?.name,
 		prefix: 'field',
 		rows: () => this.fields() ?? [],
@@ -95,6 +103,12 @@ export class FieldSettingsComponent {
 		},
 		update: async (id, changes) => this.api.update(id, changes),
 	});
+
+	private readonly options = viewChildren(FieldOptionsComponent);
+	/** The number the dialog says. That the right to know it went away counts at once. */
+	protected readonly used = computed(() =>
+		this.rows.doomed()?.used === null ? null : (this.rows.told()?.used ?? null),
+	);
 
 	protected readonly types = FIELD_TYPES;
 	protected readonly typeLabels = TYPE_LABELS;
@@ -114,9 +128,8 @@ export class FieldSettingsComponent {
 		const name = this.rows.takeNewName();
 		const type = this.newType();
 		this.typeMissing.set(type === null);
-		if (name === null) return;
-		if (type === null) {
-			this.typeField()?.nativeElement.focus();
+		if (name === null || type === null) {
+			this.focusFirstWrong(name);
 			return;
 		}
 		const { id } = this.project();
@@ -126,6 +139,11 @@ export class FieldSettingsComponent {
 			if (result.ok && this.newType() === type) this.newType.set(null);
 			return result;
 		});
+	}
+
+	private focusFirstWrong(name: string | null): void {
+		if (name === null) this.rows.focusAdder();
+		else this.typeField()?.nativeElement.focus();
 	}
 
 	protected async remove(): Promise<void> {
