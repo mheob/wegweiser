@@ -1,0 +1,22 @@
+:host {
+	display: block;
+	min-width: 0;
+}
+
+/* As the standard fields above. */
+.fields {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--space-4);
+	margin-block-start: var(--space-4);
+}
+
+/* The rows go on as in the list of the standard fields. */
+.fields-values {
+	margin-block-start: var(--space-2);
+}
+
+.fields-typed {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}

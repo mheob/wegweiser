@@ -1,5 +1,5 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the shared types are mutable */
-import { type Provider, sameName } from '@wegweiser/shared';
+import { type ListedProvider, type Provider, sameName } from '@wegweiser/shared';
 
 interface ProviderFilter {
 	/** Whether archived providers are shown too. */
@@ -28,10 +28,10 @@ function folded(text: string, tag: string): string {
  *   the names of the contacts.
  */
 function searchProviders(
-	providers: readonly Provider[],
+	providers: readonly ListedProvider[],
 	filter: ProviderFilter,
 	tag: string,
-): Provider[] {
+): ListedProvider[] {
 	const words = folded(filter.text, tag)
 		.split(/\s+/u)
 		.filter((word) => word !== '');

@@ -244,6 +244,19 @@ describe(TaskRoute, () => {
 		expect(shown).toContain('Erika Beispiel hat eine Datei gelöscht.');
 	});
 
+	it('names a field in the history only while it exists', async () => {
+		const event = { actor: ERIKA, at: '2027-01-08T10:00:00.000Z', kind: 'field' } as const;
+		const history = [
+			{ ...event, fieldName: 'Hersteller', id: '5' },
+			{ ...event, fieldName: null, id: '6' },
+		];
+		await open(undefined, exampleDetail({ history }));
+		const shown = host.querySelector('.task-history')?.textContent;
+
+		expect(shown).toContain('Erika Beispiel hat das Feld Hersteller geändert.');
+		expect(shown).toContain('Erika Beispiel hat ein Feld geändert.');
+	});
+
 	it.each([
 		{ body: { name: 'Rinne' }, field: '#task-name', value: '  Rinne  ' },
 		{ body: { due: '2027-02-01' }, field: '#task-due', value: '2027-02-01' },

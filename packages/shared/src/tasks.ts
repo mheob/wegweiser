@@ -5,14 +5,11 @@ import {
 	discriminatedUnion,
 	enum as zodEnum,
 	extend,
-	gte,
-	int,
 	iso,
 	literal,
 	maxLength,
 	minLength,
 	nullable,
-	number,
 	object,
 	optional,
 	refine,
@@ -28,8 +25,16 @@ import {
 import { accessLevelSchema } from '#/access';
 import { attachmentSchema } from '#/attachments';
 import { commentSchema } from '#/comments';
+import { amountChangeSchema, taskFieldSchema } from '#/fields';
 import { personRefSchema } from '#/person-ref';
 import { richTextSchema, richTextShapeSchema } from '#/rich-text';
+import {
+	chosenDateSchema,
+	countSchema,
+	positionSchema,
+	somethingToChange,
+	withoutNull,
+} from '#/schema-parts';
 
 const MAX_TASK_NAME_LENGTH = 200;
 
@@ -60,9 +65,6 @@ const responsibleSchema = discriminatedUnion('kind', [
 	roleAssigneeSchema,
 ]);
 
-const countSchema = number().check(int(), gte(0));
-/** A place in a list, counted from 0. */
-const positionSchema = number().check(int(), gte(0));
 const dateSchema = iso.date();
 const timestampSchema = iso.datetime();
 
@@ -93,12 +95,15 @@ const TASK_EVENT_KINDS = [
 	'commentDeleted',
 	'attachmentAdded',
 	'attachmentRemoved',
+	'field',
 ] as const;
 
 /** The new due date of a `due` event, null when it was removed. */
 const eventDueSchema = nullable(dateSchema);
 /** The file of an `attachment…` event, null once it no longer exists. */
 const eventFileSchema = nullable(string());
+/** The field of a `field` event, null once it no longer exists, and always for an amount field. */
+const eventFieldNameSchema = nullable(string());
 
 const taskEventSchema = object({
 	actor: personRefSchema,
@@ -106,6 +111,7 @@ const taskEventSchema = object({
 	/** Whose comment a `commentDeleted` event removed. */
 	author: optional(personRefSchema),
 	due: optional(eventDueSchema),
+	fieldName: optional(eventFieldNameSchema),
 	file: optional(eventFileSchema),
 	id: string(),
 	kind: zodEnum(TASK_EVENT_KINDS),
@@ -115,6 +121,8 @@ const taskEventSchema = object({
 type TaskEvent = Infer<typeof taskEventSchema>;
 
 const taskDetailSchema = extend(taskSummarySchema, {
+	/** Oldest first. Always empty for people without `amounts.read`. */
+	amountHistory: array(amountChangeSchema),
 	archived: boolean(),
 	/** Oldest first. */
 	attachments: array(attachmentSchema),
@@ -128,6 +136,8 @@ const taskDetailSchema = extend(taskSummarySchema, {
 	createdBy: personRefSchema,
 	/** Without the write limits: what is stored is always readable. */
 	description: nullable(richTextShapeSchema),
+	/** Every field of the project in its order, without the amount fields for people who may not know. */
+	fields: array(taskFieldSchema),
 	history: array(taskEventSchema),
 	involved: array(personRefSchema),
 	level: accessLevelSchema,
@@ -155,12 +165,6 @@ const myTasksQuerySchema = object({
 	involved: optional(literal('true')),
 });
 type MyTasksQuery = Infer<typeof myTasksQuerySchema>;
-
-// Postgres text cannot hold the null character.
-const withoutNull = refine<string>(
-	(value: string) => !value.includes('\u0000'),
-	'must not contain a null character',
-);
 
 const taskNameSchema = string().check(
 	trim(),
@@ -198,18 +202,8 @@ const responsibleChangeSchema = array(assigneeSchema).check(distinctAssignees);
 const involvedChangeSchema = array(personIdSchema).check(distinctIds);
 /** Null removes the description. */
 const descriptionSchema = nullable(richTextSchema);
-// Postgres has no year 0, which ISO 8601 allows.
-const afterYearZero = refine<string>(
-	(date: string) => !date.startsWith('0000'),
-	'year out of range',
-);
 /** Null removes the date. */
-const dueChangeSchema = nullable(dateSchema.check(afterYearZero));
-
-const somethingToChange = refine<object>(
-	(changes: Readonly<object>) => Object.keys(changes).length > 0,
-	'nothing to change',
-);
+const dueChangeSchema = nullable(chosenDateSchema);
 
 /** Only the fields sent change; at least one. */
 const updateTaskSchema = object({
@@ -250,13 +244,10 @@ export {
 	myTasksQuerySchema,
 	myTasksResponseSchema,
 	personIdSchema,
-	positionSchema,
 	PRIORITIES,
-	somethingToChange,
 	TASK_EVENT_KINDS,
 	taskDetailSchema,
 	taskEventSchema,
 	taskSummarySchema,
 	updateTaskSchema,
-	withoutNull,
 };

@@ -81,3 +81,17 @@ html:has(.wg-app) {
 	color: var(--text-muted);
 	cursor: default;
 }
+
+/* The values of a task for reading (`tasks/task-panel.html`, `tasks/task-fields.html`): two lists, one
+   for the standard fields and one for those of the project. Here, so that their columns line up. */
+.task-values {
+	grid-template-columns: min(43%, 14rem) minmax(0, 1fr);
+	column-gap: var(--space-4);
+	overflow-wrap: anywhere;
+}
+
+/* On a phone, the words of a mark take two lines. */
+.task-values .wg-chip {
+	max-width: 100%;
+	white-space: normal;
+}

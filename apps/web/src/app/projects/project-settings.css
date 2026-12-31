@@ -25,9 +25,15 @@
 }
 
 /* The field takes the room; buttons wrap below it where there is none. */
-.settings-row .wg-field {
+.settings-row .wg-field,
+.settings-field {
 	flex: 1 1 14rem;
 	min-width: 0;
+}
+
+/* The grid of the field keeps the distance. */
+.wg-field > p {
+	margin: 0;
 }
 
 .wg-fieldset {
@@ -37,9 +43,30 @@
 .settings-actions {
 	display: flex;
 	flex-wrap: wrap;
+	align-items: center;
 	gap: var(--space-3);
 }
 
 .settings-text {
 	min-width: 0;
+}
+
+.settings-group {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--space-4);
+}
+
+/* What belongs to the row above it. */
+.settings-nested {
+	padding-inline-start: var(--space-4);
+	border-inline-start: var(--space-1) solid var(--line);
+}
+
+.settings-nested > .wg-label {
+	margin: 0 0 var(--space-3);
+}
+
+.settings-retry {
+	margin-block: var(--space-3);
 }

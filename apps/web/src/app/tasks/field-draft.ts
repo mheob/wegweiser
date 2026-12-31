@@ -58,6 +58,12 @@ export class FieldDraft<T> {
 		return draft?.state === 'editing' ? draft : null;
 	}
 
+	/** @returns What is in the field and neither saved nor on its way: still being typed, or refused. */
+	public kept(): { readonly value: T } | null {
+		const draft = this.draft();
+		return draft?.state === 'editing' || draft?.state === 'refused' ? draft : null;
+	}
+
 	/** @returns What was refused and is still in the field. */
 	public rejected(): { readonly value: T; readonly code: ApiErrorCode } | null {
 		const draft = this.draft();
@@ -118,6 +124,12 @@ export class FieldDraft<T> {
 		this.draft.set({ ...draft, state: 'refused' });
 	}
 
+	/** Forgets what was typed or refused: the field shows what the server has or gets. */
+	public drop(): void {
+		this.trouble.set(null);
+		this.draft.set(this.sending ?? this.agreed);
+	}
+
 	/**
 	 * A choice of a list. Choosing what the server has or gets is no change: kept, it would later undo
 	 * a change from elsewhere. After a save that no load has shown yet, the server has the saved
@@ -128,12 +140,8 @@ export class FieldDraft<T> {
 	 */
 	public choose(value: T, server: T): void {
 		const known = this.sending ?? this.agreed;
-		if (!this.same(value, known === null ? server : known.value)) {
-			this.edit(value);
-			return;
-		}
-		this.trouble.set(null);
-		this.draft.set(known);
+		if (this.same(value, known === null ? server : known.value)) this.drop();
+		else this.edit(value);
 	}
 
 	/**

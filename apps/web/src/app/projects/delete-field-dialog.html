@@ -1,0 +1,39 @@
+<dialog
+	#dialog
+	class="wg-dialog"
+	aria-labelledby="delete-field-title"
+	aria-describedby="delete-field-text"
+	(close)="dismissed.emit()"
+	(cancel)="keepOpenWhileBusy($event)"
+>
+	<h2 id="delete-field-title">{{ title() }}</h2>
+	<!-- The number can change while the dialog is open. -->
+	<p id="delete-field-text" aria-live="polite">
+		{{ consequence() }}
+	</p>
+
+	@if (problem(); as text) {
+		<app-problem-alert [text]="text" [takesFocus]="true" />
+	}
+
+	<form class="dialog-form" novalidate (submit)="confirm($event)">
+		<div class="wg-dialog__actions">
+			<button
+				type="button"
+				class="wg-btn wg-btn--secondary"
+				[attr.aria-disabled]="busy()"
+				(click)="cancel()"
+			>
+				{{ 'projects.cancel' | t }}
+			</button>
+			<button
+				id="delete-field-confirm"
+				type="submit"
+				class="wg-btn wg-btn--danger"
+				[attr.aria-disabled]="busy() || used() === null"
+			>
+				{{ 'projects.settings.delete' | t }}
+			</button>
+		</div>
+	</form>
+</dialog>

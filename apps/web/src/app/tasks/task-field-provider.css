@@ -1,0 +1,15 @@
+:host {
+	display: flex;
+	flex-wrap: wrap;
+	column-gap: var(--space-5);
+	align-items: center;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+a {
+	display: inline-flex;
+	align-items: center;
+	min-width: 0;
+	min-height: var(--touch-min);
+}

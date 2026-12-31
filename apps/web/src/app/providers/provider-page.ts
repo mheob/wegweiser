@@ -1,10 +1,12 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the shared types are mutable */
+/* oxlint-disable import/max-dependencies -- the page puts the details, the form, the tasks and what is left of one together */
 import {
 	afterNextRender,
 	ChangeDetectionStrategy,
 	Component,
 	computed,
 	DestroyRef,
+	effect,
 	type ElementRef,
 	inject,
 	Injector,
@@ -29,6 +31,7 @@ import { map } from 'rxjs';
 
 import type { ApiResult } from '#/api/api-result';
 import { isMissing } from '#/api/last-loaded';
+import { reloader } from '#/api/reloader';
 import { ProblemAlertComponent } from '#/auth/problem-alert';
 import { SessionStore } from '#/auth/session-store';
 import { I18n } from '#/i18n/i18n';
@@ -36,11 +39,14 @@ import { TPipe } from '#/i18n/t-pipe';
 import { NotFoundPage } from '#/pages/not-found-page';
 import { ConfirmDialogComponent } from '#/projects/confirm-dialog';
 import { catchLostFocus } from '#/providers/lost-focus';
-import { phoneHref } from '#/providers/phone-href';
 import { ProviderDialogComponent } from '#/providers/provider-dialog';
 import { ProviderNotice } from '#/providers/provider-notice';
 import { loadProblem, pageProblem } from '#/providers/provider-problem-text';
+import { ProviderTasksComponent, TASKS_TITLE } from '#/providers/provider-tasks';
 import { ProvidersApi } from '#/providers/providers-api';
+import { type Reach, reach } from '#/providers/reach';
+import { LostSavesComponent } from '#/tasks/lost-saves-list';
+import { TaskReturn } from '#/tasks/task-origin';
 import { IconComponent } from '#/ui/icon';
 
 /** A text with its values. */
@@ -49,35 +55,9 @@ interface Message {
 	readonly params?: MessageParams;
 }
 
-/** The ways to reach a company or a person, with their links. */
-interface Reach {
-	readonly email: { readonly href: string; readonly text: string } | null;
-	readonly phone: { readonly href: string | null; readonly text: string } | null;
-}
-
 interface ContactView extends Reach {
 	readonly name: string;
 	readonly role: string | null;
-}
-
-/**
- * @param email - An e-mail address.
- * @returns The link that writes to it.
- */
-function mailHref(email: string): string {
-	return `mailto:${encodeURIComponent(email).replaceAll('%40', '@')}`;
-}
-
-/**
- * @param phone - A phone number as typed, if there is one.
- * @param email - An e-mail address, if there is one.
- * @returns Both with their links; a phone number without a digit has none.
- */
-function reach(phone: string | null, email: string | null): Reach {
-	return {
-		email: email === null ? null : { href: mailHref(email), text: email },
-		phone: phone === null ? null : { href: phoneHref(phone), text: phone },
-	};
 }
 
 /**
@@ -93,18 +73,20 @@ const hasDetails = ({ address, contacts, email, note, phone }: Provider): boolea
 	contacts.length > 0 || [address, email, note, phone].some((detail) => detail !== null);
 
 /**
- * One service provider with its contacts, and what can be done with it. As the list, it keeps nothing
- * after a failed load. The form stands beside the details and holds its own values, so it stays when
- * they go away.
+ * One service provider with its contacts and tasks, and what can be done with it. As the list, it keeps
+ * nothing after a failed load. The form stands beside the details and holds its own values, so it stays
+ * when they go away.
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	imports: [
 		ConfirmDialogComponent,
 		IconComponent,
+		LostSavesComponent,
 		NotFoundPage,
 		ProblemAlertComponent,
 		ProviderDialogComponent,
+		ProviderTasksComponent,
 		RouterLink,
 		TPipe,
 	],
@@ -119,7 +101,7 @@ export class ProviderPage {
 	private readonly injector = inject(Injector);
 	private readonly router = inject(Router);
 	private readonly session = inject(SessionStore);
-	private readonly id = toSignal(
+	protected readonly id = toSignal(
 		inject(ActivatedRoute).paramMap.pipe(map((params) => params.get('id') ?? '')),
 		{ requireSync: true },
 	);
@@ -129,6 +111,7 @@ export class ProviderPage {
 	private readonly deleted = linkedSignal({ computation: () => false, source: this.key });
 	private readonly resource = this.api.provider(computed(() => (this.deleted() ? '' : this.id())));
 	private readonly statusRegion = viewChild<ElementRef<HTMLElement>>('statusRegion');
+	private readonly tasks = viewChild(ProviderTasksComponent);
 
 	protected readonly missing = computed(() => isMissing(this.resource.error()));
 	private readonly loadProblem = computed(() =>
@@ -144,7 +127,8 @@ export class ProviderPage {
 	});
 	protected readonly problem = computed<MessageKey | null>(() => {
 		const refusal = this.refusal();
-		return this.loadProblem() ?? (refusal === null ? null : pageProblem(refusal));
+		const archived = (this.provider()?.archivedAt ?? null) !== null;
+		return this.loadProblem() ?? (refusal === null ? null : pageProblem(refusal, archived));
 	});
 	protected readonly provider = computed(() =>
 		this.loadProblem() === null && this.resource.hasValue() ? this.resource.value() : null,
@@ -187,6 +171,12 @@ export class ProviderPage {
 		source: this.key,
 	});
 
+	/** A task that was opened here was closed: the focus went away with it. */
+	private readonly returned = inject(TaskReturn).arrive(
+		`/dienstleister/${this.id()}`,
+		() => this.loadProblem() !== null || this.tasks()?.settled() === true,
+		TASKS_TITLE,
+	);
 	/** The provider was here, so its controls may have had the focus. */
 	private readonly shown = linkedSignal<{ key: string; there: boolean }, boolean>({
 		computation: ({ key, there }, previous) =>
@@ -195,13 +185,20 @@ export class ProviderPage {
 	});
 	private readonly returnFocus = catchLostFocus(() => {
 		const says = this.problem() !== null || this.missing();
-		return this.shown() && says && this.provider() === null && this.editing() === null;
+		const lost = this.shown() || this.returned;
+		return lost && says && this.provider() === null && this.editing() === null;
 	});
 
 	public constructor() {
 		// The names and trades of the others may be from an earlier visit.
 		this.api.providers.reload();
 		if (this.status() !== null) this.focusStatus();
+		// What refuses the tasks refuses the provider too: its details must not stay. Each refusal asks
+		// once, and only for the provider: the tasks would be refused again.
+		const reload = reloader(this.resource);
+		effect(() => {
+			if ((this.tasks()?.refusal() ?? null) !== null) reload();
+		});
 	}
 
 	protected edit(): void {

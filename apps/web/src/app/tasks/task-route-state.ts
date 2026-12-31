@@ -11,6 +11,9 @@ export class TaskRouteState {
 	public readonly linkState = computed(() => originState(this.from()));
 	/** The task that is being deleted here: that it is gone is no news. */
 	public readonly deleting = signal<string | null>(null);
+	private readonly source = signal<() => boolean>(() => false);
+	/** Whether the server says that the open task is gone, or not for this person. */
+	public readonly missing = computed(() => this.source()());
 	/** The copy that was just made and opened, with the name it has. */
 	public readonly copied = signal<{
 		/** Who made it. */
@@ -18,4 +21,9 @@ export class TaskRouteState {
 		readonly id: string;
 		readonly name: string;
 	} | null>(null);
+
+	/** @param missing - What the page knows of its open task. */
+	public watchMissing(missing: () => boolean): void {
+		this.source.set(missing);
+	}
 }

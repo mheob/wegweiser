@@ -1,7 +1,15 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the rows of the table are mutable */
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ApplicationRef, Component, inject, signal } from '@angular/core';
+import {
+	ApplicationRef,
+	Component,
+	createEnvironmentInjector,
+	EnvironmentInjector,
+	inject,
+	runInInjectionContext,
+	signal,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ProviderInput } from '@wegweiser/shared';
 import { API_PATHS } from '@wegweiser/shared';
@@ -10,13 +18,17 @@ import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
 import { SessionStore } from '#/auth/session-store';
 import { ADMIN_ME, BOARD_ME } from '#/auth/testing/example-people';
 import { FakeSession } from '#/auth/testing/fake-session-store';
+import { ProjectsApi } from '#/projects/projects-api';
 import { ProvidersApi } from '#/providers/providers-api';
-import { EXAMPLE_PROVIDERS } from '#/providers/testing/example-providers';
+import {
+	EXAMPLE_PROVIDER,
+	EXAMPLE_PROVIDER_TASKS,
+	EXAMPLE_PROVIDERS,
+} from '#/providers/testing/example-providers';
 
-const ID = '11111111-0000-4000-8000-000000000003';
+const ID = EXAMPLE_PROVIDER.id;
 const URL = `${API_PATHS.providers}/${ID}`;
 const LIST = { providers: EXAMPLE_PROVIDERS };
-const DETAIL = EXAMPLE_PROVIDERS.find(({ id }) => id === ID) ?? null;
 const INPUT: ProviderInput = {
 	address: null,
 	company: 'Beispiel Sanitär',
@@ -73,7 +85,7 @@ describe(ProvidersApi, () => {
 		const { provider } = TestBed.createComponent(ProviderOwner).componentInstance;
 		start();
 		http.expectOne(API_PATHS.providers).flush(LIST);
-		http.expectOne(URL).flush(DETAIL);
+		http.expectOne(URL).flush(EXAMPLE_PROVIDER);
 		await settle();
 		return provider;
 	}
@@ -122,7 +134,7 @@ describe(ProvidersApi, () => {
 
 		start();
 		http.expectOne(API_PATHS.providers).flush(LIST);
-		http.expectOne(URL).flush(DETAIL);
+		http.expectOne(URL).flush(EXAMPLE_PROVIDER);
 	});
 
 	it('loads nothing again after a creation that was refused', async () => {
@@ -177,13 +189,13 @@ describe(ProvidersApi, () => {
 
 		start();
 		http.expectOne(API_PATHS.providers).flush(LIST);
-		http.expectOne(URL).flush(DETAIL);
+		http.expectOne(URL).flush(EXAMPLE_PROVIDER);
 	});
 
 	it('reads the latest state of a provider beside what is loaded', async () => {
 		const provider = await loadBoth();
 		const result = api.latest(ID);
-		const theirs = { ...DETAIL, revision: 2 };
+		const theirs = { ...EXAMPLE_PROVIDER, revision: 2 };
 		http.expectOne(URL).flush(theirs);
 
 		await expect(result).resolves.toStrictEqual({ ok: true, value: theirs });
@@ -242,7 +254,7 @@ describe(ProvidersApi, () => {
 		const owner = TestBed.createComponent(ProviderOwner);
 		start();
 		http.expectOne(API_PATHS.providers).flush(LIST);
-		http.expectOne(URL).flush(DETAIL);
+		http.expectOne(URL).flush(EXAMPLE_PROVIDER);
 		await settle();
 		owner.destroy();
 
@@ -298,7 +310,7 @@ describe(ProvidersApi, () => {
 		expect(provider.value()).toBeUndefined();
 
 		http.expectOne(API_PATHS.providers).flush(LIST);
-		http.expectOne(URL).flush(DETAIL);
+		http.expectOne(URL).flush(EXAMPLE_PROVIDER);
 		await settle();
 
 		session.set(null);
@@ -325,5 +337,79 @@ describe(ProvidersApi, () => {
 		start();
 
 		expect(api.providers.hasValue()).toBe(true);
+	});
+
+	describe('the tasks of a provider', () => {
+		const TASKS_URL = `${URL}/tasks`;
+		const TASKS = { tasks: EXAMPLE_PROVIDER_TASKS };
+		let owner: EnvironmentInjector;
+		let tasks: ReturnType<ProvidersApi['tasks']>;
+
+		/** @param body - What the server answers for the tasks. */
+		async function answer(body: object): Promise<void> {
+			start();
+			http.expectOne(TASKS_URL).flush(body);
+			for (const request of http.match(API_PATHS.providers)) request.flush(LIST);
+			for (const request of http.match(API_PATHS.projects)) request.flush({ projects: [] });
+			await settle();
+		}
+
+		beforeEach(async () => {
+			owner = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
+			// oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- an environment injector is an injector
+			tasks = runInInjectionContext(owner, () => api.tasks(signal(ID)));
+			await answer(TASKS);
+		});
+
+		it('are loaded, and again after a change of a provider or a task', async () => {
+			expect(tasks.value()).toStrictEqual(TASKS);
+
+			api.reload();
+			await answer({ tasks: [] });
+
+			expect(tasks.value()).toStrictEqual({ tasks: [] });
+
+			TestBed.inject(ProjectsApi).reload();
+			await answer(TASKS);
+
+			expect(tasks.value()).toStrictEqual(TASKS);
+		});
+
+		it('are gone at once after a change refused with 403', async () => {
+			const result = api.archive(ID);
+			http.expectOne(`${URL}/archive`).flush({ error: 'forbidden' }, FORBIDDEN);
+			await result;
+
+			expect(tasks.value()).toBeUndefined();
+
+			start();
+			http.expectOne(API_PATHS.providers).flush({ error: 'forbidden' }, FORBIDDEN);
+			http.expectOne(TASKS_URL).flush({ error: 'forbidden' }, FORBIDDEN);
+		});
+
+		it('belong to the account and its permission', async () => {
+			session.set(HV_ME);
+			start();
+
+			expect(tasks.value()).toBeUndefined();
+
+			await answer(TASKS);
+			session.set({ ...ADMIN_ME, id: HV_ME.id });
+			start();
+
+			expect(tasks.value()).toBeUndefined();
+		});
+
+		it('are not loaded again once their owner is destroyed', () => {
+			owner.destroy();
+			api.reload();
+			TestBed.inject(ProjectsApi).reload();
+			start();
+
+			expect(http.match(TASKS_URL)).toHaveLength(0);
+
+			http.expectOne(API_PATHS.providers).flush(LIST);
+			http.expectOne(API_PATHS.projects);
+		});
 	});
 });

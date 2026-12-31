@@ -10,6 +10,7 @@ import { ClockModule } from '#/common/clock';
 import { APP_CONFIG, type AppConfig, readConfig } from '#/config';
 import { ContactController } from '#/contact/contact.controller';
 import { DbModule } from '#/db/db.module';
+import { FieldsModule } from '#/fields/fields.module';
 import { HealthController } from '#/health/health.controller';
 import { IdentityController } from '#/identity/identity.controller';
 import { JobsModule } from '#/jobs/jobs.module';
@@ -34,6 +35,7 @@ const NOT_FOUND: ApiError = { error: 'not_found' };
 		DbModule,
 		AuthModule,
 		AuditModule,
+		FieldsModule,
 		JobsModule,
 		MailModule,
 		NotificationsModule,

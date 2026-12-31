@@ -153,6 +153,7 @@ The app has two delivery paths with the same code: Vercel for production, and th
   5. It runs the `@smoke` Playwright tests against `APP_URL`, which also check that `/api/health` reports the deployed version.
 - Migrations run before the new version goes live, so each one keeps the running version working: add first, remove in a later release.
 - When the smoke tests fail, the deploy is red. `vercel rollback` (or Instant Rollback in the Vercel dashboard) restores the previous production deployment.
+- Once custom fields are in use, do not roll back past the release that brought them: fix forward. The older version cannot open a task whose history has a changed field, deletes amounts without an entry in the audit history, and answers 500 when someone deletes a company that a task names.
 - Setup by the owner (Settings, Secrets and variables, Actions): the secrets `VERCEL_TOKEN` and `DATABASE_URL_UNPOOLED` (the direct connection string from the Neon console), and the variables `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `VERCEL_STORYBOOK_PROJECT_ID`, `APP_URL` (the production URL of `wegweiser`) and `STORYBOOK_URL`. The Neon integration of the Vercel project also sets `DATABASE_URL`, which the app does not read.
 - Variables of the app project `wegweiser` (Settings, Environment Variables), set by the owner (see [Environment variables](#environment-variables)):
   - Production: `APP_DATABASE_URL` (see [Database roles and connections](#database-roles-and-connections)), `BLOB_STORE_ID` (see [File storage](#file-storage)), a `CRON_SECRET` of its own, the three mail variables once the mail service is set up, `APP_ORIGIN=https://beirat.weg-ths.de`, an `AUTH_SECRET` of its own (`openssl rand -base64 32`, kept in the password manager), the two `WEG_*` variables with the real values, and the Google and Microsoft pairs. The Google OAuth client and the Microsoft Entra app list the redirect URIs `https://beirat.weg-ths.de/api/auth/callback/google` and `https://beirat.weg-ths.de/api/auth/callback/microsoft`.
@@ -246,7 +247,7 @@ The job `retention` applies the rules in `apps/api/src/retention/retention-rules
 | Files of tasks and sub-tasks | 10 years after the completion of the task; a sub-task counts from its own completion, else, if it was never ticked off, from its parent's (one reopened after the parent's completion keeps its files). A task that is not completed, or reopened, keeps its files |
 | Uploads that were announced and never confirmed | 1 day |
 | Files in the storage that no row of `task_attachments` points to | 1 day; at most 100 per run |
-| History of rights | never deleted; it names an anonymized person no more |
+| History of rights and of changed amounts | never deleted, a changed amount not even when its task or field is gone; it names an anonymized person no more |
 
 Without a file storage the three rules of files do nothing. A rule that fails does not stop the others; the job then answers 500, its run is `failed` in `job_runs`, and the log names the rule. A file that could not be removed has no row any more, so a later run removes it, unless the safety stop below applies.
 

@@ -15,6 +15,9 @@ export const help = {
 	'help.glossary.board.term': 'Advisory board (Beirat)',
 	'help.glossary.board.text':
 		'The Verwaltungsbeirat. It supports and checks the property management and represents the owners towards it.',
+	'help.glossary.customField.term': 'Custom field',
+	'help.glossary.customField.text':
+		'Something a project also records in its tasks, for example the costs or the company that does the work. Every project has its own fields.',
 	'help.glossary.deletedPerson.term': 'Deleted person',
 	'help.glossary.deletedPerson.text':
 		'The name the history shows for a person whose personal data has been deleted. Who it was can no longer be looked up in WEGweiser.',
@@ -102,6 +105,31 @@ export const help = {
 	'help.guide.projectsComments.step6.text':
 		'A new comment sends an e-mail to those responsible, also through their roles, to those involved and to everyone who has already commented there, as far as they may see the project. You get none for your own, and changes or deletions send nothing. Whether and when you get e-mails is set under "Settings".',
 	'help.guide.projectsComments.title': 'Comments',
+	'help.guide.projectsFields.lead':
+		'With custom fields you record in every task what matters in your project, for example the costs or the company that does the work.',
+	'help.guide.projectsFields.step1.alt':
+		'The project settings with the card "Custom fields": fields with their name and type, and buttons to save, move and delete them.',
+	'help.guide.projectsFields.step1.text':
+		'Open the project and choose "Project settings". With the right "Manage" you find "Custom fields" there, with the fields of the project, and can add and change them. Every field appears in all tasks and sub-tasks of this project.',
+	'help.guide.projectsFields.step2.text':
+		'Enter a name under "Name of the field", choose the type and then "Add field". Think about the type first: it cannot be changed later. A project has at most 50 fields, and every name can be used only once.',
+	'help.guide.projectsFields.step3.text':
+		'The type says what goes into the field. "Text" is one line of up to 500 characters, "Number" a number with or without decimals, "Amount" a sum in euros and "Date" one particular day. "Person" is someone who can see the project, "Service provider" a company from the shared list. For a "Choice", "Add option" below the field sets what there is to choose from, for example "Requested" and "Ordered". The unit of a number goes into the name, for example "Area in m²".',
+	'help.guide.projectsFields.step4.text':
+		'Costs belong in the type "Amount". Only the advisory board and the property management see this field in a task. To everyone else the task does not show that the field exists. Someone who manages the project without one of these roles sees only its name and type in the project settings. Everyone in the project sees fields of any other type, so do not write amounts there.',
+	'help.guide.projectsFields.step5.text':
+		'To fill them in, open a task. The fields are above the description. You need the right "Edit" for this. There is no save button: a change is saved when you pick it or leave the field. Every field can stay empty. An amount is written like this, for example: "1,234.56". If WEGweiser does not understand what you typed, the field says why and keeps it. In an archived project you can only look at the fields.',
+	'help.guide.projectsFields.step6.text':
+		'In a field of the type "Service provider" you choose a company that is not archived. Below it, the advisory board and the property management see phone and e-mail address, if they have been entered, and "To the service provider" opens the page of the company. Everyone else sees only the name of the company.',
+	'help.guide.projectsFields.step7.text':
+		'The history of the task shows who changed which field and when, but not what was in it. For amounts, the advisory board and the property management also see the old and the new amount there. For everyone else this entry is missing.',
+	'help.guide.projectsFields.step8.text':
+		'With the right "Manage" you change the name of a field in the project settings and choose "Save". "Move up" and "Move down" put the fields in order. The tasks show them in the same order. You change the options of a choice in the same way.',
+	'help.guide.projectsFields.step9.text':
+		'When you choose "Delete", WEGweiser first tells you in how many tasks the field is filled in. Once you confirm, the field is gone with everything entered in it. If you delete an option, the field is empty in the tasks where it was chosen. Neither can be undone. Only people who may see amounts can delete a field of the type "Amount". The advisory board and the property management still see the deleted amounts in the history of the tasks.',
+	'help.guide.projectsFields.step10.text':
+		'When you duplicate a task, the copy takes over the fields of the types "Text", "Number", "Choice", "Person" and "Service provider". Dates and amounts belong to the original task and are empty in the copy. People and companies that can no longer be chosen are missing there too.',
+	'help.guide.projectsFields.title': 'Use custom fields',
 	'help.guide.projectsFiles.lead': 'How to attach files to a task and get them back.',
 	'help.guide.projectsFiles.step1.text':
 		'Open a task or sub-task. "Files" lists its files with name, size, person and date. In the list and on the card a number shows how many there are. You can see and download them with any right in the project.',
@@ -140,7 +168,7 @@ export const help = {
 	'help.guide.projectsProviders.step1.alt':
 		'The page "Service providers" with the search, the choice "Trade" and a list of companies.',
 	'help.guide.projectsProviders.step1.text':
-		'Open "Service providers" in the navigation. On a phone, open "Projects" and choose "Service providers" there. The list shows each company with its trades and phone number.',
+		'Open "Service providers" in the navigation. On a phone, open "Projects" and choose "Service providers" there. The list shows each company with its trades, its phone number and the number of its open tasks.',
 	'help.guide.projectsProviders.step2.text':
 		'Choose "Add service provider" and enter the company. Enter, a comma or "Add" adds a trade, "Add contact" adds a person. A contact needs a name, everything else can stay empty. WEGweiser saves phone numbers in the international notation: "030 1234567" becomes "+49 30 1234567". If the company is already in the list, the form tells you. Save with "Add".',
 	'help.guide.projectsProviders.step3.text':
@@ -150,11 +178,13 @@ export const help = {
 	'help.guide.projectsProviders.step5.text':
 		'"Edit" changes the details and removes contacts that are no longer right. If someone else has saved in the meantime, the form tells you and keeps what you entered. "Load current state" replaces it with what is saved. To spell a trade differently, remove it and type it again. The new spelling then applies to every company with that trade.',
 	'help.guide.projectsProviders.step6.text':
-		'When you no longer work with a company, choose "Archive" on its page. The list then shows it only with "Show archived". "Bring back" puts it into the normal list again.',
+		'On the page of a company, "Tasks" lists the tasks and sub-tasks in which it is chosen in a field of the type "Service provider": first the open ones, then the finished ones. You see only tasks of projects you have access to. Tasks of archived projects are marked "Archived" and do not count as open in the list. When you open a task from here, "Close" takes you back to the company.',
 	'help.guide.projectsProviders.step7.text':
-		'After archiving, WEGweiser keeps contacts, phone, e-mail address, address and note for another three years and then deletes them automatically. Company and trades stay. The page of the company shows the date. If you bring it back before then, nothing is deleted. You can still edit an archived company, for example to remove a contact earlier; details you enter after the period are deleted the next night.',
+		'When you no longer work with a company, choose "Archive" on its page. The list then shows it only with "Show archived". It can no longer be chosen in tasks. Where it is already chosen, it stays and is marked "Archived". "Bring back" puts it into the normal list again.',
 	'help.guide.projectsProviders.step8.text':
-		'"Delete" removes a company at once with all details and contacts, for example when it is in the list twice. This cannot be undone.',
+		'After archiving, WEGweiser keeps contacts, phone, e-mail address, address and note for another three years and then deletes them automatically. Company and trades stay. The page of the company shows the date. If you bring it back before then, nothing is deleted. You can still edit an archived company, for example to remove a contact earlier; details you enter after the period are deleted the next night.',
+	'help.guide.projectsProviders.step9.text':
+		'"Delete" removes a company at once with all details and contacts, for example when it is in the list twice. This cannot be undone. A company that is still chosen in a task cannot be deleted. That can also be a task you do not see. Archive the company in this case.',
 	'help.guide.projectsProviders.title': 'Keep the service providers up to date',
 	'help.guide.projectsRights.lead':
 		'Admins create projects. Whoever may manage a project decides who can see and change it.',
@@ -166,7 +196,7 @@ export const help = {
 	'help.guide.projectsRights.step3.text':
 		'Open the project and choose "Project settings". You see the link with the right "Delete" or "Manage". Under "Sections" you add, rename, move and delete sections. Tasks of a deleted section move to another one.',
 	'help.guide.projectsRights.step4.text':
-		'With the right "Manage" you change the name and, under "Rights per role", the right of each role: "Read" to look, "Comment" to look and to comment, "Edit" for tasks, "Delete" also to delete and for sections, "Manage" for everything. Then choose "Save rights".',
+		'With the right "Manage" you change the name, under "Custom fields" the fields of the tasks and under "Rights per role" the right of each role: "Read" to look, "Comment" to look and to comment, "Edit" for tasks, "Delete" also to delete and for sections, "Manage" for everything. Then choose "Save rights".',
 	'help.guide.projectsRights.step5.text':
 		'Under "Exceptions for people" you give one person a higher right. It never gives them less than their role does.',
 	'help.guide.projectsRights.step6.text':
@@ -181,7 +211,7 @@ export const help = {
 	'help.guide.projectsTasks.step3.text':
 		'Enter a name under "Add task" in a section and choose "Add". You need the right "Edit" for this.',
 	'help.guide.projectsTasks.step4.text':
-		'Choose the name of a task to open it. There you change name, due date, priority and description. The bar above the description formats it, for example with a heading, lists and links; "Keyboard shortcuts" lists the keys. To open a link in the description, click into it, choose "Link" and then "Open". There is no save button: a change is saved when you pick it or leave the field.',
+		'Choose the name of a task to open it. There you change name, due date, priority and description. If the project has custom fields, they are above the description. The bar above the description formats it, for example with a heading, lists and links; "Keyboard shortcuts" lists the keys. To open a link in the description, click into it, choose "Link" and then "Open". There is no save button: a change is saved when you pick it or leave the field.',
 	'help.guide.projectsTasks.step5.text':
 		'Open "Responsible" and tick people or roles. Under "Involved" you choose who else takes part.',
 	'help.guide.projectsTasks.step6.text':
@@ -191,7 +221,7 @@ export const help = {
 	'help.guide.projectsTasks.step8.text':
 		'"Move" takes a task to another section. With "Manual order" it also offers "Move up" and "Move down". With a mouse you can drag the task too: grab it by the three lines before its name and let go at the new place. Within a section this works only with "Manual order", otherwise only the section changes.',
 	'help.guide.projectsTasks.step9.text':
-		'For a copy you need the right "Edit". Choose "Duplicate" in the task, then the section and "Duplicate" again. The copy takes over description, priority, people and sub-tasks, but neither comments nor files. It is open and has no date. A sub-task is copied at once.',
+		'For a copy you need the right "Edit". Choose "Duplicate" in the task, then the section and "Duplicate" again. The copy takes over description, priority, people, sub-tasks and custom fields, but neither comments nor files. It is open and has no due date. Custom fields of the types "Date" and "Amount" are empty in the copy. A sub-task is copied at once.',
 	'help.guide.projectsTasks.step10.text':
 		'With the right "Delete" you find "Delete" in the task. Its sub-tasks and files are deleted too. This cannot be undone.',
 	'help.guide.projectsTasks.title': 'Tasks',
@@ -272,6 +302,9 @@ export const help = {
 	'help.guide.signInSso.step3.text':
 		'If WEGweiser says that the account is linked to no access, set up the access through the invitation link first and link the account in the settings.',
 	'help.guide.signInSso.title': 'Sign in with Google or Microsoft',
+	'help.hint.amountField.label': 'Which type fits costs?',
+	'help.hint.amountField.text':
+		'Amounts in euros belong in the type "Amount": only the board and the property management see them. Everyone in the project sees a field of the type "Text" or "Number".',
 	'help.hint.authenticatorCode.label': 'What is the code with six digits?',
 	'help.hint.authenticatorCode.text':
 		'The authenticator app on your phone shows a code with six digits. It changes every 30 seconds. Enter the code that is shown right now.',
@@ -291,7 +324,7 @@ export const help = {
 		'You invite a person with a name, an e-mail address and a role. They get a link that works only once and is valid for 7 days. Give it only to the person it is for.',
 	'help.hint.projectRights.label': 'What do the rights mean?',
 	'help.hint.projectRights.text':
-		'"Read" means looking, "Comment" also writing comments, "Edit" adding and changing tasks, "Delete" also deleting tasks and managing sections, "Manage" also name, rights and archive. With several roles, the highest right counts.',
+		'"Read" means looking, "Comment" also writing comments, "Edit" adding and changing tasks, "Delete" also deleting tasks and managing sections, "Manage" also name, custom fields, rights and archive. With several roles, the highest right counts.',
 	'help.hint.securityAccess.label': 'Why do I need a second way in?',
 	'help.hint.securityAccess.text':
 		'With a second way to sign in you still get in when you lose a device. For example, set up another passkey or an authenticator app.',

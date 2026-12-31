@@ -16,6 +16,7 @@ import {
 
 import { rightsSnapshotSchema } from '#/projects';
 import { roleSchema } from '#/roles';
+import { centsSchema } from '#/schema-parts';
 
 /** Everything the audit history records. Later stages add their actions here. */
 const AUDIT_ACTIONS = [
@@ -30,6 +31,7 @@ const AUDIT_ACTIONS = [
 	'project.rights_changed',
 	'project.archived',
 	'project.restored',
+	'task.amount_changed',
 ] as const;
 type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -47,6 +49,12 @@ const AUDIT_DATA_SCHEMAS = {
 	'project.rights_changed': strictObject({
 		after: rightsSnapshotSchema,
 		before: rightsSnapshotSchema,
+	}),
+	/** The subject is the task, `field` the id of its amount field. */
+	'task.amount_changed': strictObject({
+		after: centsSchema,
+		before: centsSchema,
+		field: uuid(),
 	}),
 	'user.access_reset': noDataSchema,
 	'user.anonymized': noDataSchema,

@@ -32,8 +32,9 @@ export class LostSavesComponent {
 	protected readonly entries = computed(() =>
 		this.saves.own().map((entry) => {
 			// Without access, or without the task, only the person's own text is shown, not its name.
-			const unnamed = this.unnamed() || entry.code === 'not_found';
-			const field = this.i18n.translate(entry.field);
+			const isGone = entry.code === 'not_found' && entry.taskVisible !== true;
+			const unnamed = this.unnamed() || isGone;
+			const { field } = entry;
 			const reason =
 				entry.reason === undefined
 					? projectsProblemText(entry.code, (key, values) => this.i18n.translate(key, values))

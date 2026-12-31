@@ -6,10 +6,13 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { BOARD_ME } from '#/auth/testing/example-people';
 import { provideFakeSession } from '#/auth/testing/fake-session-store';
+import { TASK_FIELDS } from '#/fields/testing/example-task-fields';
+import { provideFields } from '#/fields/testing/fake-fields-api';
 import { provideProjects } from '#/projects/testing/fake-projects-api';
+import { provideProviders } from '#/providers/testing/fake-providers-api';
 import { TaskPanelComponent } from '#/tasks/task-panel';
 import { TaskRouteState } from '#/tasks/task-route-state';
-import { exampleDetail } from '#/tasks/testing/example-task';
+import { ERIKA, exampleDetail } from '#/tasks/testing/example-task';
 import { provideAttachments } from '#/tasks/testing/fake-attachments-api';
 import { provideTasks, type TasksAnswers } from '#/tasks/testing/fake-tasks-api';
 import preview from '#storybook/preview';
@@ -19,6 +22,29 @@ import { t } from '#storybook/translate';
 const FULL = 'a'.repeat(MAX_RICH_TEXT_LENGTH);
 const LONG = 'Treppenhausfluruntergeschossbeleuchtungserneuerungsmassnahme';
 
+/** A task with a field of each type, and the changes of its amount. */
+const WITH_FIELDS = {
+	amountHistory: [
+		{
+			actor: ERIKA,
+			after: 98_000,
+			at: '2027-01-05T09:30:00.000Z',
+			before: null,
+			field: 'Kosten',
+			id: '1',
+		},
+		{
+			actor: ERIKA,
+			after: 123_456,
+			at: '2027-01-09T09:30:00.000Z',
+			before: 98_000,
+			field: 'Kosten',
+			id: '2',
+		},
+	],
+	fields: [...TASK_FIELDS],
+};
+
 /**
  * @param answers - How changes are answered.
  * @returns The decorator with the providers of the panel.
@@ -27,6 +53,8 @@ function setup(answers: TasksAnswers = {}): ReturnType<typeof applicationConfig>
 	return applicationConfig({
 		providers: [
 			provideProjects(),
+			provideFields(),
+			provideProviders(),
 			provideTasks(answers),
 			provideAttachments(),
 			provideFakeSession(BOARD_ME),
@@ -133,6 +161,26 @@ export const Reader = meta.story({
 		await expect(canvas.getByText('Laub entfernen')).toBeVisible();
 		await expect(canvas.queryByRole('textbox')).not.toBeInTheDocument();
 		await expect(canvas.getByRole('link', { name: 'https://example.org/angebot' })).toBeVisible();
+	},
+});
+
+export const CustomFields = meta.story({
+	args: { task: exampleDetail(WITH_FIELDS) },
+	decorators: [setup()],
+	async play({ canvas }) {
+		await expect(canvas.getByLabelText('Aktenzeichen')).toHaveValue('AZ 12/2027');
+		const history = within(canvas.getByRole('region', { name: t('tasks.panel.history') }));
+		await expect(history.getAllByText(/Kosten/u)).toHaveLength(2);
+	},
+});
+
+export const CustomFieldsReader = meta.story({
+	args: { task: exampleDetail({ ...WITH_FIELDS, level: 'read' }) },
+	decorators: [setup()],
+	globals: { viewport: { isRotated: false, value: 'mobile1' } },
+	async play({ canvas, canvasElement }) {
+		await expect(canvas.getByText('AZ 12/2027')).toBeVisible();
+		await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
 	},
 });
 

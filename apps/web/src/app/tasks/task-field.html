@@ -1,0 +1,51 @@
+<div class="wg-field" [class.wg-field--error]="problem() !== null">
+	<label class="wg-label" [for]="controlId()">{{ label() }}</label>
+	@if (options(); as choices) {
+		<select
+			class="wg-select"
+			[id]="controlId()"
+			[attr.aria-describedby]="errorId()"
+			(change)="pick($event.target)"
+		>
+			<option value="" [selected]="chosen() === null">{{ 'tasks.fields.none' | t }}</option>
+			@for (option of choices; track option.id) {
+				<option [value]="option.id" [selected]="chosen() === option.id">{{ option.text }}</option>
+			}
+		</select>
+	} @else if (field().type === 'date') {
+		<input
+			class="wg-input"
+			type="date"
+			[id]="controlId()"
+			[value]="text()"
+			[attr.aria-invalid]="problem() !== null"
+			[attr.aria-describedby]="errorId()"
+			(input)="type($event.target)"
+			(blur)="leave($event.target)"
+			(keydown.enter)="leave($event.target)"
+		/>
+	} @else {
+		<!-- Without `inputmode`: the number keys of an iPhone have no minus. -->
+		<input
+			class="wg-input"
+			type="text"
+			autocomplete="off"
+			[id]="controlId()"
+			[value]="text()"
+			[attr.maxlength]="field().type === 'text' ? maxText : null"
+			[attr.aria-invalid]="problem() !== null"
+			[attr.aria-describedby]="errorId()"
+			(input)="type($event.target)"
+			(paste)="paste($event)"
+			(blur)="leave($event.target)"
+			(keydown.enter)="leave($event.target)"
+		/>
+	}
+	@if (problem(); as reason) {
+		<p class="wg-error" role="alert" [id]="errorId()">
+			<wg-icon name="x-circle" />
+			{{ reason }}
+		</p>
+	}
+	<ng-content />
+</div>

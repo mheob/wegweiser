@@ -130,37 +130,6 @@
 			@if (people.error()) {
 				<app-problem-alert [text]="'tasks.panel.peopleError' | t" />
 			}
-
-			<div class="wg-field panel-description">
-				<span class="wg-label">{{ 'tasks.panel.description' | t }}</span>
-				@defer (on immediate) {
-					<app-rich-text-editor
-						id="task-description"
-						[value]="description()"
-						[label]="'tasks.panel.description' | t"
-						[describedBy]="problemText('description') === null ? null : 'task-description-error'"
-						[invalid]="problemText('description') !== null"
-						(changed)="fields.description.edit($event)"
-						(left)="saveDescription()"
-						(submitted)="saveDescription()"
-					/>
-				} @placeholder {
-					@if (description(); as text) {
-						<app-rich-text-view [value]="text" [headingOffset]="headingOffset()" />
-					}
-				} @error {
-					<app-problem-alert [text]="'tasks.panel.editorError' | t" />
-					@if (description(); as text) {
-						<app-rich-text-view [value]="text" [headingOffset]="headingOffset()" />
-					}
-				}
-				@if (problemText('description'); as text) {
-					<p id="task-description-error" class="wg-error" role="alert">
-						<wg-icon name="x-circle" />
-						{{ text }}
-					</p>
-				}
-			</div>
 		</div>
 	} @else {
 		@for (entry of unsaved(); track entry.field) {
@@ -169,7 +138,7 @@
 				<p class="panel-typed">{{ 'tasks.panel.typed' | t: { text: entry.typed } }}</p>
 			}
 		}
-		<dl class="wg-kv">
+		<dl class="wg-kv task-values">
 			<dt>{{ 'tasks.panel.done' | t }}</dt>
 			<dd>
 				<wg-icon [name]="task().completedAt === null ? 'circle-dashed' : 'check-circle'" />
@@ -215,6 +184,47 @@
 				}
 			</dd>
 		</dl>
+	}
+
+	<app-task-fields
+		[task]="task()"
+		[editable]="canWrite()"
+		[people]="offered()"
+		(unfocused)="focusTitle()"
+	/>
+
+	@if (canWrite()) {
+		<div class="wg-field panel-description">
+			<span class="wg-label">{{ 'tasks.panel.description' | t }}</span>
+			@defer (on immediate) {
+				<app-rich-text-editor
+					id="task-description"
+					[value]="description()"
+					[label]="'tasks.panel.description' | t"
+					[describedBy]="problemText('description') === null ? null : 'task-description-error'"
+					[invalid]="problemText('description') !== null"
+					(changed)="fields.description.edit($event)"
+					(left)="saveDescription()"
+					(submitted)="saveDescription()"
+				/>
+			} @placeholder {
+				@if (description(); as text) {
+					<app-rich-text-view [value]="text" [headingOffset]="headingOffset()" />
+				}
+			} @error {
+				<app-problem-alert [text]="'tasks.panel.editorError' | t" />
+				@if (description(); as text) {
+					<app-rich-text-view [value]="text" [headingOffset]="headingOffset()" />
+				}
+			}
+			@if (problemText('description'); as text) {
+				<p id="task-description-error" class="wg-error" role="alert">
+					<wg-icon name="x-circle" />
+					{{ text }}
+				</p>
+			}
+		</div>
+	} @else {
 		<h3 [attr.aria-level]="narrow() ? 2 : null">{{ 'tasks.panel.description' | t }}</h3>
 		@if (task().description; as text) {
 			<app-rich-text-view [value]="text" [headingOffset]="headingOffset()" />
@@ -244,7 +254,7 @@
 			{{ 'tasks.panel.history' | t }}
 		</h3>
 		<ol class="task-history">
-			@for (event of history(); track event.id) {
+			@for (event of history(); track event.key) {
 				<li class="wg-small">{{ event.text }}</li>
 			}
 		</ol>

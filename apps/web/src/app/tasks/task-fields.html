@@ -1,0 +1,53 @@
+@for (entry of lost(); track entry.id) {
+	<app-problem-alert [text]="entry.text" />
+	@if (entry.typed) {
+		<p class="fields-typed">{{ 'tasks.panel.typed' | t: { text: entry.typed } }}</p>
+	}
+}
+@if (task().fields.length > 0) {
+	@if (editable()) {
+		<div class="fields">
+			@for (row of rows(); track row.field.id) {
+				<app-task-field
+					[field]="row.field"
+					[text]="row.text"
+					[options]="row.options"
+					[chosen]="row.chosen"
+					[problem]="row.problem"
+					(typed)="type(row.field, $event)"
+					(left)="leave(row.field, $event)"
+					(picked)="choose(row.field, $event)"
+				>
+					@if (row.provider; as provider) {
+						<app-task-field-provider [providerId]="provider.id" [company]="provider.company" />
+					}
+				</app-task-field>
+			}
+			@if (namesFailed()) {
+				<app-problem-alert [text]="'providers.problem.load' | t" />
+			}
+		</div>
+	} @else {
+		<dl class="wg-kv task-values fields-values">
+			@for (value of values(); track value.id) {
+				<dt>{{ value.name }}</dt>
+				<dd>
+					@if (value.text === null) {
+						<span class="wg-small">{{ 'tasks.fields.none' | t }}</span>
+					} @else {
+						{{ value.text }}
+					}
+					@if (value.mark) {
+						<span class="wg-chip wg-chip--warning">
+							<wg-icon name="warning" />
+							{{ value.mark }}
+						</span>
+					}
+					@if (value.provider; as provider) {
+						<app-task-field-provider [providerId]="provider.id" [company]="provider.company" />
+					}
+				</dd>
+			}
+		</dl>
+	}
+}

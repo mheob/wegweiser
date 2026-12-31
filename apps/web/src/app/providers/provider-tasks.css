@@ -1,0 +1,45 @@
+:host {
+	display: block;
+}
+
+/* Positioned and a container of this name, as the list of a project: narrow rows are stacked. */
+.wg-table-wrap {
+	position: relative;
+	container: wg-flush / inline-size;
+}
+
+/* Long names without spaces wrap instead of widening the page. */
+.wg-table tbody > tr > * {
+	overflow-wrap: anywhere;
+}
+
+/* The groups are tables of their own: the same shares keep their columns in line. Only the header
+   cells carry them, which the stacked layout hides. */
+thead th:nth-child(1) {
+	width: 44%;
+}
+
+thead th:nth-child(2) {
+	width: 32%;
+}
+
+.tasks-group {
+	margin-block: var(--space-4) var(--space-1);
+}
+
+.tasks-link {
+	display: inline-flex;
+	align-items: center;
+	min-height: var(--touch-min);
+}
+
+.tasks-project {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-1) var(--space-3);
+	align-items: center;
+}
+
+.tasks-parent {
+	margin: 0;
+}

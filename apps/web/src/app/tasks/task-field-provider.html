@@ -1,0 +1,16 @@
+@if (details()?.phone; as phone) {
+	@if (phone.href) {
+		<a [href]="phone.href">{{ phone.text }}</a>
+	} @else {
+		<span>{{ phone.text }}</span>
+	}
+}
+@if (details()?.email; as email) {
+	<a [href]="email.href">{{ email.text }}</a>
+}
+@if (failed()) {
+	<span class="wg-small">{{ 'providers.problem.loadOne' | t }}</span>
+}
+<a [routerLink]="['/dienstleister', providerId()]"
+	>{{ 'tasks.fields.openProvider' | t }}<span class="wg-sr">: {{ company() }}</span></a
+>

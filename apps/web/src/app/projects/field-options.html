@@ -1,0 +1,47 @@
+<div class="settings-nested" role="group" [attr.aria-labelledby]="'options-heading-' + field().id">
+	<h3 class="wg-label" [id]="'options-heading-' + field().id">
+		{{ 'projects.options.heading' | t: { name: field().name } }}
+	</h3>
+
+	@if (rows.notice(); as text) {
+		<app-problem-alert [text]="text" />
+	}
+
+	@if (rows.all().length === 0) {
+		<p>{{ 'projects.options.none' | t }}</p>
+	} @else {
+		<ul class="wg-list settings-rows">
+			@for (option of rows.all(); track option.id; let index = $index) {
+				<li>
+					<app-named-row [rows]="rows" [row]="option" [index]="index" />
+				</li>
+			}
+		</ul>
+	}
+
+	<app-row-adder
+		[rows]="rows"
+		[label]="'projects.options.new' | t: { name: field().name }"
+		[action]="'projects.options.add' | t"
+		[actionLabel]="'projects.options.addLabel' | t: { name: field().name }"
+		(submitted)="add()"
+	/>
+
+	<div role="status">
+		@if (rows.status(); as text) {
+			<p class="wg-small settings-text">{{ text }}</p>
+		}
+	</div>
+
+	@if (rows.doomed(); as option) {
+		<app-delete-field-dialog
+			[name]="option.name"
+			[field]="field().name"
+			[used]="rows.told()?.used ?? null"
+			[busy]="rows.deleting()"
+			[problem]="rows.deleteProblem()"
+			(confirmed)="remove()"
+			(dismissed)="rows.dismiss()"
+		/>
+	}
+</div>

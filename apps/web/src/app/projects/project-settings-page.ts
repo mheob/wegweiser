@@ -19,6 +19,7 @@ import { SessionStore } from '#/auth/session-store';
 import { TPipe } from '#/i18n/t-pipe';
 import { NotFoundPage } from '#/pages/not-found-page';
 import { ArchiveSettingsComponent } from '#/projects/archive-settings';
+import { FieldSettingsComponent } from '#/projects/field-settings';
 import { NameSettingsComponent } from '#/projects/name-settings';
 import { ProjectHistoryComponent } from '#/projects/project-history';
 import { ProjectsApi } from '#/projects/projects-api';
@@ -39,13 +40,14 @@ interface Loaded {
 
 /**
  * The settings of a project: sections and deleted tasks for `delete`, and for `manage` also name,
- * rights and archive. Below `delete` it leads back to the project. The parts are made anew for
+ * fields, rights and archive. Below `delete` it leads back to the project. The parts are made anew for
  * another project or account, so nothing typed or chosen reaches them, and they are gone with a 404.
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	imports: [
 		ArchiveSettingsComponent,
+		FieldSettingsComponent,
 		IconComponent,
 		NameSettingsComponent,
 		NotFoundPage,

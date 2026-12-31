@@ -9,8 +9,11 @@ interface LostSave {
 	/** Whose change it was. */
 	readonly account: string;
 	readonly name: string;
-	readonly field: MessageKey;
+	/** The field as the person saw it named. */
+	readonly field: string;
 	readonly code: ApiErrorCode;
+	/** The person can still see the task, although the code is `not_found`. */
+	readonly taskVisible?: boolean;
 	/** Why, where the code does not say it. */
 	readonly reason?: MessageKey;
 	/** Whether "not saved" could be wrong: then only the reason is shown. */

@@ -11,11 +11,8 @@ import { byName } from '#/common/by-name';
 import { createAttachmentsRepository, type ListedAttachment } from '#/db/attachments-repository';
 import type { Db } from '#/db/client';
 import { createCommentsRepository, type ListedComment } from '#/db/comments-repository';
-import {
-	type CandidateRecord,
-	type RoleLevels,
-	createProjectsRepository,
-} from '#/db/projects-repository';
+import { createFieldsRepository } from '#/db/fields-repository';
+import { createProjectsRepository } from '#/db/projects-repository';
 import {
 	type AssigneeRecord,
 	type TaskEventRecord,
@@ -23,7 +20,9 @@ import {
 	type TasksRepository,
 	createTasksRepository,
 } from '#/db/tasks-repository';
-import { type Access, projectLevel } from '#/projects/project-access';
+import { amountHistory, taskFields } from '#/fields/task-fields';
+import type { Access } from '#/projects/project-access';
+import { asSeen, assignablePeople } from '#/tasks/task-people';
 
 // How the api shows tasks: what `GET /tasks/:id` and `GET /projects/:id` answer.
 
@@ -38,48 +37,6 @@ interface Shown {
 	readonly commentCounts: ReadonlyMap<string, number>;
 	/** The people by id; `active` says whether they may still be chosen in this project. */
 	readonly people: ReadonlyMap<string, Readonly<PersonRef>>;
-}
-
-/**
- * @param candidates - Everyone who may still be chosen somewhere, with their level in one project.
- * @param roleLevels - That project's level per role.
- * @returns The ids of those who may be chosen there: with any level.
- */
-function withAccess(
-	candidates: readonly Readonly<CandidateRecord>[],
-	roleLevels: RoleLevels,
-): Set<string> {
-	return new Set(
-		candidates
-			.filter((entry) => projectLevel(entry.roles, roleLevels, entry.personLevel) !== null)
-			.map((entry) => entry.person.id),
-	);
-}
-
-/**
- * @param db - The database, or a transaction.
- * @param projectId - A project.
- * @returns The ids of the people who may be chosen: with any level, neither deactivated nor
- *   anonymized.
- */
-async function assignablePeople(db: Db, projectId: string): Promise<Set<string>> {
-	const repository = createProjectsRepository(db);
-	const roleLevels = await repository.roleLevels(projectId);
-	return withAccess(await repository.candidates(projectId), roleLevels);
-}
-
-/**
- * @param found - The people on the shown tasks.
- * @param assignable - Who may be chosen in the project.
- * @returns The people by id, marked as the project sees them.
- */
-function asSeen(found: readonly PersonRef[], assignable: ReadonlySet<string>): Shown['people'] {
-	return new Map(
-		found.map(({ id, name }: Readonly<PersonRef>) => [
-			id,
-			{ active: assignable.has(id), id, name },
-		]),
-	);
 }
 
 /**
@@ -198,7 +155,7 @@ async function actorsOf(
 /**
  * @param db - The database.
  * @param taskId - The task.
- * @returns Its history, oldest first. A file is named only while it exists.
+ * @returns Its history, oldest first. A file or a field is named only while it exists.
  */
 async function historyOf(db: Db, taskId: string): Promise<TaskDetail['history']> {
 	const repository = createTasksRepository(db);
@@ -211,11 +168,16 @@ async function historyOf(db: Db, taskId: string): Promise<TaskDetail['history']>
 		data.attachment === undefined ? [] : [data.attachment],
 	);
 	const files = await createAttachmentsRepository(db).names(fileIds);
+	const fieldIds = events.flatMap(({ data }: TaskEventRecord) =>
+		data.field === undefined ? [] : [data.field],
+	);
+	const fields = await createFieldsRepository(db).historyNames([...new Set(fieldIds)]);
 	return events.map(({ actor, at, data, id, kind }: TaskEventRecord) => ({
 		actor,
 		at: at.toISOString(),
 		author: authors.find((person: Readonly<PersonRef>) => person.id === data.author),
 		due: data.due,
+		fieldName: data.field === undefined ? undefined : (fields.get(data.field) ?? null),
 		file: data.attachment === undefined ? undefined : (files.get(data.attachment) ?? null),
 		id,
 		kind,
@@ -256,16 +218,25 @@ async function attachmentsOf(db: Db, taskId: string): Promise<TaskDetail['attach
 	}));
 }
 
-/** What the detail of a task shows besides the task itself. */
-type Viewing = Access & Pick<TaskDetail, 'attachmentsEnabled'>;
+/** Who looks at the detail of a task. */
+interface Viewing {
+	/** What the person may do in its project. */
+	readonly access: Access;
+	/** Whether files can be attached. */
+	readonly attachmentsEnabled: boolean;
+	/** Whether the person has `amounts.read`. */
+	readonly canReadAmounts: boolean;
+}
 
 /**
  * @param db - The database.
  * @param task - The task.
- * @param viewing - What the person may do in its project, and whether files can be attached.
- * @returns The task with its sub-tasks, files, comments and history.
+ * @param viewing - Who looks at it.
+ * @returns The task with its sub-tasks, fields, files, comments and history. Nothing in it tells
+ *   someone without `amounts.read` that there is an amount.
  */
 async function taskDetail(db: Db, task: TaskRecord, viewing: Viewing): Promise<TaskDetail> {
+	const { access, attachmentsEnabled, canReadAmounts } = viewing;
 	const repository = createTasksRepository(db);
 	const { description, descriptionDoc, projectId } = task;
 	const children = await repository.siblings(projectId, { parentId: task.id });
@@ -273,15 +244,18 @@ async function taskDetail(db: Db, task: TaskRecord, viewing: Viewing): Promise<T
 	const shown = await load(db, projectId, [task, ...children], involved);
 	return {
 		...summaryOf(task, shown),
-		...viewing,
+		...access,
 		...(await actorsOf(repository, task)),
+		amountHistory: canReadAmounts ? await amountHistory(db, task) : [],
 		attachments: await attachmentsOf(db, task.id),
+		attachmentsEnabled,
 		children: children.map((child: TaskRecord) => summaryOf(child, shown)),
 		comments: await commentsOf(db, task.id),
 		createdAt: task.createdAt.toISOString(),
 		// The column holds only what the schema of the request accepted.
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see above
 		description: (descriptionDoc as RichText | null) ?? plainTextToRichText(description),
+		fields: await taskFields(db, task, canReadAmounts),
 		history: await historyOf(db, task.id),
 		involved: peopleOf(involved, shown.people),
 		projectId,
@@ -289,4 +263,4 @@ async function taskDetail(db: Db, task: TaskRecord, viewing: Viewing): Promise<T
 }
 
 export type { Shown };
-export { asSeen, assignablePeople, listProjectTasks, summaryOf, taskDetail, withAccess };
+export { listProjectTasks, summaryOf, taskDetail };

@@ -3,6 +3,7 @@ import type { Messages } from '#/i18n/translator';
 export const providers = {
 	'providers.archived': 'Archived',
 	'providers.column.company': 'Company',
+	'providers.column.openTasks': 'Open tasks',
 	'providers.column.phone': 'Phone',
 	'providers.column.trades': 'Trades',
 	'providers.count': '{count, plural, one {# service provider} other {# service providers}}',
@@ -101,9 +102,17 @@ export const providers = {
 	'providers.page.restore': 'Bring back',
 	'providers.page.restored': 'The service provider is no longer archived.',
 	'providers.page.saved': 'The changes have been saved.',
+	'providers.page.tasks': 'Tasks',
+	'providers.page.tasksLoading': 'Loading the tasks.',
+	'providers.page.tasksNone': 'You cannot see any tasks with this company.',
 	'providers.problem.forbidden': 'You do not have the right to do that.',
 	'providers.problem.gone': 'This service provider no longer exists.',
+	'providers.problem.inUse':
+		'This company is still used in tasks, so it cannot be deleted. You can archive it instead.',
+	'providers.problem.inUseArchived':
+		'This company is still used in tasks, so it cannot be deleted.',
 	'providers.problem.load': 'The service providers could not be loaded.',
 	'providers.problem.loadOne': 'The service provider could not be loaded.',
+	'providers.problem.loadTasks': 'The tasks could not be loaded.',
 	'providers.problem.other': 'That did not work. Please try again.',
 } satisfies Partial<Messages>;

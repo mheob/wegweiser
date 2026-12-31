@@ -7,6 +7,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { ADMIN_ME } from '#/auth/testing/example-people';
 import { provideFakeSession } from '#/auth/testing/fake-session-store';
+import { provideFields } from '#/fields/testing/fake-fields-api';
 import { ProjectSettingsPage } from '#/projects/project-settings-page';
 import { EXAMPLE_PROJECT, SECTIONS } from '#/projects/testing/example-project';
 import { type ProjectsAnswers, provideProjects } from '#/projects/testing/fake-projects-api';
@@ -22,6 +23,7 @@ function setup(answers: ProjectsAnswers = {}): ReturnType<typeof applicationConf
 	return applicationConfig({
 		providers: [
 			provideProjects(undefined, { detail: MANAGED, ...answers }),
+			provideFields(),
 			provideFakeSession(ADMIN_ME),
 			provideRouter([]),
 			{

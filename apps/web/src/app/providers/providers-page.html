@@ -90,6 +90,7 @@
 					<th scope="col">{{ 'providers.column.company' | t }}</th>
 					<th scope="col">{{ 'providers.column.trades' | t }}</th>
 					<th scope="col">{{ 'providers.column.phone' | t }}</th>
+					<th scope="col" class="num">{{ 'providers.column.openTasks' | t }}</th>
 				</tr>
 			</thead>
 			<tbody>
@@ -124,6 +125,9 @@
 							} @else {
 								<span class="wg-small">{{ 'providers.notGiven' | t }}</span>
 							}
+						</td>
+						<td class="num" [attr.data-label]="'providers.column.openTasks' | t">
+							{{ row.openTasks }}
 						</td>
 					</tr>
 				}

@@ -55,6 +55,14 @@ export const API_ERROR_CODES = [
 	'upload_failed',
 	// The service provider was changed since the person opened it.
 	'provider_changed',
+	// A field of the project, or an option of the field, has this name already.
+	'name_taken',
+	// The project has as many fields, or the field as many options, as it may have.
+	'limit_reached',
+	// More tasks have a value now than the person confirmed to delete.
+	'usage_changed',
+	// A task names the service provider, so it cannot be deleted.
+	'provider_in_use',
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 
@@ -69,6 +77,8 @@ export const API_PATHS = {
 	authOptions: '/api/auth-options',
 	comments: '/api/comments',
 	contact: '/api/contact',
+	fieldOptions: '/api/field-options',
+	fields: '/api/fields',
 	health: '/api/health',
 	identity: '/api/identity',
 	jobs: '/api/jobs',

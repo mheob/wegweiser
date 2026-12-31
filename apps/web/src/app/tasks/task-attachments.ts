@@ -256,7 +256,8 @@ export class TaskAttachments {
 		this.projects.reload();
 		this.deleteProblem.set(projectsProblemText(code, this.translator));
 		if (this.destroyed) {
-			this.saves.report({ code, field: 'tasks.attachments.heading', name, text: '' });
+			const field = this.i18n.translate('tasks.attachments.heading');
+			this.saves.report({ code, field, name, text: '' });
 		}
 	}
 

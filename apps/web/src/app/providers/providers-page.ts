@@ -13,7 +13,13 @@ import {
 	viewChild,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { type ApiErrorCode, intlTag, type MessageKey, type ProviderInput } from '@wegweiser/shared';
+import {
+	type ApiErrorCode,
+	intlTag,
+	type ListedProvider,
+	type MessageKey,
+	type ProviderInput,
+} from '@wegweiser/shared';
 
 import { ProblemAlertComponent } from '#/auth/problem-alert';
 import { SessionStore } from '#/auth/session-store';
@@ -29,9 +35,9 @@ import { ProvidersApi } from '#/providers/providers-api';
 import { IconComponent } from '#/ui/icon';
 
 /**
- * The service providers with their trades and phone, with a search, a filter by trade and a switch
- * for the archived ones, and the form that creates one. Unlike the task lists it keeps nothing after a
- * failed load: the rows are contact details.
+ * The service providers with their trades, phone and number of open tasks, with a search, a filter by
+ * trade and a switch for the archived ones, and the form that creates one. Unlike the task lists it
+ * keeps nothing after a failed load: the rows are contact details.
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
@@ -87,10 +93,11 @@ export class ProvidersPage {
 		return tradesInUse([...chosen, ...shown], this.tag());
 	});
 	protected readonly rows = computed(() =>
-		this.found(this.archived()).map(({ archivedAt, company, id, phone, trades }) => ({
+		this.found(this.archived()).map(({ archivedAt, company, id, openTasks, phone, trades }) => ({
 			archived: archivedAt !== null,
 			company,
 			id,
+			openTasks,
 			phone,
 			phoneHref: phone === null ? null : phoneHref(phone),
 			trades: trades.join(', '),
@@ -117,7 +124,7 @@ export class ProvidersPage {
 	);
 
 	public constructor() {
-		// The list may be from an earlier visit.
+		// The list may be from an earlier visit, and tasks change elsewhere.
 		this.api.providers.reload();
 		// The button that had the focus went away with the page of the provider.
 		if (this.deleted() !== null) {
@@ -174,7 +181,7 @@ export class ProvidersPage {
 		return info instanceof ProviderNotice && info.done === 'deleted' ? info.company : null;
 	}
 
-	private found(archived: boolean): ReturnType<typeof searchProviders> {
+	private found(archived: boolean): ListedProvider[] {
 		const filter = { archived, text: this.text(), trade: this.trade() };
 		return searchProviders(this.providers(), filter, this.tag());
 	}

@@ -37,4 +37,15 @@ function formatDue(due: string, locale: Locale): string {
 	return formatBerlinDate(new Date(`${due}T12:00:00Z`), locale);
 }
 
-export { formatDue, isOverdue, todayInBerlin };
+/**
+ * @param control - The date field.
+ * @param control.validity - What the browser says of the input.
+ * @param control.value - The date, empty without a complete one.
+ * @returns Whether it holds no date yet: parts are missing, or the year is still being typed.
+ */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM type is mutable
+function isUnfinished({ validity, value }: HTMLInputElement): boolean {
+	return validity.badInput || (value !== '' && value < '1000');
+}
+
+export { formatDue, isOverdue, isUnfinished, todayInBerlin };

@@ -2,11 +2,21 @@
 import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import type { Provider as AngularProvider, Signal } from '@angular/core';
 import { signal } from '@angular/core';
-import type { CreatedResponse, Provider } from '@wegweiser/shared';
+import type {
+	CreatedResponse,
+	ListedProvider,
+	Provider,
+	ProviderTask,
+	ProviderTasksResponse,
+} from '@wegweiser/shared';
 
 import type { ApiResult } from '#/api/api-result';
 import { ProvidersApi } from '#/providers/providers-api';
-import { EXAMPLE_PROVIDER, EXAMPLE_PROVIDERS } from '#/providers/testing/example-providers';
+import {
+	EXAMPLE_PROVIDER,
+	EXAMPLE_PROVIDER_TASKS,
+	EXAMPLE_PROVIDERS,
+} from '#/providers/testing/example-providers';
 
 /**
  * How a load stands: on its way, or the status it failed with. With `refusing` the value is there, and
@@ -41,14 +51,19 @@ function resource<T>(value: Signal<T>, state: Signal<ListState | null>): FakeRes
 	};
 }
 
-/** A `ProvidersApi` for stories: the list is given, and every change of the one provider works. */
+/**
+ * A `ProvidersApi` for stories: the list is given, and every change of the one provider works, except
+ * that one with tasks cannot be deleted.
+ */
 class FakeProvidersApi {
 	public readonly providers;
 
 	private readonly one = signal(EXAMPLE_PROVIDER);
 	private readonly state = signal<ListState | null>(null);
+	private readonly lying = signal<ProviderTasksResponse>({ tasks: EXAMPLE_PROVIDER_TASKS });
+	private readonly tasksState = signal<ListState | null>(null);
 
-	public constructor(list: Provider[], state?: ListState, one: Provider = EXAMPLE_PROVIDER) {
+	public constructor(list: ListedProvider[], state?: ListState, one: Provider = EXAMPLE_PROVIDER) {
 		this.state.set(state ?? null);
 		this.providers = resource(signal({ providers: list }).asReadonly(), this.state);
 		this.one.set(one);
@@ -56,6 +71,21 @@ class FakeProvidersApi {
 
 	public provider(): FakeResource<Provider> {
 		return resource(this.one.asReadonly(), this.state);
+	}
+
+	public tasks(): FakeResource<ProviderTasksResponse> {
+		return resource(this.lying.asReadonly(), this.tasksState);
+	}
+
+	/**
+	 * @param tasks - The tasks of every provider.
+	 * @param state - How their load stands; leave it out for what is there.
+	 * @returns The fake.
+	 */
+	public withTasks(tasks: ProviderTask[], state?: ListState): this {
+		this.lying.set({ tasks });
+		this.tasksState.set(state ?? null);
+		return this;
 	}
 
 	public reload(): void {
@@ -92,7 +122,7 @@ class FakeProvidersApi {
 
 	public async remove(): Promise<ApiResult> {
 		await Promise.resolve();
-		return DONE;
+		return this.lying().tasks.length > 0 ? { error: 'provider_in_use', ok: false } : DONE;
 	}
 }
 
@@ -103,7 +133,7 @@ class FakeProvidersApi {
  * @returns A provider that puts the fake in place of `ProvidersApi`.
  */
 function provideProviders(
-	list: Provider[] = EXAMPLE_PROVIDERS,
+	list: ListedProvider[] = EXAMPLE_PROVIDERS,
 	state?: ListState,
 	one?: Provider,
 ): AngularProvider {
@@ -113,4 +143,19 @@ function provideProviders(
 	};
 }
 
-export { provideProviders };
+/**
+ * @param tasks - The tasks of every provider.
+ * @param state - How their load stands; leave it out for what is there.
+ * @returns As `provideProviders`, with these tasks.
+ */
+function provideProviderTasks(
+	tasks: ProviderTask[] = EXAMPLE_PROVIDER_TASKS,
+	state?: ListState,
+): AngularProvider {
+	return {
+		provide: ProvidersApi,
+		useFactory: () => new FakeProvidersApi(EXAMPLE_PROVIDERS).withTasks(tasks, state),
+	};
+}
+
+export { provideProviders, provideProviderTasks };

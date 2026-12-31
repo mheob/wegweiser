@@ -1,6 +1,6 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- stories build mutable doubles */
 import { HttpStatusCode } from '@angular/common/http';
-import type { ApplicationConfig } from '@angular/core';
+import { type ApplicationConfig, inject, provideAppInitializer } from '@angular/core';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { applicationConfig } from '@storybook/angular-vite';
 import type { Provider } from '@wegweiser/shared';
@@ -10,9 +10,12 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { BOARD_ME } from '#/auth/testing/example-people';
 import { provideFakeSession } from '#/auth/testing/fake-session-store';
 import { provideStubRouter } from '#/auth/testing/stub-router';
+import { TASKS } from '#/projects/testing/example-project';
 import { ProviderPage } from '#/providers/provider-page';
 import { EXAMPLE_PROVIDER, EXAMPLE_PROVIDERS } from '#/providers/testing/example-providers';
 import { provideProviders } from '#/providers/testing/fake-providers-api';
+import { LostSaves } from '#/tasks/lost-saves';
+import { TaskReturn } from '#/tasks/task-origin';
 import preview from '#storybook/preview';
 import { t } from '#storybook/translate';
 
@@ -53,6 +56,9 @@ export const Active = meta.story({
 			'mailto:info@example.org',
 		);
 		await expect(canvasElement.querySelectorAll('.wg-btn--primary')).toHaveLength(1);
+		await expect(
+			canvas.getByRole('heading', { level: 2, name: t('providers.page.tasks') }),
+		).toBeVisible();
 	},
 });
 
@@ -150,6 +156,22 @@ export const AsksBeforeDeleting = meta.story({
 	},
 });
 
+/** The question is gone, the focus is back beside the button that archives instead. */
+export const InUse = meta.story({
+	decorators: [applicationConfig(setup())],
+	async play({ canvas }) {
+		const remove = canvas.getByRole('button', { name: t('providers.page.delete') });
+		await userEvent.click(remove);
+		const question = within(await canvas.findByRole('dialog'));
+		await userEvent.click(question.getByRole('button', { name: t('providers.page.delete') }));
+		await expect(await canvas.findByRole('alert')).toHaveTextContent(t('providers.problem.inUse'));
+		await expect(canvas.queryByRole('dialog')).toBeNull();
+		await expect(remove).toHaveFocus();
+		await userEvent.tab({ shift: true });
+		await expect(canvas.getByRole('button', { name: t('providers.page.archive') })).toHaveFocus();
+	},
+});
+
 export const Loading = meta.story({
 	decorators: [applicationConfig(setup(undefined, 'loading'))],
 	async play({ canvas }) {
@@ -163,6 +185,32 @@ export const Missing = meta.story({
 		await expect(
 			canvas.getByRole('heading', { level: 1, name: t('pages.notFound.heading') }),
 		).toBeVisible();
+	},
+});
+
+/** A task that was opened here was closed, and meanwhile the provider was deleted. */
+export const MissingAfterTask = meta.story({
+	decorators: [
+		applicationConfig({
+			providers: [
+				...setup(undefined, HttpStatusCode.NotFound).providers,
+				provideAppInitializer(() => {
+					inject(TaskReturn).leave(`/dienstleister/${EXAMPLE_PROVIDER.id}`, TASKS.gutter);
+					inject(LostSaves).add({
+						account: BOARD_ME.id,
+						code: 'forbidden',
+						field: t('tasks.column.name'),
+						name: 'Dachrinne reinigen',
+						text: 'Dachrinne und Fallrohre reinigen',
+					});
+				}),
+			],
+		}),
+	],
+	async play({ canvas }) {
+		const heading = canvas.getByRole('heading', { level: 1, name: t('pages.notFound.heading') });
+		await waitFor(async () => expect(heading).toHaveFocus());
+		await expect(canvas.getByText(/Dachrinne und Fallrohre reinigen/u)).toBeVisible();
 	},
 });
 

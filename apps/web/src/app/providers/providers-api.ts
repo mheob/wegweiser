@@ -6,6 +6,7 @@ import type {
 	Provider,
 	ProviderInput,
 	ProviderListResponse,
+	ProviderTasksResponse,
 	UpdateProviderRequest,
 } from '@wegweiser/shared';
 import {
@@ -13,12 +14,14 @@ import {
 	createdResponseSchema,
 	providerListResponseSchema,
 	providerSchema,
+	providerTasksResponseSchema,
 } from '@wegweiser/shared';
 import type { Observable } from 'rxjs';
 
 import { type ApiResult, REQUEST_FAILED, sendRequest } from '#/api/api-result';
 import { reloader } from '#/api/reloader';
 import { SessionStore } from '#/auth/session-store';
+import { ProjectsApi } from '#/projects/projects-api';
 
 /** What the api does with a resource after a change. */
 interface Held {
@@ -63,7 +66,7 @@ export class ProvidersApi {
 	);
 
 	private readonly list = held(this.providers);
-	/** Each provider resource whose owner still lives. */
+	/** Each resource of a provider whose owner still lives. */
 	private readonly open = new Set<Held>();
 
 	/**
@@ -74,16 +77,29 @@ export class ProvidersApi {
 	 * @returns The resource; it loads again when the id changes and after every change.
 	 */
 	public provider(id: Signal<string>): HttpResourceRef<Provider | undefined> {
-		const resource = this.resource<Provider>(
-			() => (id() === '' ? undefined : `${API_PATHS.providers}/${id()}`),
-			(body) => providerSchema.parse(body),
+		return this.hold(
+			this.resource<Provider>(
+				() => (id() === '' ? undefined : `${API_PATHS.providers}/${id()}`),
+				(body) => providerSchema.parse(body),
+			),
 		);
-		const entry = held(resource);
-		this.open.add(entry);
-		inject(DestroyRef).onDestroy(() => {
-			this.open.delete(entry);
-		});
-		return resource;
+	}
+
+	/**
+	 * The tasks that lie with a provider, as far as the person may see them. Call it in an injection
+	 * context, as `provider`.
+	 *
+	 * @param id - The id of the provider.
+	 * @returns The resource; it loads again as `provider` does, and after every change of a task or
+	 *   project: closing a task may still save something while its provider is shown again.
+	 */
+	public tasks(id: Signal<string>): HttpResourceRef<ProviderTasksResponse | undefined> {
+		return this.hold(
+			inject(ProjectsApi).watch<ProviderTasksResponse>(
+				() => (this.account() === null ? undefined : `${API_PATHS.providers}/${id()}/tasks`),
+				(body) => providerTasksResponseSchema.parse(body),
+			),
+		);
 	}
 
 	/** Loads the list and every open provider again, after a change elsewhere or a stale answer. */
@@ -143,6 +159,19 @@ export class ProvidersApi {
 
 	public async remove(id: string): Promise<ApiResult> {
 		return this.change(this.http.delete(`${API_PATHS.providers}/${id}`));
+	}
+
+	/**
+	 * @param resource - A resource of the component that calls.
+	 * @returns It; while the component lives, it loads again and is dropped with the others.
+	 */
+	private hold<T>(resource: HttpResourceRef<T | undefined>): HttpResourceRef<T | undefined> {
+		const entry = held(resource);
+		this.open.add(entry);
+		inject(DestroyRef).onDestroy(() => {
+			this.open.delete(entry);
+		});
+		return resource;
 	}
 
 	/**

@@ -4,7 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ApplicationRef, Component } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { API_PATHS, type Provider } from '@wegweiser/shared';
+import { API_PATHS, type ListedProvider } from '@wegweiser/shared';
 import { afterEach, assert, beforeEach, describe, expect, it } from 'vite-plus/test';
 
 import { SessionStore } from '#/auth/session-store';
@@ -71,7 +71,7 @@ describe(ProvidersPage, () => {
 		document.body.replaceChildren();
 	});
 
-	async function answer(providers: Provider[] = EXAMPLE_PROVIDERS): Promise<void> {
+	async function answer(providers: ListedProvider[] = EXAMPLE_PROVIDERS): Promise<void> {
 		http.expectOne(API_PATHS.providers).flush({ providers });
 		await settle();
 	}
@@ -106,15 +106,15 @@ describe(ProvidersPage, () => {
 	const options = (): string[] =>
 		[...host.querySelectorAll('option')].map((option) => textOf(option));
 
-	it('lists the companies in use with link, trades and phone', async () => {
+	it('lists the companies in use with link, trades, phone and number of open tasks', async () => {
 		expect(status()).toBe('Die Dienstleister werden geladen.');
 
 		await answer();
 
 		expect([...host.querySelectorAll('tbody tr')].map((row) => textOf(row))).toStrictEqual([
-			'Beispiel Dachbau Dach Keine Angabe',
-			'Grünwerk Gartenbau Gartenpflege, Winterdienst +49 800 5550102',
-			'Müller Wärme GmbH Heizung, Ölfeuerung +49 800 5550103',
+			'Beispiel Dachbau Dach Keine Angabe 0',
+			'Grünwerk Gartenbau Gartenpflege, Winterdienst +49 800 5550102 1',
+			'Müller Wärme GmbH Heizung, Ölfeuerung +49 800 5550103 3',
 		]);
 		expect(
 			[...host.querySelectorAll('tbody a')].map((link) => link.getAttribute('href')),
@@ -133,8 +133,11 @@ describe(ProvidersPage, () => {
 		await toggleArchived();
 
 		expect(companies().at(-1)).toBe('Straßenglanz Reinigung Archiviert');
-		expect(textOf(host.querySelector('tbody tr:last-child td:last-child'))).toBe('nur per E-Mail');
-		expect(host.querySelector('tbody tr:last-child td:last-child a')).toBeNull();
+
+		const phone = host.querySelector('tbody tr:last-child [data-label="Telefon"]');
+
+		expect(textOf(phone)).toBe('nur per E-Mail');
+		expect(phone?.querySelector('a')).toBeNull();
 		expect(status()).toBe('4 Dienstleister');
 	});
 
@@ -256,7 +259,7 @@ describe(ProvidersPage, () => {
 			http.expectOne(API_PATHS.providers).flush({
 				providers: [
 					...EXAMPLE_PROVIDERS,
-					{ ...EXAMPLE_PROVIDER, company: 'Beispiel Sanitär', id: NEW },
+					{ ...EXAMPLE_PROVIDER, company: 'Beispiel Sanitär', id: NEW, openTasks: 0 },
 				],
 			});
 			await saved;
@@ -376,6 +379,23 @@ describe(ProvidersPage, () => {
 			'Die Dienstleister konnten nicht geladen werden.',
 		);
 		expect(textOf(host)).not.toContain('Müller');
+	});
+
+	it('keeps the rows while it asks again on the next visit', async () => {
+		await answer();
+		fixture.destroy();
+		const next = TestBed.createComponent(ProvidersPage);
+		TestBed.tick();
+		const page: unknown = next.nativeElement;
+		assert(page instanceof HTMLElement);
+
+		expect(page.querySelectorAll('tbody tr')).toHaveLength(3);
+		expect(textOf(page.querySelector('.providers-status'))).toBe('3 Dienstleister');
+
+		const [roofer, ...others] = EXAMPLE_PROVIDERS;
+		await answer([{ ...roofer, openTasks: 12 }, ...others]);
+
+		expect(textOf(page.querySelector('tbody tr td:last-child'))).toBe('12');
 	});
 
 	it('says that the list could not be loaded', async () => {

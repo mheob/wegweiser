@@ -23,6 +23,7 @@ import { filter, scan, startWith } from 'rxjs';
 import { isMissing, lastLoaded } from '#/api/last-loaded';
 import { ProblemAlertComponent } from '#/auth/problem-alert';
 import { SessionStore } from '#/auth/session-store';
+import { I18n } from '#/i18n/i18n';
 import { TPipe } from '#/i18n/t-pipe';
 import { NotFoundPage } from '#/pages/not-found-page';
 import { ProjectPage } from '#/projects/project-page';
@@ -71,6 +72,7 @@ interface Address {
 })
 export class TaskRoute {
 	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+	private readonly i18n = inject(I18n);
 	private readonly injector = inject(Injector);
 	private readonly projects = inject(ProjectsApi);
 	private readonly route = inject(ActivatedRoute);
@@ -139,6 +141,7 @@ export class TaskRoute {
 	protected readonly hidden = computed(() => this.projectPage()?.missing() === true);
 
 	public constructor() {
+		this.state.watchMissing(this.missing);
 		effect(() => {
 			const taskId = this.taskId();
 			const missing = this.missing();
@@ -213,7 +216,7 @@ export class TaskRoute {
 			this.uploads.giveUp(id);
 			for (const body of this.drafts.takeUnsent(id)) {
 				const text = richTextToPlainText(body);
-				const field = 'tasks.comments.heading';
+				const field = this.i18n.translate('tasks.comments.heading');
 				this.lostSaves.add({ account, code: 'not_found', field, name, text });
 			}
 		}

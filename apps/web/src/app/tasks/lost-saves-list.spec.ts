@@ -11,7 +11,7 @@ import { textOf } from '#/tasks/testing/my-pages-harness';
 const entry = (account: string, name: string): LostSave => ({
 	account,
 	code: 'forbidden',
-	field: 'tasks.panel.done',
+	field: 'Erledigt',
 	name,
 	text: '',
 });
@@ -76,7 +76,7 @@ describe(LostSavesComponent, () => {
 	])('does not claim that an unclear file is lost: $about', async ({ about, unnamed }) => {
 		TestBed.inject(LostSaves).add({
 			...entry(BOARD_ME.id, 'Rinne'),
-			field: 'tasks.attachments.heading',
+			field: 'Dateien',
 			reason: 'tasks.attachments.unclear',
 			text: 'Angebot.pdf',
 			unclear: true,
@@ -88,6 +88,24 @@ describe(LostSavesComponent, () => {
 		expect(text(fixture)).toContain(`${about}: Es ist unklar, ob die Datei angehängt ist.`);
 		expect(text(fixture)).toContain('Angebot.pdf');
 		expect(text(fixture)).not.toContain('nicht gespeichert');
+	});
+
+	it.each([
+		{ named: false, taskVisible: false, unnamed: false },
+		{ named: true, taskVisible: true, unnamed: false },
+		{ named: false, taskVisible: true, unnamed: true },
+	])('names the task only while it can be seen: $taskVisible, $unnamed', async (row) => {
+		TestBed.inject(LostSaves).add({
+			...entry(BOARD_ME.id, 'Rinne'),
+			code: 'not_found',
+			taskVisible: row.taskVisible,
+		});
+		const fixture = TestBed.createComponent(LostSavesComponent);
+		fixture.componentRef.setInput('unnamed', row.unnamed);
+		await fixture.whenStable();
+
+		expect(text(fixture)).toContain('Erledigt: nicht gespeichert.');
+		expect(text(fixture).includes('Rinne')).toBe(row.named);
 	});
 
 	it('keeps what its owner has not seen', async () => {

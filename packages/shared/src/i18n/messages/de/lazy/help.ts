@@ -9,6 +9,9 @@ export const helpArea = {
 	'help.glossary.board.term': 'Beirat',
 	'help.glossary.board.text':
 		'Der Verwaltungsbeirat. Er unterstützt und kontrolliert die Hausverwaltung und vertritt die Eigentümer gegenüber der Verwaltung.',
+	'help.glossary.customField.term': 'Eigenes Feld',
+	'help.glossary.customField.text':
+		'Eine Angabe, die ein Projekt zusätzlich in seinen Aufgaben festhält, zum Beispiel die Kosten oder die beauftragte Firma. Jedes Projekt hat seine eigenen Felder.',
 	'help.glossary.deletedPerson.term': 'Gelöschte Person',
 	'help.glossary.deletedPerson.text':
 		'So heißt im Verlauf eine Person, deren persönliche Daten gelöscht sind. Wer es war, lässt sich in WEGweiser nicht mehr nachsehen.',
@@ -99,6 +102,31 @@ export const helpArea = {
 	'help.guide.projectsComments.step6.text':
 		'Bei einem neuen Kommentar bekommen die Verantwortlichen, auch über ihre Rollen, die Beteiligten und alle, die dort schon kommentiert haben, eine E-Mail, wenn sie das Projekt sehen dürfen. Du selbst bekommst keine, und Änderungen oder Löschungen melden nichts. Ob und wann du E-Mails bekommst, stellst du unter »Einstellungen« ein.',
 	'help.guide.projectsComments.title': 'Kommentare',
+	'help.guide.projectsFields.lead':
+		'Mit eigenen Feldern haltet ihr in jeder Aufgabe fest, was in eurem Projekt wichtig ist, zum Beispiel die Kosten oder die beauftragte Firma.',
+	'help.guide.projectsFields.step1.alt':
+		'Die Projekteinstellungen mit der Karte »Eigene Felder«: Felder mit Name und Typ, dazu Schaltflächen zum Speichern, Verschieben und Löschen.',
+	'help.guide.projectsFields.step1.text':
+		'Öffne das Projekt und wähle »Projekteinstellungen«. Mit dem Recht »Verwalten« findest du dort »Eigene Felder« mit den Feldern des Projekts und kannst sie anlegen und ändern. Jedes Feld erscheint in allen Aufgaben und Unteraufgaben dieses Projekts.',
+	'help.guide.projectsFields.step2.text':
+		'Trage bei »Name des Feldes« einen Namen ein, wähle den Typ und dann »Feld hinzufügen«. Wähle den Typ mit Bedacht: Er lässt sich später nicht ändern. Ein Projekt hat höchstens 50 Felder, und jeder Name kommt nur einmal vor.',
+	'help.guide.projectsFields.step3.text':
+		'Der Typ sagt, was in das Feld passt. »Text« ist eine Zeile mit höchstens 500 Zeichen, »Zahl« eine Zahl mit oder ohne Komma, »Betrag« eine Summe in Euro und »Datum« ein bestimmter Tag. »Person« ist jemand, der das Projekt sehen darf, »Dienstleister« eine Firma aus der gemeinsamen Liste. Bei »Auswahl« legst du unter dem Feld mit »Option hinzufügen« fest, was zur Wahl steht, zum Beispiel »Angefragt« und »Beauftragt«. Die Einheit einer Zahl schreibst du in den Namen, zum Beispiel »Fläche in m²«.',
+	'help.guide.projectsFields.step4.text':
+		'Kosten gehören in den Typ »Betrag«. Nur Beirat und Hausverwaltung sehen dieses Feld in einer Aufgabe. Allen anderen zeigt die Aufgabe nicht, dass es das Feld gibt. Wer das Projekt verwaltet, aber keine dieser Rollen hat, sieht in den Projekteinstellungen nur Name und Typ. Felder mit einem anderen Typ sehen alle im Projekt. Schreib dort deshalb keine Beträge hinein.',
+	'help.guide.projectsFields.step5.text':
+		'Zum Ausfüllen öffnest du eine Aufgabe. Die Felder stehen über der Beschreibung. Du brauchst dafür das Recht »Bearbeiten«. Gespeichert wird ohne Schaltfläche, sobald du etwas auswählst oder das Feld verlässt. Jedes Feld darf leer bleiben. Einen Betrag schreibst du zum Beispiel so: »1.234,56«. Versteht WEGweiser eine Eingabe nicht, steht der Grund am Feld und deine Eingabe bleibt stehen. In einem archivierten Projekt kannst du die Felder nur ansehen.',
+	'help.guide.projectsFields.step6.text':
+		'In einem Feld vom Typ »Dienstleister« wählst du eine Firma, die nicht archiviert ist. Beirat und Hausverwaltung sehen darunter Telefon und E-Mail-Adresse, wenn sie eingetragen sind, und kommen mit »Zum Dienstleister« auf die Seite der Firma. Alle anderen sehen nur den Namen der Firma.',
+	'help.guide.projectsFields.step7.text':
+		'Im Verlauf der Aufgabe steht, wer wann welches Feld geändert hat, aber nicht, was darin stand. Bei Beträgen sehen Beirat und Hausverwaltung dort auch den alten und den neuen Betrag. Für alle anderen fehlt dieser Eintrag.',
+	'help.guide.projectsFields.step8.text':
+		'Mit dem Recht »Verwalten« änderst du in den Projekteinstellungen den Namen eines Feldes und wählst »Speichern«. Mit »Nach oben« und »Nach unten« ordnest du die Felder. In dieser Reihenfolge stehen sie auch in den Aufgaben. Die Optionen einer Auswahl änderst du genauso.',
+	'help.guide.projectsFields.step9.text':
+		'Wählst du »Löschen«, sagt dir WEGweiser zuerst, in wie vielen Aufgaben das Feld ausgefüllt ist. Bestätigst du, ist das Feld mit allen Einträgen weg. Löschst du eine Option, ist das Feld in den Aufgaben leer, in denen sie gewählt war. Beides lässt sich nicht rückgängig machen. Ein Feld vom Typ »Betrag« kann nur löschen, wer Beträge sehen darf. Die gelöschten Beträge stehen für Beirat und Hausverwaltung weiter im Verlauf der Aufgaben.',
+	'help.guide.projectsFields.step10.text':
+		'Duplizierst du eine Aufgabe, übernimmt die Kopie die Felder vom Typ »Text«, »Zahl«, »Auswahl«, »Person« und »Dienstleister«. Datum und Betrag gehören zur ursprünglichen Aufgabe und sind in der Kopie leer. Personen und Firmen, die nicht mehr wählbar sind, fehlen dort auch.',
+	'help.guide.projectsFields.title': 'Eigene Felder nutzen',
 	'help.guide.projectsFiles.lead': 'So hängst du Dateien an eine Aufgabe und holst sie wieder.',
 	'help.guide.projectsFiles.step1.text':
 		'Öffne eine Aufgabe oder Unteraufgabe. Unter »Dateien« stehen ihre Dateien mit Name, Größe, Person und Datum. In der Liste und auf der Karte zeigt eine Zahl, wie viele es sind. Ansehen und herunterladen darfst du sie mit jedem Recht im Projekt.',
@@ -137,7 +165,7 @@ export const helpArea = {
 	'help.guide.projectsProviders.step1.alt':
 		'Die Seite »Dienstleister« mit der Suche, der Auswahl »Gewerk« und einer Liste von Firmen.',
 	'help.guide.projectsProviders.step1.text':
-		'Öffne »Dienstleister« in der Navigation. Auf dem Handy öffnest du »Projekte« und wählst dort »Dienstleister«. Die Liste zeigt jede Firma mit ihren Gewerken und der Telefonnummer.',
+		'Öffne »Dienstleister« in der Navigation. Auf dem Handy öffnest du »Projekte« und wählst dort »Dienstleister«. Die Liste zeigt jede Firma mit ihren Gewerken, der Telefonnummer und der Zahl ihrer offenen Aufgaben.',
 	'help.guide.projectsProviders.step2.text':
 		'Wähle »Dienstleister anlegen« und trage die Firma ein. Ein Gewerk fügst du mit Enter, einem Komma oder »Hinzufügen« hinzu, eine Person mit »Kontakt hinzufügen«. Bei einem Kontakt ist der Name nötig, alles andere kannst du weglassen. Telefonnummern speichert WEGweiser in der internationalen Schreibweise: Aus »030 1234567« wird »+49 30 1234567«. Gibt es die Firma schon, weist das Formular darauf hin. Speichere mit »Anlegen«.',
 	'help.guide.projectsProviders.step3.text':
@@ -147,11 +175,13 @@ export const helpArea = {
 	'help.guide.projectsProviders.step5.text':
 		'Mit »Bearbeiten« änderst du die Angaben und entfernst Kontakte, die nicht mehr stimmen. Hat in der Zwischenzeit jemand anderes gespeichert, sagt dir das Formular Bescheid und deine Eingaben bleiben stehen. »Aktuellen Stand laden« ersetzt sie durch das, was gespeichert ist. Ein Gewerk schreibst du anders, indem du es entfernst und neu eingibst. Die neue Schreibweise gilt dann für alle Firmen mit diesem Gewerk.',
 	'help.guide.projectsProviders.step6.text':
-		'Arbeitet ihr nicht mehr mit einer Firma, wähle auf ihrer Seite »Archivieren«. In der Liste siehst du sie dann nur noch mit »Archivierte anzeigen«. Mit »Zurückholen« ist sie wieder normal in der Liste.',
+		'Auf der Seite einer Firma stehen unter »Aufgaben« die Aufgaben und Unteraufgaben, in denen sie in einem Feld vom Typ »Dienstleister« gewählt ist: zuerst die offenen, dann die erledigten. Du siehst nur Aufgaben aus Projekten, auf die du Zugriff hast. Aufgaben aus archivierten Projekten tragen den Hinweis »Archiviert« und zählen in der Liste nicht als offen. Öffnest du hier eine Aufgabe, kommst du mit »Schließen« wieder zur Firma.',
 	'help.guide.projectsProviders.step7.text':
-		'Nach dem Archivieren bewahrt WEGweiser Kontakte, Telefon, E-Mail-Adresse, Adresse und Notiz noch drei Jahre auf und löscht sie danach automatisch. Firma und Gewerke bleiben. Das Datum steht auf der Seite der Firma. Holst du sie vorher zurück, wird nichts gelöscht. Auch eine archivierte Firma kannst du bearbeiten, zum Beispiel um einen Kontakt früher zu entfernen; Angaben, die du nach Ablauf der Frist einträgst, werden in der nächsten Nacht gelöscht.',
+		'Arbeitet ihr nicht mehr mit einer Firma, wähle auf ihrer Seite »Archivieren«. In der Liste siehst du sie dann nur noch mit »Archivierte anzeigen«. In Aufgaben lässt sie sich nicht mehr neu auswählen. Wo sie schon steht, bleibt sie mit dem Hinweis »Archiviert« stehen. Mit »Zurückholen« ist sie wieder normal in der Liste.',
 	'help.guide.projectsProviders.step8.text':
-		'»Löschen« entfernt eine Firma sofort mit allen Angaben und Kontakten, zum Beispiel wenn sie doppelt in der Liste steht. Das lässt sich nicht rückgängig machen.',
+		'Nach dem Archivieren bewahrt WEGweiser Kontakte, Telefon, E-Mail-Adresse, Adresse und Notiz noch drei Jahre auf und löscht sie danach automatisch. Firma und Gewerke bleiben. Das Datum steht auf der Seite der Firma. Holst du sie vorher zurück, wird nichts gelöscht. Auch eine archivierte Firma kannst du bearbeiten, zum Beispiel um einen Kontakt früher zu entfernen; Angaben, die du nach Ablauf der Frist einträgst, werden in der nächsten Nacht gelöscht.',
+	'help.guide.projectsProviders.step9.text':
+		'»Löschen« entfernt eine Firma sofort mit allen Angaben und Kontakten, zum Beispiel wenn sie doppelt in der Liste steht. Das lässt sich nicht rückgängig machen. Steht die Firma noch in einer Aufgabe, lässt sie sich nicht löschen. Das kann auch eine Aufgabe sein, die du nicht siehst. Archiviere die Firma in diesem Fall.',
 	'help.guide.projectsProviders.title': 'Dienstleister pflegen',
 	'help.guide.projectsRights.lead':
 		'Admins legen Projekte an. Wer ein Projekt verwalten darf, bestimmt, wer es sehen und ändern kann.',
@@ -164,7 +194,7 @@ export const helpArea = {
 	'help.guide.projectsRights.step3.text':
 		'Öffne das Projekt und wähle »Projekteinstellungen«. Den Link siehst du mit dem Recht »Löschen« oder »Verwalten«. Unter »Abschnitte« legst du Abschnitte an, benennst sie um, verschiebst und löschst sie. Aufgaben eines gelöschten Abschnitts ziehen in einen anderen.',
 	'help.guide.projectsRights.step4.text':
-		'Mit dem Recht »Verwalten« änderst du den Namen und unter »Rechte je Rolle« das Recht jeder Rolle: »Lesen« zum Ansehen, »Kommentieren« zum Ansehen und Kommentieren, »Bearbeiten« für Aufgaben, »Löschen« auch zum Löschen und für Abschnitte, »Verwalten« für alles. Wähle dann »Rechte speichern«.',
+		'Mit dem Recht »Verwalten« änderst du den Namen, unter »Eigene Felder« die Felder der Aufgaben und unter »Rechte je Rolle« das Recht jeder Rolle: »Lesen« zum Ansehen, »Kommentieren« zum Ansehen und Kommentieren, »Bearbeiten« für Aufgaben, »Löschen« auch zum Löschen und für Abschnitte, »Verwalten« für alles. Wähle dann »Rechte speichern«.',
 	'help.guide.projectsRights.step5.text':
 		'Unter »Ausnahmen für Personen« gibst du einer einzelnen Person mehr Recht. Weniger Recht als über ihre Rolle bekommt sie dadurch nicht.',
 	'help.guide.projectsRights.step6.text':
@@ -180,7 +210,7 @@ export const helpArea = {
 	'help.guide.projectsTasks.step3.text':
 		'Trage in einem Abschnitt bei »Aufgabe hinzufügen« den Namen ein und wähle »Hinzufügen«. Dafür brauchst du das Recht »Bearbeiten«.',
 	'help.guide.projectsTasks.step4.text':
-		'Wähle den Namen einer Aufgabe, um sie zu öffnen. Dort änderst du Name, Fälligkeit, Priorität und Beschreibung. Die Beschreibung formatierst du mit der Leiste darüber, zum Beispiel mit einer Überschrift, Listen und Links; unter »Tastenkürzel« stehen die Tasten dafür. Einen Link in der Beschreibung öffnest du, indem du hineinklickst, »Link« und dann »Öffnen« wählst. Gespeichert wird ohne Schaltfläche, sobald du etwas auswählst oder das Feld verlässt.',
+		'Wähle den Namen einer Aufgabe, um sie zu öffnen. Dort änderst du Name, Fälligkeit, Priorität und Beschreibung. Hat das Projekt eigene Felder, stehen sie über der Beschreibung. Die Beschreibung formatierst du mit der Leiste darüber, zum Beispiel mit einer Überschrift, Listen und Links; unter »Tastenkürzel« stehen die Tasten dafür. Einen Link in der Beschreibung öffnest du, indem du hineinklickst, »Link« und dann »Öffnen« wählst. Gespeichert wird ohne Schaltfläche, sobald du etwas auswählst oder das Feld verlässt.',
 	'help.guide.projectsTasks.step5.text':
 		'Öffne »Verantwortlich« und setze Haken bei Personen oder Rollen. Unter »Beteiligt« wählst du, wer sonst noch mitmacht.',
 	'help.guide.projectsTasks.step6.text':
@@ -190,7 +220,7 @@ export const helpArea = {
 	'help.guide.projectsTasks.step8.text':
 		'Mit »Verschieben« bringst du eine Aufgabe in einen anderen Abschnitt. Bei »Manuelle Reihenfolge« geht auch »Nach oben« und »Nach unten«. Mit der Maus kannst du die Aufgabe auch ziehen: Fasse sie an den drei Strichen vor dem Namen an und lass sie an der neuen Stelle los. Innerhalb eines Abschnitts geht das nur bei »Manuelle Reihenfolge«, sonst wechselt nur der Abschnitt.',
 	'help.guide.projectsTasks.step9.text':
-		'Für eine Kopie brauchst du das Recht »Bearbeiten«. Wähle in der Aufgabe »Duplizieren«, dann den Abschnitt und noch einmal »Duplizieren«. Die Kopie übernimmt Beschreibung, Priorität, Personen und Unteraufgaben, aber weder Kommentare noch Dateien. Die Kopie ist offen und hat kein Datum. Eine Unteraufgabe wird sofort kopiert.',
+		'Für eine Kopie brauchst du das Recht »Bearbeiten«. Wähle in der Aufgabe »Duplizieren«, dann den Abschnitt und noch einmal »Duplizieren«. Die Kopie übernimmt Beschreibung, Priorität, Personen, Unteraufgaben und eigene Felder, aber weder Kommentare noch Dateien. Die Kopie ist offen und hat keine Fälligkeit. Eigene Felder vom Typ »Datum« und »Betrag« sind in der Kopie leer. Eine Unteraufgabe wird sofort kopiert.',
 	'help.guide.projectsTasks.step10.text':
 		'Mit dem Recht »Löschen« findest du in der Aufgabe »Löschen«. Unteraufgaben und Dateien werden mitgelöscht. Das lässt sich nicht rückgängig machen.',
 	'help.guide.projectsTasks.title': 'Aufgaben',

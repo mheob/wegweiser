@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import {
 	API_PATHS,
+	type ListedProvider,
 	type Provider,
 	type ProviderInput,
 	createdResponseSchema,
@@ -100,7 +101,7 @@ async function read(setup: Setup, id: string): Promise<Provider> {
  * @param setup - The app.
  * @returns Every provider as the board reads the list.
  */
-async function list(setup: Setup): Promise<Provider[]> {
+async function list(setup: Setup): Promise<ListedProvider[]> {
 	const res = await get(setup);
 
 	expect(res.status).toBe(200);
@@ -231,16 +232,24 @@ describe('the providers api', () => {
 		const providers = await list(setup);
 
 		expect(providers).toStrictEqual([
-			{ ...FULL, archivedAt: null, company: 'Ärmel Dächer', id: umlaut, revision: 1 },
+			{ ...FULL, archivedAt: null, company: 'Ärmel Dächer', id: umlaut, openTasks: 0, revision: 1 },
 			{
 				...BARE,
 				archivedAt: null,
 				company: 'beispiel GmbH',
 				id: lower,
+				openTasks: 0,
 				revision: 1,
 				trades: ['Maler'],
 			},
-			{ ...BARE, archivedAt: NOW.toISOString(), company: 'Zebra Bau', id: zebra, revision: 2 },
+			{
+				...BARE,
+				archivedAt: NOW.toISOString(),
+				company: 'Zebra Bau',
+				id: zebra,
+				openTasks: 0,
+				revision: 2,
+			},
 		]);
 	});
 

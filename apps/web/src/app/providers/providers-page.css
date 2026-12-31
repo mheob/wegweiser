@@ -70,9 +70,9 @@
 
 /* The columns stay where they are while a search changes the rows. */
 thead th:nth-child(1) {
-	width: 42%;
+	width: 36%;
 }
 
 thead th:nth-child(2) {
-	width: 34%;
+	width: 28%;
 }

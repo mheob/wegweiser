@@ -2,6 +2,7 @@
 export const providers = {
 	'providers.archived': 'Archiviert',
 	'providers.column.company': 'Firma',
+	'providers.column.openTasks': 'Offene Aufgaben',
 	'providers.column.phone': 'Telefon',
 	'providers.column.trades': 'Gewerke',
 	'providers.count': '{count, plural, one {# Dienstleister} other {# Dienstleister}}',
@@ -102,9 +103,17 @@ export const providers = {
 	'providers.page.restore': 'Zurückholen',
 	'providers.page.restored': 'Der Dienstleister ist nicht mehr archiviert.',
 	'providers.page.saved': 'Die Änderungen sind gespeichert.',
+	'providers.page.tasks': 'Aufgaben',
+	'providers.page.tasksLoading': 'Die Aufgaben werden geladen.',
+	'providers.page.tasksNone': 'Du kannst keine Aufgaben mit dieser Firma sehen.',
 	'providers.problem.forbidden': 'Dafür fehlt dir das Recht.',
 	'providers.problem.gone': 'Diesen Dienstleister gibt es nicht mehr.',
+	'providers.problem.inUse':
+		'Diese Firma steht noch in Aufgaben und kann deshalb nicht gelöscht werden. Du kannst sie stattdessen archivieren.',
+	'providers.problem.inUseArchived':
+		'Diese Firma steht noch in Aufgaben und kann deshalb nicht gelöscht werden.',
 	'providers.problem.load': 'Die Dienstleister konnten nicht geladen werden.',
 	'providers.problem.loadOne': 'Der Dienstleister konnte nicht geladen werden.',
+	'providers.problem.loadTasks': 'Die Aufgaben konnten nicht geladen werden.',
 	'providers.problem.other': 'Das hat nicht geklappt. Bitte noch einmal versuchen.',
 } as const;

@@ -16,6 +16,7 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import type {
+	AmountChange,
 	ApiErrorCode,
 	Assignee,
 	MessageKey,
@@ -39,21 +40,25 @@ import {
 } from '@wegweiser/shared';
 
 import type { ApiResult } from '#/api/api-result';
+import { lastLoaded } from '#/api/last-loaded';
 import { ProblemAlertComponent } from '#/auth/problem-alert';
 import { I18n } from '#/i18n/i18n';
 import { TPipe } from '#/i18n/t-pipe';
+import { personName } from '#/people/person-name';
 import { ProjectsApi } from '#/projects/projects-api';
 import { projectsProblemText } from '#/projects/projects-problem-text';
 import { RichTextEditorComponent } from '#/rich-text/rich-text-editor';
 import { RichTextViewComponent } from '#/rich-text/rich-text-view';
 import { AttachmentUploads } from '#/tasks/attachment-uploads';
 import { CommentDrafts } from '#/tasks/comment-drafts';
-import { formatDue } from '#/tasks/due-date';
+import { formatDue, isUnfinished } from '#/tasks/due-date';
 import { DuplicateDialogComponent } from '#/tasks/duplicate-dialog';
 import { type Draft, FieldDraft } from '#/tasks/field-draft';
 import { type PickerChange, type PickerOption, PersonPickerComponent } from '#/tasks/person-picker';
 import { TaskAttachments } from '#/tasks/task-attachments';
 import { TaskComments } from '#/tasks/task-comments';
+import { TaskFieldsComponent } from '#/tasks/task-fields';
+import { amountChangeText, historyEntries } from '#/tasks/task-history';
 import { TaskRouteState } from '#/tasks/task-route-state';
 import { TaskSaves } from '#/tasks/task-saves';
 import { TaskSubtasksComponent } from '#/tasks/task-subtasks';
@@ -136,15 +141,6 @@ const isTyped = (field: FieldName): field is TypedField =>
 const NARROW = '(max-width: 960px)';
 
 /**
- * @param control - The date field.
- * @param control.validity - What the browser says of the input.
- * @param control.value - The date, empty without a complete one.
- * @returns Whether it holds no date yet: parts are missing, or the year is still being typed.
- */
-const isUnfinished = ({ validity, value }: HTMLInputElement): boolean =>
-	validity.badInput || (value !== '' && value < '1000');
-
-/**
  * One task with its fields, files, sub-tasks, comments and history. Every field saves on its own when it is left or
  * changed; the saves go one after the other. It is made anew for each task, so what was typed can
  * only go to the task it was typed in.
@@ -163,6 +159,7 @@ const isUnfinished = ({ validity, value }: HTMLInputElement): boolean =>
 		RouterLink,
 		TaskAttachments,
 		TaskComments,
+		TaskFieldsComponent,
 		TaskSubtasksComponent,
 		TPipe,
 	],
@@ -185,9 +182,8 @@ export class TaskPanelComponent {
 	private readonly translator: Translator = (key, params) => this.i18n.translate(key, params);
 	private readonly title = viewChild.required<ElementRef<HTMLElement>>('title');
 	private readonly dialog = viewChild<ElementRef<HTMLDialogElement>>('dialog');
+	private readonly customFields = viewChild.required(TaskFieldsComponent);
 	private destroyed = false;
-	/** The task was deleted here: nothing typed goes anywhere. */
-	private removed = false;
 	/** The date field, from a keystroke in it until its value is taken. */
 	private dueControl: HTMLInputElement | null = null;
 	/** Below 960 px the list is hidden, and the task is the page. */
@@ -205,6 +201,8 @@ export class TaskPanelComponent {
 		responsible: new FieldDraft<readonly string[]>(sameSet, { keepsRefused: false }),
 	};
 	protected readonly people;
+	/** Who can be chosen, also through a failed load. */
+	protected readonly offered;
 	protected readonly priorities = PRIORITIES.map((value) => ({
 		key: `tasks.priority.${value}` as const,
 		value,
@@ -272,17 +270,20 @@ export class TaskPanelComponent {
 	protected readonly readPeople = computed(() => ({
 		involved: this.task().involved.map((person) => ({
 			inactive: !person.active,
-			name: this.personName(person),
+			name: personName(person, this.translator),
 		})),
 		responsible: this.task().responsible.map((entry) =>
 			entry.kind === 'role'
 				? { inactive: false, name: this.i18n.translate(roleLabelKey(entry.role)) }
-				: { inactive: !entry.person.active, name: this.personName(entry.person) },
+				: { inactive: !entry.person.active, name: personName(entry.person, this.translator) },
 		),
 	}));
 
 	protected readonly history = computed(() =>
-		this.task().history.map((event) => ({ id: event.id, text: this.eventText(event) })),
+		historyEntries(this.task()).map((entry) => ({
+			key: entry.key,
+			text: 'event' in entry ? this.eventText(entry.event) : this.amountText(entry.amount),
+		})),
 	);
 
 	/** What could not be saved, for when the fields are gone because the rights are. */
@@ -316,6 +317,8 @@ export class TaskPanelComponent {
 	public constructor() {
 		const writableProject = computed(() => (this.canWrite() ? this.task().projectId : null));
 		this.people = this.api.people(writableProject);
+		const loaded = lastLoaded(this.people, () => this.task().projectId);
+		this.offered = computed(() => loaded()?.people ?? []);
 		this.project = this.projects.project(
 			computed(() => (this.askingWhere() ? this.task().projectId : '')),
 		);
@@ -329,7 +332,7 @@ export class TaskPanelComponent {
 			// Only where the person is not in another field: a load must not take the focus.
 			const focused = document.activeElement;
 			if (focused === document.body || focused?.id.startsWith('task-link-') === true) {
-				this.title().nativeElement.focus();
+				this.focusTitle();
 			}
 		});
 		const destroyRef = inject(DestroyRef);
@@ -339,6 +342,10 @@ export class TaskPanelComponent {
 			this.flush();
 			this.keepRefused();
 		});
+	}
+
+	protected focusTitle(): void {
+		this.title().nativeElement.focus();
 	}
 
 	protected problemText(field: FieldName): string | null {
@@ -456,18 +463,18 @@ export class TaskPanelComponent {
 		this.duplicating.set(true);
 		this.duplicateProblem.set(null);
 		this.flush();
+		const customFields = this.customFields();
+		customFields.flush();
 		// A choice that was refused long ago shows what the server has again: it does not count.
 		const reverted = new Set(
 			FIELDS.filter((field) => !isTyped(field) && this.fields[field].problem() !== null),
 		);
 		this.saves.queue(async () => {
-			const unsaved = this.notSaved(reverted);
+			const unsaved = this.notSaved(reverted, customFields);
 			if (unsaved === null) await this.sendDuplicate(sectionId);
 			else {
 				this.duplicateProblem.set(
-					this.i18n.translate('tasks.duplicate.unsaved', {
-						field: this.i18n.translate(unsaved),
-					}),
+					this.i18n.translate('tasks.duplicate.unsaved', { field: unsaved }),
 				);
 			}
 			this.duplicating.set(false);
@@ -476,14 +483,23 @@ export class TaskPanelComponent {
 
 	/**
 	 * @param reverted - Choices that were refused before and show what the server has.
-	 * @returns What the panel shows that the server does not have, or `null`.
+	 * @param customFields - The fields of the project; the panel may have gone meanwhile.
+	 * @returns The name of what the panel shows that the server does not have, or `null`.
 	 */
-	private notSaved(reverted: ReadonlySet<FieldName>): MessageKey | null {
+	private notSaved(
+		reverted: ReadonlySet<FieldName>,
+		customFields: TaskFieldsComponent,
+	): string | null {
 		const field = FIELDS.find(
 			(name) => name !== 'done' && this.fields[name].problem() !== null && !reverted.has(name),
 		);
-		if (field !== undefined) return LABELS[field];
-		return this.saves.refusedSubtask === null ? null : 'tasks.panel.overlineSubtask';
+		if (field !== undefined) return this.i18n.translate(LABELS[field]);
+		return (
+			customFields.unsavedName() ??
+			(this.saves.refusedSubtask === null
+				? null
+				: this.i18n.translate('tasks.panel.overlineSubtask'))
+		);
 	}
 
 	protected closeDuplicate(): void {
@@ -515,7 +531,8 @@ export class TaskPanelComponent {
 		this.projects.reload();
 		if (this.destroyed) {
 			const { name } = this.task();
-			this.saves.report({ code, field: 'tasks.duplicate.action', name, text: '' });
+			const field = this.i18n.translate('tasks.duplicate.action');
+			this.saves.report({ code, field, name, text: '' });
 		}
 	}
 
@@ -550,7 +567,7 @@ export class TaskPanelComponent {
 	 */
 	private async leaveDeleted(parentId: string | null, projectId: string): Promise<void> {
 		const { id } = this.task();
-		this.removed = true;
+		this.saves.removed = true;
 		// Its sub-tasks are deleted with it.
 		for (const taskId of [id, ...this.task().children.map((child) => child.id)]) {
 			this.drafts.discard(taskId);
@@ -617,7 +634,7 @@ export class TaskPanelComponent {
 
 	/** Sends what was typed and not left yet, as when the address changes by keyboard. */
 	private flush(): void {
-		if (this.removed || this.state.deleting() === this.task().id) return;
+		if (this.saves.removed || this.state.deleting() === this.task().id) return;
 		if (!this.saves.isSameAccount() || !this.canWrite()) return;
 		if (this.fields.name.unsent() !== null) this.saveName();
 		if (this.fields.description.unsent() !== null) this.saveDescription();
@@ -626,7 +643,7 @@ export class TaskPanelComponent {
 
 	/** Typed text that was refused goes on to the page around, so it is not gone with the panel. */
 	private keepRefused(): void {
-		if (this.removed) return;
+		if (this.saves.removed) return;
 		this.keepTooLong();
 		for (const field of TYPED) {
 			const refused = this.fields[field].rejected();
@@ -739,8 +756,8 @@ export class TaskPanelComponent {
 	 * @param said.text - The typed text.
 	 */
 	private report(field: FieldName, code: ApiErrorCode, { name, reason, text = '' }: Said): void {
-		const lost = { code, field: LABELS[field], name: name ?? this.task().name, reason, text };
-		this.saves.report(lost);
+		const label = this.i18n.translate(LABELS[field]);
+		this.saves.report({ code, field: label, name: name ?? this.task().name, reason, text });
 	}
 
 	private watchWidth(destroyRef: DestroyRef): void {
@@ -776,30 +793,44 @@ export class TaskPanelComponent {
 		present: readonly PersonRef[],
 		checked: (id: string) => boolean,
 	): PickerOption[] {
-		const offered = this.people.hasValue() ? this.people.value().people : [];
+		const offered = this.offered();
 		const known = new Set(offered.map(({ id }) => id));
 		return [...offered, ...present.filter(({ id }) => !known.has(id))].map((person) => ({
 			checked: checked(person.id),
 			id: person.id,
 			inactive: !person.active,
 			kind: 'person',
-			name: this.personName(person),
+			name: personName(person, this.translator),
 		}));
-	}
-
-	private personName(person: PersonRef): string {
-		return person.name ?? this.i18n.translate('audit.deletedPerson');
 	}
 
 	private date(due: string | null): string | null {
 		return due === null ? null : formatDue(due, this.i18n.locale());
 	}
 
-	private eventText(event: TaskEvent): string {
-		const params = {
-			actor: this.personName(event.actor),
-			date: formatBerlinDate(new Date(event.at), this.i18n.locale()),
+	/**
+	 * @param entry - An entry of the history.
+	 * @param entry.actor - Who did it.
+	 * @param entry.at - When.
+	 * @returns What every entry names.
+	 */
+	private whoAndWhen({ actor, at }: Pick<TaskEvent, 'actor' | 'at'>): {
+		readonly actor: string;
+		readonly date: string;
+	} {
+		return {
+			actor: personName(actor, this.translator),
+			date: formatBerlinDate(new Date(at), this.i18n.locale()),
 		};
+	}
+
+	private amountText(change: AmountChange): string {
+		const params = this.whoAndWhen(change);
+		return amountChangeText(change, params, this.translator, this.i18n.locale());
+	}
+
+	private eventText(event: TaskEvent): string {
+		const params = this.whoAndWhen(event);
 		if (event.kind === 'due') {
 			const due = this.date(event.due ?? null);
 			return due === null
@@ -816,12 +847,22 @@ export class TaskPanelComponent {
 		if (event.kind === 'commentDeleted' && event.author !== undefined) {
 			return this.i18n.translate('tasks.history.commentDeleted', {
 				...params,
-				author: this.personName(event.author),
+				author: personName(event.author, this.translator),
 			});
 		}
+		if (event.kind === 'field') return this.fieldEventText(event.fieldName ?? null, params);
 		return event.kind === 'attachmentAdded' || event.kind === 'attachmentRemoved'
 			? this.fileEventText(event.kind, event.file ?? null, params)
 			: this.i18n.translate(`tasks.history.${event.kind}`, params);
+	}
+
+	private fieldEventText(
+		field: string | null,
+		params: Readonly<{ actor: string; date: string }>,
+	): string {
+		return field === null
+			? this.i18n.translate('tasks.history.fieldGone', params)
+			: this.i18n.translate('tasks.history.field', { ...params, field });
 	}
 
 	// oxlint-disable-next-line max-params -- the kind, the file and what every entry names

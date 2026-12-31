@@ -46,6 +46,8 @@ type EventData = Pick<TaskEvent, 'due' | 'section'> & {
 	readonly author?: string;
 	/** The id of the file of an `attachment…` entry. */
 	readonly attachment?: string;
+	/** The id of the field of a `field` entry. */
+	readonly field?: string;
 };
 
 /** An entry in a task's history, or the `deleted` entry of the project's. */
@@ -56,7 +58,7 @@ interface NewTaskEvent {
 	readonly kind: TaskEvent['kind'] | 'deleted';
 	/**
 	 * What the entry shows beyond its kind: the new `due` date or `section` name, the id of a deleted
-	 * comment's `author` or of a file's `attachment`, or the `name`.
+	 * comment's `author`, of a file's `attachment` or of a `field`, or the `name`.
 	 */
 	readonly data?: Readonly<EventData & { readonly name?: string }>;
 }
