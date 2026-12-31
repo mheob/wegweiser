@@ -1,4 +1,5 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the shared types are mutable */
+/* oxlint-disable import/max-dependencies -- the page puts the details, the form, the tasks and what is left of one together */
 import {
 	afterNextRender,
 	ChangeDetectionStrategy,
@@ -39,8 +40,11 @@ import { catchLostFocus } from '#/providers/lost-focus';
 import { ProviderDialogComponent } from '#/providers/provider-dialog';
 import { ProviderNotice } from '#/providers/provider-notice';
 import { loadProblem, pageProblem } from '#/providers/provider-problem-text';
+import { ProviderTasksComponent, TASKS_TITLE } from '#/providers/provider-tasks';
 import { ProvidersApi } from '#/providers/providers-api';
 import { type Reach, reach } from '#/providers/reach';
+import { LostSavesComponent } from '#/tasks/lost-saves-list';
+import { TaskReturn } from '#/tasks/task-origin';
 import { IconComponent } from '#/ui/icon';
 
 /** A text with its values. */
@@ -67,18 +71,20 @@ const hasDetails = ({ address, contacts, email, note, phone }: Provider): boolea
 	contacts.length > 0 || [address, email, note, phone].some((detail) => detail !== null);
 
 /**
- * One service provider with its contacts, and what can be done with it. As the list, it keeps nothing
- * after a failed load. The form stands beside the details and holds its own values, so it stays when
- * they go away.
+ * One service provider with its contacts and tasks, and what can be done with it. As the list, it keeps
+ * nothing after a failed load. The form stands beside the details and holds its own values, so it stays
+ * when they go away.
  */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	imports: [
 		ConfirmDialogComponent,
 		IconComponent,
+		LostSavesComponent,
 		NotFoundPage,
 		ProblemAlertComponent,
 		ProviderDialogComponent,
+		ProviderTasksComponent,
 		RouterLink,
 		TPipe,
 	],
@@ -93,7 +99,7 @@ export class ProviderPage {
 	private readonly injector = inject(Injector);
 	private readonly router = inject(Router);
 	private readonly session = inject(SessionStore);
-	private readonly id = toSignal(
+	protected readonly id = toSignal(
 		inject(ActivatedRoute).paramMap.pipe(map((params) => params.get('id') ?? '')),
 		{ requireSync: true },
 	);
@@ -103,6 +109,7 @@ export class ProviderPage {
 	private readonly deleted = linkedSignal({ computation: () => false, source: this.key });
 	private readonly resource = this.api.provider(computed(() => (this.deleted() ? '' : this.id())));
 	private readonly statusRegion = viewChild<ElementRef<HTMLElement>>('statusRegion');
+	private readonly tasks = viewChild(ProviderTasksComponent);
 
 	protected readonly missing = computed(() => isMissing(this.resource.error()));
 	private readonly loadProblem = computed(() =>
@@ -118,7 +125,8 @@ export class ProviderPage {
 	});
 	protected readonly problem = computed<MessageKey | null>(() => {
 		const refusal = this.refusal();
-		return this.loadProblem() ?? (refusal === null ? null : pageProblem(refusal));
+		const archived = (this.provider()?.archivedAt ?? null) !== null;
+		return this.loadProblem() ?? (refusal === null ? null : pageProblem(refusal, archived));
 	});
 	protected readonly provider = computed(() =>
 		this.loadProblem() === null && this.resource.hasValue() ? this.resource.value() : null,
@@ -176,6 +184,11 @@ export class ProviderPage {
 		// The names and trades of the others may be from an earlier visit.
 		this.api.providers.reload();
 		if (this.status() !== null) this.focusStatus();
+		inject(TaskReturn).arrive(
+			`/dienstleister/${this.id()}`,
+			() => this.loadProblem() !== null || this.tasks()?.settled() === true,
+			TASKS_TITLE,
+		);
 	}
 
 	protected edit(): void {

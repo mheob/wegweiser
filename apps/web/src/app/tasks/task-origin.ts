@@ -2,9 +2,15 @@ import { afterEveryRender, inject, Injectable, Injector } from '@angular/core';
 
 import { SessionStore } from '#/auth/session-store';
 
-/** The pages a task can be opened from and closed to, apart from its project. */
+/** The pages a task can be opened from and closed to, apart from its project and a provider. */
 const TASK_ORIGINS = ['/', '/meine-aufgaben'] as const;
-type TaskOrigin = (typeof TASK_ORIGINS)[number];
+/** The page of a provider, with its id. */
+type ProviderOrigin = `/dienstleister/${string}`;
+type TaskOrigin = ProviderOrigin | (typeof TASK_ORIGINS)[number];
+
+const PROVIDER_PAGE = /^\/dienstleister\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/iu;
+const isProviderPage = (from: unknown): from is ProviderOrigin =>
+	typeof from === 'string' && PROVIDER_PAGE.test(from);
 
 /** What a link to a task leaves in the history, so that closing the task leads back. */
 interface OriginState {
@@ -25,6 +31,7 @@ const originState = (from: TaskOrigin | null): OriginState | undefined =>
 function originOf(state: unknown): TaskOrigin | null {
 	if (typeof state !== 'object' || state === null) return null;
 	const from: unknown = Reflect.get(state, 'from');
+	if (isProviderPage(from)) return from;
 	return TASK_ORIGINS.find((page) => page === from) ?? null;
 }
 

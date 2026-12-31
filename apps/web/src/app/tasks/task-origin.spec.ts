@@ -7,12 +7,14 @@ import { afterEach, assert, beforeEach, describe, expect, it } from 'vite-plus/t
 import { ADMIN_ME, BOARD_ME } from '#/auth/testing/example-people';
 import { ProjectsApi } from '#/projects/projects-api';
 import { EXAMPLE_PROJECT, TASKS } from '#/projects/testing/example-project';
+import { EXAMPLE_PROVIDER } from '#/providers/testing/example-providers';
 import { LostSaves } from '#/tasks/lost-saves';
 import { originOf } from '#/tasks/task-origin';
 import { EXAMPLE_MY_TASKS, exampleMyTask } from '#/tasks/testing/example-my-tasks';
 import { CHILD_ID } from '#/tasks/testing/example-task';
 import { MyPages, textOf } from '#/tasks/testing/my-pages-harness';
 
+const PROVIDER = `/dienstleister/${EXAMPLE_PROVIDER.id}`;
 const LINK = `task-link-${TASKS.gutter}`;
 const PROJECT = `/projekte/${EXAMPLE_PROJECT.id}`;
 const NO_CONTENT = { status: 204, statusText: 'No Content' };
@@ -57,27 +59,31 @@ describe('a task opened from a page', () => {
 		field.dispatchEvent(new Event('input'));
 	}
 
-	it.each(['/', '/meine-aufgaben'])('returns to %s with the focus on its link', async (page) => {
-		await openFrom(page);
-		await close();
+	it.each(['/', '/meine-aufgaben', PROVIDER])(
+		'returns to %s with the focus on its link',
+		async (page) => {
+			await openFrom(page);
+			await close();
 
-		expect(pages.url).toBe(page);
-		expect(document.activeElement?.id).toBe(LINK);
+			expect(pages.url).toBe(page);
+			expect(document.activeElement?.id).toBe(LINK);
 
-		// A load that puts it in another place keeps the focus there.
-		pages.tasks = [
-			...EXAMPLE_MY_TASKS.slice(1, 4),
-			exampleMyTask(TASKS.gutter, 'Dachrinne reinigen'),
-		];
-		TestBed.inject(ProjectsApi).reload();
-		await pages.answer();
+			// A load that puts it in another place keeps the focus there.
+			pages.tasks = [
+				...EXAMPLE_MY_TASKS.slice(1, 4),
+				exampleMyTask(TASKS.gutter, 'Dachrinne reinigen'),
+			];
+			TestBed.inject(ProjectsApi).reload();
+			await pages.answer();
 
-		expect(document.activeElement?.id).toBe(LINK);
-	});
+			expect(document.activeElement?.id).toBe(LINK);
+		},
+	);
 
 	it.each([
 		{ page: '/', title: 'next-tasks-title' },
 		{ page: '/meine-aufgaben', title: 'my-tasks-title' },
+		{ page: PROVIDER, title: 'provider-tasks-title' },
 	])('goes to a heading of $page when the task is not there any more', async ({ page, title }) => {
 		await openFrom(page);
 		pages.tasks = EXAMPLE_MY_TASKS.filter(({ id }) => id !== TASKS.gutter);
@@ -130,20 +136,26 @@ describe('a task opened from a page', () => {
 		expect(document.activeElement?.id).toBe('my-tasks-title');
 	});
 
-	it.each(['/einstellungen', 'https://example.org', '/meine-aufgaben/', undefined])(
-		'ignores %s as the page to return to',
-		async (from) => {
-			await pages.open('/');
-			await TestBed.inject(Router).navigateByUrl(`/aufgaben/${TASKS.gutter}`, { state: { from } });
-			await pages.answer();
-			await close();
+	it.each([
+		'/einstellungen',
+		'https://example.org',
+		'/meine-aufgaben/',
+		'/dienstleister',
+		'/dienstleister/abc',
+		`${PROVIDER}/..`,
+		`https://example.org${PROVIDER}`,
+		undefined,
+	])('ignores %s as the page to return to', async (from) => {
+		await pages.open('/');
+		await TestBed.inject(Router).navigateByUrl(`/aufgaben/${TASKS.gutter}`, { state: { from } });
+		await pages.answer();
+		await close();
 
-			expect(pages.url).toBe(PROJECT);
-			expect(originOf({ from })).toBeNull();
-		},
-	);
+		expect(pages.url).toBe(PROJECT);
+		expect(originOf({ from })).toBeNull();
+	});
 
-	it.each(['/', '/meine-aufgaben'])(
+	it.each(['/', '/meine-aufgaben', PROVIDER])(
 		'says on %s what could not be saved after closing, and only once',
 		async (page) => {
 			await openFrom(page);

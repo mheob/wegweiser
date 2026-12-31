@@ -5,7 +5,7 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { API_PATHS, type Provider } from '@wegweiser/shared';
+import { API_PATHS, type Provider, type ProviderTask } from '@wegweiser/shared';
 import { afterEach, assert, beforeEach, describe, expect, it } from 'vite-plus/test';
 
 import { SessionStore } from '#/auth/session-store';
@@ -14,11 +14,17 @@ import { FakeSession } from '#/auth/testing/fake-session-store';
 import { ProviderNotice } from '#/providers/provider-notice';
 import { ProviderPage } from '#/providers/provider-page';
 import { ProvidersApi } from '#/providers/providers-api';
-import { EXAMPLE_PROVIDER, EXAMPLE_PROVIDERS } from '#/providers/testing/example-providers';
+import {
+	EXAMPLE_PROVIDER,
+	EXAMPLE_PROVIDER_TASKS,
+	EXAMPLE_PROVIDERS,
+} from '#/providers/testing/example-providers';
+import { LostSaves } from '#/tasks/lost-saves';
 import { settled } from '#/tasks/testing/settled';
 
 const ID = '11111111-0000-4000-8000-000000000003';
 const URL = `${API_PATHS.providers}/${ID}`;
+const TASKS_URL = `${URL}/tasks`;
 const NO_CONTENT = { status: 204, statusText: 'No Content' };
 const FORBIDDEN = { status: 403, statusText: 'Forbidden' };
 const NOT_FOUND = { status: 404, statusText: 'Not Found' };
@@ -90,11 +96,15 @@ describe(ProviderPage, () => {
 	});
 
 	/**
-	 * Answers the reads that wait.
+	 * Answers the reads that wait. Those of the tasks leave once the provider is there.
 	 *
 	 * @param provider - The provider.
+	 * @param tasks - Its tasks.
 	 */
-	async function answer(provider: Provider = MUELLER): Promise<void> {
+	async function answer(
+		provider: Provider = MUELLER,
+		tasks: ProviderTask[] = EXAMPLE_PROVIDER_TASKS,
+	): Promise<void> {
 		await turn();
 		for (const request of http.match(({ method, url }) => method === 'GET' && url === URL)) {
 			if (!request.cancelled) request.flush(provider);
@@ -103,6 +113,10 @@ describe(ProviderPage, () => {
 			({ method, url }) => method === 'GET' && url === API_PATHS.providers,
 		)) {
 			if (!request.cancelled) request.flush({ providers: EXAMPLE_PROVIDERS });
+		}
+		await turn();
+		for (const request of http.match(TASKS_URL)) {
+			if (!request.cancelled) request.flush({ tasks });
 		}
 		await turn();
 	}
@@ -267,7 +281,7 @@ describe(ProviderPage, () => {
 			new ProviderNotice('deleted', 'Müller Wärme GmbH'),
 		);
 		// Nobody asks for a provider that was just deleted.
-		expect(http.match(({ url }) => url === URL)).toHaveLength(0);
+		expect(http.match(({ url }) => url.startsWith(URL))).toHaveLength(0);
 	});
 
 	it('leaves a person alone who went to another page before the deletion was answered', async () => {
@@ -321,6 +335,116 @@ describe(ProviderPage, () => {
 
 		expect(host.querySelector('dialog')).toBeNull();
 		expect(document.activeElement?.tagName).toBe(target);
+	});
+
+	const tasks = (): string[] =>
+		[...host.querySelectorAll('[id^="task-link-"]')].map((link) => textOf(link));
+
+	it('shows the tasks after the contacts, and keeps the details when they cannot be loaded', async () => {
+		await open();
+		http.expectOne(URL).flush(MUELLER);
+		await turn();
+		http.expectOne(TASKS_URL).error(new ProgressEvent('error'));
+		await turn();
+
+		expect([...host.querySelectorAll('h2')].map((heading) => textOf(heading))).toStrictEqual([
+			'Angaben',
+			'Kontakte',
+			'Aufgaben',
+		]);
+		expect(textOf(host.querySelector('[role="alert"]'))).toContain(
+			'Die Aufgaben konnten nicht geladen werden.',
+		);
+		expect(textOf(host.querySelector('.contacts'))).toContain('Özlem Beispiel');
+
+		host.querySelector<HTMLElement>('app-provider-tasks button')?.click();
+		await answer();
+
+		expect(tasks()).toHaveLength(EXAMPLE_PROVIDER_TASKS.length);
+	});
+
+	it('asks for provider and tasks again when it is opened again', async () => {
+		await show();
+
+		expect(tasks()).toHaveLength(EXAMPLE_PROVIDER_TASKS.length);
+
+		await leave();
+		await TestBed.inject(Router).navigate(['/dienstleister', ID]);
+		await answer({ ...MUELLER, company: 'Müller Klima GmbH' }, EXAMPLE_PROVIDER_TASKS.slice(0, 1));
+
+		expect(textOf(host.querySelector('h1'))).toBe('Müller Klima GmbH');
+		expect(tasks()).toStrictEqual(['Dachrinne reinigen']);
+	});
+
+	it('clears the tasks too when a change is refused with 403', async () => {
+		await show();
+
+		expect(tasks()).toHaveLength(EXAMPLE_PROVIDER_TASKS.length);
+
+		await click('#provider-archive');
+		await click('#confirm-action');
+		http.expectOne((candidate) => isChange(candidate)).flush({ error: 'forbidden' }, FORBIDDEN);
+		await turn();
+
+		expect(tasks()).toStrictEqual([]);
+		expect(textOf(host)).not.toContain('Dachrinne');
+	});
+
+	/** Asks to delete the provider, which a task still names. */
+	async function deleteInUse(): Promise<void> {
+		host.querySelector<HTMLElement>('#provider-delete')?.focus();
+		await click('#provider-delete');
+		await click('#confirm-action');
+		http
+			.expectOne((candidate) => isChange(candidate))
+			.flush({ error: 'provider_in_use' }, CONFLICT);
+	}
+
+	const IN_USE = 'Diese Firma steht noch in Aufgaben und kann deshalb nicht gelöscht werden.';
+
+	it('says that a provider in use cannot be deleted, and offers to archive it', async () => {
+		await show();
+		await deleteInUse();
+		// Not one that the person can see.
+		await answer(MUELLER, []);
+
+		expect(textOf(host.querySelector('[role="alert"]'))).toContain(
+			`${IN_USE} Du kannst sie stattdessen archivieren.`,
+		);
+		expect(textOf(host.querySelector('h1'))).toBe('Müller Wärme GmbH');
+
+		await click('#provider-archive');
+		await click('#confirm-action');
+		http.expectOne(`${URL}/archive`).flush(null, NO_CONTENT);
+		await answer({ ...MUELLER, archivedAt: '2126-11-02T09:00:00.000Z' });
+
+		expect(host.querySelector('[role="alert"]')).toBeNull();
+		expect(status()).toBe('Der Dienstleister ist archiviert.');
+	});
+
+	it('does not offer to archive what is archived', async () => {
+		const archived = { ...MUELLER, archivedAt: '2126-11-02T09:00:00.000Z' };
+		await show(archived);
+		await deleteInUse();
+		await answer(archived);
+
+		const said = textOf(host.querySelector('[role="alert"]'));
+
+		expect(said).toContain(IN_USE);
+		expect(said).not.toContain('archivieren');
+	});
+
+	it('says what could not be saved of a task that was opened here', async () => {
+		TestBed.inject(LostSaves).add({
+			account: BOARD_ME.id,
+			code: 'forbidden',
+			field: 'Name',
+			name: 'Dachrinne reinigen',
+			text: 'Rinne',
+		});
+		await show();
+
+		expect(textOf(host)).toContain('Deine Eingabe: Rinne');
 	});
 
 	it('says that a provider was created, and moves the focus there', async () => {

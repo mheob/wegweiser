@@ -18,6 +18,9 @@
 	@if (problem(); as key) {
 		<app-problem-alert [text]="key | t" />
 	}
+	<!-- A task that was opened here may have been closed before everything in it was saved. -->
+	<app-lost-saves />
+
 	@if (loading()) {
 		<p role="status">{{ 'providers.page.loading' | t }}</p>
 	}
@@ -167,6 +170,8 @@
 				<p>{{ 'providers.page.contactsNone' | t }}</p>
 			}
 		</section>
+
+		<app-provider-tasks [providerId]="id()" />
 
 		@if (asking() === 'archive') {
 			<app-confirm-dialog

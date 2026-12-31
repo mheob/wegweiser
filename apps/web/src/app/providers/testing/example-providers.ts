@@ -1,4 +1,7 @@
-import type { ListedProvider, Provider } from '@wegweiser/shared';
+import type { ListedProvider, Provider, ProviderTask } from '@wegweiser/shared';
+
+import { EXAMPLE_PROJECT, TASKS } from '#/projects/testing/example-project';
+import { CHILD_ID } from '#/tasks/testing/example-task';
 
 const PLAIN: Provider = {
 	address: null,
@@ -59,5 +62,49 @@ export const EXAMPLE_PROVIDERS: ListedProvider[] = [
 		openTasks: 0,
 		phone: 'nur per E-Mail',
 		trades: ['Reinigung', 'Winterdienst'],
+	},
+];
+
+const TASK: ProviderTask = {
+	completedAt: null,
+	due: null,
+	id: '',
+	name: '',
+	parentName: null,
+	projectArchived: false,
+	projectId: EXAMPLE_PROJECT.id,
+	projectName: EXAMPLE_PROJECT.name,
+};
+
+/** Invented tasks as the API orders them: three open ones, one of them overdue, then two done ones. */
+export const EXAMPLE_PROVIDER_TASKS: ProviderTask[] = [
+	{ ...TASK, due: '2000-01-15', id: TASKS.gutter, name: 'Dachrinne reinigen' },
+	{
+		...TASK,
+		due: '2999-02-01',
+		id: CHILD_ID,
+		name: 'Laub entfernen',
+		parentName: 'Dachrinne reinigen',
+	},
+	{
+		...TASK,
+		id: TASKS.contractor,
+		name: 'Heizung entlüften',
+		projectArchived: true,
+		projectId: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+		projectName: 'Winterdienst',
+	},
+	{
+		...TASK,
+		completedAt: '2027-01-04T10:00:00.000Z',
+		due: '2000-02-01',
+		id: TASKS.lawn,
+		name: 'Rasen mähen',
+	},
+	{
+		...TASK,
+		completedAt: '2026-12-04T10:00:00.000Z',
+		id: TASKS.hedge,
+		name: 'Hecke schneiden',
 	},
 ];

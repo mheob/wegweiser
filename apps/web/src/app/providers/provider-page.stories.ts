@@ -53,6 +53,9 @@ export const Active = meta.story({
 			'mailto:info@example.org',
 		);
 		await expect(canvasElement.querySelectorAll('.wg-btn--primary')).toHaveLength(1);
+		await expect(
+			canvas.getByRole('heading', { level: 2, name: t('providers.page.tasks') }),
+		).toBeVisible();
 	},
 });
 
@@ -147,6 +150,22 @@ export const AsksBeforeDeleting = meta.story({
 			name: t('providers.page.deleteTitle', { company: EXAMPLE_PROVIDER.company }),
 		});
 		await expect(question).toHaveTextContent(t('providers.page.deleteText'));
+	},
+});
+
+/** The question is gone, the focus is back beside the button that archives instead. */
+export const InUse = meta.story({
+	decorators: [applicationConfig(setup())],
+	async play({ canvas }) {
+		const remove = canvas.getByRole('button', { name: t('providers.page.delete') });
+		await userEvent.click(remove);
+		const question = within(await canvas.findByRole('dialog'));
+		await userEvent.click(question.getByRole('button', { name: t('providers.page.delete') }));
+		await expect(await canvas.findByRole('alert')).toHaveTextContent(t('providers.problem.inUse'));
+		await expect(canvas.queryByRole('dialog')).toBeNull();
+		await expect(remove).toHaveFocus();
+		await userEvent.tab({ shift: true });
+		await expect(canvas.getByRole('button', { name: t('providers.page.archive') })).toHaveFocus();
 	},
 });
 

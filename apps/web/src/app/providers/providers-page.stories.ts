@@ -157,6 +157,9 @@ export const Narrow = meta.story({
 		await userEvent.click(canvas.getByRole('checkbox'));
 		await canvas.findByRole('link', { name: /Treppenhaus/u });
 		await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+		const number = canvasElement.querySelector('tbody .num');
+		await expect(number).toHaveAttribute('data-label', t('providers.column.openTasks'));
+		await expect(number).toHaveTextContent('0');
 		const heights = [
 			...canvasElement.querySelectorAll('a, input:not([type="checkbox"]), select, label.wg-check'),
 		].map((control) => control.getBoundingClientRect().height);

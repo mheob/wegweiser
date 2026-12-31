@@ -17,6 +17,12 @@
 	margin-block-end: var(--space-5);
 }
 
+app-problem-alert,
+app-lost-saves:not(:empty) {
+	display: block;
+	margin-block-end: var(--space-4);
+}
+
 .provider-link {
 	display: inline-flex;
 	align-items: center;

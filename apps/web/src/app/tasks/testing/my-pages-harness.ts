@@ -1,4 +1,5 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- DOM types are mutable */
+/* oxlint-disable import/max-dependencies -- the pages a task is opened from, and what their server has */
 import { provideHttpClient } from '@angular/common/http';
 import {
 	HttpTestingController,
@@ -17,6 +18,8 @@ import { FakeSession } from '#/auth/testing/fake-session-store';
 import { OverviewPage } from '#/pages/overview-page';
 import { EXAMPLE_PROJECT, TASKS } from '#/projects/testing/example-project';
 import { EXAMPLE_PROJECTS } from '#/projects/testing/fake-projects-api';
+import { ProviderPage } from '#/providers/provider-page';
+import { EXAMPLE_PROVIDER } from '#/providers/testing/example-providers';
 import { SETTINGS_STORAGE } from '#/settings/settings-store';
 import { MyTasksPage } from '#/tasks/my-tasks-page';
 import { TaskRoute } from '#/tasks/task-route';
@@ -28,11 +31,15 @@ import { settled } from '#/tasks/testing/settled';
 const ROUNDS = 3;
 
 const PROJECT_URL = `${API_PATHS.projects}/${EXAMPLE_PROJECT.id}`;
+const PROVIDER_URL = `${API_PATHS.providers}/${EXAMPLE_PROVIDER.id}`;
 
-/** The start page, "my tasks" and the task route with the real API classes; the spec is the server. */
+/**
+ * The start page, "my tasks", the page of a provider and the task route with the real API classes; the
+ * spec is the server.
+ */
 class MyPages {
 	public readonly session = new FakeSession(BOARD_ME);
-	/** What the server has. */
+	/** What the server has; all of it lies with the provider too. */
 	public tasks: readonly MyTask[] = EXAMPLE_MY_TASKS;
 	public projects: ProjectListResponse = EXAMPLE_PROJECTS;
 	public readonly http: HttpTestingController;
@@ -46,6 +53,7 @@ class MyPages {
 				provideRouter([
 					{ component: OverviewPage, path: '' },
 					{ component: MyTasksPage, path: 'meine-aufgaben' },
+					{ component: ProviderPage, path: 'dienstleister/:id' },
 					// A page that tells nothing of tasks.
 					{ children: [], path: 'leer' },
 					{
@@ -119,6 +127,7 @@ class MyPages {
 			// oxlint-disable-next-line eslint/no-await-in-loop -- one round after the other
 			await this.turn();
 			for (const request of this.lists()) request.flush({ tasks: this.tasks });
+			this.answerProvider();
 			this.flush(API_PATHS.projects, this.projects);
 			this.flush(PROJECT_URL, EXAMPLE_PROJECT);
 			this.flush(`${PROJECT_URL}/people`, { people: [ERIKA] });
@@ -155,6 +164,13 @@ class MyPages {
 		target.focus();
 		target.click();
 		await this.turn();
+	}
+
+	private answerProvider(): void {
+		const tasks = this.tasks.map((task) => ({ ...task, projectArchived: false }));
+		this.flush(API_PATHS.providers, { providers: [] });
+		this.flush(PROVIDER_URL, EXAMPLE_PROVIDER);
+		this.flush(`${PROVIDER_URL}/tasks`, { tasks });
 	}
 
 	private flush(url: string, body: object): void {

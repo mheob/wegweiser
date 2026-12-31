@@ -1,0 +1,60 @@
+<h2 id="provider-tasks-title" class="wg-card__title" tabindex="-1">
+	{{ 'providers.page.tasks' | t }}
+</h2>
+
+@if (problem(); as key) {
+	<app-load-problem returnTo="provider-tasks-title" [text]="key | t" />
+} @else if (tasks() === null) {
+	<p role="status">{{ 'providers.page.tasksLoading' | t }}</p>
+}
+
+@for (group of groups(); track group.id) {
+	<h3 class="wg-label tasks-group" [id]="'provider-tasks-' + group.id">{{ group.key | t }}</h3>
+	<div class="wg-table-wrap">
+		<table class="wg-table wg-table--stack" [attr.aria-labelledby]="'provider-tasks-' + group.id">
+			<thead>
+				<tr>
+					<th scope="col">{{ 'tasks.column.name' | t }}</th>
+					<th scope="col">{{ 'tasks.column.project' | t }}</th>
+					<th scope="col">{{ 'tasks.column.due' | t }}</th>
+				</tr>
+			</thead>
+			<tbody>
+				@for (row of group.rows; track row.task.id) {
+					<tr [id]="'task-row-' + row.task.id">
+						<th scope="row">
+							<a
+								class="tasks-link"
+								[id]="'task-link-' + row.task.id"
+								[routerLink]="['/aufgaben', row.task.id]"
+								[state]="linkState()"
+								>{{ row.task.name }}</a
+							>
+						</th>
+						<td [attr.data-label]="'tasks.column.project' | t">
+							<div class="tasks-project">
+								{{ row.task.projectName }}
+								@if (row.task.projectArchived) {
+									<span class="wg-chip wg-chip--neutral">
+										<wg-icon name="lock" />
+										{{ 'providers.archived' | t }}
+									</span>
+								}
+							</div>
+							@if (row.task.parentName; as name) {
+								<p class="wg-small tasks-parent">{{ 'tasks.mine.parent' | t: { name } }}</p>
+							}
+						</td>
+						<td [attr.data-label]="'tasks.column.due' | t">
+							<app-task-due [due]="row.task.due" [overdue]="row.overdue" />
+						</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	</div>
+} @empty {
+	@if (tasks() !== null) {
+		<p>{{ 'providers.page.tasksNone' | t }}</p>
+	}
+}
