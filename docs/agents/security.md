@@ -33,6 +33,7 @@ Read this before you touch headers, cookies, sign-in, sessions, roles, rights, u
 - Rights are checked only through the functions of `packages/shared` (`resolveAccessLevel`, `hasLevel`, `hasAppPermission`). Code never compares role strings itself: no `roles.includes('admin')` outside `packages/shared`. A route that needs an app permission says so with `@RequireAppPermission()` (403 `forbidden`).
 - Every route of a project, its sections and its tasks checks the person's level with `ProjectAccess.require` (`apps/api/src/projects/project-access.ts`): 404 `not_found` without any level, 403 `forbidden` below the needed one, 409 `project_archived` for a write (`write: true`) on an archived project. A change passes its transaction (`tx`) after locking the project row.
 - Amounts (costs, reserve) are readable only with `amounts.read` (Beirat and HV), also for an admin without one of these roles. This applies from stage 2 on, where amounts first appear.
+- Service providers (`/api/providers`) need `providers.manage` on every route, reads included: Beirat and HV hold it, an admin without one of these roles does not. Their contact details appear in no log, history, URL, error or notification.
 
 ## Secrets, tokens and links
 

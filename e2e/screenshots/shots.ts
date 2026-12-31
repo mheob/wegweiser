@@ -9,6 +9,8 @@ interface Shot {
 	 * secret): a pattern for the text, drawn over in the image.
 	 */
 	readonly mask?: RegExp;
+	/** Whether the list of service providers gets its invented companies first. */
+	readonly providers?: true;
 	/** Whether the page is shown to a visitor who is not signed in. */
 	readonly signedOut?: true;
 }
@@ -23,6 +25,7 @@ const SHOTS: readonly Shot[] = [
 	{ file: 'admin-history-2.png', mask: /\b20\d\d\b/u, route: '/personen/verlauf' },
 	{ file: 'admin-invite-1.png', route: '/personen' },
 	{ file: 'projects-my-tasks-1.png', route: '/meine-aufgaben' },
+	{ file: 'projects-providers-1.png', providers: true, route: '/dienstleister' },
 	{ file: 'projects-rights-1.png', route: '/projekte' },
 	{ file: 'settings-appearance-2.png', route: '/einstellungen' },
 	{ file: 'settings-language-2.png', route: '/einstellungen' },

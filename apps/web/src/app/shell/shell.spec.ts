@@ -238,6 +238,7 @@ describe(Shell, () => {
 			'Projekte',
 			'Dienstleister',
 		]);
+		expect(texts(host, '[data-tour="providers"]')).toStrictEqual(['Dienstleister']);
 		expect(texts(host, '.wg-tabbar a')).toStrictEqual(['Übersicht', 'Projekte', 'Einstellungen']);
 	});
 

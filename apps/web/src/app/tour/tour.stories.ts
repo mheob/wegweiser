@@ -124,7 +124,7 @@ export const FirstStep = meta.story({
 		const dialog = await stepDialog('purpose');
 		await expect(dialog.matches(':modal')).toBe(false);
 		await expect(
-			within(dialog).getByText(t('tour.progress', { current: 1, total: 5 })),
+			within(dialog).getByText(t('tour.progress', { current: 1, total: 6 })),
 		).toBeVisible();
 		await expect(within(dialog).getByRole('heading')).toHaveFocus();
 		await expect(within(dialog).queryByRole('button', { name: t('tour.back') })).toBeNull();
@@ -144,7 +144,7 @@ export const NavigationStep = meta.story({
 		const nav = canvas.getByRole('navigation', { name: t('shell.navLabel') });
 		await expect(overlap(ring(), nav)).toBe(true);
 		await expect(
-			within(dialog).getByText(t('tour.progress', { current: 2, total: 5 })),
+			within(dialog).getByText(t('tour.progress', { current: 2, total: 6 })),
 		).toBeVisible();
 
 		await userEvent.click(button(dialog, 'tour.back'));
@@ -171,7 +171,7 @@ export const SkipEnds = meta.story({
 	},
 });
 
-/** An admin gets a sixth step on the people entry; the last step says "Fertig" and links to its guide. */
+/** An admin gets a step on the people entry; the last step says "Fertig" and links to its guide. */
 export const AdminSteps = meta.story({
 	decorators: [applicationConfig({ providers: [provideFakeSession(UNSEEN_ADMIN)] })],
 	globals: { viewport: { isRotated: false, value: 'desktop' } },

@@ -6,7 +6,11 @@
 	@if (canCreate() || canSeeProviders()) {
 		<div class="wg-pagehead__actions">
 			@if (canSeeProviders()) {
-				<a class="wg-btn wg-btn--secondary projects-providers" routerLink="/dienstleister">
+				<a
+					class="wg-btn wg-btn--secondary projects-providers"
+					data-tour="providers"
+					routerLink="/dienstleister"
+				>
 					<wg-icon name="building" />
 					{{ 'shell.nav.providers' | t }}
 				</a>

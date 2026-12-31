@@ -33,6 +33,12 @@ export const helpArea = {
 	'help.glossary.section.term': 'Abschnitt',
 	'help.glossary.section.text':
 		'Eine Gruppe von Aufgaben in einem Projekt, zum Beispiel »Zu erledigen« oder »In Arbeit«. Ein neues Projekt hat drei Abschnitte.',
+	'help.glossary.serviceProvider.term': 'Dienstleister',
+	'help.glossary.serviceProvider.text':
+		'Eine Firma, die für die Eigentümergemeinschaft arbeitet, zum Beispiel ein Dachdecker oder ein Reinigungsdienst.',
+	'help.glossary.trade.term': 'Gewerk',
+	'help.glossary.trade.text':
+		'Das Fachgebiet einer Firma, zum Beispiel Heizung, Sanitär oder Gartenpflege. Eine Firma kann mehrere Gewerke haben.',
 	'help.glossary.weg.term': 'WEG',
 	'help.glossary.weg.text':
 		'Die Wohnungseigentümergemeinschaft: alle, denen eine Wohnung im Haus gehört.',
@@ -126,6 +132,27 @@ export const helpArea = {
 	'help.guide.projectsMyTasks.step6.text':
 		'Die Seite »Übersicht« zeigt dir die nächsten fünf Aufgaben und deine Projekte mit der Zahl der offenen Aufgaben.',
 	'help.guide.projectsMyTasks.title': 'Meine Aufgaben',
+	'help.guide.projectsProviders.lead':
+		'Beirat und Hausverwaltung führen eine gemeinsame Liste der Firmen, mit denen sie arbeiten.',
+	'help.guide.projectsProviders.step1.alt':
+		'Die Seite »Dienstleister« mit der Suche, der Auswahl »Gewerk« und einer Liste von Firmen.',
+	'help.guide.projectsProviders.step1.text':
+		'Öffne »Dienstleister« in der Navigation. Auf dem Handy öffnest du »Projekte« und wählst dort »Dienstleister«. Die Liste zeigt jede Firma mit ihren Gewerken und der Telefonnummer.',
+	'help.guide.projectsProviders.step2.text':
+		'Wähle »Dienstleister anlegen« und trage die Firma ein. Ein Gewerk fügst du mit Enter, einem Komma oder »Hinzufügen« hinzu, eine Person mit »Kontakt hinzufügen«. Bei einem Kontakt ist der Name nötig, alles andere kannst du weglassen. Gibt es die Firma schon, weist das Formular darauf hin. Speichere mit »Anlegen«.',
+	'help.guide.projectsProviders.step3.text':
+		'Schreib in die Notiz nur, was ihr für die Arbeit braucht, zum Beispiel »Wartung im Herbst«. Private Angaben über Personen gehören nicht hinein. Notiz und Kontakte sehen alle aus Beirat und Hausverwaltung.',
+	'help.guide.projectsProviders.step4.text':
+		'Um eine Firma zu finden, tippe in »Firma, Gewerk oder Kontakt suchen« oder wähle unter »Gewerk« eines aus. Wähle den Namen der Firma, um alle Angaben zu sehen.',
+	'help.guide.projectsProviders.step5.text':
+		'Mit »Bearbeiten« änderst du die Angaben und entfernst Kontakte, die nicht mehr stimmen. Hat in der Zwischenzeit jemand anderes gespeichert, sagt dir das Formular Bescheid und deine Eingaben bleiben stehen. »Aktuellen Stand laden« ersetzt sie durch das, was gespeichert ist.',
+	'help.guide.projectsProviders.step6.text':
+		'Arbeitet ihr nicht mehr mit einer Firma, wähle auf ihrer Seite »Archivieren«. In der Liste siehst du sie dann nur noch mit »Archivierte anzeigen«. Mit »Zurückholen« ist sie wieder normal in der Liste.',
+	'help.guide.projectsProviders.step7.text':
+		'Drei Jahre nach dem Archivieren löscht WEGweiser Kontakte, Telefon, E-Mail-Adresse, Adresse und Notiz automatisch. Firma und Gewerke bleiben. Das genaue Datum steht auf der Seite der Firma. Holst du sie vorher zurück, wird nichts gelöscht.',
+	'help.guide.projectsProviders.step8.text':
+		'»Löschen« entfernt eine Firma sofort mit allen Angaben und Kontakten, zum Beispiel wenn sie doppelt in der Liste steht. Das lässt sich nicht rückgängig machen.',
+	'help.guide.projectsProviders.title': 'Dienstleister pflegen',
 	'help.guide.projectsRights.lead':
 		'Admins legen Projekte an. Wer ein Projekt verwalten darf, bestimmt, wer es sehen und ändern kann.',
 	'help.guide.projectsRights.step1.alt':

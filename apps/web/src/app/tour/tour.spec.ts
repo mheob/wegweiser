@@ -149,7 +149,7 @@ describe('the steps of the tour', () => {
 		await tour.start();
 
 		expect([tour.step()?.id]).toStrictEqual(['purpose']);
-		expect(tour.progress()).toStrictEqual({ current: 1, total: 5 });
+		expect(tour.progress()).toStrictEqual({ current: 1, total: 6 });
 		expect(opened).toStrictEqual([]);
 	});
 
@@ -169,9 +169,10 @@ describe('the steps of the tour', () => {
 	});
 
 	it('ends after the last step', async () => {
-		renderAnchors(['navigation', 'help', 'settings', 'projects']);
+		renderAnchors(['navigation', 'help', 'settings', 'projects', 'providers']);
 		const { api, tour } = setup(UNSEEN);
 		await tour.start();
+		await tour.next();
 		await tour.next();
 		await tour.next();
 		await tour.next();
@@ -193,7 +194,7 @@ describe('the steps of the tour', () => {
 		await tour.next();
 
 		expect([tour.step()?.id]).toStrictEqual(['settings']);
-		expect(tour.progress()).toStrictEqual({ current: 3, total: 4 });
+		expect(tour.progress()).toStrictEqual({ current: 3, total: 5 });
 		// The person is already on the page of the missing element, so nothing is opened.
 		expect(opened).toStrictEqual([]);
 	});
@@ -231,6 +232,23 @@ describe('the steps of the tour', () => {
 
 		expect([tour.step()?.id]).toStrictEqual(['help']);
 		expect(opened).toStrictEqual(['/']);
+	});
+
+	it('opens the projects page for the service providers where the frame has no entry', async () => {
+		renderAnchors(['navigation', 'help', 'settings', 'projects']);
+		const { opened, tour } = setup(UNSEEN);
+		await tour.start();
+		for (let step = 1; step < 5; step += 1) {
+			// oxlint-disable-next-line no-await-in-loop -- one step after the other
+			await tour.next();
+		}
+		setTimeout(() => {
+			renderAnchors(['navigation', 'help', 'settings', 'projects', 'providers']);
+		}, 30);
+		await tour.next();
+
+		expect([tour.step()?.id]).toStrictEqual(['providers']);
+		expect(opened).toStrictEqual(['/projekte']);
 	});
 
 	it('offers the people step only to a person who may manage people', () => {

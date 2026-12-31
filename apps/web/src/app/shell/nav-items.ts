@@ -35,6 +35,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
 				path: 'dienstleister',
 				permission: 'providers.manage',
 				tabBar: false,
+				tourAnchor: 'providers',
 			},
 		],
 		labelKey: 'shell.group.board',

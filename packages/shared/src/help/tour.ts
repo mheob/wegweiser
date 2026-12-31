@@ -15,6 +15,7 @@ export const TOUR_STEP_IDS = [
 	'help',
 	'settings',
 	'projects',
+	'providers',
 	'people',
 ] as const;
 export type TourStepId = (typeof TOUR_STEP_IDS)[number];
@@ -55,6 +56,14 @@ export const TOUR_STEPS: readonly TourStep[] = [
 		guide: 'projects-tasks',
 		id: 'projects',
 		route: '',
+	},
+	{
+		anchor: 'providers',
+		guide: 'projects-providers',
+		id: 'providers',
+		permission: 'providers.manage',
+		// The sidebar has the entry on every page; the tab bar of a phone does not, this page links to it.
+		route: 'projekte',
 	},
 	{
 		anchor: 'people',

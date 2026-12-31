@@ -66,7 +66,11 @@ describe(ProjectsPage, () => {
 	it('links to the service providers only with their permission', async () => {
 		const board = await render(BOARD_ME, EXAMPLE_PROJECTS);
 
-		expect(textOf(board.querySelector('a[href="/dienstleister"]'))).toBe('Dienstleister');
+		const link = board.querySelector('a[href="/dienstleister"]');
+
+		expect(textOf(link)).toBe('Dienstleister');
+		// The guided tour points at it on a phone.
+		expect(link?.matches('[data-tour="providers"]')).toBe(true);
 
 		TestBed.resetTestingModule();
 		const admin = await render(ADMIN_ME, EXAMPLE_PROJECTS);

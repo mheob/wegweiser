@@ -3,11 +3,19 @@ import { API_PATHS, type Locale } from '@wegweiser/shared';
 
 import type { Shot } from '#screenshots/shots';
 import { writeHeaders } from '#support/people';
+import { listProviders, seedProvider } from '#support/providers';
 
 /** A moment the pages never show; the clock stands still there so that no date or time varies. */
 const FROZEN_AT = new Date('2026-06-15T10:00:00+02:00');
 const NO_CONTENT = 204;
 const MASK_COLOR = '#e9e1d9';
+
+/** Invented companies for the shot of the service providers. */
+const PROVIDERS = [
+	{ company: 'Beispiel Dachbau', phone: '0800 555 01', trades: ['Dach'] },
+	{ company: 'Grünwerk Gartenbau', phone: '0800 555 02', trades: ['Gartenpflege', 'Winterdienst'] },
+	{ company: 'Müller Wärme GmbH', phone: '0800 555 03', trades: ['Heizung', 'Sanitär'] },
+];
 
 /** Where and how a shot is taken. */
 interface ShotContext {
@@ -39,6 +47,21 @@ async function setLanguage(page: Page, shot: Shot, context: ShotContext): Promis
 }
 
 /**
+ * Fills the list of service providers once: the shots of all languages share one database.
+ *
+ * @param page - The page of the admin.
+ * @param context - Where and how the shot is taken.
+ */
+async function fillProviders(page: Page, context: ShotContext): Promise<void> {
+	const known = await listProviders(page.request);
+	if (known.length > 0) return;
+	for (const provider of PROVIDERS) {
+		// oxlint-disable-next-line eslint/no-await-in-loop -- one after the other
+		await seedProvider(page.request, context.baseURL, provider);
+	}
+}
+
+/**
  * Opens the page of a shot in the shown language, light and with the normal text size, and waits
  * until it is quiet.
  *
@@ -48,6 +71,7 @@ async function setLanguage(page: Page, shot: Shot, context: ShotContext): Promis
  */
 async function openShot(page: Page, shot: Shot, context: ShotContext): Promise<void> {
 	await setLanguage(page, shot, context);
+	if (shot.providers === true) await fillProviders(page, context);
 	await page.clock.install({ time: FROZEN_AT });
 	await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
 	await page.goto(shot.route);
