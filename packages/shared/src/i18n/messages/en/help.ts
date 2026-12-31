@@ -148,7 +148,7 @@ export const help = {
 	'help.guide.projectsProviders.step4.text':
 		'To find a company, type into "Search company, trade or contact" or pick one under "Trade". Choose its name to see all details.',
 	'help.guide.projectsProviders.step5.text':
-		'"Edit" changes the details and removes contacts that are no longer right. If someone else has saved in the meantime, the form tells you and keeps what you entered. "Load current state" replaces it with what is saved.',
+		'"Edit" changes the details and removes contacts that are no longer right. If someone else has saved in the meantime, the form tells you and keeps what you entered. "Load current state" replaces it with what is saved. To spell a trade differently, remove it and type it again. The new spelling then applies to every company with that trade.',
 	'help.guide.projectsProviders.step6.text':
 		'When you no longer work with a company, choose "Archive" on its page. The list then shows it only with "Show archived". "Bring back" puts it into the normal list again.',
 	'help.guide.projectsProviders.step7.text':

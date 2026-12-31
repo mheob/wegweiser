@@ -42,6 +42,17 @@ function withSpellingInUse(fields: ProviderFields, inUse: readonly string[]): Pr
 }
 
 /**
+ * @param trades - The trades a provider is saved with.
+ * @param before - The trades it had.
+ * @returns Those it had already and now spells differently: a person corrected them.
+ */
+function respelled(trades: readonly string[], before: readonly string[]): string[] {
+	return trades.filter(
+		(trade) => !before.includes(trade) && before.some((old) => sameName(old, trade)),
+	);
+}
+
+/**
  * The service providers. The routes check `providers.manage`. A change of an existing provider locks
  * it first, so that two changes at once cannot both act on the same earlier state.
  */
@@ -94,8 +105,8 @@ export class ProvidersService {
 	 * Replaces a provider as a whole.
 	 *
 	 * @param providerId - The provider.
-	 * @param fields - Its new state. A trade takes the spelling another provider uses; one that only
-	 *   this provider has may be corrected.
+	 * @param fields - Its new state. A new trade takes the spelling another provider uses. One the
+	 *   provider had and now spells differently is corrected for every provider that has it.
 	 * @param revision - The revision the change is based on.
 	 * @throws {ApiCodeException} 404 `not_found`, 409 `provider_changed` for an older revision.
 	 */
@@ -104,8 +115,17 @@ export class ProvidersService {
 			if (state.revision !== revision) {
 				throw new ApiCodeException(HttpStatus.CONFLICT, 'provider_changed');
 			}
+			const current = await repository.findById(providerId);
+			const corrected = respelled(fields.trades, current?.trades ?? []);
 			const inUse = await repository.tradesInUse(providerId);
-			await repository.replace(providerId, withSpellingInUse(fields, inUse));
+			await repository.respell(providerId, corrected);
+			await repository.replace(
+				providerId,
+				withSpellingInUse(
+					fields,
+					inUse.filter((other) => !corrected.some((trade) => sameName(trade, other))),
+				),
+			);
 		});
 	}
 

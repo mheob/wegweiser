@@ -321,10 +321,6 @@ describe('the providers api', () => {
 		await expect(read(setup, created)).resolves.toMatchObject({
 			trades: ['Maler', 'Sanitär', 'Dachdecker'],
 		});
-
-		await put(setup, created, { ...BARE, revision: 1, trades: ['DACHDECKER'] });
-
-		await expect(read(setup, created)).resolves.toMatchObject({ trades: ['Dachdecker'] });
 	});
 
 	it('lets the only provider with a trade correct its spelling', async () => {
@@ -334,6 +330,47 @@ describe('the providers api', () => {
 		await put(setup, id, { ...BARE, revision: 1, trades: ['Dachdecker'] });
 
 		await expect(read(setup, id)).resolves.toMatchObject({ trades: ['Dachdecker'] });
+	});
+
+	it('corrects the spelling of a shared trade in every provider, archived ones too', async () => {
+		const setup = await start();
+		const other = await create(setup, { trades: ['Maler', 'DACHDECKER'] });
+		const archived = await create(setup, { trades: ['DACHDECKER'] });
+		await act(setup, archived, 'archive');
+		const unrelated = await create(setup, { trades: ['Klempner'] });
+		const edited = await create(setup, { trades: ['Dachdecker'.toLowerCase()] });
+		const before = await read(setup, other);
+
+		await put(setup, edited, { ...BARE, revision: 1, trades: ['Dachdecker'] });
+
+		await expect(read(setup, edited)).resolves.toMatchObject({ trades: ['Dachdecker'] });
+		await expect(read(setup, other)).resolves.toMatchObject({
+			revision: before.revision + 1,
+			trades: ['Maler', 'Dachdecker'],
+		});
+		await expect(read(setup, archived)).resolves.toMatchObject({ trades: ['Dachdecker'] });
+		await expect(read(setup, unrelated)).resolves.toMatchObject({ revision: 1 });
+
+		// A form that was open meanwhile cannot bring the old spelling back.
+		const stale = await put(setup, other, { ...BARE, revision: 1, trades: ['DACHDECKER'] });
+
+		expect(answerOf(stale)).toStrictEqual(CHANGED);
+	});
+
+	it('changes no other provider when a trade is saved as it is or added', async () => {
+		const setup = await start();
+		const other = await create(setup, { trades: ['Dachdecker'] });
+		const edited = await create(setup, { trades: ['Dachdecker'] });
+
+		await put(setup, edited, { ...BARE, revision: 1, trades: ['Dachdecker'] });
+		await put(setup, edited, { ...BARE, revision: 2, trades: [] });
+		await put(setup, edited, { ...BARE, revision: 3, trades: ['DACHDECKER'] });
+
+		await expect(read(setup, edited)).resolves.toMatchObject({ trades: ['Dachdecker'] });
+		await expect(read(setup, other)).resolves.toMatchObject({
+			revision: 1,
+			trades: ['Dachdecker'],
+		});
 	});
 
 	it('stores two trades that only the database would take as the same', async () => {

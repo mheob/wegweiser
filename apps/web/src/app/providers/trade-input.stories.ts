@@ -10,6 +10,7 @@ const LONG = 'x'.repeat(MAX_TRADE + 1);
 const meta = preview.meta({
 	args: {
 		inUse: ['Aufzug', 'Dach', 'Heizung', 'Winterdienst'],
+		spellings: ['Aufzug', 'Dach', 'Heizung', 'Winterdienst'],
 		text: '',
 		// oxlint-disable-next-line typescript/strict-void-return -- Storybook binds the spy as an output handler
 		textChange: fn(),

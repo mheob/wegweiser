@@ -1,4 +1,5 @@
-import { asc, eq, ne, sql } from 'drizzle-orm';
+import { sameName } from '@wegweiser/shared';
+import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
 
 import type { Db } from '#/db/client';
 import { serviceProviderContacts, serviceProviderTrades, serviceProviders } from '#/db/schema';
@@ -64,6 +65,15 @@ interface ProvidersRepository {
 	 * @returns The trades of all others, archived ones too, those of the oldest provider first.
 	 */
 	readonly tradesInUse: (exceptId: string | null) => Promise<string[]>;
+	/**
+	 * Gives every other provider that has one of these trades, archived ones too, its new spelling,
+	 * and raises its revision, so that a form opened before cannot bring the old one back. Only inside
+	 * `transaction`.
+	 *
+	 * @param exceptId - The provider that is being saved.
+	 * @param trades - The trades as they are spelled from now on.
+	 */
+	readonly respell: (exceptId: string, trades: readonly string[]) => Promise<void>;
 	/**
 	 * Only inside `transaction`.
 	 *
@@ -239,6 +249,41 @@ function createProvidersRepository(db: Db): ProvidersRepository {
 				.delete(serviceProviderContacts)
 				.where(eq(serviceProviderContacts.providerId, providerId));
 			await insertParts(db, providerId, fields);
+		},
+
+		async respell(exceptId, trades) {
+			const rows = await db
+				.select({
+					providerId: serviceProviderTrades.providerId,
+					trade: serviceProviderTrades.trade,
+				})
+				.from(serviceProviderTrades)
+				.where(ne(serviceProviderTrades.providerId, exceptId));
+			const changed = new Set<string>();
+			const outdated = rows.flatMap(({ providerId, trade }) => {
+				const spelling = trades.find((other) => sameName(other, trade));
+				return spelling === undefined || spelling === trade
+					? []
+					: [{ providerId, spelling, trade }];
+			});
+			for (const { providerId, spelling, trade } of outdated) {
+				// oxlint-disable-next-line eslint/no-await-in-loop -- one transaction, one statement at a time
+				await db
+					.update(serviceProviderTrades)
+					.set({ trade: spelling })
+					.where(
+						and(
+							eq(serviceProviderTrades.providerId, providerId),
+							eq(serviceProviderTrades.trade, trade),
+						),
+					);
+				changed.add(providerId);
+			}
+			if (changed.size === 0) return;
+			await db
+				.update(serviceProviders)
+				.set({ revision: NEXT_REVISION })
+				.where(inArray(serviceProviders.id, [...changed]));
 		},
 
 		async setArchived(providerId, at) {

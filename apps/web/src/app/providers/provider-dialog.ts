@@ -120,6 +120,12 @@ export class ProviderDialogComponent {
 	protected readonly inUse = computed(() =>
 		tradesInUse(this.others(), intlTag(this.i18n.locale())),
 	);
+	/** The spellings a typed trade takes; one this provider has already may be spelled anew. */
+	protected readonly spellings = computed(() =>
+		this.inUse().filter(
+			(known) => !(this.provider()?.trades ?? []).some((trade) => sameName(trade, known)),
+		),
+	);
 	protected readonly namesake = computed(() =>
 		this.others().find(({ company }) => sameName(company, this.draft().company)),
 	);
@@ -259,7 +265,7 @@ export class ProviderDialogComponent {
 	/** @returns The form with the text left in the trade field counted as a trade. */
 	private complete(): ProviderDraft {
 		const draft = this.draft();
-		const { rest, trades } = addTrades(draft.trades, draft.trade, this.inUse());
+		const { rest, trades } = addTrades(draft.trades, draft.trade, this.spellings());
 		return { ...draft, trade: '', trades: [...trades, ...rest] };
 	}
 

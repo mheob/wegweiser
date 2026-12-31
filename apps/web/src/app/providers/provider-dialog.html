@@ -85,6 +85,7 @@
 				[busy]="busy()"
 				[inUse]="inUse()"
 				[problem]="problems().get('trades') ?? null"
+				[spellings]="spellings()"
 				[text]="draft().trade"
 				[trades]="draft().trades"
 				(textChange)="patch({ trade: $event })"
