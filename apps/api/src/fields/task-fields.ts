@@ -7,6 +7,7 @@ import type {
 	TaskField,
 } from '@wegweiser/shared';
 
+import { groupBy } from '#/common/group-by';
 import { listAmountChanges } from '#/db/audit';
 import type { Db } from '#/db/client';
 import {
@@ -16,51 +17,56 @@ import {
 	createFieldsRepository,
 } from '#/db/fields-repository';
 import { createProvidersRepository } from '#/db/providers-repository';
-import { type TaskRecord, createTasksRepository } from '#/db/tasks-repository';
-import { asSeen, assignablePeople } from '#/tasks/task-people';
+import type { TaskRecord } from '#/db/tasks-repository';
 
 // The fields of a project with the values of its tasks, for one task and for the whole project.
 
 type Task = Pick<TaskRecord, 'id' | 'projectId'>;
+/** People by id, as the project sees them. */
+type People = ReadonlyMap<string, Readonly<PersonRef>>;
 type ShownProvider = Extract<ListValue, { type: 'provider' }>['value'];
 
 /** Whom and what the values of tasks name, by id. */
 interface Named {
-	readonly people: ReadonlyMap<string, Readonly<PersonRef>>;
+	readonly people: People;
 	readonly providers: ReadonlyMap<string, Readonly<ShownProvider>>;
 }
 
 /**
  * @param db - The database.
- * @param projectId - The project.
- * @param values - Values of its tasks.
- * @returns Whom and what they name: people as the project sees them, providers without contact
- *   details.
+ * @param values - Values of tasks.
+ * @returns The providers they name by id, without contact details.
  */
-async function namedIn(db: Db, projectId: string, values: readonly ValueRecord[]): Promise<Named> {
-	const userIds = new Set(values.flatMap(({ userId }) => (userId === null ? [] : [userId])));
-	const providerIds = new Set(
+async function providersIn(
+	db: Db,
+	values: readonly ValueRecord[],
+): Promise<ReadonlyMap<string, Readonly<ShownProvider>>> {
+	const ids = new Set(
 		values.flatMap(({ providerId }) => (providerId === null ? [] : [providerId])),
 	);
-	// Most tasks name nobody, so nothing is asked for them.
-	const people =
-		userIds.size === 0
-			? new Map<string, PersonRef>()
-			: asSeen(
-					await createTasksRepository(db).people([...userIds]),
-					await assignablePeople(db, projectId),
-				);
-	const providers =
-		providerIds.size === 0 ? [] : await createProvidersRepository(db).names([...providerIds]);
-	return { people, providers: new Map(providers.map((provider) => [provider.id, provider])) };
+	// Most tasks name none, so nothing is asked for them.
+	const providers = ids.size === 0 ? [] : await createProvidersRepository(db).names([...ids]);
+	return new Map(providers.map((provider) => [provider.id, provider]));
 }
 
 /** What the reader may know of a project's fields and of some values in them. */
 interface Readable<V extends ValueRecord> {
 	/** In the order of the project. */
 	readonly fields: readonly FieldRecord[];
-	readonly named: Named;
+	readonly providers: Named['providers'];
+	/** The people the values name. */
+	readonly userIds: readonly string[];
 	readonly values: readonly V[];
+}
+
+/**
+ * Fields and values that were read. The people in them are loaded together with the others of a
+ * task, so they are only named here.
+ */
+interface Pending<T> {
+	readonly userIds: readonly string[];
+	/** Shows the fields, given these people. */
+	readonly show: (people: People) => T;
 }
 
 /**
@@ -70,7 +76,7 @@ interface Readable<V extends ValueRecord> {
  * @param projectId - The project.
  * @param canReadAmounts - Whether the reader has `amounts.read`.
  * @param load - Reads the values to show. Not called without a field to show.
- * @returns The fields of the project, the values and whom they name. Without the right, amount
+ * @returns The fields of the project, the values and what they name. Without the right, amount
  *   fields and their values are left out as if there were none.
  */
 // oxlint-disable-next-line max-params -- the database, the project, the right and the values
@@ -86,7 +92,8 @@ async function readable<V extends ValueRecord>(
 	const ids = new Set(fields.map(({ id }) => id));
 	const loaded = fields.length === 0 ? [] : await load(repository);
 	const values = loaded.filter(({ fieldId }) => ids.has(fieldId));
-	return { fields, named: await namedIn(db, projectId, values), values };
+	const userIds = new Set(values.flatMap(({ userId }) => (userId === null ? [] : [userId])));
+	return { fields, providers: await providersIn(db, values), userIds: [...userIds], values };
 }
 
 /** `Omit` for each type of a union on its own, so that type and value stay together. */
@@ -149,17 +156,25 @@ function fieldWith(field: FieldRecord, shown: Shown): TaskField {
  * @returns The fields of its project in their order with the values of the task, empty ones too.
  *   Without the right, amount fields are left out as if there were none.
  */
-async function taskFields(db: Db, task: Task, canReadAmounts: boolean): Promise<TaskField[]> {
-	const { fields, named, values } = await readable(
+async function taskFields(
+	db: Db,
+	task: Task,
+	canReadAmounts: boolean,
+): Promise<Pending<TaskField[]>> {
+	const { fields, providers, userIds, values } = await readable(
 		db,
 		task.projectId,
 		canReadAmounts,
 		async (repository) => repository.values(task.id),
 	);
-	return fields.map((field) => {
-		const value = values.find(({ fieldId }) => fieldId === field.id);
-		return fieldWith(field, SHOWN[field.type](value ?? NO_VALUE, named));
-	});
+	return {
+		show: (people) =>
+			fields.map((field) => {
+				const value = values.find(({ fieldId }) => fieldId === field.id);
+				return fieldWith(field, SHOWN[field.type](value ?? NO_VALUE, { people, providers }));
+			}),
+		userIds,
+	};
 }
 
 /** The fields of a project and what its tasks have in them. */
@@ -167,6 +182,33 @@ interface ProjectFields {
 	readonly fields: ListField[];
 	/** The values of each task and sub-task in the order of the fields; a task without any is left out. */
 	readonly valuesByTask: ReadonlyMap<string, ListValue[]>;
+}
+
+/**
+ * @param fields - The fields of a project, in its order.
+ * @param values - What its tasks have in them.
+ * @param named - Whom and what they name.
+ * @returns The values of each task in the order of the fields.
+ */
+function valuesByTask(
+	fields: readonly FieldRecord[],
+	values: readonly (ValueRecord & { readonly taskId: string })[],
+	named: Named,
+): ProjectFields['valuesByTask'] {
+	const byField = groupBy(values, ({ fieldId }) => fieldId);
+	const byTask = new Map<string, ListValue[]>();
+	// Field by field, so the values of every task come in the order of the fields.
+	for (const { id, type } of fields) {
+		for (const value of byField.get(id) ?? []) {
+			const shown = SHOWN[type](value, named);
+			if (isFilled(shown)) {
+				const own = byTask.get(value.taskId) ?? [];
+				own.push({ field: id, ...shown });
+				byTask.set(value.taskId, own);
+			}
+		}
+	}
+	return byTask;
 }
 
 /**
@@ -180,32 +222,24 @@ async function projectFields(
 	db: Db,
 	projectId: string,
 	canReadAmounts: boolean,
-): Promise<ProjectFields> {
-	const { fields, named, values } = await readable(
+): Promise<Pending<ProjectFields>> {
+	const { fields, providers, userIds, values } = await readable(
 		db,
 		projectId,
 		canReadAmounts,
 		async (repository) => repository.valuesOfProject(projectId),
 	);
-	const valuesByTask = new Map<string, ListValue[]>();
-	// Field by field, so the values of every task come in the order of the fields.
-	for (const { id, type } of fields) {
-		for (const value of values.filter(({ fieldId }) => fieldId === id)) {
-			const shown = SHOWN[type](value, named);
-			if (isFilled(shown)) {
-				const own = valuesByTask.get(value.taskId) ?? [];
-				valuesByTask.set(value.taskId, [...own, { field: id, ...shown }]);
-			}
-		}
-	}
 	return {
-		fields: fields.map(({ id, name, options, type }) => ({
-			id,
-			name,
-			options: [...options],
-			type,
-		})),
-		valuesByTask,
+		show: (people) => ({
+			fields: fields.map(({ id, name, options, type }) => ({
+				id,
+				name,
+				options: [...options],
+				type,
+			})),
+			valuesByTask: valuesByTask(fields, values, { people, providers }),
+		}),
+		userIds,
 	};
 }
 
