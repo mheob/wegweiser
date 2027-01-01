@@ -19,6 +19,9 @@ import { exampleDetail } from '#/tasks/testing/example-task';
 import preview from '#storybook/preview';
 import { t } from '#storybook/translate';
 
+/** The index of the last entry, for `at`. */
+const LAST = -1;
+
 const TASK = exampleDetail({ fields: [...TASK_FIELDS] });
 const task = signal(TASK);
 const editable = signal(true);
@@ -136,7 +139,7 @@ export const TypedWhileOrderChanges = meta.story({
 		fields.reverse();
 		task.set({ ...TASK, fields });
 		await waitFor(async () =>
-			expect(canvas.getAllByRole('textbox').at(-1)).toHaveAccessibleName('Aktenzeichen'),
+			expect(canvas.getAllByRole('textbox').at(LAST)).toHaveAccessibleName('Aktenzeichen'),
 		);
 		await waitFor(async () => expect(control).toHaveFocus());
 		await userEvent.keyboard('C');

@@ -39,8 +39,8 @@ interface Visible {
 /**
  * @param db - The database.
  * @param tasks - Tasks.
- * @returns Who is on them, how many files and comments they have, in one query each, and which
- *   belong to which.
+ * @returns Who is on them, how many files and comments they have, with one query each, and their
+ *   sub-tasks.
  */
 async function onTasks(db: Db, tasks: readonly TaskRecord[]): Promise<Omit<Shown, 'people'>> {
 	const ids = tasks.map((task: TaskRecord) => task.id);
