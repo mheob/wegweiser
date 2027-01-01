@@ -39,6 +39,7 @@ thead th:nth-child(4) {
 /* With fields, the widths do not depend on what is in a section, so the sections stay in line. They
    are the least: a wider page shares out the rest, and what does not fit scrolls in the wrapper. The
    sum with two fields fits beside the open sidebar in a window of 1440 px (`InTheShell` checks it).
+   Digits and the button get a little room to spare, as some systems round each letter to full pixels.
    Only above the width at which the design system stacks the rows. */
 @container wg-flush (min-width: 40.01rem) {
 	.task-table--fields {
@@ -63,7 +64,7 @@ thead th:nth-child(4) {
 	}
 
 	.task-table--fields thead th {
-		width: 7rem;
+		width: 7.1rem;
 		white-space: normal;
 		hyphens: auto;
 	}
@@ -80,9 +81,12 @@ thead th:nth-child(4) {
 		width: 6rem;
 	}
 
-	.task-table--fields thead th:nth-child(4),
+	.task-table--fields thead th:nth-child(4) {
+		width: 9.9rem;
+	}
+
 	.task-table--fields thead .task-actions {
-		width: 10rem;
+		width: 10.1rem;
 	}
 }
 
