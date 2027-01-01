@@ -55,6 +55,7 @@ test('no axe violations on the signed-in pages in light and dark', async ({ page
 		{ heading: 'Hilfe', path: '/hilfe' },
 		{ heading: 'Eine Person einladen', path: '/hilfe/admin-invite' },
 		{ heading: 'Eigene Felder nutzen', path: '/hilfe/projects-fields' },
+		{ heading: 'Aufgaben sortieren und filtern', path: '/hilfe/projects-filter' },
 		{ heading: 'Dienstleister pflegen', path: '/hilfe/projects-providers' },
 		{ heading: 'Begriffe', path: '/hilfe/begriffe' },
 	]);

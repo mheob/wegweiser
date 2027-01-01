@@ -93,6 +93,31 @@ async function seedTask(
 }
 
 /**
+ * Creates a sub-task through the API, as the admin.
+ *
+ * @param request - The API client of the admin.
+ * @param baseURL - The `baseURL` fixture.
+ * @param subtask - Its name and where it goes.
+ * @param subtask.name - The name.
+ * @param subtask.parentId - The task it belongs to.
+ * @param subtask.projectId - The project.
+ * @returns The id of the sub-task.
+ */
+async function seedSubtask(
+	request: APIRequestContext,
+	baseURL: string | undefined,
+	subtask: { readonly name: string; readonly parentId: string; readonly projectId: string },
+): Promise<string> {
+	const { name, parentId, projectId } = subtask;
+	const created = await request.post(`${API_PATHS.projects}/${projectId}/tasks`, {
+		data: { name, parentId },
+		headers: writeHeaders(baseURL),
+	});
+	expect(created.status()).toBe(CREATED);
+	return createdResponseSchema.parse(await created.json()).id;
+}
+
+/**
  * Comments on a task through the API, as the admin.
  *
  * @param request - The API client of the admin.
@@ -245,6 +270,7 @@ async function dragTask(page: Page, item: Locator, drop: DropPoint): Promise<voi
 	await page.mouse.up();
 }
 
+export type { Seeded };
 export {
 	changeTask,
 	dragTask,
@@ -253,6 +279,7 @@ export {
 	seedAttachment,
 	seedComment,
 	seedProject,
+	seedSubtask,
 	seedTask,
 	taskItem,
 };

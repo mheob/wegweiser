@@ -18,8 +18,8 @@ test('every step with a screenshot has a shot, and every shot has a step', () =>
 
 /** The shots with a project come last in all languages: from then on the other pages show it too. */
 const PASSES = [
-	SHOTS.filter((shot) => shot.fields !== true),
-	SHOTS.filter((shot) => shot.fields === true),
+	SHOTS.filter((shot) => shot.project === undefined),
+	SHOTS.filter((shot) => shot.project !== undefined),
 ];
 
 for (const shots of PASSES) {

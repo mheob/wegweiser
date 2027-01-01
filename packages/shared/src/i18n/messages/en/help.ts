@@ -116,7 +116,7 @@ export const help = {
 	'help.guide.projectsFields.step3.text':
 		'The type says what goes into the field. "Text" is one line of up to 500 characters, "Number" a number with or without decimals, "Amount" a sum in euros and "Date" one particular day. "Person" is someone who can see the project, "Service provider" a company from the shared list. For a "Choice", "Add option" below the field sets what there is to choose from, for example "Requested" and "Ordered". The unit of a number goes into the name, for example "Area in m²".',
 	'help.guide.projectsFields.step4.text':
-		'Costs belong in the type "Amount". Only the advisory board and the property management see this field in a task. To everyone else the task does not show that the field exists. Someone who manages the project without one of these roles sees only its name and type in the project settings. Everyone in the project sees fields of any other type, so do not write amounts there.',
+		'Costs belong in the type "Amount". Only the advisory board and the property management see this field in the tasks, as a column and in the filter. Nobody else learns there that the field exists. Someone who manages the project without one of these roles sees only its name and type in the project settings. Everyone in the project sees fields of any other type, so do not write amounts there.',
 	'help.guide.projectsFields.step5.text':
 		'To fill them in, open a task. The fields are above the description. You need the right "Edit" for this. There is no save button: a change is saved when you pick it or leave the field. Every field can stay empty. An amount is written like this, for example: "1,234.56". If WEGweiser does not understand what you typed, the field says why and keeps it. In an archived project you can only look at the fields.',
 	'help.guide.projectsFields.step6.text':
@@ -124,7 +124,7 @@ export const help = {
 	'help.guide.projectsFields.step7.text':
 		'The history of the task shows who changed which field and when, but not what was in it. For amounts, the advisory board and the property management also see the old and the new amount there. For everyone else this entry is missing.',
 	'help.guide.projectsFields.step8.text':
-		'With the right "Manage" you change the name of a field in the project settings and choose "Save". "Move up" and "Move down" put the fields in order. The tasks show them in the same order. You change the options of a choice in the same way.',
+		'With the right "Manage" you change the name of a field in the project settings and choose "Save". "Move up" and "Move down" put the fields in order. The tasks and the columns of the list show them in the same order. You change the options of a choice in the same way.',
 	'help.guide.projectsFields.step9.text':
 		'When you choose "Delete", WEGweiser first tells you in how many tasks the field is filled in. Once you confirm, the field is gone with everything entered in it. If you delete an option, the field is empty in the tasks where it was chosen. Neither can be undone. Only people who may see amounts can delete a field of the type "Amount". The advisory board and the property management still see the deleted amounts in the history of the tasks.',
 	'help.guide.projectsFields.step10.text':
@@ -146,6 +146,29 @@ export const help = {
 	'help.guide.projectsFiles.step7.text':
 		'WEGweiser deletes a file automatically ten years after its task was completed. For a sub-task that was never ticked off, the parent task counts. If you open the task again, the period stops running. Files of tasks that are never completed are kept.',
 	'help.guide.projectsFiles.title': 'Attach files',
+	'help.guide.projectsFilter.lead':
+		'How to show custom fields as columns and find the tasks in a project that you need right now.',
+	'help.guide.projectsFilter.step1.text':
+		'Open a project that has custom fields. The list shows the first two as columns. Choose "Columns" and tick the fields you want to see. You can also remove every tick. On narrow screens the fields are below each other with the task. The cards on the board show no custom fields. Fields of the type "Amount" are there as a column, for sorting and in the filter only for the advisory board and the property management.',
+	'help.guide.projectsFilter.step2.text':
+		'"Sort by" also lists the custom fields. When you choose one, the button beside it switches between "Ascending" and "Descending". Tasks with nothing entered in this field always come last. A choice is sorted in the order of its options. The sorting applies within every section, in the list and on the board.',
+	'help.guide.projectsFilter.step3.text':
+		'To filter, choose "Filter" and then the field. For "Choice", "Person" and "Service provider" you tick one or more entries: it is enough if one of them matches. For "Text" you enter a part of the text under "Contains". For "Number", "Amount" and "Date" you fill in "From", "To" or both. Both limits are included. "Apply" puts the filter on the list and the board.',
+	'help.guide.projectsFilter.step4.text':
+		'"Not given" finds tasks in which the field is empty. The advisory board and the property management can also filter a field of the type "Service provider" by "Trade".',
+	'help.guide.projectsFilter.step5.alt':
+		'A project as a list with the columns "Kosten" and "Firma". Above it is an active filter by a company, with the number of tasks shown.',
+	'help.guide.projectsFilter.step5.text':
+		'Above the tasks you see which filters are active and how many tasks are shown. Every field has at most one filter. If you filter by several fields, all filters must match. Choose a filter to change it, or the cross beside it to remove it. "Clear all filters" shows everything again.',
+	'help.guide.projectsFilter.step6.text':
+		'A filter also finds sub-tasks. The task then appears, and below its name "Matches:" names the sub-task, which you can open right there. Several filters must match the same task or the same sub-task. For "Not given" only the task itself counts. While such a filter is active, sub-tasks are not searched. Columns and sorting also use only the task itself.',
+	'help.guide.projectsFilter.step7.text':
+		'"Show" and "Only mine" apply in addition to the filter and look at the task, not at its sub-tasks. If you miss a task, check these two as well. When you add a task that does not match the filter, WEGweiser tells you that it has been added but is hidden.',
+	'help.guide.projectsFilter.step8.text':
+		'WEGweiser remembers the columns and the sorting by a custom field on this device for this project. All other ways of sorting apply to all projects.',
+	'help.guide.projectsFilter.step9.text':
+		'WEGweiser does not remember filters. They end when you reload the page, close WEGweiser or sign out.',
+	'help.guide.projectsFilter.title': 'Sort and filter tasks',
 	'help.guide.projectsMyTasks.lead':
 		'Here you see at a glance what you have to do, across all projects.',
 	'help.guide.projectsMyTasks.step1.alt':
@@ -205,7 +228,7 @@ export const help = {
 	'help.guide.projectsRights.title': 'Projects and rights',
 	'help.guide.projectsTasks.lead': 'How to add tasks, work on them and tick them off.',
 	'help.guide.projectsTasks.step1.text':
-		'Open "Projects" and choose a project. Its tasks are grouped by section. "Sort by", "Show" and "Only mine" change the view.',
+		'Open "Projects" and choose a project. Its tasks are grouped by section. "Sort by", "Show" and "Only mine" change the view. If the project has custom fields, "Filter" and "Columns" are there too.',
 	'help.guide.projectsTasks.step2.text':
 		'"List" and "Board" switch the view. On the board every section is a column and every task a card. On narrow screens the columns are below each other. Your choice is kept on this device.',
 	'help.guide.projectsTasks.step3.text':

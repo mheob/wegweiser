@@ -1,10 +1,10 @@
-import { expect, type Page } from '@playwright/test';
+import { type APIRequestContext, expect, type Page } from '@playwright/test';
 import { API_PATHS, type Locale, projectListResponseSchema } from '@wegweiser/shared';
 
 import type { Shot } from '#screenshots/shots';
-import { seedField, seedOption } from '#support/fields';
+import { seedField, seedOption, seedValue } from '#support/fields';
 import { writeHeaders } from '#support/people';
-import { seedProject } from '#support/projects';
+import { type Seeded, seedProject, seedSubtask, seedTask } from '#support/projects';
 import { listProviders, seedProvider } from '#support/providers';
 
 /** A moment the pages never show; the clock stands still there so that no date or time varies. */
@@ -23,8 +23,18 @@ const PROVIDERS = [
 	{ company: 'Müller Wärme GmbH', phone: '+49 800 5550103', trades: ['Heizung', 'Sanitär'] },
 ];
 
-/** The invented project for the shot of the fields. */
+/** The invented project for the shots of the fields and the filter. */
 const PROJECT = { project: 'Dachsanierung', task: 'Angebote einholen' };
+
+const FILTERED_COMPANY = 'Beispiel Dachbau';
+/** Its other tasks, with what they have in the fields: cents and a company of `PROVIDERS`. */
+const TASKS = [
+	{ amount: 1_250_000, company: FILTERED_COMPANY, name: 'Dach abdichten' },
+	{ amount: 84_000, company: 'Müller Wärme GmbH', name: 'Rohre am Kamin verlegen' },
+	{ amount: 36_050, company: FILTERED_COMPANY, name: 'Dachrinne reinigen' },
+];
+/** A sub-task of the first task, which has no company itself: the filter finds it through this one. */
+const SUBTASK = 'Termin vor Ort';
 
 /** Where and how a shot is taken. */
 interface ShotContext {
@@ -35,7 +45,7 @@ interface ShotContext {
 }
 
 /**
- * Sets the language: a signed-in person's is the one of the account, a visitor's the one of the
+ * Sets the language, and how wide the sidebar is: a signed-in person's is the one of the account, a visitor's the one of the
  * device (the app reads it from the device's settings before it starts).
  *
  * @param page - The page.
@@ -50,9 +60,14 @@ async function setLanguage(page: Page, shot: Shot, context: ShotContext): Promis
 		});
 		expect(saved.status(), await saved.text()).toBe(NO_CONTENT);
 	}
+	const settings = {
+		language: context.language,
+		// The list with its columns is wider than the page beside the open sidebar.
+		sidebar: shot.project === 'filter' ? 'collapsed' : 'expanded',
+	};
 	await page.addInitScript((value) => {
-		globalThis.localStorage.setItem('wg.settings', JSON.stringify({ language: value }));
-	}, context.language);
+		globalThis.localStorage.setItem('wg.settings', value);
+	}, JSON.stringify(settings));
 }
 
 /**
@@ -71,20 +86,65 @@ async function fillProviders(page: Page, context: ShotContext): Promise<void> {
 }
 
 /**
- * Creates the invented project with its fields.
+ * Adds the other tasks and the sub-task to the invented project and fills them in.
+ *
+ * @param request - The API client of the admin.
+ * @param baseURL - The `baseURL` fixture.
+ * @param seeded - The project with its first task.
+ * @param fields - The ids of its fields.
+ * @param fields.amount - The field for the costs.
+ * @param fields.provider - The field for the company.
+ */
+// oxlint-disable-next-line eslint/max-params -- the fixtures, the project and its fields
+async function seedTasks(
+	request: APIRequestContext,
+	baseURL: string | undefined,
+	seeded: Seeded,
+	fields: { readonly amount: string; readonly provider: string },
+): Promise<void> {
+	const { projectId, sectionId, taskId: parentId } = seeded;
+	const providers = await listProviders(request);
+	const choose = async (taskId: string, name: string): Promise<void> => {
+		const value = providers.find(({ company }) => company === name)?.id ?? '';
+		await seedValue(request, baseURL, {
+			fieldId: fields.provider,
+			request: { type: 'provider', value },
+			taskId,
+		});
+	};
+	const subtask = { name: SUBTASK, parentId, projectId };
+	await choose(await seedSubtask(request, baseURL, subtask), FILTERED_COMPANY);
+	for (const { amount: value, company, name } of TASKS) {
+		// oxlint-disable-next-line eslint/no-await-in-loop -- one after the other, in this order
+		const taskId = await seedTask(request, baseURL, { name, projectId, sectionId });
+		const amount = { type: 'amount', value } as const;
+		// oxlint-disable-next-line eslint/no-await-in-loop -- one after the other
+		await seedValue(request, baseURL, { fieldId: fields.amount, request: amount, taskId });
+		// oxlint-disable-next-line eslint/no-await-in-loop -- one after the other
+		await choose(taskId, company);
+	}
+}
+
+/**
+ * Creates the invented project with its fields and tasks.
  *
  * @param page - The page of the admin.
  * @param baseURL - The `baseURL` fixture.
  * @returns The id of the project.
  */
-async function seedFields(page: Page, baseURL: string | undefined): Promise<string> {
+async function seedFilledProject(page: Page, baseURL: string | undefined): Promise<string> {
 	const { request } = page;
-	const { projectId } = await seedProject(request, baseURL, PROJECT);
-	await seedField(request, baseURL, projectId, { name: 'Kosten', type: 'amount' });
-	await seedField(request, baseURL, projectId, { name: 'Firma', type: 'provider' });
+	const seeded = await seedProject(request, baseURL, PROJECT);
+	const { projectId } = seeded;
+	const amount = await seedField(request, baseURL, projectId, { name: 'Kosten', type: 'amount' });
+	const provider = await seedField(request, baseURL, projectId, {
+		name: 'Firma',
+		type: 'provider',
+	});
 	const fieldId = await seedField(request, baseURL, projectId, { name: 'Stand', type: 'choice' });
 	await seedOption(request, baseURL, { fieldId, name: 'Angefragt' });
 	await seedOption(request, baseURL, { fieldId, name: 'Beauftragt' });
+	await seedTasks(request, baseURL, seeded, { amount, provider });
 	return projectId;
 }
 
@@ -97,12 +157,13 @@ async function seedFields(page: Page, baseURL: string | undefined): Promise<stri
  * @returns The page to open.
  */
 async function fill(page: Page, shot: Shot, context: ShotContext): Promise<string> {
-	if (shot.providers === true) await fillProviders(page, context);
-	if (shot.fields !== true) return shot.route;
+	// The tasks of the project name these companies.
+	if (shot.providers === true || shot.project !== undefined) await fillProviders(page, context);
+	if (shot.project === undefined) return shot.route;
 	const listed = await page.request.get(API_PATHS.projects);
 	const { projects } = projectListResponseSchema.parse(await listed.json());
 	const known = projects.find(({ name }) => name === PROJECT.project);
-	return shot.route.replace(':id', known?.id ?? (await seedFields(page, context.baseURL)));
+	return shot.route.replace(':id', known?.id ?? (await seedFilledProject(page, context.baseURL)));
 }
 
 /**
@@ -114,6 +175,31 @@ async function scrollToFields(page: Page): Promise<void> {
 	await card.evaluate((element) => {
 		element.scrollIntoView({ block: 'start' });
 	});
+}
+
+/**
+ * Filters the list by a company, by the ids of the controls: the words depend on the language.
+ *
+ * @param page - The list of the project.
+ */
+async function filterByCompany(page: Page): Promise<void> {
+	await page.locator('#task-filter-button').click();
+	await page.locator('#task-filter-field').selectOption({ label: 'Firma' });
+	await page.getByRole('checkbox', { exact: true, name: FILTERED_COMPANY }).check();
+	await page.locator('#task-filter-apply').click();
+	await expect(page.locator('[id^="task-filter-entry-"]')).toHaveCount(1);
+	await expect(page.locator('[data-task]')).toHaveCount(3);
+	// The pointer would mark the row it is left on.
+	await page.mouse.move(0, 0);
+}
+
+/**
+ * @param page - The page of a shot.
+ * @param shot - The shot; without a project there is nothing to do.
+ */
+async function showProject(page: Page, shot: Shot): Promise<void> {
+	if (shot.project === 'fields') await scrollToFields(page);
+	if (shot.project === 'filter') await filterByCompany(page);
 }
 
 /**
@@ -134,7 +220,7 @@ async function openShot(page: Page, shot: Shot, context: ShotContext): Promise<v
 	await expect(page.locator(`html[lang="${context.language}"]`)).toHaveCount(1);
 	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 	await page.waitForLoadState('networkidle');
-	if (shot.fields === true) await scrollToFields(page);
+	await showProject(page, shot);
 	await page.evaluate(async () => {
 		await document.fonts.ready;
 	});
