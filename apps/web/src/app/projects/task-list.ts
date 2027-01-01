@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
 import type { ListField } from '@wegweiser/shared';
 
 import { TPipe } from '#/i18n/t-pipe';
-import { SectionViewDirective } from '#/projects/section-view';
+import { type Row, SectionViewDirective } from '#/projects/section-view';
 import { DragTaskDirective, DropTasksDirective } from '#/tasks/drag-move';
 import { TaskAddComponent } from '#/tasks/task-add';
 import { TaskDueComponent } from '#/tasks/task-due';
@@ -43,6 +43,19 @@ import { StatusChipComponent } from '#/ui/status-chip';
 export class TaskListComponent extends SectionViewDirective {
 	protected readonly isNumeric = ({ type }: ListField): boolean =>
 		type === 'amount' || type === 'number';
+
+	/**
+	 * The sign of an amount may stand on a line of its own, so that its digits stay together in a
+	 * narrow column.
+	 *
+	 * @param value - A value of a task.
+	 * @returns Its text, null without one.
+	 */
+	protected textOf(value: Row['values'][number]): string | null {
+		const { field, shown } = value;
+		if (field.type !== 'amount' || shown.text === null) return shown.text;
+		return shown.text.replace('\u00A0', ' ').replace(/€(?=\d)/u, '€\u200B');
+	}
 
 	/**
 	 * @param column - A standard sort or the id of a field.

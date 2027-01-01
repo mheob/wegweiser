@@ -92,7 +92,7 @@
 										@if (value.shown.text === null) {
 											<span class="wg-small">{{ 'tasks.fields.none' | t }}</span>
 										} @else {
-											{{ value.shown.text }}
+											{{ textOf(value) }}
 										}
 										@if (value.shown.mark; as mark) {
 											<span class="wg-chip wg-chip--warning">

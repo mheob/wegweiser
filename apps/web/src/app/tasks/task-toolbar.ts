@@ -1,12 +1,16 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- DOM types are mutable */
 import {
+	afterNextRender,
 	ChangeDetectionStrategy,
 	Component,
 	computed,
-	type ElementRef,
+	effect,
+	ElementRef,
 	inject,
+	Injector,
 	input,
 	signal,
+	untracked,
 	viewChild,
 } from '@angular/core';
 import type { ProjectDetail } from '@wegweiser/shared';
@@ -28,6 +32,8 @@ import { IconComponent } from '#/ui/icon';
 export class TaskToolbarComponent {
 	public readonly project = input.required<ProjectDetail>();
 
+	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+	private readonly injector = inject(Injector);
 	private readonly projectView = inject(ProjectViewSettings);
 	protected readonly view = inject(ViewSettings);
 
@@ -49,6 +55,16 @@ export class TaskToolbarComponent {
 		key: `tasks.view.show.${value}` as const,
 		value,
 	}));
+
+	public constructor() {
+		effect(() => {
+			const { fields } = this.project();
+			untracked(() => {
+				if (fields.length === 0) this.open.set(null);
+				this.keepFocus();
+			});
+		});
+	}
 
 	protected chooseMine(box: EventTarget | null): void {
 		if (box instanceof HTMLInputElement) this.view.change({ onlyMine: box.checked });
@@ -90,5 +106,29 @@ export class TaskToolbarComponent {
 		event.stopPropagation();
 		this.open.set(null);
 		this.columnsButton()?.nativeElement.focus();
+	}
+
+	/**
+	 * A load may take the focused control away, as when its field was deleted elsewhere. The focus then
+	 * goes from an open part to its button, which has the id of the part and `-button`, and without one
+	 * to the sort, which is always there. Call it before the page shows the load.
+	 */
+	private keepFocus(): void {
+		const host = this.host.nativeElement;
+		const focused = document.activeElement;
+		if (focused === null || !host.contains(focused)) return;
+		const part = focused.closest('.task-toolbar__part');
+		const next = [focused.id, ...(part === null ? [] : [`${part.id}-button`]), 'task-sort'];
+		afterNextRender(
+			() => {
+				if (document.activeElement !== document.body) return;
+				const control = next
+					.filter((id) => id !== '')
+					.map((id) => host.querySelector<HTMLElement>(`#${id}`))
+					.find((element) => element !== null);
+				control?.focus();
+			},
+			{ injector: this.injector },
+		);
 	}
 }

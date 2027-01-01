@@ -21,19 +21,37 @@ import { t } from '#storybook/translate';
 /** A window of 1440 px less the scroll bar that some systems give a place of its own. */
 const WINDOW_WIDTH = 1425;
 
-/** 100,000.00 in cents. */
-const LARGE_AMOUNT = 10_000_000;
+/** In cents, one for each task in the first two sections. */
+const AMOUNTS = { hundredThousand: 10_000_000, million: 100_000_000, minus: -100_000_000 } as const;
 
-const withAmount = (task: ListedTask): ListedTask => ({
+const withAmount = (task: ListedTask, cents: number): ListedTask => ({
 	...task,
-	values: [valueOf.text('Garten'), valueOf.amount(LARGE_AMOUNT)],
+	values: [valueOf.text('Garten'), valueOf.amount(cents)],
 });
 
 const example = projectWith(FIELDS.text, FIELDS.amount);
 const PROJECT: ProjectDetail = {
 	...example,
-	tasks: example.tasks.map((task) => withAmount(task)),
+	tasks: Object.values(AMOUNTS).flatMap((cents, index) =>
+		example.tasks.slice(index, index + 1).map((task) => withAmount(task, cents)),
+	),
 };
+
+/**
+ * @param cell - A cell with an amount.
+ * @param part - What to look for in its text.
+ * @returns On how many lines that part is.
+ */
+function linesOf(cell: Element, part: RegExp): number {
+	const text = found(
+		[...cell.childNodes].find((node) => node instanceof Text && part.test(node.data)),
+	);
+	const match = found(part.exec(text.nodeValue ?? ''));
+	const range = document.createRange();
+	range.setStart(text, match.index);
+	range.setEnd(text, match.index + match[0].length);
+	return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size;
+}
 
 const hashLocation = withHashLocation();
 
@@ -85,8 +103,21 @@ export const InTheShell = meta.story({
 		await expect(move.getBoundingClientRect().right).toBeLessThanOrEqual(
 			scroller.getBoundingClientRect().right,
 		);
-		const amount = document.createRange();
-		amount.selectNodeContents(found(canvasElement.querySelector('td.num')));
-		await expect(new Set([...amount.getClientRects()].map(({ top }) => top)).size).toBe(1);
+	},
+});
+
+/** The digits of an amount stay together; the sign of the currency may go to another line. */
+export const LongAmounts = meta.story({
+	globals: { viewport: { isRotated: false, value: 'laptop' } },
+	async play({ canvas, canvasElement }) {
+		await canvas.findAllByRole('button', { name: t('tasks.move.button') });
+		await document.fonts.ready;
+		const [amount, ...longer] = canvasElement.querySelectorAll('td.num');
+		await expect(linesOf(amount, /\S.*\S/u)).toBe(1);
+		await expect(longer).toHaveLength(2);
+		for (const cell of longer) {
+			// oxlint-disable-next-line no-await-in-loop -- one after the other
+			await expect(linesOf(cell, /\d.*\d/u)).toBe(1);
+		}
 	},
 });

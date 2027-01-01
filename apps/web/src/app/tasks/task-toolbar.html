@@ -29,6 +29,7 @@
 				class="wg-btn wg-btn--secondary"
 				(click)="sortByField(sort.field.id, !sort.descending)"
 			>
+				<span class="wg-sr">{{ 'tasks.view.sort.direction' | t }}</span>
 				{{ (sort.descending ? 'tasks.view.sort.descending' : 'tasks.view.sort.ascending') | t }}
 			</button>
 		}
@@ -71,6 +72,7 @@
 @if (open() === 'columns' && project().fields.length > 0) {
 	<app-column-chooser
 		id="task-columns"
+		class="task-toolbar__part"
 		[project]="project()"
 		(keydown.escape)="closeColumns($event)"
 	/>

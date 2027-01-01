@@ -170,6 +170,7 @@ export const tasks = {
 	'tasks.view.sort': 'Sortieren nach',
 	'tasks.view.sort.ascending': 'Aufsteigend',
 	'tasks.view.sort.descending': 'Absteigend',
+	'tasks.view.sort.direction': 'Sortierrichtung:',
 	'tasks.view.sort.due': 'Fälligkeit',
 	'tasks.view.sort.fields': 'Eigene Felder',
 	'tasks.view.sort.manual': 'Manuelle Reihenfolge',

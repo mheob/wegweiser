@@ -6,7 +6,7 @@ ul {
 	overflow-wrap: anywhere;
 }
 
-/* Beside the fields of a project the column has a fixed width: a long mark wraps in it. */
-:host-context(.task-table--fields) .wg-chip {
-	white-space: normal;
+/* A table with columns of a fixed width lets a long mark wrap. */
+li .wg-chip {
+	white-space: var(--mark-wrap, nowrap);
 }

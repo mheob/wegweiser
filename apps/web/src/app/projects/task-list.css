@@ -42,12 +42,20 @@ thead th:nth-child(4) {
    Only above the width at which the design system stacks the rows. */
 @container wg-flush (min-width: 40.01rem) {
 	.task-table--fields {
+		/* For the marks of the responsible people (`task-people.css`). */
+		--mark-wrap: normal;
+
 		table-layout: fixed;
 	}
 
 	.task-table--fields th,
 	.task-table--fields td {
 		padding-inline: var(--space-2);
+	}
+
+	/* Aligned to the end: the room is for the digits, up to "-1.000.000,00". */
+	.task-table--fields .num {
+		padding-inline-start: var(--space-1);
 	}
 
 	.task-table--fields .task-actions {
@@ -82,7 +90,7 @@ thead th:nth-child(4) {
 	overflow-wrap: anywhere;
 }
 
-/* A number of many digits or a long mark breaks rather than running into the next column. */
+/* A long mark wraps, and digits break only where they alone are longer than the column. */
 .task-field.num,
 .task-field .wg-chip {
 	white-space: normal;

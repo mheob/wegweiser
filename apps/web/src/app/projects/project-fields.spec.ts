@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import type { ListedTask, ListField, ProjectDetail } from '@wegweiser/shared';
 import { afterEach, assert, describe, expect, it } from 'vite-plus/test';
 
+import { BOARD_ME } from '#/auth/testing/example-people';
 import { ColumnChooserComponent } from '#/projects/column-chooser';
 import { EXAMPLE_PROJECT, SECTIONS, TASKS } from '#/projects/testing/example-project';
 import { ALL_FIELDS, projectWith } from '#/projects/testing/fields-project';
@@ -64,6 +65,15 @@ async function sortBy(page: Page, value: string): Promise<void> {
 
 async function click(page: Page, id: string): Promise<void> {
 	byId(page.host, id).click();
+	await page.fixture.whenStable();
+}
+
+/**
+ * @param page - The rendered page.
+ * @param project - What a reload answers.
+ */
+async function deliver(page: Page, project: ProjectDetail): Promise<void> {
+	page.projects.detail.set(project);
 	await page.fixture.whenStable();
 }
 
@@ -159,24 +169,31 @@ describe(ColumnChooserComponent, () => {
 	});
 
 	it('drops a column and a sort whose field is deleted', async () => {
-		const page = await render({ project: projectWith(FIELDS.text, FIELDS.amount) });
+		const page = await render({ project: together(FIELDS.text, FIELDS.amount) });
+		await sortBy(page, 'name');
 		await sortBy(page, FIELDS.amount.id);
 
-		expect(names(page.host)).toStrictEqual([HEDGE, GUTTER]);
+		expect(names(page.host)).toStrictEqual([HEDGE, CONTRACTOR, GUTTER, LAWN]);
 
-		page.projects.detail.set(projectWith(FIELDS.text));
-		await page.fixture.whenStable();
+		await deliver(page, together(FIELDS.text));
 
 		expect(headers(page.host)).toStrictEqual([...STANDARD, 'Ort', 'Aktionen']);
-		expect(names(page.host)).toStrictEqual([GUTTER, HEDGE]);
-		expect(sortSelect(page.host).value).toBe('manual');
-		expect(page.host.querySelector('#task-sort-direction')).toBeNull();
+		expect(names(page.host)).toStrictEqual([CONTRACTOR, GUTTER, HEDGE, LAWN]);
+		expect(sortSelect(page.host).value).toBe('name');
 	});
 
-	it('names an amount only where the project delivers it', async () => {
-		const page = await render({ project: projectWith(FIELDS.text, FIELDS.date) });
+	it('names an amount only where the project delivers it, also when it was chosen before', async () => {
+		const storage = memoryStorage();
+		const before = {
+			columns: [FIELDS.amount.id, FIELDS.text.id],
+			sort: { descending: true, field: FIELDS.amount.id },
+		};
+		storage.setItem(`wg.projectView.${BOARD_ME.id}.${EXAMPLE_PROJECT.id}`, JSON.stringify(before));
+		const page = await render({ project: projectWith(FIELDS.text, FIELDS.date), storage });
 		await click(page, 'task-columns-button');
 
+		expect(headers(page.host)).toStrictEqual([...STANDARD, 'Ort', 'Aktionen']);
+		expect(sortSelect(page.host).value).toBe('manual');
 		expect(textOf(page.host)).not.toContain('Kosten');
 	});
 
@@ -274,12 +291,12 @@ describe.each(['list', 'board'] as const)('the sort by a field in the %s', (view
 		await sortBy(page, by.id);
 
 		expect(names(page.host)).toStrictEqual([...up, LAWN]);
-		expect(textOf(byId(page.host, 'task-sort-direction'))).toBe('Aufsteigend');
+		expect(textOf(byId(page.host, 'task-sort-direction'))).toBe('Sortierrichtung: Aufsteigend');
 
 		await click(page, 'task-sort-direction');
 
 		expect(names(page.host)).toStrictEqual([...down, LAWN]);
-		expect(textOf(byId(page.host, 'task-sort-direction'))).toBe('Absteigend');
+		expect(textOf(byId(page.host, 'task-sort-direction'))).toBe('Sortierrichtung: Absteigend');
 	});
 
 	it('sorts options in their own order', async () => {
@@ -356,6 +373,14 @@ describe('the sort of a project', () => {
 		expect(TestBed.inject(ViewSettings).current().sort).toBe('name');
 	});
 
+	it('leaves the standard sort of all projects as it is', async () => {
+		const page = await render({ project: projectWith(FIELDS.text) });
+		await sortBy(page, 'due');
+		await sortBy(page, FIELDS.text.id);
+
+		expect(TestBed.inject(ViewSettings).current().sort).toBe('due');
+	});
+
 	it('names the direction only for a sort by a field', async () => {
 		const page = await render({ project: projectWith(FIELDS.text) });
 
@@ -376,7 +401,7 @@ describe('the sort of a project', () => {
 		await click(page, 'task-sort-direction');
 		await sortBy(page, FIELDS.date.id);
 
-		expect(textOf(byId(page.host, 'task-sort-direction'))).toBe('Aufsteigend');
+		expect(textOf(byId(page.host, 'task-sort-direction'))).toBe('Sortierrichtung: Aufsteigend');
 	});
 
 	it('marks the header of the sorted column', async () => {
@@ -403,5 +428,71 @@ describe('the sort of a project', () => {
 		await click(page, 'task-sort-direction');
 
 		expect(sorted()).toStrictEqual([['Termin', 'descending']]);
+	});
+});
+
+const columnOf = ({ id }: ListField): string => `task-column-${id}`;
+
+describe('the focus in the toolbar after a reload', () => {
+	afterEach(() => {
+		document.body.replaceChildren();
+	});
+
+	it.each([
+		{
+			focused: 'task-sort-direction',
+			left: [FIELDS.text],
+			name: 'the direction of a deleted field',
+			next: 'task-sort',
+		},
+		{
+			focused: columnOf(FIELDS.amount),
+			left: [FIELDS.text],
+			name: 'the choice of a deleted field',
+			next: 'task-columns-button',
+		},
+		{
+			focused: columnOf(FIELDS.amount),
+			left: [],
+			name: 'the choice of the last field',
+			next: 'task-sort',
+		},
+		{ focused: 'task-columns-button', left: [], name: 'the columns', next: 'task-sort' },
+		{
+			focused: columnOf(FIELDS.amount),
+			left: [FIELDS.amount],
+			name: 'nothing, as the field is still there',
+			next: columnOf(FIELDS.amount),
+		},
+	])('goes on to #$next from $name', async ({ focused, left, next }) => {
+		const page = await render({ project: projectWith(FIELDS.text, FIELDS.amount) });
+		await sortBy(page, FIELDS.amount.id);
+		await click(page, 'task-columns-button');
+		byId(page.host, focused).focus();
+
+		expect(document.activeElement?.id).toBe(focused);
+
+		await deliver(page, projectWith(...left));
+
+		expect(document.activeElement?.id).toBe(next);
+	});
+
+	it('leaves a focus outside the toolbar alone', async () => {
+		const page = await render({ project: projectWith(FIELDS.text) });
+		const link = byId(page.host, `task-link-${TASKS.gutter}`);
+		link.focus();
+		await deliver(page, projectWith());
+
+		expect(document.activeElement).toBe(link);
+	});
+
+	it('does not open the columns by itself when fields come back', async () => {
+		const page = await render({ project: projectWith(FIELDS.text) });
+		await click(page, 'task-columns-button');
+		await deliver(page, projectWith());
+		await deliver(page, projectWith(FIELDS.text));
+
+		expect(page.host.querySelector('#task-columns')).toBeNull();
+		expect(byId(page.host, 'task-columns-button').getAttribute('aria-expanded')).toBe('false');
 	});
 });

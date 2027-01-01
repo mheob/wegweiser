@@ -272,7 +272,9 @@ export const SortByKeyboard = meta.story({
 
 		sort.focus();
 		await userEvent.tab();
-		const direction = canvas.getByRole('button', { name: t('tasks.view.sort.ascending') });
+		const direction = canvas.getByRole('button', {
+			name: `${t('tasks.view.sort.direction')} ${t('tasks.view.sort.ascending')}`,
+		});
 		await userEvent.keyboard('{Enter}');
 		await expect(direction).toHaveFocus();
 		await expect(direction).toHaveTextContent(t('tasks.view.sort.descending'));

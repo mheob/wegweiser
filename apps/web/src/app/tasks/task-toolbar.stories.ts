@@ -14,6 +14,9 @@ import { FIELDS } from '#/tasks/testing/example-fields';
 import preview from '#storybook/preview';
 import { t } from '#storybook/translate';
 
+const directionName = (direction: 'ascending' | 'descending'): string =>
+	`${t('tasks.view.sort.direction')} ${t(`tasks.view.sort.${direction}`)}`;
+
 const meta = preview.meta({
 	component: TaskToolbarComponent,
 	decorators: [applicationConfig({ providers: projectPageProviders() })],
@@ -41,15 +44,11 @@ export const WithFields = meta.story({
 		const sort = canvas.getByLabelText(t('tasks.view.sort'));
 		await userEvent.selectOptions(sort, FIELDS.date.id);
 		await expect(sort).toHaveValue(FIELDS.date.id);
-		await userEvent.click(canvas.getByRole('button', { name: t('tasks.view.sort.ascending') }));
-		await expect(
-			canvas.getByRole('button', { name: t('tasks.view.sort.descending') }),
-		).toBeVisible();
+		await userEvent.click(canvas.getByRole('button', { name: directionName('ascending') }));
+		await expect(canvas.getByRole('button', { name: directionName('descending') })).toBeVisible();
 
 		await userEvent.selectOptions(sort, 'name');
-		await expect(
-			canvas.queryByRole('button', { name: t('tasks.view.sort.descending') }),
-		).toBeNull();
+		await expect(canvas.queryByRole('button', { name: directionName('descending') })).toBeNull();
 		await userEvent.click(canvas.getByRole('button', { name: t('tasks.view.columns') }));
 		await expect(canvas.getByRole('group', { name: t('tasks.view.columns') })).toBeVisible();
 	},

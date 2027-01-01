@@ -167,6 +167,7 @@ export const tasks = {
 	'tasks.view.sort': 'Sort by',
 	'tasks.view.sort.ascending': 'Ascending',
 	'tasks.view.sort.descending': 'Descending',
+	'tasks.view.sort.direction': 'Sort direction:',
 	'tasks.view.sort.due': 'Due date',
 	'tasks.view.sort.fields': 'Custom fields',
 	'tasks.view.sort.manual': 'Manual order',
