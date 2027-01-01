@@ -30,6 +30,9 @@ const signedIn = isLocal ? { dependencies: ['setup'], storageState: ADMIN_STATE 
 // The race of two admins who deactivate each other needs exactly two active admins, so it changes the
 // admin's roles for a moment. It runs after the other projects, when no other test needs them.
 const LAST_ADMIN_SPEC = /last-admin\.spec\.ts/u;
+// What all tests left in the database: it runs at the very end.
+const NAMES_SPEC = /unique-names\.spec\.ts/u;
+const LATE_SPECS = [LAST_ADMIN_SPEC, NAMES_SPEC];
 
 // Tests tagged `@smoke` are safe against production: read-only, no settings left behind.
 export default defineConfig({
@@ -52,13 +55,13 @@ export default defineConfig({
 		{
 			dependencies: signedIn.dependencies,
 			name: 'desktop',
-			testIgnore: LAST_ADMIN_SPEC,
+			testIgnore: LATE_SPECS,
 			use: { ...desktop, storageState: signedIn.storageState },
 		},
 		{
 			dependencies: signedIn.dependencies,
 			name: 'phone',
-			testIgnore: LAST_ADMIN_SPEC,
+			testIgnore: LATE_SPECS,
 			use: { ...phone, storageState: signedIn.storageState },
 		},
 		...(isLocal && screenshotsBrowser !== undefined
@@ -87,6 +90,12 @@ export default defineConfig({
 						dependencies: ['desktop', 'phone'],
 						name: 'last-admin',
 						testMatch: LAST_ADMIN_SPEC,
+						use: { ...desktop, storageState: ADMIN_STATE },
+					},
+					{
+						dependencies: ['last-admin'],
+						name: 'unique-names',
+						testMatch: NAMES_SPEC,
 						use: { ...desktop, storageState: ADMIN_STATE },
 					},
 				]
