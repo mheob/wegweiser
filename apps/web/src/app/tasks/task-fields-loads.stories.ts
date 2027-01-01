@@ -127,6 +127,23 @@ export const TypedAndLocked = meta.story({
 	},
 });
 
+/** A browser takes a field out to give it another place: the person goes on typing where they were. */
+export const TypedWhileOrderChanges = meta.story({
+	async play({ canvas }) {
+		const control = canvas.getByLabelText('Aktenzeichen');
+		await userEvent.type(control, '-B');
+		const fields = [...TASK.fields];
+		fields.reverse();
+		task.set({ ...TASK, fields });
+		await waitFor(async () =>
+			expect(canvas.getAllByRole('textbox').at(-1)).toHaveAccessibleName('Aktenzeichen'),
+		);
+		await waitFor(async () => expect(control).toHaveFocus());
+		await userEvent.keyboard('C');
+		await expect(control).toHaveValue('AZ 12/2027-BC');
+	},
+});
+
 /** A date without a change is no loss: the focus goes to the next field. */
 export const VisitedDateGone = meta.story({
 	async play({ canvas }) {

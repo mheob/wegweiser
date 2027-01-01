@@ -909,6 +909,50 @@ describe('custom fields of an open task', () => {
 		expect(host.querySelector(control(FIELDS.cost))).toBeNull();
 		expect(alerts()).toContain(t('tasks.panel.unsaved', { field: 'Kosten', reason: t(row.key) }));
 		expect(host.textContent).toContain(t('tasks.panel.typed', { text: '12,5' }));
+		expect(document.activeElement?.getAttribute('role')).toBe('alert');
+	});
+
+	describe('the focus in a field when nobody may write any more', () => {
+		it.each(['#task-name', '#task-priority', '#task-done'])(
+			'hands the focus from %s to the title without a change',
+			async (selector) => {
+				await open();
+				element(selector).focus();
+				await reload({ archived: true });
+
+				expect(alerts()).toBe('');
+				expect(document.activeElement?.id).toBe('task-panel-title');
+			},
+		);
+
+		it('does the same for a field of the project', async () => {
+			await open();
+			select(FIELDS.place).focus();
+			await reload({ level: 'read' });
+
+			expect(document.activeElement?.id).toBe('task-panel-title');
+		});
+
+		it('leaves the focus on a control that stays', async () => {
+			await open();
+			element('#task-panel-close').focus();
+			await reload({ archived: true });
+
+			expect(document.activeElement?.id).toBe('task-panel-close');
+		});
+	});
+
+	it('keeps the focus when someone changes the order of the fields', async () => {
+		await open();
+		for (const id of [FIELDS.reference, FIELDS.cost, FIELDS.inspection]) {
+			input(id).focus();
+			const fields = [...server.fields];
+			fields.reverse();
+			// oxlint-disable-next-line eslint/no-await-in-loop -- one after the other
+			await reload({ fields });
+
+			expect(document.activeElement).toBe(input(id));
+		}
 	});
 
 	describe('leaving the task', () => {

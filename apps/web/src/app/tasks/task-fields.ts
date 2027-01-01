@@ -180,7 +180,13 @@ export class TaskFieldsComponent {
 				for (const field of fields) {
 					this.drafts.get(field.id)?.loaded(untyped(loadedValue(field)));
 				}
-				this.moveFocus(fields);
+			});
+		});
+		effect(() => {
+			this.task();
+			this.editable();
+			untracked(() => {
+				this.keepFocus();
 			});
 		});
 		effect(() => {
@@ -376,18 +382,17 @@ export class TaskFieldsComponent {
 	}
 
 	/**
-	 * Someone deleted the field that has the focus: it goes to the message about it, else to the next
-	 * field, the one before, or out of here. Call it before the page shows the load.
-	 *
-	 * @param fields - The fields of the load.
+	 * A field with the focus may get another place, which the browser does by taking it out first: the
+	 * focus comes back. Or the field, or the right to write, is gone: the focus goes to the message
+	 * about it, else to the next field, the one before, or out of here. Call it before the page shows
+	 * the change.
 	 */
-	private moveFocus(fields: readonly TaskField[]): void {
+	private keepFocus(): void {
 		const focused = document.activeElement;
+		if (!(focused instanceof HTMLElement)) return;
 		const order = [...this.known().keys()];
 		const index = order.findIndex(
-			(known) =>
-				this.control(known)?.closest('app-task-field')?.contains(focused) === true &&
-				!fields.some(({ id }) => id === known),
+			(known) => this.control(known)?.closest('app-task-field')?.contains(focused) === true,
 		);
 		if (index === NOT_FOUND) return;
 		const before = order.slice(0, index);
@@ -396,6 +401,10 @@ export class TaskFieldsComponent {
 		afterNextRender(
 			() => {
 				if (document.activeElement !== document.body) return;
+				if (focused.isConnected) {
+					focused.focus();
+					return;
+				}
 				const alert = this.lost().findIndex(({ id }) => id === order[index]);
 				const next = others.map((id) => this.control(id)).find((control) => control !== null);
 				if (alert !== NOT_FOUND) this.alerts().at(alert)?.focus();
