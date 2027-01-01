@@ -9,7 +9,6 @@ import {
 	effect,
 	ElementRef,
 	inject,
-	Injector,
 	input,
 	signal,
 	untracked,
@@ -65,6 +64,7 @@ import { TaskRouteState } from '#/tasks/task-route-state';
 import { TaskSaves } from '#/tasks/task-saves';
 import { TaskSubtasksComponent } from '#/tasks/task-subtasks';
 import { TasksApi } from '#/tasks/tasks-api';
+import { focusHelp } from '#/ui/focus-help';
 import { IconComponent } from '#/ui/icon';
 
 type FieldName = 'description' | 'done' | 'due' | 'involved' | 'name' | 'priority' | 'responsible';
@@ -178,9 +178,9 @@ export class TaskPanelComponent {
 
 	private readonly api = inject(TasksApi);
 	private readonly drafts = inject(CommentDrafts);
+	private readonly focus = focusHelp();
 	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 	private readonly i18n = inject(I18n);
-	private readonly injector = inject(Injector);
 	private readonly projects = inject(ProjectsApi);
 	private readonly router = inject(Router);
 	protected readonly state = inject(TaskRouteState);
@@ -334,13 +334,8 @@ export class TaskPanelComponent {
 		effect(() => {
 			const task = this.task();
 			untracked(() => {
+				if (!this.canWrite()) this.keepFocus();
 				this.see(task);
-			});
-		});
-		effect(() => {
-			if (this.canWrite()) return;
-			untracked(() => {
-				this.keepFocus();
 			});
 		});
 		afterNextRender(() => {
@@ -376,15 +371,11 @@ export class TaskPanelComponent {
 		if (focused === null || !this.host.nativeElement.contains(focused)) return;
 		if (focused.closest('app-task-fields') !== null) return;
 		const field = FIELDS.find((name) => focused.closest(`#task-${name}`) !== null);
-		afterNextRender(
-			() => {
-				if (document.activeElement !== document.body) return;
-				const index = this.unsaved().findIndex((entry) => entry.field === field);
-				if (index === NOT_FOUND) this.focusTitle();
-				else this.lost().at(index)?.focus();
-			},
-			{ injector: this.injector },
-		);
+		this.focus.whenLost(() => {
+			const index = this.unsaved().findIndex((entry) => entry.field === field);
+			if (index === NOT_FOUND) this.focusTitle();
+			else this.lost().at(index)?.focus();
+		});
 	}
 
 	protected problemText(field: FieldName): string | null {
@@ -425,11 +416,10 @@ export class TaskPanelComponent {
 	}
 
 	protected saveDue(control: EventTarget | null): void {
-		if (!(control instanceof HTMLInputElement)) return;
+		this.dueControl = null;
+		if (!(control instanceof HTMLInputElement) || !this.canSave()) return;
 		const field = this.fields.due;
 		const server = this.task().due ?? '';
-		this.dueControl = null;
-		if (!this.canSave()) return;
 		if (isUnfinished(control)) {
 			field.edit(field.shown(server));
 			field.invalid();

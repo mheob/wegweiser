@@ -1,6 +1,5 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- DOM and shared types are mutable */
 import {
-	afterNextRender,
 	ChangeDetectionStrategy,
 	Component,
 	computed,
@@ -8,7 +7,6 @@ import {
 	effect,
 	ElementRef,
 	inject,
-	Injector,
 	input,
 	linkedSignal,
 	output,
@@ -52,6 +50,7 @@ import { type FieldOption, TaskFieldComponent } from '#/tasks/task-field';
 import { TaskFieldProviderComponent } from '#/tasks/task-field-provider';
 import { TaskRouteState } from '#/tasks/task-route-state';
 import { TaskSaves } from '#/tasks/task-saves';
+import { focusHelp } from '#/ui/focus-help';
 import { IconComponent } from '#/ui/icon';
 
 /** What `findIndex` says. */
@@ -106,9 +105,9 @@ export class TaskFieldsComponent {
 	public readonly unfocused = output();
 
 	private readonly api = inject(FieldsApi);
+	private readonly focus = focusHelp();
 	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 	private readonly i18n = inject(I18n);
-	private readonly injector = inject(Injector);
 	private readonly projects = inject(ProjectsApi);
 	private readonly saves = inject(TaskSaves);
 	private readonly session = inject(SessionStore);
@@ -398,21 +397,17 @@ export class TaskFieldsComponent {
 		const before = order.slice(0, index);
 		before.reverse();
 		const others = [...order.slice(index), ...before];
-		afterNextRender(
-			() => {
-				if (document.activeElement !== document.body) return;
-				if (focused.isConnected) {
-					focused.focus();
-					return;
-				}
-				const alert = this.lost().findIndex(({ id }) => id === order[index]);
-				const next = others.map((id) => this.control(id)).find((control) => control !== null);
-				if (alert !== NOT_FOUND) this.alerts().at(alert)?.focus();
-				else if (next) next.focus();
-				else this.unfocused.emit();
-			},
-			{ injector: this.injector },
-		);
+		this.focus.whenLost(() => {
+			if (focused.isConnected) {
+				focused.focus();
+				return;
+			}
+			const alert = this.lost().findIndex(({ id }) => id === order[index]);
+			const next = others.map((id) => this.control(id)).find((control) => control !== null);
+			if (alert !== NOT_FOUND) this.alerts().at(alert)?.focus();
+			else if (next) next.focus();
+			else this.unfocused.emit();
+		});
 	}
 
 	private control(id: string): HTMLElement | null {

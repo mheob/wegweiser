@@ -1,13 +1,11 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- DOM and shared types are mutable */
 import {
-	afterNextRender,
 	ChangeDetectionStrategy,
 	Component,
 	computed,
 	effect,
 	ElementRef,
 	inject,
-	Injector,
 	input,
 	output,
 	untracked,
@@ -20,6 +18,7 @@ import { filterText } from '#/projects/filter-text';
 import { ShownTasks } from '#/projects/shown-tasks';
 import { TradesSource } from '#/providers/trades-source';
 import { FieldFilters } from '#/tasks/field-filters';
+import { focusHelp } from '#/ui/focus-help';
 import { IconComponent } from '#/ui/icon';
 
 /** What the ids of the entries start with; the field follows. */
@@ -44,9 +43,9 @@ export class ActiveFiltersComponent {
 	public readonly unfocused = output();
 
 	private readonly filters = inject(FieldFilters);
+	private readonly focus = focusHelp();
 	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 	private readonly i18n = inject(I18n);
-	private readonly injector = inject(Injector);
 	private readonly shownTasks = inject(ShownTasks);
 	private readonly trades = inject(TradesSource);
 	private readonly translator: Translator = (key, params) => this.i18n.translate(key, params);
@@ -94,12 +93,9 @@ export class ActiveFiltersComponent {
 	 * @param fieldId - The field whose entry takes the focus once it is shown.
 	 */
 	public focusEntry(fieldId: string): void {
-		afterNextRender(
-			() => {
-				this.focusFirst([ENTRY + fieldId]);
-			},
-			{ injector: this.injector },
-		);
+		this.focus.afterRender(() => {
+			this.focusFirst([ENTRY + fieldId]);
+		});
 	}
 
 	protected remove(fieldId: string, button: EventTarget | null): void {
@@ -143,30 +139,18 @@ export class ActiveFiltersComponent {
 		const later = own === null ? [] : items.slice(items.indexOf(own) + 1);
 		const about =
 			focused.id === 'task-filter-reload' ? this.entries().filter(({ byTrade }) => byTrade) : [];
-		this.focusAfterRender([
+		const next = [
 			focused.id,
 			...later.map((item) => item.querySelector(`[id^="${ENTRY}"]`)?.id ?? ''),
 			...about.map(({ id }) => ENTRY + id),
-		]);
-	}
-
-	/** @param ids - What takes the focus if nothing has it then: the first that is there. */
-	private focusAfterRender(ids: readonly string[]): void {
-		afterNextRender(
-			() => {
-				if (document.activeElement === document.body) this.focusFirst(ids);
-			},
-			{ injector: this.injector },
-		);
+		];
+		this.focus.whenLost(() => {
+			this.focusFirst(next);
+		});
 	}
 
 	/** @param ids - What may take the focus: the first that is there does, or else the toolbar. */
 	private focusFirst(ids: readonly string[]): void {
-		const control = ids
-			.filter((id) => id !== '')
-			.map((id) => this.host.nativeElement.querySelector<HTMLElement>(`#${id}`))
-			.find((element) => element !== null);
-		if (control === undefined) this.unfocused.emit();
-		else control.focus();
+		if (!this.focus.first(ids)) this.unfocused.emit();
 	}
 }
