@@ -13,7 +13,12 @@ import { projectSettingsArea } from '../../packages/shared/src/i18n/messages/de/
  */
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
-const SOURCES = ['apps/web/src/app/**/*.{ts,html}', 'apps/api/src/**/*.ts'];
+const SOURCES = [
+	'apps/web/src/app/**/*.{ts,html}',
+	'apps/api/src/**/*.ts',
+	'packages/shared/src/**/*.ts',
+];
+const CATALOGS = 'packages/shared/src/i18n/messages/';
 const PROJECTS = 'apps/web/src/app/projects/';
 
 /** The settings page and the parts that only it shows. */
@@ -51,11 +56,29 @@ function isSettings(file: string): boolean {
 async function sourcesOutside(): Promise<ReadonlyMap<string, string>> {
 	const found = new Map<string, string>();
 	for await (const file of glob(SOURCES, { cwd: ROOT })) {
-		if (!TEST_ONLY.test(file) && !isSettings(file)) {
+		if (!TEST_ONLY.test(file) && !isSettings(file) && !file.startsWith(CATALOGS)) {
 			found.set(file, await readFile(path.join(ROOT, file), 'utf8'));
 		}
 	}
 	return found;
+}
+
+/** What each moved key starts with, such as `projects.fieldType.`. */
+const PREFIXES = new Set(
+	Object.keys(projectSettingsArea).map((key) => key.slice(0, key.lastIndexOf('.') + 1)),
+);
+
+/**
+ * Finds keys that are put together, such as `projects.fieldType.${type}` or the prefix in quotes with
+ * something added to it.
+ *
+ * @param source - The source of a file.
+ * @returns The prefixes of moved keys that something follows there.
+ */
+function builtFrom(source: string): string[] {
+	return [...PREFIXES].filter((prefix) =>
+		QUOTES.some((quote) => ['${', quote].some((end) => source.includes(`${quote}${prefix}${end}`))),
+	);
 }
 
 /**
@@ -79,6 +102,22 @@ describe('the texts of the project settings', () => {
 
 	it('are used by the settings only', async () => {
 		await expect(findings(Object.keys(projectSettingsArea))).resolves.toStrictEqual([]);
+	});
+
+	it('are not put together outside the settings', async () => {
+		const sources = [...(await sourcesOutside())];
+
+		expect(
+			sources.flatMap(([file, source]) => builtFrom(source).map((key) => `${file}: ${key}`)),
+		).toStrictEqual([]);
+	});
+
+	it.each([
+		[`translate(\`projects.fieldType.\${type}\`)`, ['projects.fieldType.']],
+		["translate('projects.options.' + name)", ['projects.options.']],
+		["translate('projects.settings.open')", []],
+	])('finds a key that is put together in %s', (source, expected) => {
+		expect(builtFrom(source)).toStrictEqual(expected);
 	});
 
 	it('are shown by parts that no other page imports', async () => {
