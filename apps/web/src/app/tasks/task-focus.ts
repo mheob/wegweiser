@@ -27,8 +27,9 @@ interface Watched {
 
 /**
  * The keyboard focus among the tasks of one view, by the ids that list and board share:
- * `task-row-`, `task-check-`, `task-link-` and `task-move-` with the task, `task-new-` with the
- * section. Provide it in the component that shows the tasks.
+ * `task-row-`, `task-check-`, `task-link-` and `task-move-` with the task, `task-found-`
+ * with a sub-task that is named in its row, `task-new-` with the section. Provide it in the
+ * component that shows the tasks.
  */
 @Injectable()
 export class TaskFocus {
@@ -65,23 +66,28 @@ export class TaskFocus {
 
 	/**
 	 * A load may move tasks in the page, and the focus gets lost on the way: it goes back to where it
-	 * was. Call it before the page shows the load.
+	 * was, or to the link of the row when its control is gone. Call it before the page shows the load.
 	 */
 	private keep(): void {
 		const focused = document.activeElement;
 		if (focused === null || focused.id === '' || !this.host.nativeElement.contains(focused)) return;
-		this.recover(focused.id);
+		const row = focused.closest(`[id^="${ROW}"]`)?.id.slice(ROW.length);
+		this.recover(focused.id, row === undefined ? undefined : `task-link-${row}`);
 	}
 
 	/**
 	 * @param id - What takes the focus after the next render, if nothing else has it then.
+	 * @param fallback - What takes it when that is gone.
 	 */
-	public recover(id: string): void {
+	public recover(id: string, fallback?: string): void {
 		// An answer may arrive after the view is gone, for example when the other one is shown.
 		if (this.destroyRef.destroyed) return;
 		afterNextRender(
 			() => {
-				if (document.activeElement === document.body) this.element(id)?.focus();
+				if (document.activeElement !== document.body) return;
+				const control = this.element(id);
+				if (control !== null) control.focus();
+				else if (fallback !== undefined) this.element(fallback)?.focus();
 			},
 			{ injector: this.injector },
 		);

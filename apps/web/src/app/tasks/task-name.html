@@ -19,6 +19,29 @@
 	<a [id]="'task-link-' + task().id" [routerLink]="['/aufgaben', task().id]" [state]="state()">{{
 		task().name
 	}}</a>
+	@if (named().length > 0) {
+		<div class="wg-small task-found">
+			<span [id]="'task-found-label-' + task().id">{{ 'tasks.list.found' | t }}</span>
+			<ul [attr.aria-labelledby]="'task-found-label-' + task().id">
+				@for (subtask of named(); track subtask.id) {
+					<li>
+						<a
+							[id]="'task-found-' + subtask.id"
+							[routerLink]="['/aufgaben', subtask.id]"
+							[state]="state()"
+							>{{ subtask.name }}</a
+						>
+						@if (subtask.completedAt !== null) {
+							<span>({{ 'tasks.list.foundDone' | t }})</span>
+						}
+					</li>
+				}
+				@if (unnamed(); as count) {
+					<li>{{ 'tasks.list.foundMore' | t: { count } }}</li>
+				}
+			</ul>
+		</div>
+	}
 	@if (task().subtasks.total > 0) {
 		<span class="wg-small">{{ 'tasks.list.subtasks' | t: task().subtasks }}</span>
 	}

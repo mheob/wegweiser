@@ -35,3 +35,71 @@ thead th:nth-child(4) {
 	gap: var(--space-2);
 	align-items: center;
 }
+
+/* With fields, the widths do not depend on what is in a section, so the sections stay in line. They
+   are the least: a wider page shares out the rest, and what does not fit scrolls in the wrapper. The
+   sum with two fields fits beside the open sidebar in a window of 1440 px (`InTheShell` checks it).
+   Digits and the button get a little room to spare, as some systems round each letter to full pixels.
+   Only above the width at which the design system stacks the rows. */
+@container wg-flush (min-width: 40.01rem) {
+	.task-table--fields {
+		/* For the marks of the responsible people (`task-people.css`). */
+		--mark-wrap: normal;
+
+		table-layout: fixed;
+	}
+
+	.task-table--fields th,
+	.task-table--fields td {
+		padding-inline: var(--space-2);
+	}
+
+	/* Aligned to the end: the room is for the digits, up to "-1.000.000,00". */
+	.task-table--fields .num {
+		padding-inline-start: var(--space-1);
+	}
+
+	.task-table--fields .task-actions {
+		padding-inline-end: 0;
+	}
+
+	.task-table--fields thead th {
+		width: 7.1rem;
+		white-space: normal;
+		hyphens: auto;
+	}
+
+	.task-table--fields thead th:nth-child(1) {
+		width: 16rem;
+	}
+
+	.task-table--fields thead th:nth-child(2) {
+		width: 7.75rem;
+	}
+
+	.task-table--fields thead th:nth-child(3) {
+		width: 6rem;
+	}
+
+	.task-table--fields thead th:nth-child(4) {
+		width: 9.9rem;
+	}
+
+	.task-table--fields thead .task-actions {
+		width: 10.1rem;
+	}
+}
+
+.task-field {
+	overflow-wrap: anywhere;
+}
+
+/* A long mark wraps, and digits break only where they alone are longer than the column. */
+.task-field.num,
+.task-field .wg-chip {
+	white-space: normal;
+}
+
+.task-field .wg-small {
+	font-weight: 400;
+}

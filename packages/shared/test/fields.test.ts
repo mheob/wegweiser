@@ -9,6 +9,8 @@ import {
 	decimalSchema,
 	deleteUsedSchema,
 	FIELD_TYPES,
+	listFieldSchema,
+	listValueSchema,
 	MAX_CENTS,
 	MAX_DECIMALS,
 	MAX_FIELD_NAME,
@@ -263,10 +265,31 @@ describe('the answers about fields', () => {
 		expect(taskFieldSchema.parse({ ...shown[type], value: null }).value).toBeNull();
 	});
 
+	it.each(FIELD_TYPES)('lists a value of the type %s, never an empty one', (type) => {
+		const listed = { field: ID, type, value: shown[type].value };
+
+		expect(listValueSchema.parse(listed)).toStrictEqual(listed);
+		expect(listValueSchema.safeParse({ ...listed, value: null }).success).toBe(false);
+	});
+
+	it('lists a field with its options and without what only its settings show', () => {
+		const listed = {
+			id: ID,
+			name: 'Gewerk',
+			options: [{ id: OTHER_ID, name: 'Dach' }],
+			type: 'choice',
+		};
+
+		expect(listFieldSchema.parse({ ...listed, used: 2 })).toStrictEqual(listed);
+	});
+
 	it('drops the contact details of a provider', () => {
 		const value = { ...shown.provider.value, phone: '+49 800 5550100' };
 
 		expect(taskFieldSchema.parse({ ...shown.provider, value })).toStrictEqual(shown.provider);
+		expect(listValueSchema.parse({ field: ID, type: 'provider', value }).value).toStrictEqual(
+			shown.provider.value,
+		);
 	});
 
 	it('shows a change of an amount, also when the field is gone', () => {

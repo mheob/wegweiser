@@ -245,18 +245,24 @@ function emptyKeys(messages: Catalog): string[] {
 		.map(([key]) => key);
 }
 
+/** Lazy files that hold a part of a namespace, so their name is not the first segment of their keys. */
+const PARTS: Readonly<Record<string, string>> = { 'lazy/project-settings': 'projects' };
+
 /**
  * @param files - The modules of the German catalog by path, each exporting one namespace.
- * @returns The keys that do not start with the name of the file they live in.
+ * @returns The keys that do not start with the name of the file they live in, or for a file of
+ *   `PARTS` with its namespace.
  */
 function misplacedKeys(
 	files: Readonly<Record<string, Readonly<Record<string, Catalog>>>>,
 ): string[] {
 	return Object.entries(files).flatMap(([path, module]) => {
 		const basename = (path.split('/').pop() ?? '').replace(/\.ts$/u, '');
+		const file = path.replace(/^.*\/de\//u, '').replace(/\.ts$/u, '');
+		const namespace = PARTS[file] ?? basename;
 		return Object.values(module)
 			.flatMap((exported) => Object.keys(exported))
-			.filter((key) => !key.startsWith(`${basename}.`))
+			.filter((key) => !key.startsWith(`${namespace}.`))
 			.map((key) => `${key} in ${basename}.ts`);
 	});
 }
@@ -296,7 +302,7 @@ describe('the message catalog', () => {
 			{ eager: true },
 		);
 
-		expect(Object.keys(files)).not.toHaveLength(0);
+		expect(Object.keys(files)).toContain('../src/i18n/messages/de/lazy/project-settings.ts');
 		expect(misplacedKeys(files)).toStrictEqual([]);
 	});
 });
@@ -349,6 +355,22 @@ describe('the catalog guard itself', () => {
 		expect(
 			argumentDifferences({ 'x.y': 'c' }, { 'x.y': '{form, select, du {a} other {b}}' }),
 		).toHaveLength(1);
+	});
+
+	it('finds a key in the wrong file, also in a file that holds a part of a namespace', () => {
+		const area = { 'project-settings.a': 'x', 'projects.a': 'x', 'tasks.a': 'x' };
+
+		expect(
+			misplacedKeys({
+				'../src/i18n/messages/de/lazy/project-settings.ts': { area },
+				'../src/i18n/messages/de/tasks.ts': { area },
+			}),
+		).toStrictEqual([
+			'project-settings.a in project-settings.ts',
+			'tasks.a in project-settings.ts',
+			'project-settings.a in tasks.ts',
+			'projects.a in tasks.ts',
+		]);
 	});
 
 	it('finds the formal address and a form argument', () => {

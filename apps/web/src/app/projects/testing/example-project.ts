@@ -1,5 +1,5 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- test data is mutable */
-import type { ProjectDetail, TaskSummary } from '@wegweiser/shared';
+import type { ListedTask, ProjectDetail, TaskSummary } from '@wegweiser/shared';
 
 import { BOARD_ME } from '#/auth/testing/example-people';
 
@@ -39,9 +39,18 @@ function exampleTask(id: string, name: string, changes: Partial<TaskSummary> = {
 	};
 }
 
+/**
+ * @param args - What `exampleTask` takes.
+ * @returns An invented task as its project lists it, without values.
+ */
+function exampleListedTask(...args: Parameters<typeof exampleTask>): ListedTask {
+	return { ...exampleTask(...args), subtaskValues: [], values: [] };
+}
+
 /** An invented project with `write`: three open tasks and a done one. */
 const EXAMPLE_PROJECT: ProjectDetail = {
 	archived: false,
+	fields: [],
 	id: '0b1f6c1e-3f3a-4f43-9a58-6f2f1d0a1a11',
 	level: 'write',
 	name: 'Gartenpflege',
@@ -51,18 +60,18 @@ const EXAMPLE_PROJECT: ProjectDetail = {
 		{ id: SECTIONS.done, name: 'Erledigt' },
 	],
 	tasks: [
-		exampleTask(TASKS.gutter, 'Dachrinne reinigen', {
+		exampleListedTask(TASKS.gutter, 'Dachrinne reinigen', {
 			due: '2000-01-15',
 			priority: 'high',
 			responsible: [{ kind: 'role', role: 'board' }],
 			subtasks: { done: 1, total: 3 },
 		}),
-		exampleTask(TASKS.hedge, 'Hecke schneiden', {
+		exampleListedTask(TASKS.hedge, 'Hecke schneiden', {
 			responsible: [
 				{ kind: 'person', person: { active: true, id: BOARD_ME.id, name: 'Erika Beispiel' } },
 			],
 		}),
-		exampleTask(TASKS.contractor, 'Angebot Gärtner einholen', {
+		exampleListedTask(TASKS.contractor, 'Angebot Gärtner einholen', {
 			priority: 'low',
 			responsible: [
 				{
@@ -80,11 +89,11 @@ const EXAMPLE_PROJECT: ProjectDetail = {
 			],
 			sectionId: SECTIONS.progress,
 		}),
-		exampleTask(TASKS.lawn, 'Rasen mähen', {
+		exampleListedTask(TASKS.lawn, 'Rasen mähen', {
 			completedAt: '2027-01-04T10:00:00.000Z',
 			sectionId: SECTIONS.progress,
 		}),
 	],
 };
 
-export { EXAMPLE_PROJECT, exampleTask, SECTIONS, TASKS };
+export { EXAMPLE_PROJECT, exampleListedTask, exampleTask, SECTIONS, TASKS };

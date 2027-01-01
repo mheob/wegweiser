@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { applicationConfig } from '@storybook/angular-vite';
+import { registerProjectSettingsTexts } from '@wegweiser/shared';
 import { expect, userEvent } from 'storybook/test';
 
 import { NamedRowComponent } from '#/projects/named-row';
@@ -41,6 +42,9 @@ class NamedRowStory {
 const NAME = 'Zu erledigen';
 
 const meta = preview.meta({
+	beforeEach() {
+		registerProjectSettingsTexts();
+	},
 	component: NamedRowStory,
 	decorators: [applicationConfig({ providers: [provideProjects()] })],
 	title: 'Projects/Named row',

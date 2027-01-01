@@ -22,6 +22,7 @@ const LIST = {
 };
 const DETAIL = {
 	archived: false,
+	fields: [],
 	id: PROJECT_ID,
 	level: 'manage',
 	name: 'Treppenhaus',

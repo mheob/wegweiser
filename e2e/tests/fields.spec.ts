@@ -1,15 +1,23 @@
 import { setTimeout } from 'node:timers/promises';
 
-import type { Locator, Page } from '@playwright/test';
-import { API_PATHS, taskDetailSchema } from '@wegweiser/shared';
+import type { APIRequestContext, Locator, Page } from '@playwright/test';
+import { API_PATHS, projectDetailSchema, taskDetailSchema } from '@wegweiser/shared';
 
 import { expectNoViolations } from '#support/axe';
-import { letIn, seedField, seedFilled, seedOption, seedValue, sendValue } from '#support/fields';
+import {
+	type Filled,
+	letIn,
+	seedField,
+	seedFilled,
+	seedOption,
+	seedValue,
+	sendValue,
+} from '#support/fields';
 import { exampleEmail, expect, test } from '#support/fixtures';
 import { tabTo } from '#support/keyboard';
 import { expectFitsNarrow, useNarrowLargeText } from '#support/narrow';
 import { writeHeaders } from '#support/people';
-import { member, region, seedProject, seedTask } from '#support/projects';
+import { member, region, seedProject, seedSubtask, seedTask } from '#support/projects';
 import { seedProvider } from '#support/providers';
 
 // Signed in as the first admin, who is on the Beirat too, except where a person of their own is set
@@ -44,6 +52,87 @@ async function openFields(page: Page, projectId: string): Promise<Locator> {
 	await expect(card.getByRole('button', { name: 'Feld hinzufügen' })).toBeVisible();
 
 	return card;
+}
+
+/** What the list of a project is sorted and filtered by, all in one section. */
+interface Listed extends Filled {
+	/** The sub-task's company. */
+	readonly company: string;
+	/** Only this one is without a value. */
+	readonly empty: string;
+	/** The smaller area, and no company of its own. */
+	readonly small: string;
+	readonly subtask: string;
+}
+
+/**
+ * Creates a project with three tasks: one with a value in every field, one with a small area and a
+ * sub-task with a company and an amount, and one without any value.
+ *
+ * @param request - The API client of the admin.
+ * @param baseURL - The `baseURL` fixture.
+ * @param names - The names of the project and the full task, and the run that ends all names.
+ * @returns The ids, and the names of the rest.
+ */
+async function seedListed(
+	request: APIRequestContext,
+	baseURL: string | undefined,
+	names: { readonly project: string; readonly run: string; readonly task: string },
+): Promise<Listed> {
+	const { project, run, task } = names;
+	const filled = await seedFilled(request, baseURL, {
+		company: `Beispiel Pflasterbau ${run}`,
+		names: { project, task },
+	});
+	const { fields, projectId, sectionId } = filled;
+	const company = `Beispiel Tiefbau ${run}`;
+	const empty = `Hecke umsetzen ${run}`;
+	const small = `Rinne setzen ${run}`;
+	const subtask = `Gully anschließen ${run}`;
+	const taskId = await seedTask(request, baseURL, { name: small, projectId, sectionId });
+	await seedTask(request, baseURL, { name: empty, projectId, sectionId });
+	const child = await seedSubtask(request, baseURL, { name: subtask, parentId: taskId, projectId });
+	const value = await seedProvider(request, baseURL, { company });
+	await seedValue(request, baseURL, {
+		fieldId: fields.number,
+		request: { type: 'number', value: '90' },
+		taskId,
+	});
+	await seedValue(request, baseURL, {
+		fieldId: fields.provider,
+		request: { type: 'provider', value },
+		taskId: child,
+	});
+	await seedValue(request, baseURL, {
+		fieldId: fields.amount,
+		request: { type: 'amount', value: 815_239 },
+		taskId: child,
+	});
+	return { ...filled, company, empty, small, subtask };
+}
+
+// `exact`, as the buttons of the active filters have the word in their names too.
+const filterButton = (page: Page): Locator =>
+	page.getByRole('button', { exact: true, name: 'Filter' });
+const filterForm = (page: Page): Locator => page.getByRole('form', { name: 'Filter' });
+const activeFilters = (page: Page): Locator => page.getByRole('group', { name: 'Aktive Filter' });
+// The tasks of the list or the board, in their order.
+const shownTasks = (page: Page): Locator => page.locator('[data-task]');
+// By the cells: on a narrow screen they are lines with a label, and there is no head.
+const columnCells = (page: Page, name: string): Locator => page.locator(`td[data-label="${name}"]`);
+
+/**
+ * Opens the form and chooses the field.
+ *
+ * @param page - The page of a project.
+ * @param field - The name of the field.
+ * @returns The form.
+ */
+async function openFilter(page: Page, field: string): Promise<Locator> {
+	await filterButton(page).click();
+	const form = filterForm(page);
+	await form.getByLabel('Feld', { exact: true }).selectOption({ label: field });
+	return form;
 }
 
 test('a manager sets up fields of every type, and a board member fills them in', async ({
@@ -355,6 +444,199 @@ test('house staff who may edit learn neither of amounts nor of contact details',
 	await context.close();
 });
 
+test('columns and sort stay after a reload, filters do not', async ({
+	baseURL,
+	page,
+	request,
+}, testInfo) => {
+	const run = `${testInfo.project.name}-${testInfo.repeatEachIndex}-${testInfo.retry}`;
+	const task = `Pflaster heben ${run}`;
+	const listed = await seedListed(request, baseURL, { project: `Hofpflaster ${run}`, run, task });
+	const { company, empty, small, subtask } = listed;
+	await page.goto(`/projekte/${listed.projectId}`);
+
+	// Until the person chooses, the first two fields are columns.
+	await expect(shownTasks(page)).toContainText([task, small, empty]);
+	await expect(columnCells(page, 'Angebotsnummer')).toHaveText(['A-2027-14', /.+/u, /.+/u]);
+	await expect(columnCells(page, 'Firma')).toHaveCount(0);
+
+	await page.getByRole('button', { exact: true, name: 'Spalten' }).click();
+	const columns = page.getByRole('group', { exact: true, name: 'Spalten' });
+	await columns.getByLabel('Angebotsnummer').uncheck();
+	await columns.getByLabel('Firma').check();
+	await page.reload();
+
+	await expect(columnCells(page, 'Firma')).toContainText([
+		'Beispiel Pflasterbau',
+		'Keine Angabe',
+		'Keine Angabe',
+	]);
+	await expect(columnCells(page, 'Angebotsnummer')).toHaveCount(0);
+
+	// The task without a value comes last in both directions.
+	const sort = page.getByLabel('Sortieren nach');
+	await sort.selectOption({ label: 'Fläche in m²' });
+
+	await expect(shownTasks(page)).toContainText([small, task, empty]);
+
+	await page.getByRole('button', { name: 'Sortierrichtung: Aufsteigend' }).click();
+
+	await expect(shownTasks(page)).toContainText([task, small, empty]);
+
+	const form = await openFilter(page, 'Firma');
+	await form.getByLabel(company).check();
+	await form.getByRole('button', { name: 'Anwenden' }).click();
+
+	// Only a sub-task has this company: its task shows, and names it.
+	await expect(shownTasks(page)).toContainText([small]);
+	await expect(activeFilters(page).getByText(`Firma: ${company}`)).toBeVisible();
+	await expect(page.getByText('1 Aufgabe wird angezeigt.')).toBeVisible();
+
+	await page.getByRole('tab', { name: 'Board' }).click();
+
+	await expect(shownTasks(page)).toContainText([small]);
+
+	await page.getByRole('tab', { name: 'Liste' }).click();
+	await shownTasks(page).getByRole('link', { name: subtask }).click();
+	const panel = region(page, subtask);
+
+	await expect(panel.getByLabel('Firma').locator('option:checked')).toHaveText(company);
+
+	await panel.getByRole('button', { name: 'Schließen' }).click();
+
+	await expect(activeFilters(page)).toBeVisible();
+
+	await page.reload();
+
+	await expect(shownTasks(page)).toContainText([task, small, empty]);
+	await expect(activeFilters(page)).toHaveCount(0);
+	await expect(sort.locator('option:checked')).toHaveText('Fläche in m²');
+	await expect(page.getByRole('button', { name: 'Sortierrichtung: Absteigend' })).toBeVisible();
+	await expect(columnCells(page, 'Firma')).toHaveCount(3);
+});
+
+test('a half-typed date in a filter is refused in words', async ({
+	baseURL,
+	page,
+	request,
+}, testInfo) => {
+	const run = `${testInfo.project.name}-${testInfo.repeatEachIndex}-${testInfo.retry}`;
+	const task = `Treppe abnehmen ${run}`;
+	const names = { project: `Kellertreppe ${run}`, task };
+	const { projectId, sectionId } = await seedFilled(request, baseURL, {
+		company: `Beispiel Treppenbau ${run}`,
+		names,
+	});
+	await seedTask(request, baseURL, { name: `Geländer prüfen ${run}`, projectId, sectionId });
+	await page.goto(`/projekte/${projectId}`);
+	const form = await openFilter(page, 'Abnahme');
+	const from = form.getByLabel('Von');
+	// Real keys, one part of the date each: `fill` would set a whole date at once.
+	await from.focus();
+	await page.keyboard.type('03');
+	await form.getByRole('button', { name: 'Anwenden' }).click();
+
+	await expect(form.getByRole('alert')).toHaveText('Bitte ein vollständiges Datum eingeben.');
+	await expect(from).toBeFocused();
+	await expect(activeFilters(page)).toHaveCount(0);
+	await expect(shownTasks(page)).toHaveCount(2);
+
+	// Day and month are the same, so the order of the two does not matter.
+	await page.keyboard.type('03032027');
+	await page.keyboard.press('Enter');
+
+	await expect(activeFilters(page).getByText('Abnahme: ab 03.03.2027')).toBeVisible();
+	await expect(shownTasks(page)).toContainText([task]);
+});
+
+test('house staff find no amount in columns, sort, filters or the answer', async ({
+	baseURL,
+	browser,
+	request,
+}, testInfo) => {
+	const run = `${testInfo.project.name}-${testInfo.repeatEachIndex}-${testInfo.retry}`;
+	const task = `Schacht öffnen ${run}`;
+	const names = { project: `Regenwasser ${run}`, run: `Regen ${run}`, task };
+	const { company, fields, projectId, small } = await seedListed(request, baseURL, names);
+	const { context, page } = await member({
+		baseURL,
+		browser,
+		email: exampleEmail(testInfo, 'peter.probe', 'filters'),
+		name: `Peter Probe ${run}`,
+		request,
+		role: 'house_staff',
+	});
+	await letIn(request, baseURL, { level: 'write', person: context.request, projectId });
+	const path = `${API_PATHS.projects}/${projectId}`;
+	/** The amount field, the amounts of a task and a sub-task, and the contact details of a company. */
+	const secrets = ['Kosten', fields.amount, '471147', '815239', '5550177', 'info@example.org'];
+	const known = await request.get(path);
+	const full = await known.text();
+
+	// Someone from the Beirat gets the amounts, but nobody gets contact details here.
+	expect(secrets.filter((secret) => full.includes(secret))).toStrictEqual(secrets.slice(0, 4));
+
+	const answer = await context.request.get(path);
+
+	expect(answer.status()).toBe(200);
+
+	const body = await answer.text();
+
+	expect(secrets.filter((secret) => body.includes(secret))).toStrictEqual([]);
+
+	const visible = projectDetailSchema.parse(JSON.parse(body)).fields.map(({ name }) => name);
+
+	expect(visible).toStrictEqual([
+		'Angebotsnummer',
+		'Fläche in m²',
+		'Abnahme',
+		'Stand',
+		'Ansprechperson',
+		'Firma',
+	]);
+
+	const asked: string[] = [];
+	page.on('request', (sent) => {
+		asked.push(new URL(sent.url()).pathname);
+	});
+	await page.goto(`/projekte/${projectId}`);
+
+	await expect(shownTasks(page)).toHaveCount(3);
+	await expect(page.getByLabel('Sortieren nach').locator('optgroup option')).toHaveText(visible);
+
+	await page.getByRole('button', { exact: true, name: 'Spalten' }).click();
+	const columns = page.getByRole('group', { exact: true, name: 'Spalten' });
+
+	await expect(columns.locator('label')).toHaveText(visible);
+
+	for (const name of visible) await columns.getByLabel(name).check();
+
+	await expect(columnCells(page, 'Firma')).toHaveCount(3);
+
+	const form = await openFilter(page, 'Firma');
+
+	await expect(form.getByLabel('Feld', { exact: true }).locator('option')).toHaveText([
+		'Bitte wählen',
+		...visible,
+	]);
+	// Trades come from the list of service providers, which is not for house staff.
+	await expect(form.getByLabel('Gewerk')).toHaveCount(0);
+
+	await form.getByLabel(company).check();
+	await form.getByRole('button', { name: 'Anwenden' }).click();
+
+	await expect(shownTasks(page)).toContainText([small]);
+
+	await page.waitForLoadState('networkidle');
+	const source = await page.content();
+	const shown = [...secrets, '4.711,47', '8.152,39'];
+
+	expect(shown.filter((secret) => source.includes(secret))).toStrictEqual([]);
+	expect(asked.filter((name) => name.startsWith(API_PATHS.providers))).toStrictEqual([]);
+
+	await context.close();
+});
+
 test('fields are set up, filled in and deleted with the keyboard alone', async ({
 	baseURL,
 	page,
@@ -422,6 +704,125 @@ test('fields are set up, filled in and deleted with the keyboard alone', async (
 	await expect(name).toBeFocused();
 });
 
+test('columns, sort and filters work with the keyboard alone', async ({
+	baseURL,
+	page,
+	request,
+}, testInfo) => {
+	const run = `${testInfo.project.name}-${testInfo.repeatEachIndex}-${testInfo.retry}`;
+	const task = `Brunnen reinigen ${run}`;
+	const names = { project: `Brunnenhof ${run}`, run: `Brunnen ${run}`, task };
+	const { empty, projectId, small } = await seedListed(request, baseURL, names);
+	await page.goto(`/projekte/${projectId}`);
+
+	await expect(shownTasks(page)).toContainText([task, small, empty]);
+
+	const columns = page.getByRole('button', { exact: true, name: 'Spalten' });
+	await tabTo(page, columns);
+	await page.keyboard.press('Enter');
+	const choices = page.getByRole('group', { exact: true, name: 'Spalten' });
+	await tabTo(page, choices.getByLabel('Stand'));
+	await page.keyboard.press('Space');
+
+	await expect(columnCells(page, 'Stand')).toHaveCount(3);
+
+	await page.keyboard.press('Escape');
+
+	await expect(choices).toHaveCount(0);
+	await expect(columns).toBeFocused();
+
+	// A letter picks an entry of a list without opening it, on every system.
+	await tabTo(page, page.getByLabel('Sortieren nach'), 'Shift+Tab');
+	await page.keyboard.type('Fläche');
+
+	await expect(shownTasks(page)).toContainText([small, task, empty]);
+
+	await page.keyboard.press('Tab');
+	await page.keyboard.press('Enter');
+
+	await expect(shownTasks(page)).toContainText([task, small, empty]);
+	await expect(page.getByRole('button', { name: 'Sortierrichtung: Absteigend' })).toBeFocused();
+
+	await tabTo(page, filterButton(page));
+	await page.keyboard.press('Enter');
+	const form = filterForm(page);
+	await tabTo(page, form.getByLabel('Feld', { exact: true }));
+	await page.keyboard.type('Stand');
+	await tabTo(page, form.getByLabel('Beauftragt'));
+	await page.keyboard.press('Space');
+	await tabTo(page, form.getByRole('button', { name: 'Anwenden' }));
+	await page.keyboard.press('Enter');
+
+	await expect(shownTasks(page)).toContainText([task]);
+	await expect(activeFilters(page).getByText('Stand: Beauftragt')).toBeFocused();
+
+	await page.keyboard.press('Tab');
+
+	await expect(
+		page.getByRole('button', { name: 'Filter entfernen: Stand: Beauftragt' }),
+	).toBeFocused();
+
+	await page.keyboard.press('Enter');
+
+	await expect(shownTasks(page)).toHaveCount(3);
+	await expect(filterButton(page)).toBeFocused();
+});
+
+test('no axe violations on columns and filters in light and dark', async ({
+	baseURL,
+	page,
+	request,
+}, testInfo) => {
+	const run = `${testInfo.project.name}-${testInfo.repeatEachIndex}-${testInfo.retry}`;
+	const task = `Mauer verputzen ${run}`;
+	const names = { project: `Gartenmauer ${run}`, run: `Mauer ${run}`, task };
+	const { company, projectId, small } = await seedListed(request, baseURL, names);
+
+	for (const colorScheme of schemes) {
+		const label = (state: string): string => `${state} (${colorScheme})`;
+		await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+		await page.goto(`/projekte/${projectId}`);
+
+		await expect(page.locator(`html[data-theme="${colorScheme}"]`)).toHaveCount(1);
+		await expect(shownTasks(page)).toHaveCount(3);
+
+		await page.getByLabel('Sortieren nach').selectOption({ label: 'Kosten' });
+		await page.getByRole('button', { exact: true, name: 'Spalten' }).click();
+
+		await expect(page.getByRole('group', { exact: true, name: 'Spalten' })).toBeVisible();
+
+		await page.waitForLoadState('networkidle');
+		await expectNoViolations(page, label('choosing columns'));
+
+		const form = await openFilter(page, 'Kosten');
+		await form.getByLabel('Von (€)').fill('viel');
+		await form.getByRole('button', { name: 'Anwenden' }).click();
+
+		await expect(form.getByRole('alert')).toContainText('Bitte einen Betrag eingeben');
+
+		await expectNoViolations(page, label('a filter that is refused'));
+
+		await form.getByLabel('Feld', { exact: true }).selectOption({ label: 'Firma' });
+		await form.getByLabel(company).check();
+
+		await expectNoViolations(page, label('a filter by a company'));
+
+		await form.getByRole('button', { name: 'Anwenden' }).click();
+
+		await expect(shownTasks(page)).toContainText([small]);
+
+		await expectNoViolations(page, label('a filtered list'));
+
+		await page.getByRole('tab', { name: 'Board' }).click();
+
+		await expect(page.getByRole('group', { name: 'Board' })).toBeVisible();
+
+		await expectNoViolations(page, label('a filtered board'));
+
+		await page.getByRole('tab', { name: 'Liste' }).click();
+	}
+});
+
 test('no axe violations on the fields in light and dark', async ({
 	baseURL,
 	browser,
@@ -480,7 +881,7 @@ test('no axe violations on the fields in light and dark', async ({
 		await readerPage.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
 		await readerPage.goto(`/aufgaben/${taskId}`);
 
-		await expect(readerPage.getByText('A-2027-14')).toBeVisible();
+		await expect(region(readerPage, task).getByText('A-2027-14')).toBeVisible();
 
 		await expectNoViolations(readerPage, label('fields to read only'));
 	}
@@ -523,6 +924,23 @@ test('the fields fit a narrow screen with large text', async ({
 	await expect(page.getByRole('link', { name: 'Zum Dienstleister' })).toBeVisible();
 
 	await expectFitsNarrow(page, 'fields of a task');
+
+	await page.goto(`/projekte/${projectId}`);
+	await page.getByRole('button', { exact: true, name: 'Spalten' }).click();
+	await page.getByRole('group', { exact: true, name: 'Spalten' }).getByLabel(field).check();
+
+	await expect(columnCells(page, field)).toHaveText(option);
+
+	const form = await openFilter(page, field);
+	await form.getByLabel(option).check();
+
+	await expectFitsNarrow(page, 'form of a filter');
+
+	await form.getByRole('button', { name: 'Anwenden' }).click();
+
+	await expect(activeFilters(page).getByText(option)).toBeVisible();
+
+	await expectFitsNarrow(page, 'list with a filter');
 
 	await page.goto(`/dienstleister/${providerId}`);
 

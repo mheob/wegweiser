@@ -113,7 +113,7 @@ export const helpArea = {
 	'help.guide.projectsFields.step3.text':
 		'Der Typ sagt, was in das Feld passt. »Text« ist eine Zeile mit höchstens 500 Zeichen, »Zahl« eine Zahl mit oder ohne Komma, »Betrag« eine Summe in Euro und »Datum« ein bestimmter Tag. »Person« ist jemand, der das Projekt sehen darf, »Dienstleister« eine Firma aus der gemeinsamen Liste. Bei »Auswahl« legst du unter dem Feld mit »Option hinzufügen« fest, was zur Wahl steht, zum Beispiel »Angefragt« und »Beauftragt«. Die Einheit einer Zahl schreibst du in den Namen, zum Beispiel »Fläche in m²«.',
 	'help.guide.projectsFields.step4.text':
-		'Kosten gehören in den Typ »Betrag«. Nur Beirat und Hausverwaltung sehen dieses Feld in einer Aufgabe. Allen anderen zeigt die Aufgabe nicht, dass es das Feld gibt. Wer das Projekt verwaltet, aber keine dieser Rollen hat, sieht in den Projekteinstellungen nur Name und Typ. Felder mit einem anderen Typ sehen alle im Projekt. Schreib dort deshalb keine Beträge hinein.',
+		'Kosten gehören in den Typ »Betrag«. Nur Beirat und Hausverwaltung sehen dieses Feld in den Aufgaben, als Spalte und im Filter. Alle anderen erfahren dort nicht, dass es das Feld gibt. Wer das Projekt verwaltet, aber keine dieser Rollen hat, sieht in den Projekteinstellungen nur Name und Typ. Felder mit einem anderen Typ sehen alle im Projekt. Schreib dort deshalb keine Beträge hinein.',
 	'help.guide.projectsFields.step5.text':
 		'Zum Ausfüllen öffnest du eine Aufgabe. Die Felder stehen über der Beschreibung. Du brauchst dafür das Recht »Bearbeiten«. Gespeichert wird ohne Schaltfläche, sobald du etwas auswählst oder das Feld verlässt. Jedes Feld darf leer bleiben. Einen Betrag schreibst du zum Beispiel so: »1.234,56«. Versteht WEGweiser eine Eingabe nicht, steht der Grund am Feld und deine Eingabe bleibt stehen. In einem archivierten Projekt kannst du die Felder nur ansehen.',
 	'help.guide.projectsFields.step6.text':
@@ -121,7 +121,7 @@ export const helpArea = {
 	'help.guide.projectsFields.step7.text':
 		'Im Verlauf der Aufgabe steht, wer wann welches Feld geändert hat, aber nicht, was darin stand. Bei Beträgen sehen Beirat und Hausverwaltung dort auch den alten und den neuen Betrag. Für alle anderen fehlt dieser Eintrag.',
 	'help.guide.projectsFields.step8.text':
-		'Mit dem Recht »Verwalten« änderst du in den Projekteinstellungen den Namen eines Feldes und wählst »Speichern«. Mit »Nach oben« und »Nach unten« ordnest du die Felder. In dieser Reihenfolge stehen sie auch in den Aufgaben. Die Optionen einer Auswahl änderst du genauso.',
+		'Mit dem Recht »Verwalten« änderst du in den Projekteinstellungen den Namen eines Feldes und wählst »Speichern«. Mit »Nach oben« und »Nach unten« ordnest du die Felder. In dieser Reihenfolge stehen sie auch in den Aufgaben und als Spalten in der Liste. Die Optionen einer Auswahl änderst du genauso.',
 	'help.guide.projectsFields.step9.text':
 		'Wählst du »Löschen«, sagt dir WEGweiser zuerst, in wie vielen Aufgaben das Feld ausgefüllt ist. Bestätigst du, ist das Feld mit allen Einträgen weg. Löschst du eine Option, ist das Feld in den Aufgaben leer, in denen sie gewählt war. Beides lässt sich nicht rückgängig machen. Ein Feld vom Typ »Betrag« kann nur löschen, wer Beträge sehen darf. Die gelöschten Beträge stehen für Beirat und Hausverwaltung weiter im Verlauf der Aufgaben.',
 	'help.guide.projectsFields.step10.text':
@@ -143,6 +143,29 @@ export const helpArea = {
 	'help.guide.projectsFiles.step7.text':
 		'WEGweiser löscht eine Datei automatisch zehn Jahre, nachdem ihre Aufgabe erledigt wurde. Bei einer Unteraufgabe, die nie abgehakt wurde, zählt die übergeordnete Aufgabe. Öffnest du die Aufgabe wieder, läuft die Frist nicht weiter. Dateien an Aufgaben, die nie erledigt werden, bleiben.',
 	'help.guide.projectsFiles.title': 'Dateien anhängen',
+	'help.guide.projectsFilter.lead':
+		'So zeigst du eigene Felder als Spalten und findest in einem Projekt die Aufgaben, die du gerade brauchst.',
+	'help.guide.projectsFilter.step1.text':
+		'Öffne ein Projekt, das eigene Felder hat. Die Liste zeigt die ersten beiden als Spalten. Wähle »Spalten« und setze Haken bei den Feldern, die du sehen möchtest. Du kannst auch alle Haken entfernen. Auf schmalen Bildschirmen stehen die Felder untereinander bei der Aufgabe. Die Karten im Board zeigen keine eigenen Felder. Felder vom Typ »Betrag« gibt es als Spalte, beim Sortieren und im Filter nur für Beirat und Hausverwaltung.',
+	'help.guide.projectsFilter.step2.text':
+		'Unter »Sortieren nach« stehen auch die eigenen Felder. Wählst du eines, kehrst du mit der Schaltfläche daneben zwischen »Aufsteigend« und »Absteigend« um. Aufgaben ohne Eintrag in diesem Feld stehen immer am Ende. Eine Auswahl wird in der Reihenfolge ihrer Optionen sortiert. Die Sortierung gilt in jedem Abschnitt, in der Liste und im Board.',
+	'help.guide.projectsFilter.step3.text':
+		'Zum Filtern wählst du »Filter« und dann das Feld. Bei »Auswahl«, »Person« und »Dienstleister« setzt du einen oder mehrere Haken: Es reicht, wenn einer davon passt. Bei »Text« trägst du unter »Enthält« einen Teil des Textes ein. Bei »Zahl«, »Betrag« und »Datum« füllst du »Von«, »Bis« oder beides aus. Beide Grenzen gehören dazu. Mit »Anwenden« gilt der Filter für Liste und Board.',
+	'help.guide.projectsFilter.step4.text':
+		'Mit »Ohne Angabe« findest du Aufgaben, in denen das Feld leer ist. Beirat und Hausverwaltung können ein Feld vom Typ »Dienstleister« auch nach »Gewerk« filtern.',
+	'help.guide.projectsFilter.step5.alt':
+		'Ein Projekt als Liste mit den Spalten »Kosten« und »Firma«. Darüber steht ein aktiver Filter nach einer Firma mit der Zahl der angezeigten Aufgaben.',
+	'help.guide.projectsFilter.step5.text':
+		'Über den Aufgaben steht, welche Filter aktiv sind und wie viele Aufgaben angezeigt werden. Jedes Feld hat höchstens einen Filter. Filterst du nach mehreren Feldern, müssen alle Filter passen. Wähle einen Filter, um ihn zu ändern, oder das Kreuz daneben, um ihn zu entfernen. »Alle Filter löschen« entfernt alle auf einmal.',
+	'help.guide.projectsFilter.step6.text':
+		'Ein Filter findet auch Unteraufgaben. Dann erscheint die Aufgabe, und unter ihrem Namen steht »Passt:« mit der Unteraufgabe, die du dort direkt öffnen kannst. Auch eine erledigte Unteraufgabe wird genannt, mit dem Zusatz »(erledigt)«. Mehrere Filter müssen dabei auf dieselbe Aufgabe oder dieselbe Unteraufgabe passen. Bei »Ohne Angabe« zählt nur die Aufgabe selbst. Solange ein solcher Filter aktiv ist, werden Unteraufgaben nicht durchsucht. Auch Spalten und Sortierung richten sich nur nach der Aufgabe selbst.',
+	'help.guide.projectsFilter.step7.text':
+		'»Anzeigen« und »Nur meine« gelten zusätzlich zum Filter und richten sich nach der Aufgabe, nicht nach ihren Unteraufgaben. Fehlt dir eine Aufgabe, prüfe auch diese beiden. Legst du eine Aufgabe an, die nicht zum Filter passt, sagt dir WEGweiser, dass sie angelegt, aber ausgeblendet ist.',
+	'help.guide.projectsFilter.step8.text':
+		'Die Spalten und die Sortierung nach einem eigenen Feld merkt sich WEGweiser auf diesem Gerät für dieses Projekt. Alle anderen Sortierungen gelten für alle Projekte.',
+	'help.guide.projectsFilter.step9.text':
+		'Filter merkt sich WEGweiser nicht. Ein Filter endet, wenn du die Seite neu lädst, WEGweiser schließt oder dich abmeldest.',
+	'help.guide.projectsFilter.title': 'Aufgaben sortieren und filtern',
 	'help.guide.projectsMyTasks.lead':
 		'Hier siehst du auf einen Blick, was du zu tun hast, über alle Projekte hinweg.',
 	'help.guide.projectsMyTasks.step1.alt':
@@ -204,7 +227,7 @@ export const helpArea = {
 	'help.guide.projectsRights.title': 'Projekte und Rechte',
 	'help.guide.projectsTasks.lead': 'So legst du Aufgaben an, bearbeitest sie und hakst sie ab.',
 	'help.guide.projectsTasks.step1.text':
-		'Öffne »Projekte« und wähle ein Projekt. Die Aufgaben stehen nach Abschnitten geordnet. Mit »Sortieren nach«, »Anzeigen« und »Nur meine« passt du die Ansicht an.',
+		'Öffne »Projekte« und wähle ein Projekt. Die Aufgaben stehen nach Abschnitten geordnet. Mit »Sortieren nach«, »Anzeigen« und »Nur meine« passt du die Ansicht an. Hat das Projekt eigene Felder, kommen »Filter« und »Spalten« dazu.',
 	'help.guide.projectsTasks.step2.text':
 		'Mit »Liste« und »Board« wechselst du die Ansicht. Im Board ist jeder Abschnitt eine Spalte und jede Aufgabe eine Karte. Auf schmalen Bildschirmen stehen die Spalten untereinander. Deine Wahl bleibt auf diesem Gerät erhalten.',
 	'help.guide.projectsTasks.step3.text':

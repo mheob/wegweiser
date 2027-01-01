@@ -1,5 +1,5 @@
 import { applicationConfig } from '@storybook/angular-vite';
-import type { ProjectField } from '@wegweiser/shared';
+import { type ProjectField, registerProjectSettingsTexts } from '@wegweiser/shared';
 import { expect, userEvent, waitFor } from 'storybook/test';
 
 import { FIELDS, OPTIONS } from '#/fields/testing/example-fields';
@@ -27,6 +27,9 @@ function setup(answers: FieldsAnswers = {}): ReturnType<typeof applicationConfig
 
 const meta = preview.meta({
 	args: { field: PLACE, projectId: EXAMPLE_PROJECT.id },
+	beforeEach() {
+		registerProjectSettingsTexts();
+	},
 	component: FieldOptionsComponent,
 	title: 'Projects/Field options',
 });

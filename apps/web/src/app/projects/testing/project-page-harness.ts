@@ -36,14 +36,19 @@ function found<T>(value: T | null | undefined, name: string): T {
 /** The height of every task in a drag; jsdom has no layout. */
 const TASK_HEIGHT = 100;
 
-async function render(options: ProjectPageOptions = {}): Promise<Page> {
-	const fakes: Fakes = {};
-	TestBed.configureTestingModule({ providers: projectPageProviders(options, fakes) });
+/** @returns The page in the document, so elements can have the focus. */
+function open(): Pick<Page, 'fixture' | 'host'> {
 	const fixture = TestBed.createComponent(ProjectPage);
 	const host: unknown = fixture.nativeElement;
 	if (!(host instanceof HTMLElement)) throw new TypeError('The page has no element.');
-	// In the document, so elements can have the focus.
 	document.body.append(host);
+	return { fixture, host };
+}
+
+async function render(options: ProjectPageOptions = {}): Promise<Page> {
+	const fakes: Fakes = {};
+	TestBed.configureTestingModule({ providers: projectPageProviders(options, fakes) });
+	const { fixture, host } = open();
 	await fixture.whenStable();
 	return {
 		fixture,
@@ -51,6 +56,19 @@ async function render(options: ProjectPageOptions = {}): Promise<Page> {
 		projects: found(fakes.projects, 'projects'),
 		tasks: found(fakes.tasks, 'tasks'),
 	};
+}
+
+/**
+ * Leaves the page and opens it again, in the same app. It may still wait for answers.
+ *
+ * @param page - The page to leave.
+ * @param project - What its project is by then.
+ * @returns The new page.
+ */
+function reopen(page: Page, project: ProjectDetail): Page {
+	page.fixture.destroy();
+	page.projects.detail.set(project);
+	return { ...page, ...open() };
 }
 
 const textOf = (element: Element | null | undefined): string =>
@@ -155,6 +173,7 @@ export {
 	openMove,
 	press,
 	render,
+	reopen,
 	row,
 	textOf,
 };

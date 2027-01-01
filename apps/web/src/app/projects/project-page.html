@@ -30,9 +30,16 @@
 		role="tabpanel"
 		[attr.aria-labelledby]="'view-tab-' + view.current().view"
 	>
-		<app-task-toolbar />
+		<app-task-toolbar #toolbar [project]="shown" (filtered)="active.focusEntry($event)" />
 
 		<app-task-messages />
+
+		<app-active-filters
+			#active
+			[project]="shown"
+			(edit)="toolbar.openFilter($event)"
+			(unfocused)="toolbar.focusFilter()"
+		/>
 
 		@if (view.current().view === 'board') {
 			<app-task-board [project]="shown" />

@@ -5,3 +5,8 @@ ul {
 	list-style: none;
 	overflow-wrap: anywhere;
 }
+
+/* A table with columns of a fixed width lets a long mark wrap. */
+li .wg-chip {
+	white-space: var(--mark-wrap, nowrap);
+}

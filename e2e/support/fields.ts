@@ -239,4 +239,5 @@ async function letIn(
 	expect(saved.ok(), `setting the rights: ${saved.status()}`).toBe(true);
 }
 
+export type { Filled };
 export { letIn, seedField, seedFilled, seedOption, seedValue, sendValue };

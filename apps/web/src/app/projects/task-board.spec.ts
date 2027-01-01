@@ -1,5 +1,5 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- DOM types are mutable */
-import type { TaskSummary } from '@wegweiser/shared';
+import type { ListedTask } from '@wegweiser/shared';
 import { afterEach, assert, describe, expect, it } from 'vite-plus/test';
 
 import { TaskBoardComponent } from '#/projects/task-board';
@@ -37,7 +37,7 @@ const columns = (host: HTMLElement): unknown[] =>
 		name: textOf(column.querySelector('h2')),
 	}));
 
-const inSection = (id: string, sectionId: string): TaskSummary[] => {
+const inSection = (id: string, sectionId: string): ListedTask[] => {
 	const moved = EXAMPLE_PROJECT.tasks.find((task) => task.id === id);
 	assert(moved);
 	return [...EXAMPLE_PROJECT.tasks.filter((task) => task !== moved), { ...moved, sectionId }];

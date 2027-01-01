@@ -4,11 +4,13 @@ import { expect, userEvent, waitFor } from 'storybook/test';
 
 import { ProjectPage } from '#/projects/project-page';
 import { EXAMPLE_PROJECT, SECTIONS } from '#/projects/testing/example-project';
+import { projectWith } from '#/projects/testing/fields-project';
 import { LONG_PROJECT } from '#/projects/testing/long-project';
 import {
 	type ProjectPageOptions,
 	projectPageProviders,
 } from '#/projects/testing/project-page-providers';
+import { FIELDS } from '#/tasks/testing/example-fields';
 import { dragOnto, found } from '#/tasks/testing/story-drag';
 import preview from '#storybook/preview';
 import { t } from '#storybook/translate';
@@ -133,5 +135,20 @@ export const LongNamesNarrow = meta.story({
 		const board = found(canvasElement.querySelector('.board'));
 		await expect(board.scrollWidth).toBeLessThanOrEqual(board.clientWidth);
 		await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+	},
+});
+
+/** The board sorts by a field as the list does, and shows none of them on its cards. */
+export const SortedByField = meta.story({
+	decorators: [setup({ project: projectWith(FIELDS.amount) })],
+	async play({ canvas, canvasElement }) {
+		await userEvent.selectOptions(canvas.getByLabelText(t('tasks.view.sort')), FIELDS.amount.id);
+		const column = found(canvasElement.querySelector('.board-column'));
+		await expect(
+			[...column.querySelectorAll('li a')].map((link) => link.textContent),
+		).toStrictEqual(['Hecke schneiden', 'Dachrinne reinigen']);
+		await expect(found(canvasElement.querySelector('.board'))).not.toHaveTextContent(
+			FIELDS.amount.name,
+		);
 	},
 });

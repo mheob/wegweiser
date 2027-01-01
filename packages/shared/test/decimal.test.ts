@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 
 import {
+	compareDecimals,
 	decimalSchema,
 	formatCents,
 	formatDecimal,
@@ -160,6 +161,28 @@ describe(formatDecimal, () => {
 			expect(decimalSchema.parse(value)).toBe(value);
 			expect(parseDecimal(formatDecimal(value, locale), locale, MAX_DECIMALS)).toBe(value);
 		}
+	});
+});
+
+describe(compareDecimals, () => {
+	it.each([
+		['-10', '-2'],
+		['-2', '0'],
+		['-0.5', '0.5'],
+		['-0.5', '-0.000001'],
+		['0.09', '0.1'],
+		['2', '10'],
+		['9.999999', '10'],
+		// The same floating-point number.
+		['999999999999.999998', '999999999999.999999'],
+		['-999999999999.999999', '-999999999999.999998'],
+	])('puts %s before %s', (smaller, larger) => {
+		expect(compareDecimals(smaller, larger)).toBeLessThan(0);
+		expect(compareDecimals(larger, smaller)).toBeGreaterThan(0);
+	});
+
+	it.each(['0', '-0.5', '12.05', '999999999999.999999'])('finds %s equal to itself', (value) => {
+		expect(compareDecimals(value, value)).toBe(0);
 	});
 });
 

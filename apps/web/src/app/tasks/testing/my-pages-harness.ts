@@ -10,7 +10,12 @@ import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { API_PATHS, type MyTask, type ProjectListResponse } from '@wegweiser/shared';
+import {
+	API_PATHS,
+	type MyTask,
+	type ProjectDetail,
+	type ProjectListResponse,
+} from '@wegweiser/shared';
 
 import { SessionStore } from '#/auth/session-store';
 import { BOARD_ME } from '#/auth/testing/example-people';
@@ -42,6 +47,7 @@ class MyPages {
 	/** What the server has; all of it lies with the provider too. */
 	public tasks: readonly MyTask[] = EXAMPLE_MY_TASKS;
 	public projects: ProjectListResponse = EXAMPLE_PROJECTS;
+	public project: ProjectDetail = EXAMPLE_PROJECT;
 	public readonly http: HttpTestingController;
 	private harness: RouterTestingHarness | null = null;
 
@@ -129,7 +135,7 @@ class MyPages {
 			for (const request of this.lists()) request.flush({ tasks: this.tasks });
 			this.answerProvider();
 			this.flush(API_PATHS.projects, this.projects);
-			this.flush(PROJECT_URL, EXAMPLE_PROJECT);
+			this.flush(PROJECT_URL, this.project);
 			this.flush(`${PROJECT_URL}/people`, { people: [ERIKA] });
 			for (const [id, detail] of details) this.flush(`${API_PATHS.tasks}/${id}`, detail);
 		}

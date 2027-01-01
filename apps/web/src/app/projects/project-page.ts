@@ -1,4 +1,5 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the router and map types are mutable */
+/* oxlint-disable import/max-dependencies -- the page puts the controls, the views and what they share together */
 import {
 	ChangeDetectionStrategy,
 	Component,
@@ -17,13 +18,16 @@ import { isMissing, lastLoaded } from '#/api/last-loaded';
 import { SessionStore } from '#/auth/session-store';
 import { TPipe } from '#/i18n/t-pipe';
 import { NotFoundPage } from '#/pages/not-found-page';
+import { ActiveFiltersComponent } from '#/projects/active-filters';
 import { LoadProblemComponent } from '#/projects/load-problem';
 import { ProjectsApi } from '#/projects/projects-api';
+import { ShownTasks } from '#/projects/shown-tasks';
 import { TaskBoardComponent } from '#/projects/task-board';
 import { TaskListComponent } from '#/projects/task-list';
 import { ViewTabsComponent } from '#/projects/view-tabs';
 import { TaskActions } from '#/tasks/task-actions';
 import { TaskMessagesComponent } from '#/tasks/task-messages';
+import { TaskRows } from '#/tasks/task-rows';
 import { TaskToolbarComponent } from '#/tasks/task-toolbar';
 import { ViewSettings } from '#/tasks/view-settings';
 import { IconComponent } from '#/ui/icon';
@@ -37,6 +41,7 @@ import { IconComponent } from '#/ui/icon';
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	imports: [
+		ActiveFiltersComponent,
 		IconComponent,
 		LoadProblemComponent,
 		NotFoundPage,
@@ -48,7 +53,7 @@ import { IconComponent } from '#/ui/icon';
 		TPipe,
 		ViewTabsComponent,
 	],
-	providers: [TaskActions],
+	providers: [ShownTasks, TaskActions, TaskRows],
 	selector: 'app-project-page',
 	styleUrl: './project-page.css',
 	templateUrl: './project-page.html',
@@ -58,6 +63,7 @@ export class ProjectPage {
 	private readonly api = inject(ProjectsApi);
 	private readonly route = inject(ActivatedRoute);
 	private readonly session = inject(SessionStore);
+	private readonly shownTasks = inject(ShownTasks);
 	/** The project to show, where the address does not name it, as beside an open task. */
 	public readonly projectId = input<string>();
 	private readonly routeId = toSignal(
@@ -83,6 +89,10 @@ export class ProjectPage {
 
 	public constructor() {
 		this.actions.attach({
+			hidesNew: () => {
+				const project = this.project();
+				return project !== undefined && this.shownTasks.hidesNew(project);
+			},
 			projectId: () => this.id(),
 			// Not while the person types a new task: the alert is announced all the same.
 			takesFocus: () => document.activeElement?.id.startsWith('task-new-') !== true,

@@ -8,6 +8,7 @@ import { ADMIN_ME, BOARD_ME } from '#/auth/testing/example-people';
 import { ProjectsApi } from '#/projects/projects-api';
 import { EXAMPLE_PROJECT, TASKS } from '#/projects/testing/example-project';
 import { EXAMPLE_PROVIDER } from '#/providers/testing/example-providers';
+import { FieldFilters } from '#/tasks/field-filters';
 import { LostSaves } from '#/tasks/lost-saves';
 import { originOf } from '#/tasks/task-origin';
 import { EXAMPLE_MY_TASKS, exampleMyTask } from '#/tasks/testing/example-my-tasks';
@@ -112,6 +113,31 @@ describe('a task opened from a page', () => {
 		await close();
 
 		expect(pages.url).toBe(PROJECT);
+	});
+
+	it('opens a sub-task that a filter found, and returns the focus to its link', async () => {
+		const id = '99999999-0000-4000-8000-000000000001';
+		const value = { field: id, type: 'text' as const, value: 'Dach' };
+		const found = { completedAt: null, id: CHILD_ID, name: 'Laub entfernen', values: [value] };
+		const [gutter, ...others] = EXAMPLE_PROJECT.tasks;
+		pages.project = {
+			...EXAMPLE_PROJECT,
+			fields: [{ id, name: 'Ort', options: [], type: 'text' }],
+			tasks: [{ ...gutter, subtaskValues: [found] }, ...others],
+		};
+		await pages.open(PROJECT);
+		TestBed.inject(FieldFilters).set(EXAMPLE_PROJECT.id, id, { kind: 'contains', text: 'Dach' });
+		await pages.turn();
+		pages.element(`task-found-${CHILD_ID}`).focus();
+		await pages.click(`task-found-${CHILD_ID}`);
+		await pages.answer();
+
+		expect(document.activeElement?.id).toBe('task-panel-title');
+
+		await close();
+
+		expect(pages.url).toBe(PROJECT);
+		expect(document.activeElement?.id).toBe(`task-found-${CHILD_ID}`);
 	});
 
 	it('does not take the focus on a later visit', async () => {

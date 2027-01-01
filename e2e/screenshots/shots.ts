@@ -2,7 +2,7 @@
 interface Shot {
 	/** The file name the registry names: `<guide id>-<step number>.png`. */
 	readonly file: string;
-	/** The page to open, `:id` for the project of `fields`; the shot is the viewport, not the whole page. */
+	/** The page to open, `:id` for the project of `project`; the shot is the viewport, not the whole page. */
 	readonly route: string;
 	/**
 	 * Text that changes from run to run (a creation date the server sets) or must never show (a link, a
@@ -10,10 +10,10 @@ interface Shot {
 	 */
 	readonly mask?: RegExp;
 	/**
-	 * Whether the page is the settings of an invented project, scrolled to its fields. These shots come
-	 * last: the other pages show no project.
+	 * What the page shows of an invented project: its settings, scrolled to its fields, or its list with
+	 * a filter. These shots come last: the other pages show no project.
 	 */
-	readonly fields?: true;
+	readonly project?: 'fields' | 'filter';
 	/** Whether the list of service providers gets its invented companies first. */
 	readonly providers?: true;
 	/** Whether the page is shown to a visitor who is not signed in. */
@@ -29,7 +29,8 @@ interface Shot {
 const SHOTS: readonly Shot[] = [
 	{ file: 'admin-history-2.png', mask: /\b20\d\d\b/u, route: '/personen/verlauf' },
 	{ file: 'admin-invite-1.png', route: '/personen' },
-	{ fields: true, file: 'projects-fields-1.png', route: '/projekte/:id/einstellungen' },
+	{ file: 'projects-fields-1.png', project: 'fields', route: '/projekte/:id/einstellungen' },
+	{ file: 'projects-filter-5.png', project: 'filter', route: '/projekte/:id' },
 	{ file: 'projects-my-tasks-1.png', route: '/meine-aufgaben' },
 	{ file: 'projects-providers-1.png', providers: true, route: '/dienstleister' },
 	{ file: 'projects-rights-1.png', route: '/projekte' },

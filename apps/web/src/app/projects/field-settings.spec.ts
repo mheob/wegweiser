@@ -14,6 +14,7 @@ import {
 	germanTranslator as t,
 	type ProjectDetail,
 	type ProjectField,
+	registerProjectSettingsTexts,
 } from '@wegweiser/shared';
 import { afterEach, assert, beforeEach, describe, expect, it } from 'vite-plus/test';
 
@@ -94,6 +95,7 @@ describe(FieldSettingsComponent, () => {
 	let host: HTMLElement;
 
 	beforeEach(() => {
+		registerProjectSettingsTexts();
 		HTMLDialogElement.prototype.showModal = showModal;
 		HTMLDialogElement.prototype.close = close;
 		TestBed.configureTestingModule({

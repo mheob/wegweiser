@@ -1,6 +1,11 @@
 import type { ProjectDetail } from '@wegweiser/shared';
 
-import { EXAMPLE_PROJECT, exampleTask, SECTIONS, TASKS } from '#/projects/testing/example-project';
+import {
+	EXAMPLE_PROJECT,
+	exampleListedTask,
+	SECTIONS,
+	TASKS,
+} from '#/projects/testing/example-project';
 
 const LONG = 'Treppenhausfluruntergeschossbeleuchtungserneuerungsmassnahme';
 
@@ -12,7 +17,7 @@ export const LONG_PROJECT: ProjectDetail = {
 		{ id: SECTIONS.progress, name: `${LONG} ${LONG}` },
 	],
 	tasks: [
-		exampleTask(TASKS.gutter, LONG, {
+		exampleListedTask(TASKS.gutter, LONG, {
 			due: '2000-01-15',
 			priority: 'high',
 			responsible: [
@@ -23,6 +28,6 @@ export const LONG_PROJECT: ProjectDetail = {
 			],
 			subtasks: { done: 1, total: 12 },
 		}),
-		exampleTask(TASKS.hedge, `${LONG}${LONG}`),
+		exampleListedTask(TASKS.hedge, `${LONG}${LONG}`),
 	],
 };

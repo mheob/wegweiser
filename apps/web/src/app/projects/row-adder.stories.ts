@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { applicationConfig } from '@storybook/angular-vite';
+import { registerProjectSettingsTexts } from '@wegweiser/shared';
 import { expect, userEvent } from 'storybook/test';
 
 import { TPipe } from '#/i18n/t-pipe';
@@ -28,6 +29,9 @@ class RowAdderStory {
 }
 
 const meta = preview.meta({
+	beforeEach() {
+		registerProjectSettingsTexts();
+	},
 	component: RowAdderStory,
 	decorators: [applicationConfig({ providers: [provideProjects()] })],
 	title: 'Projects/Row adder',

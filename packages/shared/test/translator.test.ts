@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 
+import { de } from '#/i18n/messages/de/index';
 import {
 	createTranslator,
 	germanTranslator,
@@ -8,6 +9,7 @@ import {
 	loadMessages,
 	peekTranslator,
 	registerHelpTexts,
+	registerProjectSettingsTexts,
 	type MessageKey,
 } from '#/index';
 
@@ -69,13 +71,14 @@ describe(germanTranslator, () => {
 });
 
 describe(loadMessages, () => {
-	it('answers the whole catalog of a language, the help area included', async () => {
+	it('answers the whole catalog of a language, the lazy areas included', async () => {
 		const german = await loadMessages('de');
 		const english = await loadMessages('en');
 
 		expect(german['roles.owner']).toBe('Eigentümer');
 		expect(english['roles.owner']).toBe('Owner');
 		expect(german['help.glossary.passkey.term']).toBe('Passkey');
+		expect(german['projects.settings.archive']).toBe('Projekt archivieren');
 		expect(Object.keys(german)).toHaveLength(Object.keys(english).length);
 	});
 });
@@ -118,5 +121,33 @@ describe(registerHelpTexts, () => {
 		expect(isMessageKey('help.glossary.passkey.term')).toBe(true);
 		expect(germanTranslator('help.glossary.passkey.term')).toBe('Passkey');
 		expect(english('help.glossary.passkey.term')).toBe('Passkey');
+	});
+});
+
+describe(registerProjectSettingsTexts, () => {
+	it('makes the German texts of the project settings known, which are not loaded with the app', () => {
+		const english = createTranslator('en', {});
+		const moved = [
+			['projects.settings.archive', 'Projekt archivieren'],
+			['projects.fields.heading', 'Eigene Felder'],
+			['projects.fieldType.amount', 'Betrag'],
+			['projects.options.add', 'Option hinzufügen'],
+		] as const;
+		const keys = moved.map(([name]) => name);
+		const texts = moved.map(([, text]) => text);
+
+		expect(keys.filter((name) => isMessageKey(name))).toStrictEqual([]);
+		expect(keys.map((name) => germanTranslator(name))).toStrictEqual(keys);
+
+		registerProjectSettingsTexts();
+
+		expect(keys.filter((name) => isMessageKey(name))).toStrictEqual(keys);
+		expect(keys.map((name) => germanTranslator(name))).toStrictEqual(texts);
+		expect(keys.map((name) => english(name))).toStrictEqual(texts);
+	});
+
+	it('leaves the text the project page shows in the app', () => {
+		expect(de).toHaveProperty(['projects.settings.open'], 'Projekteinstellungen');
+		expect(de).not.toHaveProperty(['projects.settings.archive']);
 	});
 });

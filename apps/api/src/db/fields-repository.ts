@@ -74,6 +74,10 @@ interface FieldsRepository {
 	readonly amountsOfTasks: (taskIds: readonly string[]) => Promise<TaskAmount[]>;
 	/** @returns The values the task has, unsorted; an empty field has none. */
 	readonly values: (taskId: string) => Promise<ValueRecord[]>;
+	/** @returns Every value of the tasks and sub-tasks of the project, unsorted. */
+	readonly valuesOfProject: (
+		projectId: string,
+	) => Promise<(ValueRecord & { readonly taskId: string })[]>;
 	/**
 	 * Replaces or, with null, removes the value of a field on a task. The caller checks that the type
 	 * is the field's and that the task is in the field's project: the database does not.
@@ -324,6 +328,14 @@ function createFieldsRepository(db: Db): FieldsRepository {
 				.select(VALUE_RECORD_COLUMNS)
 				.from(customFieldValues)
 				.where(eq(customFieldValues.taskId, taskId));
+		},
+
+		async valuesOfProject(projectId) {
+			return db
+				.select({ ...VALUE_RECORD_COLUMNS, taskId: customFieldValues.taskId })
+				.from(customFieldValues)
+				.innerJoin(customFields, eq(customFields.id, customFieldValues.fieldId))
+				.where(eq(customFields.projectId, projectId));
 		},
 	};
 }

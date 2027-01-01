@@ -52,9 +52,15 @@ test('no axe violations on the signed-in pages in light and dark', async ({ page
 		{ heading: 'Sicherheit', path: '/einstellungen/sicherheit' },
 		{ heading: 'Personen', path: '/personen' },
 		{ heading: 'Verlauf der Rechte', path: '/personen/verlauf' },
+	]);
+});
+
+test('no axe violations on the help pages in light and dark', async ({ page }) => {
+	await checkPages(page, [
 		{ heading: 'Hilfe', path: '/hilfe' },
 		{ heading: 'Eine Person einladen', path: '/hilfe/admin-invite' },
 		{ heading: 'Eigene Felder nutzen', path: '/hilfe/projects-fields' },
+		{ heading: 'Aufgaben sortieren und filtern', path: '/hilfe/projects-filter' },
 		{ heading: 'Dienstleister pflegen', path: '/hilfe/projects-providers' },
 		{ heading: 'Begriffe', path: '/hilfe/begriffe' },
 	]);
