@@ -159,9 +159,9 @@ export const help = {
 	'help.guide.projectsFilter.step5.alt':
 		'A project as a list with the columns "Kosten" and "Firma". Above it is an active filter by a company, with the number of tasks shown.',
 	'help.guide.projectsFilter.step5.text':
-		'Above the tasks you see which filters are active and how many tasks are shown. Every field has at most one filter. If you filter by several fields, all filters must match. Choose a filter to change it, or the cross beside it to remove it. "Clear all filters" shows everything again.',
+		'Above the tasks you see which filters are active and how many tasks are shown. Every field has at most one filter. If you filter by several fields, all filters must match. Choose a filter to change it, or the cross beside it to remove it. "Clear all filters" removes all of them at once.',
 	'help.guide.projectsFilter.step6.text':
-		'A filter also finds sub-tasks. The task then appears, and below its name "Matches:" names the sub-task, which you can open right there. Several filters must match the same task or the same sub-task. For "Not given" only the task itself counts. While such a filter is active, sub-tasks are not searched. Columns and sorting also use only the task itself.',
+		'A filter also finds sub-tasks. The task then appears, and below its name "Matches:" names the sub-task, which you can open right there. A done sub-task is named too, with "(done)". Several filters must match the same task or the same sub-task. For "Not given" only the task itself counts. While such a filter is active, sub-tasks are not searched. Columns and sorting also use only the task itself.',
 	'help.guide.projectsFilter.step7.text':
 		'"Show" and "Only mine" apply in addition to the filter and look at the task, not at its sub-tasks. If you miss a task, check these two as well. When you add a task that does not match the filter, WEGweiser tells you that it has been added but is hidden.',
 	'help.guide.projectsFilter.step8.text':

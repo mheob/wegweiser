@@ -156,9 +156,9 @@ export const helpArea = {
 	'help.guide.projectsFilter.step5.alt':
 		'Ein Projekt als Liste mit den Spalten »Kosten« und »Firma«. Darüber steht ein aktiver Filter nach einer Firma mit der Zahl der angezeigten Aufgaben.',
 	'help.guide.projectsFilter.step5.text':
-		'Über den Aufgaben steht, welche Filter aktiv sind und wie viele Aufgaben angezeigt werden. Jedes Feld hat höchstens einen Filter. Filterst du nach mehreren Feldern, müssen alle Filter passen. Wähle einen Filter, um ihn zu ändern, oder das Kreuz daneben, um ihn zu entfernen. »Alle Filter löschen« zeigt wieder alles.',
+		'Über den Aufgaben steht, welche Filter aktiv sind und wie viele Aufgaben angezeigt werden. Jedes Feld hat höchstens einen Filter. Filterst du nach mehreren Feldern, müssen alle Filter passen. Wähle einen Filter, um ihn zu ändern, oder das Kreuz daneben, um ihn zu entfernen. »Alle Filter löschen« entfernt alle auf einmal.',
 	'help.guide.projectsFilter.step6.text':
-		'Ein Filter findet auch Unteraufgaben. Dann erscheint die Aufgabe, und unter ihrem Namen steht »Passt:« mit der Unteraufgabe, die du dort direkt öffnen kannst. Mehrere Filter müssen dabei auf dieselbe Aufgabe oder dieselbe Unteraufgabe passen. Bei »Ohne Angabe« zählt nur die Aufgabe selbst. Solange ein solcher Filter aktiv ist, werden Unteraufgaben nicht durchsucht. Auch Spalten und Sortierung richten sich nur nach der Aufgabe selbst.',
+		'Ein Filter findet auch Unteraufgaben. Dann erscheint die Aufgabe, und unter ihrem Namen steht »Passt:« mit der Unteraufgabe, die du dort direkt öffnen kannst. Auch eine erledigte Unteraufgabe wird genannt, mit dem Zusatz »(erledigt)«. Mehrere Filter müssen dabei auf dieselbe Aufgabe oder dieselbe Unteraufgabe passen. Bei »Ohne Angabe« zählt nur die Aufgabe selbst. Solange ein solcher Filter aktiv ist, werden Unteraufgaben nicht durchsucht. Auch Spalten und Sortierung richten sich nur nach der Aufgabe selbst.',
 	'help.guide.projectsFilter.step7.text':
 		'»Anzeigen« und »Nur meine« gelten zusätzlich zum Filter und richten sich nach der Aufgabe, nicht nach ihren Unteraufgaben. Fehlt dir eine Aufgabe, prüfe auch diese beiden. Legst du eine Aufgabe an, die nicht zum Filter passt, sagt dir WEGweiser, dass sie angelegt, aber ausgeblendet ist.',
 	'help.guide.projectsFilter.step8.text':
