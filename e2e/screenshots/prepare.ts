@@ -1,5 +1,10 @@
 import { type APIRequestContext, expect, type Page } from '@playwright/test';
-import { API_PATHS, type Locale, projectListResponseSchema } from '@wegweiser/shared';
+import {
+	API_PATHS,
+	auditListResponseSchema,
+	type Locale,
+	projectListResponseSchema,
+} from '@wegweiser/shared';
 
 import type { Shot } from '#screenshots/shots';
 import { seedField, seedOption, seedValue } from '#support/fields';
@@ -9,6 +14,8 @@ import { listProviders, seedProvider } from '#support/providers';
 
 /** A moment the pages never show; the clock stands still there so that no date or time varies. */
 const FROZEN_AT = new Date('2026-06-15T10:00:00+02:00');
+/** When every entry of the history happened, in the images. */
+const ENTRY_AT = '2026-12-31T11:00:00.000Z';
 const NO_CONTENT = 204;
 const MASK_COLOR = '#e9e1d9';
 
@@ -45,8 +52,9 @@ interface ShotContext {
 }
 
 /**
- * Sets the language, and how wide the sidebar is: a signed-in person's is the one of the account, a visitor's the one of the
- * device (the app reads it from the device's settings before it starts).
+ * Sets the language: a signed-in person's is the one of the account, a visitor's the one of the
+ * device (the app reads it from the device's settings before it starts). Also sets how wide the
+ * sidebar is.
  *
  * @param page - The page.
  * @param shot - The shot.
@@ -203,6 +211,21 @@ async function showProject(page: Page, shot: Shot): Promise<void> {
 }
 
 /**
+ * Gives the entries of the history a fixed date. A mask covers the date, but the columns beside it
+ * move with its length.
+ *
+ * @param page - The page.
+ */
+async function fixHistoryDates(page: Page): Promise<void> {
+	await page.route(`**${API_PATHS.auditPeople}*`, async (route) => {
+		const response = await route.fetch();
+		const history = auditListResponseSchema.parse(await response.json());
+		const entries = history.entries.map((entry) => ({ ...entry, occurredAt: ENTRY_AT }));
+		await route.fulfill({ json: { ...history, entries }, response });
+	});
+}
+
+/**
  * Opens the page of a shot in the shown language, light and with the normal text size, and waits
  * until it is quiet.
  *
@@ -234,6 +257,7 @@ async function openShot(page: Page, shot: Shot, context: ShotContext): Promise<v
  * @param context - Where and how it is taken.
  */
 async function takeShot(page: Page, shot: Shot, context: ShotContext): Promise<void> {
+	await fixHistoryDates(page);
 	await openShot(page, shot, context);
 
 	await expect(page).toHaveScreenshot([context.language, shot.file], {
