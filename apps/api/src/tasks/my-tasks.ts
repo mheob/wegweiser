@@ -9,7 +9,7 @@ import { type AssigneeRecord, type TaskRecord, createTasksRepository } from '#/d
 import { visibleProjects } from '#/projects/project-access';
 import { inOrder } from '#/tasks/task-order';
 import { asSeen, withAccess } from '#/tasks/task-people';
-import { type Shown, summaryOf } from '#/tasks/task-views';
+import { childrenOf, type Shown, summaryOf } from '#/tasks/task-views';
 
 /** How many done tasks "my tasks" shows at most. */
 const MAX_DONE = 100;
@@ -39,16 +39,16 @@ interface Visible {
 /**
  * @param db - The database.
  * @param tasks - Tasks.
- * @returns Who is on them and how many files and comments they have, in one query each.
+ * @returns Who is on them, how many files and comments they have, with one query each, and their
+ *   sub-tasks.
  */
-async function onTasks(
-	db: Db,
-	tasks: readonly TaskRecord[],
-): Promise<Pick<Shown, 'assignees' | 'attachmentCounts' | 'commentCounts'>> {
+async function onTasks(db: Db, tasks: readonly TaskRecord[]): Promise<Omit<Shown, 'people'>> {
 	const ids = tasks.map((task: TaskRecord) => task.id);
 	return {
 		assignees: await createTasksRepository(db).assignees(ids),
 		attachmentCounts: await createAttachmentsRepository(db).countByTask(ids),
+		// A sub-task is in the project of its task.
+		children: childrenOf(tasks),
 		commentCounts: await createCommentsRepository(db).countByTask(ids),
 	};
 }
@@ -67,7 +67,7 @@ async function ownProjects(db: Db, principal: Principal): Promise<Visible> {
 	const visible = all.filter(({ archivedAt }) => archivedAt === null);
 	const ids = visible.map((project: Readonly<{ id: string }>) => project.id);
 	const tasks = await tasksRepository.ofProjects(ids);
-	const { assignees, attachmentCounts, commentCounts } = await onTasks(db, tasks);
+	const { assignees, attachmentCounts, children, commentCounts } = await onTasks(db, tasks);
 	const found = await tasksRepository.people([
 		...new Set(
 			assignees.flatMap((entry: AssigneeRecord) => (entry.userId === null ? [] : [entry.userId])),
@@ -79,9 +79,9 @@ async function ownProjects(db: Db, principal: Principal): Promise<Visible> {
 		level: project.level,
 		name: project.name,
 		shown: {
-			all: tasks.filter((task: TaskRecord) => task.projectId === project.id),
 			assignees,
 			attachmentCounts,
+			children,
 			commentCounts,
 			people: asSeen(found, withAccess(candidates.get(project.id) ?? [], project.roleLevels)),
 		},

@@ -19,6 +19,9 @@ import { exampleDetail } from '#/tasks/testing/example-task';
 import preview from '#storybook/preview';
 import { t } from '#storybook/translate';
 
+/** The index of the last entry, for `at`. */
+const LAST = -1;
+
 const TASK = exampleDetail({ fields: [...TASK_FIELDS] });
 const task = signal(TASK);
 const editable = signal(true);
@@ -124,6 +127,23 @@ export const TypedAndLocked = meta.story({
 		).toBeVisible();
 		await expect(canvas.getByText(t('tasks.panel.typed', { text: 'AZ 12/2027-B' }))).toBeVisible();
 		await expect(sent).not.toHaveBeenCalled();
+	},
+});
+
+/** A browser takes a field out to give it another place: the person goes on typing where they were. */
+export const TypedWhileOrderChanges = meta.story({
+	async play({ canvas }) {
+		const control = canvas.getByLabelText('Aktenzeichen');
+		await userEvent.type(control, '-B');
+		const fields = [...TASK.fields];
+		fields.reverse();
+		task.set({ ...TASK, fields });
+		await waitFor(async () =>
+			expect(canvas.getAllByRole('textbox').at(LAST)).toHaveAccessibleName('Aktenzeichen'),
+		);
+		await waitFor(async () => expect(control).toHaveFocus());
+		await userEvent.keyboard('C');
+		await expect(control).toHaveValue('AZ 12/2027-BC');
 	},
 });
 

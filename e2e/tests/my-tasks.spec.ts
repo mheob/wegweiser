@@ -19,7 +19,7 @@ test('a board member finds a task of their role, opens it and ticks it off', asy
 	request,
 }, testInfo) => {
 	const run = `${testInfo.project.name}-${testInfo.repeatEachIndex}-${testInfo.retry}`;
-	const names = { project: `Fassade ${run}`, task: `Gerüst bestellen ${run}` };
+	const names = { project: `Giebelwand ${run}`, task: `Gerüst bestellen ${run}` };
 	const { taskId } = await seedProject(request, baseURL, names);
 	await changeTask(request, baseURL, {
 		taskId,

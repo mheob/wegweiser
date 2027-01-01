@@ -1,6 +1,5 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- DOM and router types are mutable */
 /* oxlint-disable import/max-dependencies -- the panel puts the blocks of a task together */
-import type { ElementRef } from '@angular/core';
 import {
 	afterNextRender,
 	ChangeDetectionStrategy,
@@ -8,11 +7,13 @@ import {
 	computed,
 	DestroyRef,
 	effect,
+	ElementRef,
 	inject,
 	input,
 	signal,
 	untracked,
 	viewChild,
+	viewChildren,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import type {
@@ -63,6 +64,7 @@ import { TaskRouteState } from '#/tasks/task-route-state';
 import { TaskSaves } from '#/tasks/task-saves';
 import { TaskSubtasksComponent } from '#/tasks/task-subtasks';
 import { TasksApi } from '#/tasks/tasks-api';
+import { focusHelp } from '#/ui/focus-help';
 import { IconComponent } from '#/ui/icon';
 
 type FieldName = 'description' | 'done' | 'due' | 'involved' | 'name' | 'priority' | 'responsible';
@@ -119,6 +121,9 @@ function assigneesOf(keys: readonly string[]): Assignee[] {
 	});
 }
 
+/** What `findIndex` says. */
+const NOT_FOUND = -1;
+
 /** What a lost change says beside its field and reason. */
 interface Said {
 	readonly name?: string;
@@ -173,6 +178,8 @@ export class TaskPanelComponent {
 
 	private readonly api = inject(TasksApi);
 	private readonly drafts = inject(CommentDrafts);
+	private readonly focus = focusHelp();
+	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 	private readonly i18n = inject(I18n);
 	private readonly projects = inject(ProjectsApi);
 	private readonly router = inject(Router);
@@ -183,6 +190,8 @@ export class TaskPanelComponent {
 	private readonly title = viewChild.required<ElementRef<HTMLElement>>('title');
 	private readonly dialog = viewChild<ElementRef<HTMLDialogElement>>('dialog');
 	private readonly customFields = viewChild.required(TaskFieldsComponent);
+	/** The messages of `unsaved`. */
+	private readonly lost = viewChildren('lost', { read: ProblemAlertComponent });
 	private destroyed = false;
 	/** The date field, from a keystroke in it until its value is taken. */
 	private dueControl: HTMLInputElement | null = null;
@@ -325,6 +334,7 @@ export class TaskPanelComponent {
 		effect(() => {
 			const task = this.task();
 			untracked(() => {
+				if (!this.canWrite()) this.keepFocus();
 				this.see(task);
 			});
 		});
@@ -349,6 +359,23 @@ export class TaskPanelComponent {
 
 	protected focusTitle(): void {
 		this.title().nativeElement.focus();
+	}
+
+	/**
+	 * The right to write is gone, and the control with the focus goes with it: the focus goes to the
+	 * message about its field, or to the title. The fields of the project do that on their own. Call it
+	 * before the page shows the change.
+	 */
+	private keepFocus(): void {
+		const focused = document.activeElement;
+		if (focused === null || !this.host.nativeElement.contains(focused)) return;
+		if (focused.closest('app-task-fields') !== null) return;
+		const field = FIELDS.find((name) => focused.closest(`#task-${name}`) !== null);
+		this.focus.whenLost(() => {
+			const index = this.unsaved().findIndex((entry) => entry.field === field);
+			if (index === NOT_FOUND) this.focusTitle();
+			else this.lost().at(index)?.focus();
+		});
 	}
 
 	protected problemText(field: FieldName): string | null {
@@ -389,10 +416,10 @@ export class TaskPanelComponent {
 	}
 
 	protected saveDue(control: EventTarget | null): void {
-		if (!(control instanceof HTMLInputElement)) return;
+		this.dueControl = null;
+		if (!(control instanceof HTMLInputElement) || !this.canSave()) return;
 		const field = this.fields.due;
 		const server = this.task().due ?? '';
-		this.dueControl = null;
 		if (isUnfinished(control)) {
 			field.edit(field.shown(server));
 			field.invalid();
@@ -635,10 +662,20 @@ export class TaskPanelComponent {
 		void this.close();
 	}
 
+	/**
+	 * A browser fires `blur` also for a control that is taken away with the focus, because the right to
+	 * write is gone. What was typed stays then, and is told.
+	 *
+	 * @returns Whether a change may go to the server.
+	 */
+	private canSave(): boolean {
+		if (this.saves.removed || this.state.deleting() === this.task().id) return false;
+		return this.saves.isSameAccount() && this.canWrite();
+	}
+
 	/** Sends what was typed and not left yet, as when the address changes by keyboard. */
 	private flush(): void {
-		if (this.saves.removed || this.state.deleting() === this.task().id) return;
-		if (!this.saves.isSameAccount() || !this.canWrite()) return;
+		if (!this.canSave()) return;
 		if (this.fields.name.unsent() !== null) this.saveName();
 		if (this.fields.description.unsent() !== null) this.saveDescription();
 		if (this.dueControl !== null) this.saveDue(this.dueControl);
@@ -704,6 +741,7 @@ export class TaskPanelComponent {
 		server: T,
 		changes: (value: T) => Record<string, unknown>,
 	): void {
+		if (!this.canSave()) return;
 		const sent: Draft<T> | null = field.take(server);
 		if (sent === null) return;
 		const parsed = updateTaskSchema.safeParse(changes(sent.value));

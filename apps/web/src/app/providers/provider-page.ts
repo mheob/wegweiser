@@ -195,7 +195,7 @@ export class ProviderPage {
 		if (this.status() !== null) this.focusStatus();
 		// What refuses the tasks refuses the provider too: its details must not stay. Each refusal asks
 		// once, and only for the provider: the tasks would be refused again.
-		const reload = reloader(this.resource);
+		const { reload } = reloader(this.resource);
 		effect(() => {
 			if ((this.tasks()?.refusal() ?? null) !== null) reload();
 		});

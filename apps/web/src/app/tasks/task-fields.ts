@@ -1,6 +1,5 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- DOM and shared types are mutable */
 import {
-	afterNextRender,
 	ChangeDetectionStrategy,
 	Component,
 	computed,
@@ -8,7 +7,6 @@ import {
 	effect,
 	ElementRef,
 	inject,
-	Injector,
 	input,
 	linkedSignal,
 	output,
@@ -52,6 +50,7 @@ import { type FieldOption, TaskFieldComponent } from '#/tasks/task-field';
 import { TaskFieldProviderComponent } from '#/tasks/task-field-provider';
 import { TaskRouteState } from '#/tasks/task-route-state';
 import { TaskSaves } from '#/tasks/task-saves';
+import { focusHelp } from '#/ui/focus-help';
 import { IconComponent } from '#/ui/icon';
 
 /** What `findIndex` says. */
@@ -106,9 +105,9 @@ export class TaskFieldsComponent {
 	public readonly unfocused = output();
 
 	private readonly api = inject(FieldsApi);
+	private readonly focus = focusHelp();
 	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 	private readonly i18n = inject(I18n);
-	private readonly injector = inject(Injector);
 	private readonly projects = inject(ProjectsApi);
 	private readonly saves = inject(TaskSaves);
 	private readonly session = inject(SessionStore);
@@ -180,7 +179,13 @@ export class TaskFieldsComponent {
 				for (const field of fields) {
 					this.drafts.get(field.id)?.loaded(untyped(loadedValue(field)));
 				}
-				this.moveFocus(fields);
+			});
+		});
+		effect(() => {
+			this.task();
+			this.editable();
+			untracked(() => {
+				this.keepFocus();
 			});
 		});
 		effect(() => {
@@ -376,34 +381,33 @@ export class TaskFieldsComponent {
 	}
 
 	/**
-	 * Someone deleted the field that has the focus: it goes to the message about it, else to the next
-	 * field, the one before, or out of here. Call it before the page shows the load.
-	 *
-	 * @param fields - The fields of the load.
+	 * A field with the focus may get another place, which the browser does by taking it out first: the
+	 * focus comes back. Or the field, or the right to write, is gone: the focus goes to the message
+	 * about it, else to the next field, the one before, or out of here. Call it before the page shows
+	 * the change.
 	 */
-	private moveFocus(fields: readonly TaskField[]): void {
+	private keepFocus(): void {
 		const focused = document.activeElement;
+		if (!(focused instanceof HTMLElement)) return;
 		const order = [...this.known().keys()];
 		const index = order.findIndex(
-			(known) =>
-				this.control(known)?.closest('app-task-field')?.contains(focused) === true &&
-				!fields.some(({ id }) => id === known),
+			(known) => this.control(known)?.closest('app-task-field')?.contains(focused) === true,
 		);
 		if (index === NOT_FOUND) return;
 		const before = order.slice(0, index);
 		before.reverse();
 		const others = [...order.slice(index), ...before];
-		afterNextRender(
-			() => {
-				if (document.activeElement !== document.body) return;
-				const alert = this.lost().findIndex(({ id }) => id === order[index]);
-				const next = others.map((id) => this.control(id)).find((control) => control !== null);
-				if (alert !== NOT_FOUND) this.alerts().at(alert)?.focus();
-				else if (next) next.focus();
-				else this.unfocused.emit();
-			},
-			{ injector: this.injector },
-		);
+		this.focus.whenLost(() => {
+			if (focused.isConnected) {
+				focused.focus();
+				return;
+			}
+			const alert = this.lost().findIndex(({ id }) => id === order[index]);
+			const next = others.map((id) => this.control(id)).find((control) => control !== null);
+			if (alert !== NOT_FOUND) this.alerts().at(alert)?.focus();
+			else if (next) next.focus();
+			else this.unfocused.emit();
+		});
 	}
 
 	private control(id: string): HTMLElement | null {

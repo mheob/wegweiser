@@ -18,7 +18,7 @@ import { tabTo } from '#support/keyboard';
 import { expectFitsNarrow, useNarrow } from '#support/narrow';
 import { writeHeaders } from '#support/people';
 import { member, region, seedProject, seedSubtask, seedTask } from '#support/projects';
-import { seedProvider } from '#support/providers';
+import { changeProvider, listProviders, seedProvider } from '#support/providers';
 
 // Signed in as the first admin, who is on the Beirat too, except where a person of their own is set
 // up. Every test makes its own project, companies and people, with names no other spec uses: all specs
@@ -513,6 +513,39 @@ test('columns and sort stay after a reload, filters do not', async ({
 	await expect(sort.locator('option:checked')).toHaveText('Fläche in m²');
 	await expect(page.getByRole('button', { name: 'Sortierrichtung: Absteigend' })).toBeVisible();
 	await expect(columnCells(page, 'Firma')).toHaveCount(3);
+});
+
+test('a filter by trade finds the tasks of every company with it', async ({
+	baseURL,
+	page,
+	request,
+}, testInfo) => {
+	const run = `${testInfo.project.name}-${testInfo.repeatEachIndex}-${testInfo.retry}`;
+	const task = `Kanal spülen ${run}`;
+	const names = { project: `Kanalnetz ${run}`, run: `Kanal ${run}`, task };
+	const { company, empty, projectId, small, subtask } = await seedListed(request, baseURL, names);
+	const trade = `Tiefbau ${run}`;
+	const providers = await listProviders(request);
+	const provider = providers.find((entry) => entry.company === company);
+	if (provider === undefined) throw new Error('The company of this test is missing in the list');
+	await changeProvider(request, baseURL, { id: provider.id, values: { trades: [trade] } });
+	await page.goto(`/projekte/${projectId}`);
+
+	await expect(shownTasks(page)).toContainText([task, small, empty]);
+
+	const form = await openFilter(page, 'Firma');
+	await form.getByRole('radio', { name: 'Gewerk' }).check();
+	await form.getByRole('combobox', { name: 'Gewerk' }).selectOption({ label: trade });
+	await form.getByRole('button', { name: 'Anwenden' }).click();
+
+	// Only a sub-task has a company with this trade: its task shows, and names it.
+	await expect(shownTasks(page)).toContainText([small]);
+	await expect(shownTasks(page).getByRole('link', { name: subtask })).toBeVisible();
+	await expect(activeFilters(page).getByText(`Firma: Gewerk ${trade}`)).toBeVisible();
+
+	await page.getByRole('tab', { name: 'Board' }).click();
+
+	await expect(shownTasks(page)).toContainText([small]);
 });
 
 test('a half-typed date in a filter is refused in words', async ({

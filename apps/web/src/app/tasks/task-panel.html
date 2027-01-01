@@ -133,7 +133,7 @@
 		</div>
 	} @else {
 		@for (entry of unsaved(); track entry.field) {
-			<app-problem-alert [text]="entry.text" />
+			<app-problem-alert #lost [text]="entry.text" />
 			@if (entry.typed) {
 				<p class="panel-typed">{{ 'tasks.panel.typed' | t: { text: entry.typed } }}</p>
 			}

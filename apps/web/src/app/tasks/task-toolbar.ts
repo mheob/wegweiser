@@ -1,13 +1,11 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- DOM types are mutable */
 import {
-	afterNextRender,
 	ChangeDetectionStrategy,
 	Component,
 	computed,
 	effect,
 	ElementRef,
 	inject,
-	Injector,
 	input,
 	output,
 	signal,
@@ -21,6 +19,7 @@ import { ColumnChooserComponent } from '#/projects/column-chooser';
 import { FilterFormComponent } from '#/projects/filter-form';
 import { ProjectViewSettings, shownSort } from '#/tasks/project-view-settings';
 import { SHOWS, SORTS, ViewSettings } from '#/tasks/view-settings';
+import { focusHelp } from '#/ui/focus-help';
 import { IconComponent } from '#/ui/icon';
 
 /** The parts that open below the controls, one at a time. */
@@ -40,8 +39,8 @@ export class TaskToolbarComponent {
 	/** A filter was set and the form is closed: the id of its field. */
 	public readonly filtered = output<string>();
 
+	private readonly focus = focusHelp();
 	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-	private readonly injector = inject(Injector);
 	private readonly projectView = inject(ProjectViewSettings);
 	private readonly session = inject(SessionStore);
 	protected readonly view = inject(ViewSettings);
@@ -113,12 +112,14 @@ export class TaskToolbarComponent {
 	public openFilter(fieldId: string): void {
 		this.filterField.set(fieldId);
 		this.open.set('filter');
-		this.focusAfterRender('task-filter-field');
+		this.focus.afterRender(() => {
+			this.focus.first(['task-filter-field']);
+		});
 	}
 
 	/** Takes the focus from a filter that is gone. */
 	public focusFilter(): void {
-		this.focusFirst(['task-filter-button', 'task-sort']);
+		this.focus.first(['task-filter-button', 'task-sort']);
 	}
 
 	protected toggle(part: Part): void {
@@ -130,7 +131,7 @@ export class TaskToolbarComponent {
 		if (this.open() !== part) return;
 		event.stopPropagation();
 		this.open.set(null);
-		this.focusFirst([`task-${part}-button`]);
+		this.focus.first([`task-${part}-button`]);
 	}
 
 	protected finishFilter(fieldId: string): void {
@@ -149,29 +150,8 @@ export class TaskToolbarComponent {
 		if (focused === null || !host.contains(focused)) return;
 		const part = focused.closest('.task-toolbar__part');
 		const next = [focused.id, ...(part === null ? [] : [`${part.id}-button`]), 'task-sort'];
-		afterNextRender(
-			() => {
-				if (document.activeElement === document.body) this.focusFirst(next);
-			},
-			{ injector: this.injector },
-		);
-	}
-
-	private focusAfterRender(id: string): void {
-		afterNextRender(
-			() => {
-				this.focusFirst([id]);
-			},
-			{ injector: this.injector },
-		);
-	}
-
-	/** @param ids - What may take the focus: the first that is there does. */
-	private focusFirst(ids: readonly string[]): void {
-		const control = ids
-			.filter((id) => id !== '')
-			.map((id) => this.host.nativeElement.querySelector<HTMLElement>(`#${id}`))
-			.find((element) => element !== null);
-		control?.focus();
+		this.focus.whenLost(() => {
+			this.focus.first(next);
+		});
 	}
 }

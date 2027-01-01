@@ -11,6 +11,7 @@ import {
 } from '@wegweiser/shared';
 
 import { byName } from '#/common/by-name';
+import { groupBy } from '#/common/group-by';
 import { createAttachmentsRepository, type ListedAttachment } from '#/db/attachments-repository';
 import type { Db } from '#/db/client';
 import { createCommentsRepository, type ListedComment } from '#/db/comments-repository';
@@ -31,11 +32,11 @@ import { asSeen, assignablePeople } from '#/tasks/task-people';
 
 /** What showing tasks of one project needs to know about them. */
 interface Shown {
-	/** Every task that is shown or counted. */
-	readonly all: readonly TaskRecord[];
 	readonly assignees: readonly AssigneeRecord[];
 	/** How many files each task has; a task without any is left out. */
 	readonly attachmentCounts: ReadonlyMap<string, number>;
+	/** The sub-tasks of each task by position; a task without any is left out. */
+	readonly children: ReadonlyMap<string | null, readonly TaskRecord[]>;
 	/** How many comments each task has; a task without any is left out. */
 	readonly commentCounts: ReadonlyMap<string, number>;
 	/** The people by id; `active` says whether they may still be chosen in this project. */
@@ -56,6 +57,16 @@ function peopleOf(ids: readonly string[], people: Shown['people']): PersonRef[] 
 }
 
 /**
+ * @param tasks - Tasks by position.
+ * @returns The sub-tasks among them, by the task they belong to.
+ */
+const childrenOf = (tasks: readonly TaskRecord[]): Shown['children'] =>
+	groupBy(
+		tasks.filter((task: TaskRecord) => task.parentId !== null),
+		(task: TaskRecord) => task.parentId,
+	);
+
+/**
  * @param task - The task.
  * @param shown - What is known about the tasks.
  * @returns The task as lists show it: people by name, then roles.
@@ -69,7 +80,7 @@ function summaryOf(task: TaskRecord, shown: Shown): TaskSummary {
 	const roles = ASSIGNEE_ROLES.filter((role) =>
 		own.some((entry: AssigneeRecord) => entry.role === role),
 	);
-	const children = shown.all.filter((child: TaskRecord) => child.parentId === task.id);
+	const children = shown.children.get(task.id) ?? [];
 	return {
 		attachmentCount: shown.attachmentCounts.get(task.id) ?? 0,
 		commentCount: shown.commentCounts.get(task.id) ?? 0,
@@ -115,7 +126,7 @@ async function load(
 	);
 	const found = await repository.people([...new Set([...assigned, ...others])]);
 	const people = asSeen(found, await assignablePeople(db, projectId));
-	return { all, assignees, attachmentCounts, commentCounts, people };
+	return { assignees, attachmentCounts, children: childrenOf(all), commentCounts, people };
 }
 
 /**
@@ -129,14 +140,13 @@ function listedTaskOf(
 	shown: Shown,
 	valuesByTask: ReadonlyMap<string, ListValue[]>,
 ): ListedTask {
-	const subtaskValues = shown.all
-		.filter((child: TaskRecord) => child.parentId === task.id)
-		.flatMap(({ completedAt, id, name }: TaskRecord) => {
-			const values = valuesByTask.get(id);
-			return values === undefined
-				? []
-				: [{ completedAt: completedAt?.toISOString() ?? null, id, name, values }];
-		});
+	const children = shown.children.get(task.id) ?? [];
+	const subtaskValues = children.flatMap(({ completedAt, id, name }: TaskRecord) => {
+		const values = valuesByTask.get(id);
+		return values === undefined
+			? []
+			: [{ completedAt: completedAt?.toISOString() ?? null, id, name, values }];
+	});
 	return { ...summaryOf(task, shown), subtaskValues, values: valuesByTask.get(task.id) ?? [] };
 }
 
@@ -154,8 +164,9 @@ async function listProjectTasks(
 ): Promise<Pick<ProjectDetail, 'fields' | 'tasks'>> {
 	const all = await createTasksRepository(db).ofProject(projectId);
 	const sections = await createProjectsRepository(db).sections(projectId);
-	const shown = await load(db, projectId, all);
-	const { fields, valuesByTask } = await projectFields(db, projectId, canReadAmounts);
+	const own = await projectFields(db, projectId, canReadAmounts);
+	const shown = await load(db, projectId, all, own.userIds);
+	const { fields, valuesByTask } = own.show(shown.people);
 	// The tasks come by position, so filtering by section keeps their order.
 	const tasks = sections.flatMap((section: Readonly<{ id: string }>) =>
 		all
@@ -274,7 +285,9 @@ async function taskDetail(db: Db, task: TaskRecord, viewing: Viewing): Promise<T
 	const { description, descriptionDoc, projectId } = task;
 	const children = await repository.siblings(projectId, { parentId: task.id });
 	const involved = await repository.participants(task.id);
-	const shown = await load(db, projectId, [task, ...children], involved);
+	const fields = await taskFields(db, task, canReadAmounts);
+	const others = [...involved, ...fields.userIds];
+	const shown = await load(db, projectId, [task, ...children], others);
 	return {
 		...summaryOf(task, shown),
 		...access,
@@ -288,7 +301,7 @@ async function taskDetail(db: Db, task: TaskRecord, viewing: Viewing): Promise<T
 		// The column holds only what the schema of the request accepted.
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see above
 		description: (descriptionDoc as RichText | null) ?? plainTextToRichText(description),
-		fields: await taskFields(db, task, canReadAmounts),
+		fields: fields.show(shown.people),
 		history: await historyOf(db, task.id),
 		involved: peopleOf(involved, shown.people),
 		projectId,
@@ -296,4 +309,4 @@ async function taskDetail(db: Db, task: TaskRecord, viewing: Viewing): Promise<T
 }
 
 export type { Shown };
-export { listProjectTasks, summaryOf, taskDetail };
+export { childrenOf, listProjectTasks, summaryOf, taskDetail };

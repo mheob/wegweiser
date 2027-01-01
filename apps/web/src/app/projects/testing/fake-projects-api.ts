@@ -102,6 +102,8 @@ class FakeProjectsApi {
 	public readonly sentRights: SetRightsRequest[] = [];
 	/** How often the list was asked to load again. */
 	public reloads = 0;
+	/** The changes of the fake arrive at once. */
+	public readonly upToDate = signal(true).asReadonly();
 	private readonly list;
 	public readonly projects;
 	/** The project `project()` answers; a story changes it as a reload would. */

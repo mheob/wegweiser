@@ -1,6 +1,14 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an Angular resource is mutable */
 import { HttpErrorResponse, type HttpResourceRef, HttpStatusCode } from '@angular/common/http';
-import { effect, signal, untracked } from '@angular/core';
+import { computed, effect, type Signal, signal, untracked } from '@angular/core';
+
+/** How to load a resource again. */
+interface Reloader {
+	/** Asks for a load. */
+	readonly reload: () => void;
+	/** Whether a load is asked for or on its way: what is shown may be older than the last change. */
+	readonly waiting: Signal<boolean>;
+}
 
 /**
  * @param error - What a resource failed with.
@@ -20,9 +28,9 @@ function isGone(error: unknown): boolean {
  * offline, cannot take the place of that answer and bring back what was loaded before it.
  *
  * @param resource - The resource.
- * @returns The function that asks.
+ * @returns How to ask, and whether the answer is there.
  */
-export function reloader(resource: HttpResourceRef<unknown>): () => void {
+export function reloader(resource: HttpResourceRef<unknown>): Reloader {
 	const stale = signal(false);
 	effect(() => {
 		if (!stale() || resource.isLoading()) return;
@@ -31,7 +39,10 @@ export function reloader(resource: HttpResourceRef<unknown>): () => void {
 			if (!isGone(resource.error())) resource.reload();
 		});
 	});
-	return () => {
-		stale.set(true);
+	return {
+		reload: () => {
+			stale.set(true);
+		},
+		waiting: computed(() => stale() || resource.isLoading()),
 	};
 }
