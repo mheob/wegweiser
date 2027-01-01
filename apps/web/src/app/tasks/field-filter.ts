@@ -60,6 +60,15 @@ const KINDS: Readonly<Record<FieldType, readonly FieldFilter['kind'][]>> = {
 
 /**
  * @param filter - A filter.
+ * @returns Whether it asks for nothing. It would still hide the tasks without a value.
+ */
+function isBlank(filter: FieldFilter): boolean {
+	if (filter.kind === 'contains') return filter.text.trim() === '';
+	return filter.kind === 'range' && filter.from === null && filter.to === null;
+}
+
+/**
+ * @param filter - A filter.
  * @param field - Its field, undefined once it is gone.
  * @param canFilterTrades - Whether the person may filter by trade.
  * @returns What of the filter still applies, null for nothing.
@@ -71,7 +80,7 @@ function activeFilter(
 ): FieldFilter | null {
 	if (field === undefined) return null;
 	if (filter.kind === 'empty') return filter;
-	if (!KINDS[field.type].includes(filter.kind)) return null;
+	if (!KINDS[field.type].includes(filter.kind) || isBlank(filter)) return null;
 	if (filter.kind === 'trade') return canFilterTrades ? filter : null;
 	if (filter.kind !== 'oneOf') return filter;
 	const ids =
@@ -164,7 +173,7 @@ function matchesFilter(
 }
 
 /**
- * @param task - A task with its sub-tasks.
+ * @param task - What a task and its sub-tasks have in the fields.
  * @param filters - The active filters; all must match on the same task or sub-task.
  * @param tag - The BCP 47 tag texts are compared in.
  * @param companies - The companies of a trade.
@@ -172,7 +181,7 @@ function matchesFilter(
  */
 // oxlint-disable-next-line max-params -- the task, the filters, and the two things they depend on
 function matchOf(
-	task: ListedTask,
+	task: Pick<ListedTask, 'subtaskValues' | 'values'>,
 	filters: Filters,
 	tag: string,
 	companies: CompaniesOfTrade,

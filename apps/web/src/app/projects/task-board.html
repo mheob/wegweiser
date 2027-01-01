@@ -27,6 +27,7 @@
 								[done]="row.done"
 								[writable]="canWrite()"
 								[movable]="row.movable"
+								[found]="row.found"
 								(ticked)="tick(row.task, $event)"
 							/>
 							@if (row.done) {

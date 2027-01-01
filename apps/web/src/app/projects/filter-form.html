@@ -1,0 +1,187 @@
+<ng-template #error let-at>
+	@if (errorAt(at); as text) {
+		<p class="wg-error" role="alert" [id]="'task-filter-' + at + '-error'">
+			<wg-icon name="x-circle" />
+			{{ text }}
+		</p>
+	}
+</ng-template>
+
+<form
+	#form
+	novalidate
+	class="wg-card wg-card--outlined filter"
+	[attr.aria-label]="'tasks.view.filter' | t"
+	(submit)="apply($event)"
+>
+	<div class="wg-field" [class.wg-field--error]="errors().field">
+		<label class="wg-label" for="task-filter-field">{{ 'tasks.filter.field' | t }}</label>
+		<select
+			id="task-filter-field"
+			class="wg-select"
+			[attr.aria-invalid]="errors().field !== undefined"
+			[attr.aria-describedby]="errors().field ? 'task-filter-field-error' : null"
+			(change)="chooseField($event.target)"
+		>
+			<option value="" [selected]="field() === null">{{ 'tasks.filter.choose' | t }}</option>
+			@for (option of project().fields; track option.id) {
+				<option [value]="option.id" [selected]="field()?.id === option.id">
+					{{ option.name }}
+				</option>
+			}
+		</select>
+		<ng-container *ngTemplateOutlet="error; context: { $implicit: 'field' }" />
+	</div>
+
+	@if (draft(); as set) {
+		<label class="wg-check">
+			<input
+				id="task-filter-empty"
+				type="checkbox"
+				[checked]="set.empty"
+				(change)="chooseEmpty($event.target)"
+			/>
+			{{ 'tasks.filter.empty' | t }}
+		</label>
+
+		@if (canTrade() && !set.empty) {
+			<fieldset class="wg-fieldset filter-by">
+				<legend>{{ 'tasks.filter.by' | t }}</legend>
+				<label class="wg-check">
+					<input
+						id="task-filter-by-value"
+						type="radio"
+						name="task-filter-by"
+						[checked]="set.by === 'value'"
+						(change)="chooseBy('value')"
+					/>
+					{{ 'tasks.filter.byCompany' | t }}
+				</label>
+				<label class="wg-check">
+					<input
+						id="task-filter-by-trade"
+						type="radio"
+						name="task-filter-by"
+						[checked]="set.by === 'trade'"
+						(change)="chooseBy('trade')"
+					/>
+					{{ 'tasks.filter.byTrade' | t }}
+				</label>
+			</fieldset>
+		}
+
+		@switch (kind()) {
+			@case ('choices') {
+				<fieldset
+					class="wg-fieldset filter-choices"
+					[attr.aria-describedby]="errors().ids ? 'task-filter-ids-error' : null"
+				>
+					<legend>{{ field()?.name }}</legend>
+					@for (choice of choices(); track choice.id) {
+						<label class="wg-check">
+							<input
+								type="checkbox"
+								[id]="'task-filter-id-' + choice.id"
+								[checked]="choice.checked"
+								(change)="toggle(choice.id, $event.target)"
+							/>
+							<span>{{ choice.text }}</span>
+						</label>
+					} @empty {
+						<p class="wg-small">{{ 'tasks.filter.nothing' | t }}</p>
+					}
+				</fieldset>
+				<ng-container *ngTemplateOutlet="error; context: { $implicit: 'ids' }" />
+			}
+			@case ('text') {
+				<div class="wg-field" [class.wg-field--error]="errors().text">
+					<label class="wg-label" for="task-filter-text">{{ 'tasks.filter.contains' | t }}</label>
+					<input
+						id="task-filter-text"
+						class="wg-input"
+						type="text"
+						autocomplete="off"
+						[value]="set.text"
+						[attr.maxlength]="maxText"
+						[attr.aria-invalid]="errors().text !== undefined"
+						[attr.aria-describedby]="errors().text ? 'task-filter-text-error' : null"
+						(input)="typeText($event.target)"
+					/>
+					<ng-container *ngTemplateOutlet="error; context: { $implicit: 'text' }" />
+				</div>
+			}
+			@case ('range') {
+				<fieldset class="wg-fieldset">
+					<legend>{{ field()?.name }}</legend>
+					<div class="filter-range">
+						@for (at of limits; track at) {
+							@let label = (at === 'from' ? 'tasks.filter.from' : 'tasks.filter.to') | t;
+							<div class="wg-field" [class.wg-field--error]="errors()[at]">
+								<label class="wg-label" [for]="'task-filter-' + at">{{
+									field()?.type === 'amount'
+										? ('tasks.fields.amountLabel' | t: { name: label })
+										: label
+								}}</label>
+								<!-- Without `inputmode`: the number keys of an iPhone have no minus. -->
+								<input
+									class="wg-input"
+									autocomplete="off"
+									[id]="'task-filter-' + at"
+									[type]="field()?.type === 'date' ? 'date' : 'text'"
+									[value]="set[at].text"
+									[attr.aria-invalid]="errors()[at] !== undefined"
+									[attr.aria-describedby]="errors()[at] ? 'task-filter-' + at + '-error' : null"
+									(input)="typeLimit(at, $event.target)"
+								/>
+								<ng-container *ngTemplateOutlet="error; context: { $implicit: at }" />
+							</div>
+						}
+					</div>
+				</fieldset>
+			}
+			@case ('trade') {
+				<div class="wg-field" [class.wg-field--error]="errors().trade">
+					<label class="wg-label" for="task-filter-trade">{{ 'tasks.filter.byTrade' | t }}</label>
+					<select
+						id="task-filter-trade"
+						class="wg-select"
+						[attr.aria-invalid]="errors().trade !== undefined"
+						[attr.aria-describedby]="errors().trade ? 'task-filter-trade-error' : null"
+						(change)="chooseTrade($event.target)"
+					>
+						<option value="" [selected]="set.trade === ''">{{ 'tasks.filter.choose' | t }}</option>
+						@for (trade of trades(); track trade) {
+							<option [value]="trade" [selected]="set.trade === trade">{{ trade }}</option>
+						}
+					</select>
+					<ng-container *ngTemplateOutlet="error; context: { $implicit: 'trade' }" />
+				</div>
+				<div role="status">
+					@if (source.loading()) {
+						<p class="wg-small">{{ 'tasks.filter.tradesLoading' | t }}</p>
+					}
+				</div>
+				@if (source.failed()) {
+					<div class="filter-failed">
+						<p class="wg-error" role="alert">
+							<wg-icon name="x-circle" />
+							{{ 'tasks.filter.tradesFailed' | t }}
+						</p>
+						<button
+							id="task-filter-retry"
+							type="button"
+							class="wg-btn wg-btn--secondary"
+							(click)="retry()"
+						>
+							{{ 'projects.page.retry' | t }}
+						</button>
+					</div>
+				}
+			}
+		}
+	}
+
+	<button id="task-filter-apply" type="submit" class="wg-btn wg-btn--secondary">
+		{{ 'tasks.filter.apply' | t }}
+	</button>
+</form>

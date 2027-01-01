@@ -1,8 +1,9 @@
-/* oxlint-disable typescript/prefer-readonly-parameter-types -- the map types are mutable */
+/* oxlint-disable typescript/prefer-readonly-parameter-types -- the map and shared types are mutable */
 import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
+import type { ProjectDetail } from '@wegweiser/shared';
 
 import { SessionStore } from '#/auth/session-store';
-import type { FieldFilter, Filters } from '#/tasks/field-filter';
+import { activeFilters, type FieldFilter, type Filters } from '#/tasks/field-filter';
 
 interface Kept {
 	/** Whose filters they are, null for nobody. */
@@ -40,6 +41,16 @@ class FieldFilters {
 	 */
 	public of(projectId: string): Filters {
 		return this.own().get(projectId) ?? NONE;
+	}
+
+	/**
+	 * @param project - A loaded project.
+	 * @param project.fields - Its fields.
+	 * @param project.id - Its id.
+	 * @returns The filters that apply to its tasks. Whatever shows, counts or names them uses these.
+	 */
+	public active({ fields, id }: ProjectDetail): Filters {
+		return activeFilters(this.of(id), fields, this.session.can('providers.manage'));
 	}
 
 	/**

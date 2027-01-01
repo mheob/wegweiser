@@ -6,13 +6,14 @@ import type {
 	MoveTaskRequest,
 	ProjectDetail,
 	Section,
+	SubtaskValues,
 	TaskSummary,
 	Translator,
 } from '@wegweiser/shared';
 import { hasLevel, intlTag, roleLabelKey } from '@wegweiser/shared';
 
-import { SessionStore } from '#/auth/session-store';
 import { I18n } from '#/i18n/i18n';
+import { ShownTasks } from '#/projects/shown-tasks';
 import type { TaskDrop } from '#/tasks/drag-move';
 import { todayInBerlin } from '#/tasks/due-date';
 import { fieldOf, shownValue, type ShownValue } from '#/tasks/field-display';
@@ -23,11 +24,13 @@ import { TaskFocus } from '#/tasks/task-focus';
 import type { MoveTargets } from '#/tasks/task-move-menu';
 import type { TaskPerson } from '#/tasks/task-people';
 import { type TaskRow, TaskRows } from '#/tasks/task-rows';
-import { indexAfterMove, isMine, moveForDrop, sortTasks } from '#/tasks/task-view';
+import { indexAfterMove, moveForDrop, sortTasks } from '#/tasks/task-view';
 import { ViewSettings } from '#/tasks/view-settings';
 
 /** One task as the list and the board show it. */
 interface Row extends TaskRow {
+	/** Its sub-tasks that match the filters in its place. */
+	readonly found: readonly SubtaskValues[];
 	readonly responsible: readonly TaskPerson[];
 	readonly move: MoveTargets;
 	/** Whether the person may move it and there is somewhere to go. */
@@ -50,8 +53,8 @@ const sectionTasks = (project: ProjectDetail, sectionId: string): ListedTask[] =
 
 /**
  * What the list and the board of a project have in common: the tasks of each section in the order
- * and filter of the person, and ticking, moving and dropping them. The view provides `TaskFocus` and
- * `TaskRows`; `TaskActions` comes from the page.
+ * and filter of the person, and ticking, moving and dropping them. The view provides `TaskFocus`;
+ * `ShownTasks`, `TaskRows` and `TaskActions` come from the page.
  */
 @Directive()
 abstract class SectionViewDirective {
@@ -62,10 +65,14 @@ abstract class SectionViewDirective {
 	private readonly i18n = inject(I18n);
 	private readonly projectView = inject(ProjectViewSettings);
 	private readonly rows = inject(TaskRows);
-	private readonly session = inject(SessionStore);
+	private readonly shownTasks = inject(ShownTasks);
 	private readonly view = inject(ViewSettings);
 	private readonly translator: Translator = (key, params) => this.i18n.translate(key, params);
 
+	/** What matches the filters in place of each task that is shown, by its id. */
+	private readonly found = computed(
+		() => new Map(this.shownTasks.of(this.project()).map(({ found, task }) => [task.id, found])),
+	);
 	/** The sort by a field, null while a standard sort applies. */
 	private readonly fieldSort = computed(() => {
 		const { fields, id } = this.project();
@@ -139,7 +146,7 @@ abstract class SectionViewDirective {
 
 	private section(project: ProjectDetail, { id, name }: Section, today: string): SectionRows {
 		const all = sectionTasks(project, id);
-		const shown = this.sorted(all.filter((task) => this.isShown(task)));
+		const shown = this.sorted(all.filter((task) => this.found().has(task.id)));
 		const ids = { all: all.map((task) => task.id), visible: shown.map((task) => task.id) };
 		const others = project.sections
 			.filter((other) => other.id !== id)
@@ -174,18 +181,11 @@ abstract class SectionViewDirective {
 				});
 	}
 
-	private isShown(task: TaskSummary): boolean {
-		const { onlyMine, show } = this.view.current();
-		const me = this.session.me();
-		if (onlyMine && (me === null || !isMine(task, me))) return false;
-		if (show === 'all') return true;
-		return this.rows.isDone(task) === (show === 'done');
-	}
-
 	private row(task: ListedTask, today: string, move: MoveTargets): Row {
 		const targets = move.up !== null || move.down !== null || move.sections.length > 0;
 		return {
 			...this.rows.row(task, today),
+			found: this.found().get(task.id) ?? [],
 			movable: this.canWrite() && targets,
 			move,
 			responsible: this.people(task),

@@ -331,7 +331,10 @@ export class TaskPanelComponent {
 		afterNextRender(() => {
 			// Only where the person is not in another field: a load must not take the focus.
 			const focused = document.activeElement;
-			if (focused === document.body || focused?.id.startsWith('task-link-') === true) {
+			const opener = ['task-link-', 'task-found-'].some(
+				(prefix) => focused?.id.startsWith(prefix) === true,
+			);
+			if (focused === document.body || opener) {
 				this.focusTitle();
 			}
 		});

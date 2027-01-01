@@ -54,26 +54,38 @@
 		{{ 'tasks.view.onlyMine' | t }}
 	</label>
 	@if (project().fields.length > 0) {
-		<button
-			#columnsButton
-			id="task-columns-button"
-			type="button"
-			class="wg-btn wg-btn--secondary"
-			[attr.aria-expanded]="open() === 'columns'"
-			[attr.aria-controls]="open() === 'columns' ? 'task-columns' : null"
-			(click)="toggleColumns()"
-			(keydown.escape)="closeColumns($event)"
-		>
-			{{ 'tasks.view.columns' | t }}
-			<wg-icon name="chevron-down" />
-		</button>
+		@for (part of parts; track part) {
+			<button
+				type="button"
+				class="wg-btn wg-btn--secondary"
+				[id]="'task-' + part + '-button'"
+				[attr.aria-expanded]="open() === part"
+				[attr.aria-controls]="open() === part ? 'task-' + part : null"
+				(click)="toggle(part)"
+				(keydown.escape)="close(part, $event)"
+			>
+				{{ (part === 'filter' ? 'tasks.view.filter' : 'tasks.view.columns') | t }}
+				<wg-icon name="chevron-down" />
+			</button>
+		}
 	}
 </div>
-@if (open() === 'columns' && project().fields.length > 0) {
-	<app-column-chooser
-		id="task-columns"
-		class="task-toolbar__part"
-		[project]="project()"
-		(keydown.escape)="closeColumns($event)"
-	/>
+@if (project().fields.length > 0) {
+	@if (open() === 'filter') {
+		<app-filter-form
+			id="task-filter"
+			class="task-toolbar__part"
+			[project]="project()"
+			[(fieldId)]="filterField"
+			(applied)="finishFilter($event)"
+			(keydown.escape)="close('filter', $event)"
+		/>
+	} @else if (open() === 'columns') {
+		<app-column-chooser
+			id="task-columns"
+			class="task-toolbar__part"
+			[project]="project()"
+			(keydown.escape)="close('columns', $event)"
+		/>
+	}
 }

@@ -13,9 +13,14 @@ import {
 	type ProjectsAnswers,
 	provideProjects,
 } from '#/projects/testing/fake-projects-api';
+import { subtasksProject } from '#/projects/testing/fields-project';
+import { provideFilters } from '#/projects/testing/filters-set';
+import { provideProviders } from '#/providers/testing/fake-providers-api';
 import { SETTINGS_STORAGE } from '#/settings/settings-store';
+import { FIELDS } from '#/tasks/testing/example-fields';
 import { provideTasks, type TaskCall } from '#/tasks/testing/fake-tasks-api';
 import { memoryStorage } from '#/tasks/testing/memory-storage';
+import type { TaskViewSettings } from '#/tasks/view-settings';
 import preview from '#storybook/preview';
 import { t } from '#storybook/translate';
 
@@ -26,9 +31,13 @@ const latest: { projects: FakeProjectsApi | null } = { projects: null };
  * The page with a project that changes as the server would change it.
  *
  * @param answers - How the project is loaded.
+ * @param view - The view the person chose before.
  * @returns The decorator with the providers.
  */
-function setup(answers: ProjectsAnswers = {}): ReturnType<typeof applicationConfig> {
+function setup(
+	answers: ProjectsAnswers = {},
+	view?: TaskViewSettings['view'],
+): ReturnType<typeof applicationConfig> {
 	const holder: { projects: FakeProjectsApi | null } = { projects: null };
 	const apply = (method: TaskCall['method'], args: readonly unknown[]): void => {
 		holder.projects?.detail.update((project) => ({
@@ -56,10 +65,31 @@ function setup(answers: ProjectsAnswers = {}): ReturnType<typeof applicationConf
 				provide: ActivatedRoute,
 				useValue: { paramMap: of(convertToParamMap({ id: EXAMPLE_PROJECT.id })) },
 			},
-			{ provide: SETTINGS_STORAGE, useFactory: memoryStorage },
+			{
+				provide: SETTINGS_STORAGE,
+				useFactory: () => {
+					const storage = memoryStorage();
+					if (view !== undefined) {
+						storage.setItem(`wg.taskView.${BOARD_ME.id}`, JSON.stringify({ view }));
+					}
+					return storage;
+				},
+			},
+			provideProviders(),
 		],
 	});
 }
+
+const FILTERED = subtasksProject();
+const inRoof = applicationConfig({
+	providers: [provideFilters(FILTERED, { [FIELDS.text.id]: { kind: 'contains', text: 'Dach' } })],
+});
+/** @returns What the entry of that filter says. */
+const roof = (): string =>
+	t('tasks.filter.entry', {
+		condition: t('tasks.filter.containsText', { text: 'Dach' }),
+		field: FIELDS.text.name,
+	});
 
 const meta = preview.meta({
 	component: ProjectPage,
@@ -138,5 +168,73 @@ export const Outdated = meta.story({
 		await userEvent.click(retry);
 		await waitFor(async () => expect(canvas.queryByRole('alert')).toBeNull());
 		await waitFor(async () => expect(canvas.getByRole('heading', { level: 1 })).toHaveFocus());
+	},
+});
+
+/** A new filter with the keyboard: the focus goes from the form to the entry of the filter. */
+export const Filtered = meta.story({
+	decorators: [setup({ detail: FILTERED })],
+	async play({ canvas }) {
+		canvas.getByRole('button', { name: t('tasks.view.filter') }).focus();
+		// The button of the columns lies between the two.
+		await userEvent.keyboard('{Enter}{Tab}{Tab}');
+		await expect(canvas.getByLabelText(t('tasks.filter.field'))).toHaveFocus();
+		await userEvent.selectOptions(canvas.getByLabelText(t('tasks.filter.field')), FIELDS.text.id);
+		await userEvent.click(canvas.getByLabelText(t('tasks.filter.contains')));
+		await userEvent.keyboard('Dach{Enter}');
+		await waitFor(async () => expect(canvas.getByRole('button', { name: roof() })).toHaveFocus());
+		await expect(canvas.getByRole('link', { name: 'Leiter leihen' })).toBeVisible();
+		await expect(canvas.queryByRole('link', { name: 'Angebot Gärtner einholen' })).toBeNull();
+	},
+});
+
+/** The entry opens the form with what is set, and Escape closes it. */
+export const FilterOpened = meta.story({
+	decorators: [setup({ detail: FILTERED }), inRoof],
+	async play({ canvas }) {
+		canvas.getByRole('button', { name: roof() }).focus();
+		await userEvent.keyboard('{Enter}');
+		await waitFor(async () => expect(canvas.getByLabelText(t('tasks.filter.field'))).toHaveFocus());
+		await expect(canvas.getByLabelText(t('tasks.filter.contains'))).toHaveValue('Dach');
+		await userEvent.keyboard('{Escape}');
+		await expect(canvas.getByRole('button', { name: t('tasks.view.filter') })).toHaveFocus();
+	},
+});
+
+/** The last filter goes, and the focus goes to the button that sets a new one. */
+export const FilterRemoved = meta.story({
+	decorators: [
+		setup({ detail: FILTERED }),
+		applicationConfig({
+			providers: [provideFilters(FILTERED, { [FIELDS.text.id]: { kind: 'empty' } })],
+		}),
+	],
+	async play({ canvas }) {
+		await expect(canvas.getAllByText(t('tasks.list.noMatch'))[0]).toBeVisible();
+		canvas.getByRole('button', { name: t('tasks.filter.clear') }).focus();
+		await userEvent.keyboard('{Enter}');
+		await waitFor(async () =>
+			expect(canvas.getByRole('button', { name: t('tasks.view.filter') })).toHaveFocus(),
+		);
+		await expect(canvas.getByRole('link', { name: 'Hecke schneiden' })).toBeVisible();
+	},
+});
+
+export const FilteredBoard = meta.story({
+	decorators: [setup({ detail: FILTERED }, 'board'), inRoof],
+	async play({ canvas }) {
+		await expect(
+			await canvas.findByRole('link', { name: 'Überhang am Dach schneiden' }),
+		).toBeVisible();
+	},
+});
+
+export const FilteredNarrow = meta.story({
+	decorators: [setup({ detail: FILTERED }), inRoof],
+	globals: { viewport: { isRotated: false, value: 'mobile1' } },
+	async play({ canvas }) {
+		await userEvent.click(canvas.getByRole('button', { name: t('tasks.view.filter') }));
+		await expect(canvas.getByRole('link', { name: 'Leiter leihen' })).toBeVisible();
+		await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
 	},
 });

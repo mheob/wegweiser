@@ -30,6 +30,7 @@ const DONE: ApiResult = { ok: true, value: undefined };
 interface FakeResource<T> {
 	readonly error: () => Error | undefined;
 	readonly hasValue: () => boolean;
+	readonly isLoading: () => boolean;
 	readonly reload: () => boolean;
 	readonly value: Signal<T>;
 }
@@ -46,6 +47,7 @@ function resource<T>(value: Signal<T>, state: Signal<ListState | null>): FakeRes
 			return typeof status === 'number' ? new HttpErrorResponse({ status }) : undefined;
 		},
 		hasValue: (): boolean => state() === null || state() === 'refusing',
+		isLoading: (): boolean => state() === 'loading',
 		reload: (): boolean => true,
 		value,
 	};

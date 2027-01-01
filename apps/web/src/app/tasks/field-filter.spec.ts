@@ -240,6 +240,17 @@ describe(activeFilters, () => {
 		expect(active(none)).toStrictEqual([]);
 	});
 
+	it.each([
+		{
+			field: FIELDS.text,
+			filter: { kind: 'contains', text: ' \t ' },
+			name: 'a text of only blanks',
+		},
+		{ field: FIELDS.amount, filter: range(null, null), name: 'a range without limits' },
+	] as const)('drops $name', ({ field, filter }) => {
+		expect(active(new Map([[field.id, filter]]))).toStrictEqual([]);
+	});
+
 	it('keeps people and companies, and drops a filter without any', () => {
 		const people = { ids: ['person'], kind: 'oneOf' } as const;
 

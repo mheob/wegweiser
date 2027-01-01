@@ -5,6 +5,7 @@ import {
 	type ListValue,
 	MAX_CENTS,
 	type ProjectDetail,
+	type SubtaskValues,
 } from '@wegweiser/shared';
 
 import { BOARD_ME } from '#/auth/testing/example-people';
@@ -111,6 +112,34 @@ function wideProject(): ProjectDetail {
 	};
 }
 
+/** Two match "Dach", one of them is done. */
+const ROOF_SUBTASKS: readonly SubtaskValues[] = [
+	{
+		completedAt: null,
+		id: 's-ladder',
+		name: 'Leiter leihen',
+		values: [valueOf.text('Dachboden')],
+	},
+	{
+		completedAt: '2027-01-04T10:00:00.000Z',
+		id: 's-cut',
+		name: 'Überhang am Dach schneiden',
+		values: [valueOf.text('Dach')],
+	},
+];
+
+const withRoof = (task: ListedTask): ListedTask =>
+	task.id === TASKS.hedge ? { ...task, subtaskValues: [...ROOF_SUBTASKS] } : task;
+
+/**
+ * @returns The example with a field of each type, and the hedge with sub-tasks at the roof, where it
+ *   does not lie itself.
+ */
+function subtasksProject(): ProjectDetail {
+	const project = projectWith(...ALL_FIELDS);
+	return { ...project, tasks: project.tasks.map((task) => withRoof(task)) };
+}
+
 /**
  * @param project - A project.
  * @returns The storage of a person who chose all its fields as columns before.
@@ -125,4 +154,12 @@ function allColumnsChosen(project: ProjectDetail): Storage {
 	return storage;
 }
 
-export { ALL_FIELDS, allColumnsChosen, LONG_FIELD, LONG_TEXT, projectWith, wideProject };
+export {
+	ALL_FIELDS,
+	allColumnsChosen,
+	LONG_FIELD,
+	LONG_TEXT,
+	projectWith,
+	subtasksProject,
+	wideProject,
+};

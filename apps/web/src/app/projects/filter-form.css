@@ -1,0 +1,63 @@
+:host {
+	display: block;
+}
+
+.filter {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--space-4);
+	justify-items: start;
+}
+
+.filter > * {
+	min-width: 0;
+	max-width: 100%;
+}
+
+/* The name of a field can be long: it is cut in the select and wraps elsewhere. */
+.wg-field {
+	grid-template-columns: minmax(0, 1fr);
+	width: 20rem;
+	max-width: 100%;
+}
+
+.wg-fieldset {
+	grid-template-columns: minmax(0, 1fr);
+	min-width: 0;
+	max-width: 100%;
+	overflow-wrap: anywhere;
+}
+
+/* As many beside each other as fit, as in the choice of the columns. */
+.filter-choices {
+	grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr));
+	gap: var(--space-1) var(--space-4);
+	width: 100%;
+}
+
+.filter-by {
+	grid-template-columns: repeat(2, minmax(0, max-content));
+	gap: var(--space-1) var(--space-4);
+}
+
+.filter-range {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-3) var(--space-4);
+	align-items: flex-start;
+}
+
+.filter-failed {
+	display: grid;
+	gap: var(--space-3);
+	justify-items: start;
+}
+
+.wg-check span {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+p {
+	margin: 0;
+}

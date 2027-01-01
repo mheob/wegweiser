@@ -12,7 +12,6 @@ import { TaskMoveMenuComponent } from '#/tasks/task-move-menu';
 import { TaskNameComponent } from '#/tasks/task-name';
 import { TaskPeopleComponent } from '#/tasks/task-people';
 import { TaskPriorityComponent } from '#/tasks/task-priority';
-import { TaskRows } from '#/tasks/task-rows';
 import { IconComponent } from '#/ui/icon';
 import { StatusChipComponent } from '#/ui/status-chip';
 
@@ -35,7 +34,7 @@ import { StatusChipComponent } from '#/ui/status-chip';
 		TaskPriorityComponent,
 		TPipe,
 	],
-	providers: [TaskFocus, TaskRows],
+	providers: [TaskFocus],
 	selector: 'app-task-list',
 	styleUrl: './task-list.css',
 	templateUrl: './task-list.html',

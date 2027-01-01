@@ -9,43 +9,53 @@ import {
 	inject,
 	Injector,
 	input,
+	output,
 	signal,
 	untracked,
-	viewChild,
 } from '@angular/core';
 import type { ProjectDetail } from '@wegweiser/shared';
 
+import { SessionStore } from '#/auth/session-store';
 import { TPipe } from '#/i18n/t-pipe';
 import { ColumnChooserComponent } from '#/projects/column-chooser';
+import { FilterFormComponent } from '#/projects/filter-form';
 import { ProjectViewSettings, shownSort } from '#/tasks/project-view-settings';
 import { SHOWS, SORTS, ViewSettings } from '#/tasks/view-settings';
 import { IconComponent } from '#/ui/icon';
 
+/** The parts that open below the controls, one at a time. */
+const PARTS = ['filter', 'columns'] as const;
+type Part = (typeof PARTS)[number];
+
 /** Order, filter and columns of the tasks of a project, for the list and the board. */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [ColumnChooserComponent, IconComponent, TPipe],
+	imports: [ColumnChooserComponent, FilterFormComponent, IconComponent, TPipe],
 	selector: 'app-task-toolbar',
 	styleUrl: './task-toolbar.css',
 	templateUrl: './task-toolbar.html',
 })
 export class TaskToolbarComponent {
 	public readonly project = input.required<ProjectDetail>();
+	/** A filter was set and the form is closed: the id of its field. */
+	public readonly filtered = output<string>();
 
 	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 	private readonly injector = inject(Injector);
 	private readonly projectView = inject(ProjectViewSettings);
+	private readonly session = inject(SessionStore);
 	protected readonly view = inject(ViewSettings);
 
-	private readonly columnsButton = viewChild<ElementRef<HTMLElement>>('columnsButton');
-	/** The part that is open below the controls. */
-	protected readonly open = signal<'columns' | null>(null);
+	protected readonly open = signal<Part | null>(null);
+	/** The field chosen in the form of the filter. */
+	protected readonly filterField = signal<string | null>(null);
 	/** The sort by a field, null while a standard sort applies. */
 	protected readonly fieldSort = computed(() => {
 		const { fields, id } = this.project();
 		return shownSort(this.projectView.of(id), fields);
 	});
 
+	protected readonly parts = PARTS;
 	protected readonly sorts = SORTS.map((value) => ({
 		key: `tasks.view.sort.${value}` as const,
 		value,
@@ -59,6 +69,8 @@ export class TaskToolbarComponent {
 	public constructor() {
 		effect(() => {
 			const { fields } = this.project();
+			// Without it, the form loses the choice of trades.
+			this.session.can('providers.manage');
 			untracked(() => {
 				if (fields.length === 0) this.open.set(null);
 				this.keepFocus();
@@ -97,15 +109,33 @@ export class TaskToolbarComponent {
 		this.projectView.change(this.project().id, { sort: { descending, field } });
 	}
 
-	protected toggleColumns(): void {
-		this.open.update((open) => (open === 'columns' ? null : 'columns'));
+	/** @param fieldId - The field whose filter the person wants to change. */
+	public openFilter(fieldId: string): void {
+		this.filterField.set(fieldId);
+		this.open.set('filter');
+		this.focusAfterRender('task-filter-field');
 	}
 
-	protected closeColumns(event: Event): void {
-		if (this.open() !== 'columns') return;
+	/** Takes the focus from a filter that is gone. */
+	public focusFilter(): void {
+		this.focusFirst(['task-filter-button', 'task-sort']);
+	}
+
+	protected toggle(part: Part): void {
+		this.filterField.set(null);
+		this.open.update((open) => (open === part ? null : part));
+	}
+
+	protected close(part: Part, event: Event): void {
+		if (this.open() !== part) return;
 		event.stopPropagation();
 		this.open.set(null);
-		this.columnsButton()?.nativeElement.focus();
+		this.focusFirst([`task-${part}-button`]);
+	}
+
+	protected finishFilter(fieldId: string): void {
+		this.open.set(null);
+		this.filtered.emit(fieldId);
 	}
 
 	/**
@@ -121,14 +151,27 @@ export class TaskToolbarComponent {
 		const next = [focused.id, ...(part === null ? [] : [`${part.id}-button`]), 'task-sort'];
 		afterNextRender(
 			() => {
-				if (document.activeElement !== document.body) return;
-				const control = next
-					.filter((id) => id !== '')
-					.map((id) => host.querySelector<HTMLElement>(`#${id}`))
-					.find((element) => element !== null);
-				control?.focus();
+				if (document.activeElement === document.body) this.focusFirst(next);
 			},
 			{ injector: this.injector },
 		);
+	}
+
+	private focusAfterRender(id: string): void {
+		afterNextRender(
+			() => {
+				this.focusFirst([id]);
+			},
+			{ injector: this.injector },
+		);
+	}
+
+	/** @param ids - What may take the focus: the first that is there does. */
+	private focusFirst(ids: readonly string[]): void {
+		const control = ids
+			.filter((id) => id !== '')
+			.map((id) => this.host.nativeElement.querySelector<HTMLElement>(`#${id}`))
+			.find((element) => element !== null);
+		control?.focus();
 	}
 }

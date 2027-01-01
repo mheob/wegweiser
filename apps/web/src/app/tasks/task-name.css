@@ -19,6 +19,37 @@
 	overflow-wrap: anywhere;
 }
 
+.task-found,
+.task-found ul {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 var(--space-2);
+	align-items: center;
+	min-width: 0;
+}
+
+.task-found ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+/* Links in a row of their own: each is a target of its own, not part of a sentence. */
+.task-found li {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 var(--space-1);
+	align-items: center;
+	min-width: 0;
+}
+
+.task-found a {
+	display: inline-flex;
+	align-items: center;
+	min-width: var(--touch-min);
+	min-height: var(--touch-min);
+}
+
 .task-counts {
 	display: flex;
 	gap: var(--space-3);

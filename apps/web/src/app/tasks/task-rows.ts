@@ -17,8 +17,8 @@ interface TaskRow<T extends TaskSummary = TaskSummary> {
 
 /**
  * The tasks of one view with the ticks of the person. A box shows what the person did until a load
- * shows it too; the task keeps its place until the server agreed. Provide it in the component that
- * shows the tasks; `TaskActions` comes from the page.
+ * shows it too; the task keeps its place until the server agreed. Provide it in the page,
+ * with `TaskActions`.
  */
 @Injectable()
 class TaskRows {

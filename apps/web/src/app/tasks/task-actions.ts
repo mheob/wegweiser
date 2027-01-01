@@ -61,6 +61,8 @@ interface ActionTask {
 interface ActionsPage {
 	/** The project new tasks go to; a page that adds none leaves it out. */
 	readonly projectId?: () => string;
+	/** Whether the filters of the page hide a task that was just added. */
+	readonly hidesNew?: () => boolean;
 	/** Whether a refusal that arrives now may take the focus. */
 	readonly takesFocus?: () => boolean;
 }
@@ -262,7 +264,7 @@ export class TaskActions {
 	private noteAdded(name: string): void {
 		// A new task is open and nobody is responsible for it yet.
 		const { onlyMine, show } = this.view.current();
-		const hidden = onlyMine || show === 'done';
+		const hidden = onlyMine || show === 'done' || this.page.hidesNew?.() === true;
 		this.last.set({ key: hidden ? 'tasks.list.addedHidden' : 'tasks.list.added', name });
 	}
 

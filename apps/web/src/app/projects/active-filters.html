@@ -1,0 +1,62 @@
+@if (entries().length > 0) {
+	<div class="active" role="group" [attr.aria-label]="'tasks.filter.active' | t">
+		<ul>
+			@for (entry of entries(); track entry.id) {
+				<li>
+					<button
+						type="button"
+						class="entry"
+						[id]="'task-filter-entry-' + entry.id"
+						(click)="edit.emit(entry.id)"
+					>
+						{{ entry.text }}
+					</button>
+					<button
+						type="button"
+						class="wg-iconbtn"
+						[id]="'task-filter-remove-' + entry.id"
+						[attr.aria-label]="'tasks.filter.remove' | t: { filter: entry.text }"
+						(click)="remove(entry.id, $event.currentTarget)"
+					>
+						<wg-icon name="x" />
+					</button>
+				</li>
+			}
+		</ul>
+		<button
+			id="task-filter-clear"
+			type="button"
+			class="wg-btn wg-btn--tertiary"
+			(click)="clear($event.currentTarget)"
+		>
+			{{ 'tasks.filter.clear' | t }}
+		</button>
+	</div>
+}
+<!-- Always there: screen readers announce only what appears in a live region that already exists. -->
+<div role="status">
+	@if (entries().length > 0) {
+		<p class="wg-small">{{ 'tasks.filter.count' | t: { count: count() } }}</p>
+	}
+	@if (loading()) {
+		<p class="wg-small">
+			{{ 'tasks.filter.tradesLoading' | t }} {{ 'tasks.filter.tradesUnknown' | t }}
+		</p>
+	}
+</div>
+@if (failed()) {
+	<div class="failed">
+		<p class="wg-error" role="alert">
+			<wg-icon name="x-circle" />
+			<span>{{ 'tasks.filter.tradesFailed' | t }} {{ 'tasks.filter.tradesUnknown' | t }}</span>
+		</p>
+		<button
+			id="task-filter-reload"
+			type="button"
+			class="wg-btn wg-btn--secondary"
+			(click)="retry($event.currentTarget)"
+		>
+			{{ 'projects.page.retry' | t }}
+		</button>
+	</div>
+}

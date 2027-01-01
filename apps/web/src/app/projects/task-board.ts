@@ -10,7 +10,6 @@ import { TaskMoveMenuComponent } from '#/tasks/task-move-menu';
 import { TaskNameComponent } from '#/tasks/task-name';
 import { TaskPeopleComponent } from '#/tasks/task-people';
 import { TaskPriorityComponent } from '#/tasks/task-priority';
-import { TaskRows } from '#/tasks/task-rows';
 import { StatusChipComponent } from '#/ui/status-chip';
 
 /**
@@ -32,7 +31,7 @@ import { StatusChipComponent } from '#/ui/status-chip';
 		TaskPriorityComponent,
 		TPipe,
 	],
-	providers: [TaskFocus, TaskRows],
+	providers: [TaskFocus],
 	selector: 'app-task-board',
 	styleUrl: './task-board.css',
 	templateUrl: './task-board.html',
