@@ -7,9 +7,9 @@ import { SignOut } from '#/auth/sign-out';
 import { LanguageSwitch } from '#/i18n/language-switch';
 import { TPipe } from '#/i18n/t-pipe';
 import { NotificationSettings } from '#/settings/notification-settings';
-import { SettingsStore, type TextSize, type ThemePreference } from '#/settings/settings-store';
+import { SettingsStore, type ThemePreference } from '#/settings/settings-store';
 
-/** The settings: the language, the theme and text size of this device, and the notifications. */
+/** The settings: the language, the theme of this device, and the notifications. */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	imports: [LanguageSwitch, NotificationSettings, RouterLink, TPipe],
@@ -27,11 +27,6 @@ export class SettingsPage {
 		{ labelKey: 'settings.theme.system', value: 'system' },
 		{ labelKey: 'settings.theme.light', value: 'light' },
 		{ labelKey: 'settings.theme.dark', value: 'dark' },
-	];
-
-	protected readonly textSizes: readonly { labelKey: MessageKey; value: TextSize }[] = [
-		{ labelKey: 'settings.textSize.normal', value: 'normal' },
-		{ labelKey: 'settings.textSize.large', value: 'large' },
 	];
 
 	protected async signOut(): Promise<void> {

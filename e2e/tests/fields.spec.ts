@@ -15,7 +15,7 @@ import {
 } from '#support/fields';
 import { exampleEmail, expect, test } from '#support/fixtures';
 import { tabTo } from '#support/keyboard';
-import { expectFitsNarrow, useNarrowLargeText } from '#support/narrow';
+import { expectFitsNarrow, useNarrow } from '#support/narrow';
 import { writeHeaders } from '#support/people';
 import { member, region, seedProject, seedSubtask, seedTask } from '#support/projects';
 import { seedProvider } from '#support/providers';
@@ -889,11 +889,7 @@ test('no axe violations on the fields in light and dark', async ({
 	await reader.context.close();
 });
 
-test('the fields fit a narrow screen with large text', async ({
-	baseURL,
-	page,
-	request,
-}, testInfo) => {
+test('the fields fit a narrow screen', async ({ baseURL, page, request }, testInfo) => {
 	test.skip(testInfo.project.name !== 'phone', 'phone only');
 
 	// Invented words, too long to be in a dictionary.
@@ -911,7 +907,7 @@ test('the fields fit a narrow screen with large text', async ({
 	const fieldId = await seedField(request, baseURL, projectId, { name: field, type: 'choice' });
 	const value = await seedOption(request, baseURL, { fieldId, name: option });
 	await seedValue(request, baseURL, { fieldId, request: { type: 'choice', value }, taskId });
-	await useNarrowLargeText(page);
+	await useNarrow(page);
 	const card = await openFields(page, projectId);
 
 	await expect(card.getByLabel(`Name der Option ${option}`)).toBeVisible();

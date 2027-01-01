@@ -34,7 +34,7 @@ export const appConfig: ApplicationConfig = {
 		),
 		// A route `title` is a message key; the title follows the language.
 		{ provide: TitleStrategy, useClass: I18nTitleStrategy },
-		// Applies the saved theme and text size, and follows the system theme.
+		// Applies the saved theme, and follows the system theme.
 		provideAppInitializer(() => {
 			inject(ThemeApplier);
 		}),

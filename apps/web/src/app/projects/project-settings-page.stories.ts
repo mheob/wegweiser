@@ -145,12 +145,6 @@ export const Archived = meta.story({
 });
 
 export const LongNamesNarrow = meta.story({
-	beforeEach() {
-		document.documentElement.dataset['textsize'] = 'large';
-		return () => {
-			delete document.documentElement.dataset['textsize'];
-		};
-	},
 	decorators: [
 		setup({
 			detail: {

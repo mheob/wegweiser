@@ -32,42 +32,44 @@ describe(SettingsStore, () => {
 		vi.restoreAllMocks();
 	});
 
-	it('defaults to system and normal', () => {
+	it('defaults to system', () => {
 		const store = createStore();
 
 		expect(store.theme()).toBe('system');
-		expect(store.textSize()).toBe('normal');
 	});
 
 	it('reads stored values', () => {
-		localStorage.setItem(KEY, JSON.stringify({ textSize: 'large', theme: 'light' }));
+		localStorage.setItem(KEY, JSON.stringify({ theme: 'light' }));
 		const store = createStore();
 
 		expect(store.theme()).toBe('light');
-		expect(store.textSize()).toBe('large');
 	});
 
 	it('persists changes', () => {
 		const store = createStore();
 		store.setTheme('dark');
 
-		expect(localStorage.getItem(KEY)).toBe(
-			'{"theme":"dark","textSize":"normal","language":null,"sidebar":"expanded"}',
-		);
-
-		store.setTextSize('large');
-
-		expect(localStorage.getItem(KEY)).toBe(
-			'{"theme":"dark","textSize":"large","language":null,"sidebar":"expanded"}',
-		);
+		expect(localStorage.getItem(KEY)).toBe('{"theme":"dark","language":null,"sidebar":"expanded"}');
 	});
 
 	it('ignores invalid stored values', () => {
-		localStorage.setItem(KEY, '{"theme":"pink","textSize":"huge"}');
+		localStorage.setItem(KEY, '{"theme":"pink"}');
 		const store = createStore();
 
 		expect(store.theme()).toBe('system');
-		expect(store.textSize()).toBe('normal');
+	});
+
+	it('drops the text size that older versions stored', () => {
+		localStorage.setItem(KEY, '{"theme":"dark","textSize":"large"}');
+		const store = createStore();
+
+		expect(store.theme()).toBe('dark');
+
+		store.setSidebar('collapsed');
+
+		expect(localStorage.getItem(KEY)).toBe(
+			'{"theme":"dark","language":null,"sidebar":"collapsed"}',
+		);
 	});
 
 	it('ignores unreadable stored text', () => {
@@ -86,7 +88,7 @@ describe(SettingsStore, () => {
 
 		expect(store.language()).toBe('en');
 		expect(localStorage.getItem(KEY)).toBe(
-			'{"theme":"system","textSize":"normal","language":"en","sidebar":"expanded"}',
+			'{"theme":"system","language":"en","sidebar":"expanded"}',
 		);
 
 		TestBed.resetTestingModule();
@@ -101,7 +103,7 @@ describe(SettingsStore, () => {
 
 		expect(store.language()).toBeNull();
 		expect(localStorage.getItem(KEY)).toBe(
-			'{"theme":"system","textSize":"normal","language":null,"sidebar":"expanded"}',
+			'{"theme":"system","language":null,"sidebar":"expanded"}',
 		);
 	});
 
@@ -128,10 +130,8 @@ describe(SettingsStore, () => {
 		vi.spyOn(Storage.prototype, 'setItem').mockImplementation(blocked);
 		const store = createStore();
 		store.setTheme('light');
-		store.setTextSize('large');
 
 		expect(store.theme()).toBe('light');
-		expect(store.textSize()).toBe('large');
 	});
 
 	it('defaults to an expanded sidebar', () => {
@@ -142,7 +142,7 @@ describe(SettingsStore, () => {
 		createStore().setSidebar('collapsed');
 
 		expect(localStorage.getItem(KEY)).toBe(
-			'{"theme":"system","textSize":"normal","language":null,"sidebar":"collapsed"}',
+			'{"theme":"system","language":null,"sidebar":"collapsed"}',
 		);
 
 		TestBed.resetTestingModule();

@@ -105,14 +105,8 @@ export const Failed = meta.story({
 	},
 });
 
-/** Long names without spaces wrap on a phone with large text, and every link keeps its height. */
+/** Long names without spaces wrap on a phone, and every link keeps its height. */
 export const Narrow = meta.story({
-	beforeEach() {
-		document.documentElement.dataset['textsize'] = 'large';
-		return () => {
-			delete document.documentElement.dataset['textsize'];
-		};
-	},
 	decorators: [applicationConfig(setup(WITH_LONG_NAMES))],
 	globals: { viewport: { isRotated: false, value: 'mobile1' } },
 	async play({ canvas }) {

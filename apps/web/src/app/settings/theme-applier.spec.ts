@@ -26,7 +26,6 @@ function start(systemDark: boolean): { media: FakeMediaQuery; store: SettingsSto
 describe(ThemeApplier, () => {
 	beforeEach(() => {
 		delete document.documentElement.dataset['theme'];
-		delete document.documentElement.dataset['textsize'];
 	});
 
 	afterEach(() => {
@@ -68,18 +67,5 @@ describe(ThemeApplier, () => {
 		TestBed.tick();
 
 		expect(document.documentElement.dataset['theme']).toBe('light');
-	});
-
-	it('sets data-textsize only for large', () => {
-		const { store } = start(false);
-		store.setTextSize('large');
-		TestBed.tick();
-
-		expect(document.documentElement.dataset['textsize']).toBe('large');
-
-		store.setTextSize('normal');
-		TestBed.tick();
-
-		expect(document.documentElement.dataset['textsize']).toBeUndefined();
 	});
 });

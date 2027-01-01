@@ -2,7 +2,7 @@ import { API_PATHS, meResponseSchema } from '@wegweiser/shared';
 
 import { expectNoViolations } from '#support/axe';
 import { exampleEmail, expect, test } from '#support/fixtures';
-import { expectFitsNarrow, useNarrowLargeText } from '#support/narrow';
+import { expectFitsNarrow, useNarrow } from '#support/narrow';
 import { changeTask, member, region, seedProject } from '#support/projects';
 
 // Signed in as the admin of the setup project, except where a person of their own is set up. All
@@ -186,7 +186,7 @@ test('no axe violations on the start page and my tasks in light and dark', async
 	}
 });
 
-test('the start page and my tasks fit a narrow screen with large text', async ({
+test('the start page and my tasks fit a narrow screen', async ({
 	baseURL,
 	page,
 	request,
@@ -210,7 +210,7 @@ test('the start page and my tasks fit a narrow screen with large text', async ({
 		taskId,
 		values: { due: '2019-01-02', priority: 'high', responsible: [{ id, kind: 'person' }] },
 	});
-	await useNarrowLargeText(page);
+	await useNarrow(page);
 
 	for (const path of ['/', '/meine-aufgaben']) {
 		await page.goto(path);

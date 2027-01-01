@@ -226,7 +226,7 @@ async function fixHistoryDates(page: Page): Promise<void> {
 }
 
 /**
- * Opens the page of a shot in the shown language, light and with the normal text size, and waits
+ * Opens the page of a shot in the shown language, light, and waits
  * until it is quiet.
  *
  * @param page - The page.

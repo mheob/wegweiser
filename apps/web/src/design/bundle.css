@@ -1,7 +1,6 @@
 /* WEGweiser components. All values come from tokens.json via var(--…); no literal colours. */
 *, *::before, *::after { box-sizing: border-box; }
 html { font-size: 106.25%; }                 /* 17 px = Aushang (13 pt) */
-html[data-textsize="large"] { font-size: 125%; }  /* 20 px, user setting "Große Schrift" */
 body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-sans); font-size: 1rem; line-height: 1.5; }
 a { color: var(--text); font-weight: 700; text-decoration: underline; text-underline-offset: 0.15em; }
 a:hover { color: var(--text-brand); }
@@ -92,7 +91,7 @@ a:hover { color: var(--text-brand); }
 .wg-card__body--flush { margin: 0 calc(-1 * var(--space-5)) calc(-1 * var(--space-5)); container: wg-flush / inline-size; }
 .wg-dash { display: grid; gap: var(--space-4); grid-template-columns: repeat(12, minmax(0, 1fr)); }
 .wg-dash > * { grid-column: span 12; min-width: 0; }
-/* Split only when the area beside the sidebar is wide enough (works with large text too) */
+/* Split only when the area beside the sidebar is wide enough */
 @container wg-body (min-width: 66rem) { .wg-dash > .wg-span-8 { grid-column: span 8; } .wg-dash > .wg-span-4 { grid-column: span 4; } .wg-dash > .wg-span-6 { grid-column: span 6; } }
 
 /* Icon tile: tinted square behind a status or brand icon */
@@ -381,7 +380,7 @@ a:hover { color: var(--text-brand); }
 .wg-pagehead__lead { margin: var(--space-2) 0 0; font-size: 1.125rem; color: var(--text-muted); }
 .wg-pagehead__actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 
-/* Too little room beside the sidebar (also with large text): search becomes an icon button */
+/* Too little room beside the sidebar: search becomes an icon button */
 @container wg-body (max-width: 46rem) {
   .wg-search { display: none; }
   .wg-iconbtn--search { display: inline-grid; }

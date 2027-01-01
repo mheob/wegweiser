@@ -51,7 +51,7 @@ The help area lets people find answers on their own, at the place where they get
 
 ## Constraints
 
-- `docs/agents/ui.md`, `docs/agents/i18n.md`, `docs/agents/testing.md` and `docs/agents/security.md` stay binding: every visible text comes from the catalog with German as source, tokens and `wg-*` classes only, at least 44 px targets, everything by keyboard, visible focus, contrast in light and dark, normal and large text, narrow screens.
+- `docs/agents/ui.md`, `docs/agents/i18n.md`, `docs/agents/testing.md` and `docs/agents/security.md` stay binding: every visible text comes from the catalog with German as source, tokens and `wg-*` classes only, at least 44 px targets, everything by keyboard, visible focus, contrast in light and dark, narrow screens.
 - The Content Security Policy allows no inline scripts and no string sinks for markup (`innerHTML` and the like) beyond what Trusted Types permit. Help content is rendered through Angular templates, never as an HTML string.
 - Deny by default: a route that answers without a session needs `@Public()` with a one-line comment that says why (`docs/agents/security.md`).
 - The repository is public: guides, screenshots, fixtures and stories use invented example data only.
@@ -103,7 +103,7 @@ Alex decided on 2026-12-20: message keys in a `help` namespace of the catalog, p
 **First guides.**
 
 - Signing in (public): sign in with a passkey; set up an authenticator app and sign in with a code; sign in with Google or Microsoft (only for the providers the app offers, as the auth options report them); what to do when you cannot get in (lost device, expired link, deactivated access: ask the contact for a new link).
-- Settings: theme and text size; language; passkeys and a second way to sign in (security page).
+- Settings: theme; language; passkeys and a second way to sign in (security page).
 - For admins: invite a person; reset a person's access. Until stage 1c sends mail, the admin passes the link on themselves, as the people page says today. The guides say to give it only to the person it is for, through a channel only that person reads, and that it works once and expires after 7 days (author's call). When stage 1c mails the links, it updates these guides in the same pull request.
 
 **Glossary.** Short entries for the WEG terms the app uses, first those that already appear: Beirat, Hausverwaltung (HV), WEG, Passkey, Authenticator-App. Entries for signing in (Passkey, Authenticator-App) are public, so public guides and the hints on the sign-in and setup pages can link to them. Later stages add theirs (TOP, ETV, Beschluss, Rücklage, Sonderumlage …). A guide or hint can link to an entry.
@@ -116,7 +116,7 @@ Alex decided on 2026-12-20: message keys in a `help` namespace of the catalog, p
 
 ## Part 2: screenshots (#123)
 
-- A Playwright run, separate from the normal end-to-end run, opens every screen a guide step names, against the Docker stack with seeded invented data, and saves one image per step and language. Light theme, normal text size, fixed viewport (desktop width; a narrow viewport where a step is about the phone), animations off, a fixed clock.
+- A Playwright run, separate from the normal end-to-end run, opens every screen a guide step names, against the Docker stack with seeded invented data, and saves one image per step and language. Light theme, fixed viewport (desktop width; a narrow viewport where a step is about the phone), animations off, a fixed clock.
 - It runs only inside the pinned Playwright container image, locally through one command and in CI, so fonts and rendering do not depend on the machine.
 - The images are checked into the web app's static files, per language, in a compressed format with width and height set, and load lazily on the guide that shows them, outside the initial bundle.
 - A CI job regenerates them and fails when an image differs from the checked-in one beyond a small threshold. It is a required check, so a pull request with outdated images does not merge (Alex). Its failure message names the workflow that renews them and the local command.
@@ -126,7 +126,7 @@ Alex decided on 2026-12-20: message keys in a `help` namespace of the catalog, p
 
 ## Part 3: info popover in the design system (#124, Alex)
 
-Alex adds to the design system artifact: an icon button with the existing `info` icon (at least 44 px, visible focus) and a popover with one to three sentences, an optional link "Mehr in der Hilfe" and a close control, in light and dark, normal and large text, placed next to a field label and next to a page title, also on a narrow screen. A usage note covers the markup: a button with `aria-expanded` and `aria-controls`; opens on click, tap, Enter or Space, never on hover alone; closes on Escape and on a click outside; focus returns to the button. `sync-design` brings it into the app without hand edits to `bundle.css`.
+Alex adds to the design system artifact: an icon button with the existing `info` icon (at least 44 px, visible focus) and a popover with one to three sentences, an optional link "Mehr in der Hilfe" and a close control, in light and dark, placed next to a field label and next to a page title, also on a narrow screen. A usage note covers the markup: a button with `aria-expanded` and `aria-controls`; opens on click, tap, Enter or Space, never on hover alone; closes on Escape and on a click outside; focus returns to the button. `sync-design` brings it into the app without hand edits to `bundle.css`.
 
 ## Part 4: info-i hint (#125)
 
@@ -141,7 +141,7 @@ Alex adds to the design system artifact: an icon button with the existing `info`
 
 - **Server.** The person gets the version of the introduction they last finished or skipped, empty at first (a new column on the user, with a migration). `GET /api/me` returns it. A new route lets the signed-in person record the current version for themselves; it accepts only the current version (schema in `packages/shared`), needs a complete setup like every route, and has tests for no session and wrong origin. The current version is a constant in `packages/shared`, first `1`.
 - **When.** The shell shows the dialog when the stored version is lower than the current one: in practice once, on the first page after the setup is complete. It never shows on the sign-in, invitation or setup pages.
-- **Steps** (three to five, each a sentence and an image from #123, or an icon tile from the design system until #123 is done): what WEGweiser is for; the navigation (sidebar or tab bar); help and contact (the top bar link); text size, theme and language. Admins get one more step: inviting people.
+- **Steps** (three to five, each a sentence and an image from #123, or an icon tile from the design system until #123 is done): what WEGweiser is for; the navigation (sidebar or tab bar); help and contact (the top bar link); theme and language. Admins get one more step: inviting people.
 - **Controls.** "Weiter" as the one primary button ("Fertig" on the last step), "Zurück" and "Überspringen" as secondary buttons. Progress reads "Schritt x von y". "Fertig", "Überspringen" and Escape all record the current version, so the dialog does not come back.
 - **Reopen.** "Einführung ansehen" on the help overview opens the dialog again without changing what is stored.
 - **Accessibility.** `wg-dialog` as a modal dialog: focus moves into it and stays there, Escape closes, focus returns to the main content.

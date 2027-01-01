@@ -253,7 +253,7 @@ test('the help overview starts the tour again and leaves what is stored alone', 
 	expect(await storedVersion(page)).toBe(before);
 });
 
-test('on a narrow screen with the large text the buttons stay in view', async ({
+test('on a narrow screen the buttons stay in view', async ({
 	baseURL,
 	browser,
 	request,
@@ -265,9 +265,6 @@ test('on a narrow screen with the large text the buttons stay in view', async ({
 	});
 	const context = await newPersonContext(browser);
 	const page = await context.newPage();
-	await page.addInitScript(() => {
-		globalThis.localStorage.setItem('wg.settings', '{"textSize":"large"}');
-	});
 	await page.setViewportSize({ height: 568, width: 320 });
 	await addVirtualAuthenticator(page);
 	await acceptInvitation(page, link);

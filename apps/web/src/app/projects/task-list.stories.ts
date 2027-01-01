@@ -149,14 +149,8 @@ export const Reader = meta.story({
 	},
 });
 
-/** Very long names without spaces wrap on a phone with large text, the move menu included. */
+/** Very long names without spaces wrap on a phone, the move menu included. */
 export const LongNamesNarrow = meta.story({
-	beforeEach() {
-		document.documentElement.dataset['textsize'] = 'large';
-		return () => {
-			delete document.documentElement.dataset['textsize'];
-		};
-	},
 	decorators: [setup({ project: LONG_PROJECT })],
 	globals: { viewport: { isRotated: false, value: 'mobile1' } },
 	async play({ canvas }) {
@@ -231,14 +225,8 @@ export const AllEmpty = meta.story({
 	},
 });
 
-/** On a phone with large text each field is a line with its name. */
+/** On a phone each field is a line with its name. */
 export const EightFieldsNarrow = meta.story({
-	beforeEach() {
-		document.documentElement.dataset['textsize'] = 'large';
-		return () => {
-			delete document.documentElement.dataset['textsize'];
-		};
-	},
 	decorators: [setup(wide())],
 	globals: { viewport: { isRotated: false, value: 'mobile1' } },
 	async play({ canvas, canvasElement }) {

@@ -248,17 +248,13 @@ export const help = {
 	'help.guide.projectsTasks.step10.text':
 		'With the right "Delete" you find "Delete" in the task. Its sub-tasks and files are deleted too. This cannot be undone.',
 	'help.guide.projectsTasks.title': 'Tasks',
-	'help.guide.settingsAppearance.lead':
-		'You adjust the appearance and the text size for your device.',
+	'help.guide.settingsAppearance.lead': 'You adjust the appearance for your device.',
 	'help.guide.settingsAppearance.step1.text':
 		'Open "Settings" in the navigation or choose your profile in the top bar.',
-	'help.guide.settingsAppearance.step2.alt':
-		'The settings with the choices for appearance and text size.',
+	'help.guide.settingsAppearance.step2.alt': 'The settings with the choices for appearance.',
 	'help.guide.settingsAppearance.step2.text':
-		'Under "Appearance" choose "Light", "Dark" or "Like the system".',
-	'help.guide.settingsAppearance.step3.text':
-		'Under "Text size" choose "Large" if you want to read bigger text. The settings apply to this device only.',
-	'help.guide.settingsAppearance.title': 'Change appearance and text size',
+		'Under "Appearance" choose "Light", "Dark" or "Like the system". The setting applies to this device only.',
+	'help.guide.settingsAppearance.title': 'Change the appearance',
 	'help.guide.settingsLanguage.lead': 'WEGweiser is available in German and in English.',
 	'help.guide.settingsLanguage.step1.text': 'Open "Settings" in the navigation.',
 	'help.guide.settingsLanguage.step2.alt': 'The settings with the choice of language.',

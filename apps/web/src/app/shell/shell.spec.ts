@@ -115,25 +115,6 @@ describe(Shell, () => {
 		return host;
 	}
 
-	it('switches the text size', async () => {
-		const host = await render();
-		const button = topbarButton(host, 'Große Schrift');
-		const settings = TestBed.inject(SettingsStore);
-
-		expect(button.textContent.trim()).toBe('Aa');
-		expect(button.getAttribute('aria-pressed')).toBe('false');
-
-		button.click();
-		TestBed.tick();
-
-		expect(settings.textSize()).toBe('large');
-		expect(button.getAttribute('aria-pressed')).toBe('true');
-
-		button.click();
-
-		expect(settings.textSize()).toBe('normal');
-	});
-
 	it('switches between light and dark explicitly', async () => {
 		const host = await render();
 		const button = topbarButton(host, 'Dunkles Design');

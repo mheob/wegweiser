@@ -1,6 +1,6 @@
 /** The settings page. */
 export const settings = {
-	'settings.deviceHint': 'Darstellung und Schriftgröße gelten nur für dieses Gerät.',
+	'settings.deviceHint': 'Die Darstellung gilt nur für dieses Gerät.',
 	'settings.heading': 'Einstellungen',
 	'settings.language.failed':
 		'Die Sprache konnte nicht gewechselt werden. Prüfe deine Verbindung und versuche es noch einmal.',
@@ -26,9 +26,6 @@ export const settings = {
 	'settings.overline': 'Dein Konto',
 	'settings.securityLink': 'Anmeldung und Sicherheit',
 	'settings.signedInAs': 'Angemeldet als {name}',
-	'settings.textSize.large': 'Groß',
-	'settings.textSize.legend': 'Schriftgröße',
-	'settings.textSize.normal': 'Normal',
 	'settings.theme.dark': 'Dunkel',
 	'settings.theme.legend': 'Darstellung',
 	'settings.theme.light': 'Hell',

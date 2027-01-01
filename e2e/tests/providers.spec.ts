@@ -4,7 +4,7 @@ import { expectNoViolations } from '#support/axe';
 import { seedField, seedFilled, seedValue } from '#support/fields';
 import { exampleEmail, expect, test } from '#support/fixtures';
 import { tabTo } from '#support/keyboard';
-import { expectFitsNarrow, useNarrowLargeText } from '#support/narrow';
+import { expectFitsNarrow, useNarrow } from '#support/narrow';
 import { writeHeaders } from '#support/people';
 import { member, region, seedProject, seedTask } from '#support/projects';
 import { changeProvider, openProviders, providersEntry, seedProvider } from '#support/providers';
@@ -455,11 +455,7 @@ test('no axe violations on the service providers in light and dark', async ({
 	}
 });
 
-test('the service providers fit a narrow screen with large text', async ({
-	baseURL,
-	page,
-	request,
-}, testInfo) => {
+test('the service providers fit a narrow screen', async ({ baseURL, page, request }, testInfo) => {
 	test.skip(testInfo.project.name !== 'phone', 'phone only');
 
 	// Invented words, too long to be in a dictionary.
@@ -473,7 +469,7 @@ test('the service providers fit a narrow screen with large text', async ({
 		phone: '+49 800 555010203040',
 		trades: [trade],
 	});
-	await useNarrowLargeText(page);
+	await useNarrow(page);
 	await page.goto('/projekte');
 
 	await expect(providersEntry(page)).toBeVisible();

@@ -113,14 +113,8 @@ export const OneAtATime = meta.story({
 	},
 });
 
-/** A phone with the large text: the popover becomes a sheet that stays on screen, targets keep 44 px. */
-export const NarrowLargeText = meta.story({
-	beforeEach() {
-		document.documentElement.dataset['textsize'] = 'large';
-		return () => {
-			delete document.documentElement.dataset['textsize'];
-		};
-	},
+/** A phone: the popover becomes a sheet that stays on screen, targets keep 44 px. */
+export const NarrowPhone = meta.story({
 	globals: NARROW,
 	async play({ canvas }) {
 		const button = canvas.getByRole('button', { name: passkeyName() });
