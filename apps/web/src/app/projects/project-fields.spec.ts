@@ -4,6 +4,7 @@ import type { ListedTask, ListField, ProjectDetail } from '@wegweiser/shared';
 import { afterEach, assert, describe, expect, it } from 'vite-plus/test';
 
 import { BOARD_ME } from '#/auth/testing/example-people';
+import { I18n } from '#/i18n/i18n';
 import { ColumnChooserComponent } from '#/projects/column-chooser';
 import { EXAMPLE_PROJECT, SECTIONS, TASKS } from '#/projects/testing/example-project';
 import { ALL_FIELDS, projectWith } from '#/projects/testing/fields-project';
@@ -225,6 +226,16 @@ describe(ColumnChooserComponent, () => {
 		expect(row(host, TASKS.hedge).querySelectorAll('.task-field .wg-chip--warning')).toHaveLength(
 			2,
 		);
+	});
+
+	it('leaves nothing invisible in a copied amount', async () => {
+		const page = await render({ project: projectWith(FIELDS.amount) });
+		await TestBed.inject(I18n).use('en');
+		await page.fixture.whenStable();
+		const cell = row(page.host, TASKS.gutter).querySelector('.task-field');
+
+		expect(cell?.textContent.trim()).toBe('€1,234.56');
+		expect(cell?.querySelector('wbr')).not.toBeNull();
 	});
 
 	it('opens the choice below the controls, and closes it with its button', async () => {

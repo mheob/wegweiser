@@ -46,15 +46,20 @@ export class TaskListComponent extends SectionViewDirective {
 
 	/**
 	 * The sign of an amount may stand on a line of its own, so that its digits stay together in a
-	 * narrow column.
+	 * narrow column. Where it comes first, the template puts the break after it.
 	 *
 	 * @param value - A value of a task.
-	 * @returns Its text, null without one.
+	 * @returns Its text in the parts between which it may break.
 	 */
-	protected textOf(value: Row['values'][number]): string | null {
+	protected partsOf(value: Row['values'][number]): {
+		readonly sign: string;
+		readonly rest: string;
+	} {
 		const { field, shown } = value;
-		if (field.type !== 'amount' || shown.text === null) return shown.text;
-		return shown.text.replace('\u00A0', ' ').replace(/€(?=\d)/u, '€\u200B');
+		const text = shown.text ?? '';
+		if (field.type !== 'amount') return { rest: text, sign: '' };
+		const end = /€(?=\d)/u.test(text) ? text.indexOf('€') + 1 : 0;
+		return { rest: text.slice(end).replace('\u00A0', ' '), sign: text.slice(0, end) };
 	}
 
 	/**

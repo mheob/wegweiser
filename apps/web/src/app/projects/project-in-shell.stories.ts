@@ -44,7 +44,9 @@ const PROJECT: ProjectDetail = {
  */
 function linesOf(cell: Element, part: RegExp): number {
 	const text = found(
-		[...cell.childNodes].find((node) => node instanceof Text && part.test(node.data)),
+		[...cell.querySelectorAll('span')]
+			.map(({ firstChild }) => firstChild)
+			.find((node) => node instanceof Text && part.test(node.data)),
 	);
 	const match = found(part.exec(text.nodeValue ?? ''));
 	const range = document.createRange();
