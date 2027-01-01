@@ -25,7 +25,10 @@ interface ShownTask {
 
 /** A task that was just added has no values and no sub-tasks. */
 const NEW_TASK = { subtaskValues: [], values: [] };
-/** It has no company either, so a filter by trade hides it, even while the trades are loading. */
+/**
+ * It has no company either, so a filter by trade hides it. That holds while the trades are loading
+ * and after they failed too: the project that loads after the change asks for them again.
+ */
 const NO_COMPANY: ReadonlySet<string> = new Set();
 
 /**
@@ -62,9 +65,7 @@ class ShownTasks {
 	 */
 	public hidesNew(project: ProjectDetail): boolean {
 		const filters = this.filters.active(project);
-		// Without the trades the filter hides nothing until somebody loads them again.
-		const companies = this.trades.failed() ? null : NO_COMPANY;
-		return matchOf(NEW_TASK, filters, this.tag(), () => companies) === null;
+		return matchOf(NEW_TASK, filters, this.tag(), () => NO_COMPANY) === null;
 	}
 
 	/**

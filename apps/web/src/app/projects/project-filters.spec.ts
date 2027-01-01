@@ -868,14 +868,16 @@ describe('the filter by trade', () => {
 		expect(textOf(page.host.querySelector('.task-notice'))).toContain(HIDDEN);
 	});
 
-	it('says that a new task is there when the trades could not be loaded', async () => {
+	it('says that a new task is hidden although the trades could not be loaded, as they load again', async () => {
 		const page = await start();
 		await filterByTrade();
 		await fail(page);
 		await addTask(page);
 		await pass();
 
-		expect(textOf(page.host.querySelector('.task-notice'))).toBe('„Laub rechen“ ist angelegt.');
+		expect(textOf(page.host.querySelector('.task-notice'))).toBe(
+			'„Laub rechen“ ist angelegt, aber durch den Filter ausgeblendet.',
+		);
 	});
 
 	const answerBoth = async (page: Page): Promise<void> => {
