@@ -21,7 +21,7 @@ describe(sortByField, () => {
 		{
 			name: 'text by the alphabet of the language',
 			type: 'text',
-			values: [valueOf.text('anbau'), valueOf.text('Ärger'), valueOf.text('Boden')],
+			values: [valueOf.text('alt'), valueOf.text('Ärger'), valueOf.text('Boden')],
 		},
 		{
 			name: 'numbers by size',
@@ -56,7 +56,7 @@ describe(sortByField, () => {
 			name: 'people by the name shown',
 			type: 'person',
 			values: [
-				valueOf.person('3', 'Änne Beispiel'),
+				valueOf.person('3', 'Ägidius Beispiel'),
 				// Shown as "Gelöschte Person".
 				valueOf.person('2', null),
 				valueOf.person('1', 'Max Muster'),
