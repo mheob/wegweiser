@@ -38,22 +38,6 @@
 	}
 </fieldset>
 
-<fieldset class="wg-fieldset">
-	<legend>{{ 'settings.textSize.legend' | t }}</legend>
-	@for (size of textSizes; track size.value) {
-		<label class="wg-check">
-			<input
-				type="radio"
-				name="textsize"
-				[value]="size.value"
-				[checked]="settings.textSize() === size.value"
-				(change)="settings.setTextSize(size.value)"
-			/>
-			{{ size.labelKey | t }}
-		</label>
-	}
-</fieldset>
-
 <p class="wg-hint">{{ 'settings.deviceHint' | t }}</p>
 
 <app-notification-settings />

@@ -49,7 +49,7 @@ The library inside approach 2 (for example Transloco or ngx-translate, or Angula
    - A check in CI fails when a key is missing, unused or has different placeholders in any language.
    - Component stories and Playwright run in German and in one more language; accessibility checks run in both.
    - Unit tests for the language choice (user, browser, fallback) and for the formats.
-9. **Layout.** Longer texts must fit: no fixed widths for labels and buttons; the 44 px targets and the text sizes in `docs/agents/ui.md` stay.
+9. **Layout.** Longer texts must fit: no fixed widths for labels and buttons; the 44 px targets and the text size in `docs/agents/ui.md` stay.
 10. **Docs.** `AGENTS.md` and `docs/agents/ui.md` get the new rule: no text in code, every visible text is a key; the German source file is the one to write. `docs/agents/testing.md` gets the translation check.
 
 ## 5. Effect on the plans

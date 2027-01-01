@@ -273,18 +273,15 @@ test('focus stays clear of the top bar on a desktop', async ({ page }, testInfo)
 	expect(await focusHiddenUnderBars(page)).toStrictEqual([]);
 });
 
-test('the top bar keeps its height with large text on the narrowest phone', async ({
-	page,
-}, testInfo) => {
+test('the top bar keeps its height on the narrowest phone', async ({ page }, testInfo) => {
 	test.skip(testInfo.project.name !== 'phone', 'The narrow layout is a phone layout.');
 
 	// The scroll padding in `styles.css` assumes the top bar is exactly `--topbar-h` high: a bar that
 	// wraps would outgrow it and hide the focused element again.
 	await page.setViewportSize({ height: 568, width: 320 });
 	await page.goto('/');
-	await page.getByRole('button', { name: 'Große Schrift' }).click();
 
-	await expect(page.locator('html[data-textsize="large"]')).toHaveCount(1);
+	await expect(page.locator('.wg-topbar')).toBeVisible();
 
 	const { actual, expected } = await page.evaluate(() => ({
 		actual: document.querySelector('.wg-topbar')?.getBoundingClientRect().height,

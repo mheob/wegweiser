@@ -217,12 +217,6 @@ export const Archived = meta.story({
 });
 
 export const LongNamesNarrow = meta.story({
-	beforeEach() {
-		document.documentElement.dataset['textsize'] = 'large';
-		return () => {
-			delete document.documentElement.dataset['textsize'];
-		};
-	},
 	decorators: [setup(LONG_FIELDS)],
 	globals: { viewport: { isRotated: false, value: 'mobile1' } },
 	async play({ canvas }) {

@@ -193,19 +193,13 @@ export const NotAllowedAnyMore = meta.story({
 	},
 });
 
-/** A phone with large text: the fields scroll, the two buttons stay, and nothing is cut off. */
+/** A phone: the fields scroll, the two buttons stay, and nothing is cut off. */
 export const Narrow = meta.story({
 	args: {
 		provider: {
 			...EXAMPLE_PROVIDER,
 			trades: ['Treppenhausfluruntergeschossbeleuchtungserneuerungsmassnahme', 'Heizung'],
 		},
-	},
-	beforeEach() {
-		document.documentElement.dataset['textsize'] = 'large';
-		return () => {
-			delete document.documentElement.dataset['textsize'];
-		};
 	},
 	globals: NARROW,
 	async play({ canvas }) {

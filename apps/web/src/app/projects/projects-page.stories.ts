@@ -105,14 +105,8 @@ export const EmptyWithoutCreatePermission = meta.story({
 	},
 });
 
-/** A very long name without spaces wraps on a phone with large text. */
+/** A very long name without spaces wraps on a phone. */
 export const LongNameNarrow = meta.story({
-	beforeEach() {
-		document.documentElement.dataset['textsize'] = 'large';
-		return () => {
-			delete document.documentElement.dataset['textsize'];
-		};
-	},
 	decorators: [
 		applicationConfig(
 			setup(ADMIN_ME, {

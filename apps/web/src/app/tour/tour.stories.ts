@@ -206,14 +206,8 @@ export const NarrowNavigation = meta.story({
 	},
 });
 
-/** The large text keeps the buttons in view. */
-export const NarrowLargeText = meta.story({
-	beforeEach() {
-		document.documentElement.dataset['textsize'] = 'large';
-		return () => {
-			delete document.documentElement.dataset['textsize'];
-		};
-	},
+/** A phone keeps the buttons in view. */
+export const NarrowPhone = meta.story({
 	globals: NARROW,
 	async play() {
 		const dialog = await stepDialog('purpose');

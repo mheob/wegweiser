@@ -1,8 +1,8 @@
 /* Tokens of the app that the design system does not define. Loaded after tokens.css and bundle.css. */
 :root {
-	/* Minimum width of the WEG logo (at least 240 px): 255 px at the normal and 300 px at the large text size. */
+	/* Minimum width of the WEG logo (at least 240 px): 255 px. */
 	--logo-min-w: 15rem;
-	/* Maximum width of the WEG logo (at most 420 px): 408 px at the normal and 480 px at the large text size. */
+	/* Maximum width of the WEG logo (at most 420 px): 408 px. */
 	--logo-max-w: 24rem;
 	/* Size of the WEGweiser wordmark outside the navigation: the smallest one allowed. */
 	--wordmark-size: 1.375rem;
@@ -10,10 +10,10 @@
 	--qr-plate: #ffffff;
 	--qr-ink: #222222;
 	--qr-size: 16rem;
-	/* Room the sticky tab bar takes below 960 px, large text included. It is a rem value, so it grows with
-	   the text size: the bar measures 3.84 rem (65 px) at 17 px and 3.46 rem (69 px) at 20 px; 4.5 rem covers both. */
+	/* Room the sticky tab bar takes below 960 px. It is a rem value, so it grows with the font size of
+	   the browser: the bar measures 3.84 rem (65 px) at 17 px; 4.5 rem covers it. */
 	--tabbar-h: 4.5rem;
 	/* Label of a tab bar entry: the size of the design system, held back on a screen under 350 px with
-	   large text. There the four words of an admin are wider than the screen (320 px, Linux fonts). */
+	   an enlarged browser font. There the four words of an admin are wider than the screen. */
 	--tabbar-text: min(0.875rem, 5vw);
 }

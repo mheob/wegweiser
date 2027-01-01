@@ -223,14 +223,8 @@ export const Forbidden = meta.story({
 	},
 });
 
-/** Long names without spaces wrap on a phone with large text. */
+/** Long names without spaces wrap on a phone. */
 export const Narrow = meta.story({
-	beforeEach() {
-		document.documentElement.dataset['textsize'] = 'large';
-		return () => {
-			delete document.documentElement.dataset['textsize'];
-		};
-	},
 	decorators: [
 		applicationConfig(
 			setup({

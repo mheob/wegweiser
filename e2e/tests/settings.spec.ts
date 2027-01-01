@@ -51,13 +51,12 @@ test('dark system preference applies before first paint', async ({ browser, base
 	await context.close();
 });
 
-test('large text has no horizontal scroll on a phone', async ({ page }, testInfo) => {
+test('the settings page has no horizontal scroll on a phone', async ({ page }, testInfo) => {
 	test.skip(testInfo.project.name !== 'phone', 'phone only');
 
 	await page.goto('/einstellungen');
-	await page.getByRole('radio', { name: 'Groß' }).check();
 
-	await expect(page.locator('html[data-textsize="large"]')).toHaveCount(1);
+	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
 	const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 

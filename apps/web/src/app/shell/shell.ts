@@ -84,8 +84,6 @@ export class Shell {
 	protected readonly collapsed = computed(() => this.settings.sidebar() === 'collapsed');
 	/** The initials of the signed-in person for the avatar. */
 	protected readonly initials = computed(() => initials(this.session.me()?.name ?? ''));
-	/** Whether the large text size is on. */
-	protected readonly largeText = computed(() => this.settings.textSize() === 'large');
 	/** The person's roles in the language shown, in the order the server lists them. */
 	protected readonly roleLine = computed(() =>
 		(this.session.me()?.roles ?? [])
@@ -115,10 +113,6 @@ export class Shell {
 
 	protected toggleSidebar(): void {
 		this.settings.setSidebar(this.collapsed() ? 'expanded' : 'collapsed');
-	}
-
-	protected toggleTextSize(): void {
-		this.settings.setTextSize(this.largeText() ? 'normal' : 'large');
 	}
 
 	/** Sets an explicit theme, also while the settings follow the device: never `system`. */

@@ -90,15 +90,6 @@ function required(element: Element | null): HTMLElement {
 	return element;
 }
 
-/**
- * @param button - A toggle button.
- * @returns Resolves when the button is visible and not pressed.
- */
-async function expectVisibleAndOff(button: HTMLElement): Promise<void> {
-	await expect(button).toBeVisible();
-	await expect(button).toHaveAttribute('aria-pressed', 'false');
-}
-
 /** @returns Whether the page scrolls sideways. */
 function scrollsSideways(): boolean {
 	return document.documentElement.scrollWidth > window.innerWidth;
@@ -120,7 +111,6 @@ export const Wide = meta.story({
 		);
 		await expect(within(nav).queryByRole('list', { name: t('shell.group.admin') })).toBeNull();
 		await expect(canvas.getByRole('button', { name: t('shell.signOut') })).toBeVisible();
-		await expectVisibleAndOff(canvas.getByRole('button', { name: t('shell.largeText') }));
 		await expect(canvas.queryByRole('navigation', { name: t('shell.tabbarLabel') })).toBeNull();
 		await expect(
 			within(canvas.getByRole('contentinfo')).getByText(t('shell.version', { version: 'abc1234' })),
@@ -172,14 +162,8 @@ export const Collapsed = meta.story({
 	},
 });
 
-/** Collapsed with large text: every control keeps its 44 px and the page does not scroll sideways. */
-export const CollapsedLargeText = meta.story({
-	beforeEach() {
-		document.documentElement.dataset['textsize'] = 'large';
-		return () => {
-			delete document.documentElement.dataset['textsize'];
-		};
-	},
+/** Collapsed: every control keeps its 44 px and the page does not scroll sideways. */
+export const CollapsedTargets = meta.story({
 	decorators: [applicationConfig({ providers: [collapsedStorage()] })],
 	async play({ canvas, canvasElement }) {
 		await canvas.findByRole('button', { name: t('shell.sidebarToggle') });
@@ -213,7 +197,6 @@ export const Narrow = meta.story({
 			Math.abs(tabbar.getBoundingClientRect().bottom - window.innerHeight),
 		).toBeLessThanOrEqual(1);
 		await expect(canvas.queryByRole('button', { name: t('shell.darkTheme') })).toBeNull();
-		await expect(canvas.getByRole('button', { name: t('shell.largeText') })).toBeVisible();
 		await expect(canvas.getByRole('link', { name: t('shell.profileLink') })).toBeVisible();
 		await expect(scrollsSideways()).toBe(false);
 	},

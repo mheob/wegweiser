@@ -124,14 +124,8 @@ export const Forbidden = meta.story({
 	},
 });
 
-/** Long names without spaces wrap on a phone with large text, and every control keeps its height. */
+/** Long names without spaces wrap on a phone, and every control keeps its height. */
 export const Narrow = meta.story({
-	beforeEach() {
-		document.documentElement.dataset['textsize'] = 'large';
-		return () => {
-			delete document.documentElement.dataset['textsize'];
-		};
-	},
 	decorators: [
 		applicationConfig(
 			setup([

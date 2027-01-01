@@ -1,7 +1,7 @@
 import type { Messages } from '#/i18n/translator';
 
 export const settings = {
-	'settings.deviceHint': 'Appearance and text size apply to this device only.',
+	'settings.deviceHint': 'The appearance applies to this device only.',
 	'settings.heading': 'Settings',
 	'settings.language.failed':
 		'The language could not be changed. Check your connection and try again.',
@@ -27,9 +27,6 @@ export const settings = {
 	'settings.overline': 'Your account',
 	'settings.securityLink': 'Sign-in and security',
 	'settings.signedInAs': 'Signed in as {name}',
-	'settings.textSize.large': 'Large',
-	'settings.textSize.legend': 'Text size',
-	'settings.textSize.normal': 'Normal',
 	'settings.theme.dark': 'Dark',
 	'settings.theme.legend': 'Appearance',
 	'settings.theme.light': 'Light',

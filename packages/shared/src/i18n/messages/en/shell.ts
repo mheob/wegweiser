@@ -7,8 +7,6 @@ export const shell = {
 	'shell.footer': 'Advisory board of the WEG {address} · {contactEmail}',
 	'shell.group.admin': 'Administration',
 	'shell.group.board': 'Advisory board',
-	'shell.largeText': 'Large text',
-	'shell.largeTextGlyph': 'Aa',
 	'shell.logoAlt': 'Logo of the WEG {address}',
 	'shell.nav.myTasks': 'My tasks',
 	'shell.nav.overview': 'Overview',

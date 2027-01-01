@@ -117,14 +117,8 @@ export const LongNames = meta.story({
 	},
 });
 
-/** On a phone with large text one column follows the other, and nothing scrolls sideways. */
+/** On a phone one column follows the other, and nothing scrolls sideways. */
 export const LongNamesNarrow = meta.story({
-	beforeEach() {
-		document.documentElement.dataset['textsize'] = 'large';
-		return () => {
-			delete document.documentElement.dataset['textsize'];
-		};
-	},
 	decorators: [setup({ project: LONG_PROJECT })],
 	globals: { viewport: { isRotated: false, value: 'mobile1' } },
 	async play({ canvas, canvasElement }) {

@@ -28,7 +28,7 @@ export const tour = {
 		'WEGweiser is the shared workplace of the advisory board and the property management. This tour shows you in a few steps where to find what.',
 	'tour.step.purpose.title': 'What WEGweiser is for',
 	'tour.step.settings.text':
-		'Here you reach your settings: text size, light or dark design, language and notifications by e-mail.',
+		'Here you reach your settings: light or dark design, language and notifications by e-mail.',
 	'tour.step.settings.title': 'Text, design and language',
 	'tour.title': 'Tour of WEGweiser',
 } as const;

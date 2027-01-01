@@ -2,7 +2,7 @@
 	min-width: 0;
 }
 
-/* "Projekteinstellungen" is one long word: it breaks on a narrow screen with large text. */
+/* "Projekteinstellungen" is one long word: it breaks on a narrow screen. */
 .wg-title,
 .settings-project {
 	overflow-wrap: anywhere;

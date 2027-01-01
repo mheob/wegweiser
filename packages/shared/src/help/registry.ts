@@ -117,7 +117,7 @@ export const GUIDES: readonly Guide[] = [
 		id: 'settings-appearance',
 		public: false,
 		related: ['settings-language'],
-		steps: [PLAIN, { screenshot: 'settings-appearance-2.png' }, PLAIN],
+		steps: [PLAIN, { screenshot: 'settings-appearance-2.png' }],
 		topic: 'settings',
 	},
 	{

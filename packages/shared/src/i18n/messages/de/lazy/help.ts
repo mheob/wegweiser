@@ -247,16 +247,14 @@ export const helpArea = {
 	'help.guide.projectsTasks.step10.text':
 		'Mit dem Recht »Löschen« findest du in der Aufgabe »Löschen«. Unteraufgaben und Dateien werden mitgelöscht. Das lässt sich nicht rückgängig machen.',
 	'help.guide.projectsTasks.title': 'Aufgaben',
-	'help.guide.settingsAppearance.lead': 'Darstellung und Schriftgröße passt du für dein Gerät an.',
+	'help.guide.settingsAppearance.lead': 'Die Darstellung passt du für dein Gerät an.',
 	'help.guide.settingsAppearance.step1.text':
 		'Öffne »Einstellungen« in der Navigation oder wähle in der Kopfleiste dein Profil.',
 	'help.guide.settingsAppearance.step2.alt':
-		'Die Einstellungen mit den Auswahlfeldern für Darstellung und Schriftgröße.',
+		'Die Einstellungen mit den Auswahlfeldern für die Darstellung.',
 	'help.guide.settingsAppearance.step2.text':
-		'Wähle bei »Darstellung« zwischen »Hell«, »Dunkel« und »Wie das System«.',
-	'help.guide.settingsAppearance.step3.text':
-		'Wähle bei »Schriftgröße« die Einstellung »Groß«, wenn du die Texte größer lesen möchtest. Die Einstellungen gelten nur für dieses Gerät.',
-	'help.guide.settingsAppearance.title': 'Darstellung und Schriftgröße ändern',
+		'Wähle bei »Darstellung« zwischen »Hell«, »Dunkel« und »Wie das System«. Die Einstellung gilt nur für dieses Gerät.',
+	'help.guide.settingsAppearance.title': 'Darstellung ändern',
 	'help.guide.settingsLanguage.lead': 'WEGweiser gibt es auf Deutsch und auf Englisch.',
 	'help.guide.settingsLanguage.step1.text': 'Öffne »Einstellungen« in der Navigation.',
 	'help.guide.settingsLanguage.step2.alt': 'Die Einstellungen mit der Auswahl der Sprache.',

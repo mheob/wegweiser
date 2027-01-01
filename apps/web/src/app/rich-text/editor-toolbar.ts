@@ -166,7 +166,7 @@ export class EditorToolbarComponent {
 			const observer = new ResizeObserver(() => {
 				this.fit();
 			});
-			// The trigger too: its text grows with the font and the text size.
+			// The trigger too: its text grows with the font size.
 			observer.observe(this.bar().nativeElement);
 			observer.observe(this.trigger().nativeElement);
 			destroyed.onDestroy(() => {

@@ -3,7 +3,7 @@ import { API_PATHS } from '@wegweiser/shared';
 import { expectNoViolations } from '#support/axe';
 import { exampleEmail, expect, test } from '#support/fixtures';
 import { tabTo } from '#support/keyboard';
-import { expectFitsNarrow, useNarrowLargeText } from '#support/narrow';
+import { expectFitsNarrow, useNarrow } from '#support/narrow';
 import { writeHeaders } from '#support/people';
 import { dragTask, member, region, seedProject, seedTask, taskItem } from '#support/projects';
 
@@ -330,11 +330,7 @@ test('no axe violations on the board in light and dark', async ({
 	}
 });
 
-test('projects and tasks fit a narrow screen with large text', async ({
-	baseURL,
-	page,
-	request,
-}, testInfo) => {
+test('projects and tasks fit a narrow screen', async ({ baseURL, page, request }, testInfo) => {
 	test.skip(testInfo.project.name !== 'phone', 'phone only');
 
 	// One long word each: nothing to wrap at.
@@ -348,7 +344,7 @@ test('projects and tasks fit a narrow screen with large text', async ({
 	};
 	// cspell:enable
 	const { projectId, taskId } = await seedProject(request, baseURL, names);
-	await useNarrowLargeText(page);
+	await useNarrow(page);
 	const targets = [
 		{ path: '/projekte', ready: names.project },
 		{ path: `/projekte/${projectId}`, ready: names.task },

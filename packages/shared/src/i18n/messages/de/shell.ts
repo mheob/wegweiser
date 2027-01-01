@@ -6,8 +6,6 @@ export const shell = {
 	'shell.footer': 'Verwaltungsbeirat der WEG {address} · {contactEmail}',
 	'shell.group.admin': 'Verwaltung',
 	'shell.group.board': 'Beirat',
-	'shell.largeText': 'Große Schrift',
-	'shell.largeTextGlyph': 'Aa',
 	'shell.logoAlt': 'Logo der WEG {address}',
 	'shell.nav.myTasks': 'Meine Aufgaben',
 	'shell.nav.overview': 'Übersicht',

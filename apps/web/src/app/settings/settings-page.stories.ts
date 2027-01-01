@@ -67,15 +67,9 @@ export const Settings = meta.story({
 		await userEvent.click(canvas.getByText(t('settings.theme.dark')));
 		await waitFor(async () => expect(root.dataset['theme']).toBe('dark'));
 
-		await userEvent.click(canvas.getByText(t('settings.textSize.large')));
-		await waitFor(async () => expect(root.dataset['textsize']).toBe('large'));
-
-		// Restore the defaults: the system theme and the normal text size.
+		// Restore the defaults: the system theme.
 		const systemTheme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 		await userEvent.click(canvas.getByText(t('settings.theme.system')));
 		await waitFor(async () => expect(root.dataset['theme']).toBe(systemTheme));
-
-		await userEvent.click(canvas.getByText(t('settings.textSize.normal')));
-		await waitFor(async () => expect(root.dataset['textsize']).toBeUndefined());
 	},
 });
