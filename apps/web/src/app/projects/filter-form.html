@@ -114,7 +114,8 @@
 				<fieldset class="wg-fieldset">
 					<legend>{{ field()?.name }}</legend>
 					<div class="filter-range">
-						@for (at of limits; track at) {
+						@for (limit of limits(); track limit.key) {
+							@let at = limit.at;
 							@let label = (at === 'from' ? 'tasks.filter.from' : 'tasks.filter.to') | t;
 							<div class="wg-field" [class.wg-field--error]="errors()[at]">
 								<label class="wg-label" [for]="'task-filter-' + at">{{

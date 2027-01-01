@@ -1,7 +1,8 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the test request is mutable */
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ApplicationRef, computed } from '@angular/core';
+import { ApplicationRef, computed, isSignal } from '@angular/core';
+import { SIGNAL } from '@angular/core/primitives/signals';
 import { TestBed } from '@angular/core/testing';
 import { API_PATHS, type ListedProvider } from '@wegweiser/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
@@ -96,6 +97,35 @@ describe(TradesSource, () => {
 		await answer(EXAMPLE_PROVIDERS.map((provider) => ({ ...provider, trades: ['Dach'] })));
 
 		expect(source.companies('Dach')?.size).toBe(EXAMPLE_PROVIDERS.length);
+	});
+
+	/** @returns What the signals of the source hold, without reading them anew. */
+	const kept = (): string =>
+		JSON.stringify(
+			Object.values(source)
+				.filter((value) => isSignal(value))
+				.map((value) => {
+					const node: unknown = Reflect.get(value, SIGNAL);
+					const held: unknown =
+						typeof node === 'object' && node !== null ? Reflect.get(node, 'value') : null;
+					return held;
+				}),
+		);
+
+	it('keeps the trades and no contact details, and nothing without the permission', async () => {
+		source.trades();
+		source.companies('Dach');
+		await answer();
+		source.trades();
+		source.companies('Dach');
+
+		expect(kept()).toContain('Dach');
+		expect(kept()).not.toMatch(/Beispiel Dachbau|example\.org/u);
+
+		session.set(ADMIN_ME);
+		TestBed.tick();
+
+		expect(kept()).not.toContain('Dach');
 	});
 
 	it('says that it failed, and loads again', async () => {

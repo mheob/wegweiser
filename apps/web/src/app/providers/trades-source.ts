@@ -1,5 +1,5 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the shared types are mutable */
-import { computed, inject, Injectable, Injector, untracked } from '@angular/core';
+import { computed, effect, inject, Injectable, Injector, untracked } from '@angular/core';
 import { intlTag, type ListedProvider, sameName } from '@wegweiser/shared';
 
 import { SessionStore } from '#/auth/session-store';
@@ -8,11 +8,14 @@ import { tradesInUse } from '#/providers/provider-search';
 import { ProvidersApi } from '#/providers/providers-api';
 import type { CompaniesOfTrade } from '#/tasks/field-filter';
 
+/** What is kept of a provider: no contact details. */
+type Traded = Pick<ListedProvider, 'id' | 'trades'>;
+
 /**
  * @param providers - The service providers.
  * @returns Which of them have a trade. Each trade is looked up once, as every task asks for it.
  */
-function lookup(providers: readonly ListedProvider[]): (trade: string) => ReadonlySet<string> {
+function lookup(providers: readonly Traded[]): (trade: string) => ReadonlySet<string> {
 	const known = new Map<string, ReadonlySet<string>>();
 	return (trade) => {
 		const ids =
@@ -39,9 +42,10 @@ class TradesSource {
 	private readonly session = inject(SessionStore);
 
 	/** Archived providers too: their tasks are still there. Null while they are not known. */
-	private readonly providers = computed(() => {
+	private readonly providers = computed<readonly Traded[] | null>(() => {
 		const list = this.list();
-		return list?.hasValue() === true ? list.value().providers : null;
+		if (list?.hasValue() !== true) return null;
+		return list.value().providers.map(({ id, trades }) => ({ id, trades }));
 	});
 	private readonly inUse = computed(() =>
 		tradesInUse(this.providers() ?? [], intlTag(this.i18n.locale())),
@@ -52,6 +56,15 @@ class TradesSource {
 	});
 
 	public readonly companies: CompaniesOfTrade = (trade) => this.lookup()?.(trade) ?? null;
+
+	public constructor() {
+		// A computed keeps what it had until it is read: without the permission nothing may be left.
+		effect(() => {
+			if (this.session.can('providers.manage')) return;
+			this.inUse();
+			this.lookup();
+		});
+	}
 
 	/** @returns Each trade once, sorted; none while they are not known. */
 	public trades(): readonly string[] {

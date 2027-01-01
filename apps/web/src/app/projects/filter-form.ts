@@ -43,6 +43,11 @@ const PROBLEM_KEYS: Readonly<Record<Exclude<Problem['code'], 'invalid'>, Message
 	trade: 'tasks.filter.tradeError',
 };
 
+interface Refused {
+	readonly fieldId: string | null;
+	readonly problems: readonly Problem[];
+}
+
 const LIMITS = ['from', 'to'] as const;
 type LimitPlace = (typeof LIMITS)[number];
 
@@ -73,9 +78,17 @@ export class FilterFormComponent {
 
 	/** What was set since the form opened, by the id of the field. */
 	private readonly drafts = signal<ReadonlyMap<string, Draft>>(new Map());
-	private readonly problems = signal<readonly Problem[]>([]);
+	/** What was refused, and for which field: the page may open the form for another one. */
+	private readonly refused = signal<Refused>({ fieldId: null, problems: [] });
+	private readonly problems = computed(() => {
+		const { fieldId, problems } = this.refused();
+		return fieldId === this.fieldId() ? problems : [];
+	});
 
-	protected readonly limits = LIMITS;
+	/** Each field has controls of its own: a half-typed date stays in its control. */
+	protected readonly limits = computed(() =>
+		LIMITS.map((at) => ({ at, key: `${at} ${this.fieldId() ?? ''}` })),
+	);
 	protected readonly maxText = MAX_FIELD_TEXT;
 	protected readonly field = computed<ListField | null>(
 		() => this.project().fields.find(({ id }) => id === this.fieldId()) ?? null,
@@ -137,7 +150,7 @@ export class FilterFormComponent {
 
 	protected chooseField(select: EventTarget | null): void {
 		if (!(select instanceof HTMLSelectElement)) return;
-		this.problems.set([]);
+		this.refuse([]);
 		this.fieldId.set(select.value === '' ? null : select.value);
 	}
 
@@ -214,7 +227,7 @@ export class FilterFormComponent {
 	}
 
 	private refuse(problems: readonly Problem[]): void {
-		this.problems.set(problems);
+		this.refused.set({ fieldId: this.fieldId(), problems });
 		for (const { at } of problems.slice(0, 1)) this.focus(at);
 	}
 
@@ -227,11 +240,10 @@ export class FilterFormComponent {
 		const draft = this.draft();
 		if (field === null || draft === null) return;
 		this.drafts.update((all) => new Map(all).set(field.id, { ...draft, ...changes }));
-		this.problems.update((problems) =>
-			problems.filter(
-				(problem) => at !== undefined && problem.at !== at && problem.code === 'invalid',
-			),
+		const problems = this.problems().filter(
+			(problem) => at !== undefined && problem.at !== at && problem.code === 'invalid',
 		);
+		this.refused.set({ fieldId: field.id, problems });
 	}
 
 	private setBefore(field: ListField): Draft {

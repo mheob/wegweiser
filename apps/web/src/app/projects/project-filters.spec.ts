@@ -44,6 +44,7 @@ const GUTTER = 'Dachrinne reinigen';
 const HEDGE = 'Hecke schneiden';
 const CONTRACTOR = 'Angebot Gärtner einholen';
 const OTHER_PROJECT = '5d2f6a0c-8a3e-4b6e-8f0a-2b1c9d7e4f22';
+const HIDDEN = 'aber durch den Filter ausgeblendet';
 const LINE = 'app-active-filters';
 
 /**
@@ -102,6 +103,13 @@ async function setFilter(page: Page, { id }: ListField, filter: FieldFilter | nu
 async function deliver(page: Page, project: ProjectDetail): Promise<void> {
 	page.projects.detail.set(project);
 	await page.fixture.whenStable();
+}
+
+async function addTask(page: Page): Promise<void> {
+	const control = field(page.host, `task-new-${SECTIONS.todo}`);
+	control.value = 'Laub rechen';
+	control.form?.dispatchEvent(new Event('submit', { cancelable: true }));
+	await settled();
 }
 
 const entry = ({ id }: ListField): string => `task-filter-entry-${id}`;
@@ -333,6 +341,73 @@ describe(FilterFormComponent, () => {
 		expect(field(page.host, 'task-filter-text').value).toBe('Keller');
 	});
 
+	it('shows no error of another field when the line opens the form for one', async () => {
+		const page = await render({ project: projectWith(FIELDS.amount, FIELDS.date) });
+		await setFilter(page, FIELDS.date, { from: '2027-01-01', kind: 'range', to: null });
+		await openForm(page, FIELDS.amount);
+		await type(page, 'task-filter-from', 'viel');
+		await apply(page);
+
+		expect(errors(page.host)).toHaveLength(1);
+
+		await click(page, entry(FIELDS.date));
+
+		expect(errors(page.host)).toStrictEqual([]);
+		expect(field(page.host, 'task-filter-from').getAttribute('aria-invalid')).toBe('false');
+	});
+
+	it('leaves nothing of a half-typed date in the control of another field', async () => {
+		const other: ListField = { ...FIELDS.date, id: 'f-date-2', name: 'Abnahme' };
+		const page = await render({ project: projectWith(FIELDS.date, other) });
+		await openForm(page, FIELDS.date);
+		// Only the control knows what is half typed: no event tells the form.
+		field(page.host, 'task-filter-from').value = '2027-02-01';
+		await choose(page, 'task-filter-field', other.id);
+
+		expect(field(page.host, 'task-filter-from').value).toBe('');
+	});
+
+	it('keeps the mark of the other limit while one is corrected', async () => {
+		const page = await render({ project: projectWith(FIELDS.number) });
+		await openForm(page, FIELDS.number);
+		await type(page, 'task-filter-from', 'viel');
+		await type(page, 'task-filter-to', 'mehr');
+		await apply(page);
+		await type(page, 'task-filter-to', '5');
+
+		expect(field(page.host, 'task-filter-from').getAttribute('aria-invalid')).toBe('true');
+		expect(field(page.host, 'task-filter-to').getAttribute('aria-invalid')).toBe('false');
+	});
+
+	it('keeps what was typed through a load of the project', async () => {
+		const page = await render({ project: projectWith(FIELDS.text) });
+		await openForm(page, FIELDS.text);
+		await type(page, 'task-filter-text', 'Keller');
+		field(page.host, 'task-filter-text').focus();
+		await deliver(page, projectWith(FIELDS.text, FIELDS.date));
+
+		expect(field(page.host, 'task-filter-text').value).toBe('Keller');
+		expect(focused()).toBe('task-filter-text');
+
+		await apply(page);
+
+		expect(entries(page.host)).toStrictEqual(['Ort: enthält „Keller“']);
+	});
+
+	it('moves the focus to the entry although Safari gave it to the page around the button', async () => {
+		const page = await render({ project: projectWith(FIELDS.text) });
+		const main = document.createElement('main');
+		main.tabIndex = -1;
+		document.body.append(main);
+		main.append(page.host);
+		await openForm(page, FIELDS.text);
+		await type(page, 'task-filter-text', 'Dach');
+		main.focus();
+		await apply(page);
+
+		expect(focused()).toBe(entry(FIELDS.text));
+	});
+
 	it('closes with Escape without setting anything', async () => {
 		const page = await render({ project: projectWith(FIELDS.text) });
 		await openForm(page, FIELDS.text);
@@ -473,7 +548,21 @@ describe(ActiveFiltersComponent, () => {
 		]);
 	});
 
-	it('counts with "open, done, all" and "only mine"', async () => {
+	it('counts with "only mine"', async () => {
+		const page = await render({ project: projectWith(FIELDS.amount) });
+		await setFilter(page, FIELDS.amount, DEAR);
+
+		expect(names(page.host)).toStrictEqual([GUTTER, CONTRACTOR]);
+
+		await change(page, { onlyMine: true });
+
+		expect([names(page.host), said(page.host)]).toStrictEqual([
+			[GUTTER],
+			'1 Aufgabe wird angezeigt.',
+		]);
+	});
+
+	it('counts with "open, done, all"', async () => {
 		const page = await render({ project: projectWith(FIELDS.text) });
 		await setFilter(page, FIELDS.text, { kind: 'empty' });
 
@@ -581,15 +670,12 @@ describe('a new task', () => {
 	});
 
 	it.each([
-		{ filter: IN_ROOF, name: 'hides', text: 'aber durch den Filter ausgeblendet' },
+		{ filter: IN_ROOF, name: 'hides', text: HIDDEN },
 		{ filter: { kind: 'empty' }, name: 'does not hide', text: '„Laub rechen“ ist angelegt.' },
 	] as const)('says that a filter $name a new task', async ({ filter, text }) => {
 		const page = await render({ project: projectWith(FIELDS.text) });
 		await setFilter(page, FIELDS.text, filter);
-		const control = field(page.host, `task-new-${SECTIONS.todo}`);
-		control.value = 'Laub rechen';
-		control.form?.dispatchEvent(new Event('submit', { cancelable: true }));
-		await settled();
+		await addTask(page);
 		await page.fixture.whenStable();
 
 		expect(textOf(page.host.querySelector('.task-notice'))).toContain(text);
@@ -728,6 +814,27 @@ describe('the filter by trade', () => {
 
 		expect([names(page.host), focused()]).toStrictEqual([[GUTTER], entry(FIELDS.provider)]);
 		expect(page.host.querySelector(`${LINE} [role="alert"]`)).toBeNull();
+	});
+
+	it('says that it hides a new task while the trades are loading', async () => {
+		const page = await start();
+		await filterByTrade();
+		await addTask(page);
+		await pass();
+
+		expect(textOf(page.host.querySelector('.task-notice'))).toContain(HIDDEN);
+
+		await answer(page);
+	});
+
+	it('says that it hides a new task when the trades are there', async () => {
+		const page = await start();
+		await filterByTrade();
+		await answer(page);
+		await addTask(page);
+		await pass();
+
+		expect(textOf(page.host.querySelector('.task-notice'))).toContain(HIDDEN);
 	});
 
 	it('loads again in the form, and the focus stays there', async () => {

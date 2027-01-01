@@ -80,9 +80,19 @@ export class ActiveFiltersComponent {
 		});
 	}
 
-	/** @param fieldId - The field whose entry takes the focus once it is shown. */
+	/**
+	 * Takes the focus from the form that is gone, wherever the browser put it: Safari gives it to what
+	 * is around a clicked button.
+	 *
+	 * @param fieldId - The field whose entry takes the focus once it is shown.
+	 */
 	public focusEntry(fieldId: string): void {
-		this.focusAfterRender([ENTRY + fieldId]);
+		afterNextRender(
+			() => {
+				this.focusFirst([ENTRY + fieldId]);
+			},
+			{ injector: this.injector },
+		);
 	}
 
 	protected remove(fieldId: string, button: EventTarget | null): void {
@@ -137,15 +147,19 @@ export class ActiveFiltersComponent {
 	private focusAfterRender(ids: readonly string[]): void {
 		afterNextRender(
 			() => {
-				if (document.activeElement !== document.body) return;
-				const control = ids
-					.filter((id) => id !== '')
-					.map((id) => this.host.nativeElement.querySelector<HTMLElement>(`#${id}`))
-					.find((element) => element !== null);
-				if (control === undefined) this.unfocused.emit();
-				else control.focus();
+				if (document.activeElement === document.body) this.focusFirst(ids);
 			},
 			{ injector: this.injector },
 		);
+	}
+
+	/** @param ids - What may take the focus: the first that is there does, or else the toolbar. */
+	private focusFirst(ids: readonly string[]): void {
+		const control = ids
+			.filter((id) => id !== '')
+			.map((id) => this.host.nativeElement.querySelector<HTMLElement>(`#${id}`))
+			.find((element) => element !== null);
+		if (control === undefined) this.unfocused.emit();
+		else control.focus();
 	}
 }

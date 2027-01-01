@@ -174,7 +174,7 @@ export class TaskRoute {
 					if (task?.id === taskId) row = this.remember(task);
 					else if (taskId !== open) row ??= taskId;
 				} else if (open !== null) {
-					this.returnFocus(row ?? open);
+					this.returnFocus(row ?? open, open);
 					row = null;
 				}
 				open = taskId;
@@ -244,12 +244,14 @@ export class TaskRoute {
 	}
 
 	/**
-	 * Once the panel is gone: the focus goes to the row, or without one to the title of the project.
+	 * Once the panel is gone: the focus goes to the link of a sub-task that a filter found, to the row,
+	 * or without one to the title of the project.
 	 * A person who is somewhere else by then stays there.
 	 *
-	 * @param taskId - The task whose row it is.
+	 * @param rowId - The task whose row it is.
+	 * @param taskId - The task that was open.
 	 */
-	private returnFocus(taskId: string): void {
+	private returnFocus(rowId: string, taskId: string): void {
 		const watch = afterEveryRender(
 			() => {
 				const root = this.host.nativeElement;
@@ -258,7 +260,10 @@ export class TaskRoute {
 				if (title === null && this.projectPage()?.missing() !== true) return;
 				watch.destroy();
 				if (document.activeElement !== document.body) return;
-				(root.querySelector<HTMLElement>(`#task-link-${taskId}`) ?? title)?.focus();
+				const link =
+					root.querySelector<HTMLElement>(`#task-found-${taskId}`) ??
+					root.querySelector<HTMLElement>(`#task-link-${rowId}`);
+				(link ?? title)?.focus();
 			},
 			{ injector: this.injector },
 		);

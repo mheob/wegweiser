@@ -25,6 +25,8 @@ interface ShownTask {
 
 /** A task that was just added has no values and no sub-tasks. */
 const NEW_TASK = { subtaskValues: [], values: [] };
+/** It has no company either, so a filter by trade hides it, even if the trades are not known yet. */
+const NO_COMPANY: ReadonlySet<string> = new Set();
 
 /**
  * Which tasks of a project the person sees: "open, done, all", "only mine" and the filters by field.
@@ -60,7 +62,7 @@ class ShownTasks {
 	 */
 	public hidesNew(project: ProjectDetail): boolean {
 		const filters = this.filters.active(project);
-		return matchOf(NEW_TASK, filters, this.tag(), this.trades.companies) === null;
+		return matchOf(NEW_TASK, filters, this.tag(), () => NO_COMPANY) === null;
 	}
 
 	/**
