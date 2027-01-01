@@ -28,8 +28,11 @@ export class ColumnChooserComponent {
 
 	protected choose(fieldId: string, box: EventTarget | null): void {
 		if (!(box instanceof HTMLInputElement)) return;
-		const others = this.shown().filter((id) => id !== fieldId);
-		this.settings.change(this.project().id, {
+		const { id: projectId } = this.project();
+		// Also those of fields that are missing now: an amount comes back with the right to see it.
+		const chosen = this.settings.of(projectId).columns ?? this.shown();
+		const others = chosen.filter((id) => id !== fieldId);
+		this.settings.change(projectId, {
 			columns: box.checked ? [...others, fieldId] : others,
 		});
 	}

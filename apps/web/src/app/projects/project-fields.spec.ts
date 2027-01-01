@@ -7,7 +7,7 @@ import { BOARD_ME } from '#/auth/testing/example-people';
 import { I18n } from '#/i18n/i18n';
 import { ColumnChooserComponent } from '#/projects/column-chooser';
 import { EXAMPLE_PROJECT, SECTIONS, TASKS } from '#/projects/testing/example-project';
-import { ALL_FIELDS, projectWith } from '#/projects/testing/fields-project';
+import { ALL_FIELDS, allColumnsChosen, projectWith } from '#/projects/testing/fields-project';
 import {
 	byId,
 	change,
@@ -196,6 +196,19 @@ describe(ColumnChooserComponent, () => {
 		expect(headers(page.host)).toStrictEqual([...STANDARD, 'Ort', 'Aktionen']);
 		expect(sortSelect(page.host).value).toBe('manual');
 		expect(textOf(page.host)).not.toContain('Kosten');
+	});
+
+	it('keeps a chosen column that is missing for a while when another one is chosen', async () => {
+		const project = projectWith(FIELDS.text, FIELDS.amount, FIELDS.date);
+		const page = await render({ project, storage: allColumnsChosen(project) });
+		await deliver(page, projectWith(FIELDS.text, FIELDS.date));
+		await click(page, 'task-columns-button');
+		await click(page, `task-column-${FIELDS.date.id}`);
+		await click(page, `task-column-${FIELDS.text.id}`);
+		await click(page, `task-column-${FIELDS.text.id}`);
+		await deliver(page, project);
+
+		expect(headers(page.host)).toStrictEqual([...STANDARD, 'Ort', 'Kosten', 'Aktionen']);
 	});
 
 	it('says when there is no value, and marks who and what can no longer be chosen', async () => {
