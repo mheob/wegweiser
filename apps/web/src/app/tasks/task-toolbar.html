@@ -1,29 +1,77 @@
-<div class="wg-field">
-	<label class="wg-label" for="task-sort">{{ 'tasks.view.sort' | t }}</label>
-	<select id="task-sort" class="wg-select" (change)="choose('sort', $event.target)">
-		@for (option of sorts; track option.value) {
-			<option [value]="option.value" [selected]="view.current().sort === option.value">
-				{{ option.key | t }}
-			</option>
+<div class="task-toolbar">
+	<div class="task-toolbar__sort">
+		<div class="wg-field">
+			<label class="wg-label" for="task-sort">{{ 'tasks.view.sort' | t }}</label>
+			<select id="task-sort" class="wg-select" (change)="chooseSort($event.target)">
+				@for (option of sorts; track option.value) {
+					<option
+						[value]="option.value"
+						[selected]="fieldSort() === null && view.current().sort === option.value"
+					>
+						{{ option.key | t }}
+					</option>
+				}
+				@if (project().fields.length > 0) {
+					<optgroup [label]="'tasks.view.sort.fields' | t">
+						@for (field of project().fields; track field.id) {
+							<option [value]="field.id" [selected]="fieldSort()?.field?.id === field.id">
+								{{ field.name }}
+							</option>
+						}
+					</optgroup>
+				}
+			</select>
+		</div>
+		@if (fieldSort(); as sort) {
+			<button
+				id="task-sort-direction"
+				type="button"
+				class="wg-btn wg-btn--secondary"
+				(click)="sortByField(sort.field.id, !sort.descending)"
+			>
+				{{ (sort.descending ? 'tasks.view.sort.descending' : 'tasks.view.sort.ascending') | t }}
+			</button>
 		}
-	</select>
+	</div>
+	<div class="wg-field">
+		<label class="wg-label" for="task-show">{{ 'tasks.view.show' | t }}</label>
+		<select id="task-show" class="wg-select" (change)="chooseShow($event.target)">
+			@for (option of shows; track option.value) {
+				<option [value]="option.value" [selected]="view.current().show === option.value">
+					{{ option.key | t }}
+				</option>
+			}
+		</select>
+	</div>
+	<label class="wg-check">
+		<input
+			id="task-only-mine"
+			type="checkbox"
+			[checked]="view.current().onlyMine"
+			(change)="chooseMine($event.target)"
+		/>
+		{{ 'tasks.view.onlyMine' | t }}
+	</label>
+	@if (project().fields.length > 0) {
+		<button
+			#columnsButton
+			id="task-columns-button"
+			type="button"
+			class="wg-btn wg-btn--secondary"
+			[attr.aria-expanded]="open() === 'columns'"
+			[attr.aria-controls]="open() === 'columns' ? 'task-columns' : null"
+			(click)="toggleColumns()"
+			(keydown.escape)="closeColumns($event)"
+		>
+			{{ 'tasks.view.columns' | t }}
+			<wg-icon name="chevron-down" />
+		</button>
+	}
 </div>
-<div class="wg-field">
-	<label class="wg-label" for="task-show">{{ 'tasks.view.show' | t }}</label>
-	<select id="task-show" class="wg-select" (change)="choose('show', $event.target)">
-		@for (option of shows; track option.value) {
-			<option [value]="option.value" [selected]="view.current().show === option.value">
-				{{ option.key | t }}
-			</option>
-		}
-	</select>
-</div>
-<label class="wg-check">
-	<input
-		id="task-only-mine"
-		type="checkbox"
-		[checked]="view.current().onlyMine"
-		(change)="chooseMine($event.target)"
+@if (open() === 'columns' && project().fields.length > 0) {
+	<app-column-chooser
+		id="task-columns"
+		[project]="project()"
+		(keydown.escape)="closeColumns($event)"
 	/>
-	{{ 'tasks.view.onlyMine' | t }}
-</label>
+}

@@ -15,7 +15,7 @@ const rank = (priority: Priority): number => PRIORITIES.indexOf(priority);
  * @param tag - The BCP 47 tag names are compared in.
  * @returns A sorted copy; tasks that compare equal keep the order of the project.
  */
-function sortTasks(tasks: readonly TaskSummary[], sort: TaskSort, tag: string): TaskSummary[] {
+function sortTasks<T extends TaskSummary>(tasks: readonly T[], sort: TaskSort, tag: string): T[] {
 	const collator = new Intl.Collator(tag);
 	const compare: Readonly<Record<TaskSort, (a: TaskSummary, b: TaskSummary) => number>> = {
 		due: (a, b) => (a.due ?? NO_DATE).localeCompare(b.due ?? NO_DATE),

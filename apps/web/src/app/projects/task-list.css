@@ -35,3 +35,52 @@ thead th:nth-child(4) {
 	gap: var(--space-2);
 	align-items: center;
 }
+
+/* With fields, the widths do not depend on what is in a section, so the sections stay in line. They
+   are the least: a wider page shares out the rest, and what does not fit scrolls in the wrapper. Only
+   above the width at which the design system stacks the rows. */
+@container wg-flush (min-width: 40.01rem) {
+	.task-table--fields {
+		table-layout: fixed;
+	}
+
+	.task-table--fields thead th {
+		width: 9rem;
+		white-space: normal;
+		hyphens: auto;
+	}
+
+	.task-table--fields thead th:nth-child(1) {
+		width: 16rem;
+	}
+
+	.task-table--fields thead th:nth-child(2) {
+		width: 8.5rem;
+	}
+
+	.task-table--fields thead th:nth-child(3) {
+		width: 7rem;
+	}
+
+	.task-table--fields thead th:nth-child(4) {
+		width: 12rem;
+	}
+
+	.task-table--fields thead .task-actions {
+		width: 11rem;
+	}
+}
+
+.task-field {
+	overflow-wrap: anywhere;
+}
+
+/* A number of many digits or a long mark breaks rather than running into the next column. */
+.task-field.num,
+.task-field .wg-chip {
+	white-space: normal;
+}
+
+.task-field .wg-small {
+	font-weight: 400;
+}

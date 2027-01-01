@@ -1,12 +1,23 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- DOM types are mutable */
 import { computed, Directive, inject, input } from '@angular/core';
-import type { MoveTaskRequest, ProjectDetail, Section, TaskSummary } from '@wegweiser/shared';
+import type {
+	ListedTask,
+	ListField,
+	MoveTaskRequest,
+	ProjectDetail,
+	Section,
+	TaskSummary,
+	Translator,
+} from '@wegweiser/shared';
 import { hasLevel, intlTag, roleLabelKey } from '@wegweiser/shared';
 
 import { SessionStore } from '#/auth/session-store';
 import { I18n } from '#/i18n/i18n';
 import type { TaskDrop } from '#/tasks/drag-move';
 import { todayInBerlin } from '#/tasks/due-date';
+import { fieldOf, shownValue, type ShownValue } from '#/tasks/field-display';
+import { sortByField } from '#/tasks/field-sort';
+import { ProjectViewSettings, shownColumns, shownSort } from '#/tasks/project-view-settings';
 import { TaskActions } from '#/tasks/task-actions';
 import { TaskFocus } from '#/tasks/task-focus';
 import type { MoveTargets } from '#/tasks/task-move-menu';
@@ -21,6 +32,8 @@ interface Row extends TaskRow {
 	readonly move: MoveTargets;
 	/** Whether the person may move it and there is somewhere to go. */
 	readonly movable: boolean;
+	/** Its own values, one for each column. */
+	readonly values: readonly { readonly field: ListField; readonly shown: ShownValue }[];
 }
 
 /** One section with the tasks that are shown. */
@@ -32,7 +45,7 @@ interface SectionRows {
 	readonly rows: readonly Row[];
 }
 
-const sectionTasks = (project: ProjectDetail, sectionId: string): TaskSummary[] =>
+const sectionTasks = (project: ProjectDetail, sectionId: string): ListedTask[] =>
 	project.tasks.filter((task) => task.sectionId === sectionId);
 
 /**
@@ -47,12 +60,32 @@ abstract class SectionViewDirective {
 	private readonly actions = inject(TaskActions);
 	private readonly focus = inject(TaskFocus);
 	private readonly i18n = inject(I18n);
+	private readonly projectView = inject(ProjectViewSettings);
 	private readonly rows = inject(TaskRows);
 	private readonly session = inject(SessionStore);
 	private readonly view = inject(ViewSettings);
+	private readonly translator: Translator = (key, params) => this.i18n.translate(key, params);
 
+	/** The sort by a field, null while a standard sort applies. */
+	private readonly fieldSort = computed(() => {
+		const { fields, id } = this.project();
+		return shownSort(this.projectView.of(id), fields);
+	});
+	/** The fields that are columns. */
+	protected readonly columns = computed<readonly ListField[]>(() => {
+		const { fields, id } = this.project();
+		return shownColumns(this.projectView.of(id), fields);
+	});
+	/** What the tasks are sorted by: a standard sort or the id of a field. */
+	protected readonly order = computed(() => {
+		const own = this.fieldSort();
+		if (own !== null) return { by: own.field.id, descending: own.descending };
+		const by = this.view.current().sort;
+		// The high priority comes first.
+		return { by, descending: by === 'priority' };
+	});
 	protected readonly moving = computed(() => this.actions.moving() !== null);
-	protected readonly manual = computed(() => this.view.current().sort === 'manual');
+	protected readonly manual = computed(() => this.order().by === 'manual');
 	protected readonly canWrite = computed(
 		() => !this.project().archived && hasLevel(this.project().level, 'write'),
 	);
@@ -106,11 +139,7 @@ abstract class SectionViewDirective {
 
 	private section(project: ProjectDetail, { id, name }: Section, today: string): SectionRows {
 		const all = sectionTasks(project, id);
-		const shown = sortTasks(
-			all.filter((task) => this.isShown(task)),
-			this.view.current().sort,
-			intlTag(this.i18n.locale()),
-		);
+		const shown = this.sorted(all.filter((task) => this.isShown(task)));
 		const ids = { all: all.map((task) => task.id), visible: shown.map((task) => task.id) };
 		const others = project.sections
 			.filter((other) => other.id !== id)
@@ -135,6 +164,16 @@ abstract class SectionViewDirective {
 		};
 	}
 
+	private sorted(tasks: readonly ListedTask[]): ListedTask[] {
+		const own = this.fieldSort();
+		return own === null
+			? sortTasks(tasks, this.view.current().sort, intlTag(this.i18n.locale()))
+			: sortByField(tasks, own.field, own.descending, {
+					locale: this.i18n.locale(),
+					t: this.translator,
+				});
+	}
+
 	private isShown(task: TaskSummary): boolean {
 		const { onlyMine, show } = this.view.current();
 		const me = this.session.me();
@@ -143,13 +182,17 @@ abstract class SectionViewDirective {
 		return this.rows.isDone(task) === (show === 'done');
 	}
 
-	private row(task: TaskSummary, today: string, move: MoveTargets): Row {
+	private row(task: ListedTask, today: string, move: MoveTargets): Row {
 		const targets = move.up !== null || move.down !== null || move.sections.length > 0;
 		return {
 			...this.rows.row(task, today),
 			movable: this.canWrite() && targets,
 			move,
 			responsible: this.people(task),
+			values: this.columns().map((field) => ({
+				field,
+				shown: shownValue(fieldOf(field, task.values), this.translator, this.i18n.locale()),
+			})),
 		};
 	}
 

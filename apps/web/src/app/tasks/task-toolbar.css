@@ -1,8 +1,27 @@
 :host {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--space-3);
+}
+
+.task-toolbar,
+.task-toolbar__sort {
 	display: flex;
 	flex-wrap: wrap;
 	gap: var(--space-3) var(--space-4);
 	align-items: end;
+	min-width: 0;
+}
+
+.task-toolbar__sort {
+	gap: var(--space-2);
+}
+
+/* The name of a field can be long: it is cut, and the field shrinks with the page. */
+.wg-field {
+	grid-template-columns: minmax(0, 1fr);
+	min-width: 0;
+	max-width: 20rem;
 }
 
 .wg-select {

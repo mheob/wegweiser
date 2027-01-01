@@ -146,5 +146,5 @@ function shownValue(field: TaskField, t: Translator, locale: Locale): ShownValue
 	return { ...none, text: plainText(field, locale) };
 }
 
-export type { Offered, ShownProvider };
+export type { Offered, ShownProvider, ShownValue };
 export { companiesOf, fieldOf, optionsOf, shownValue };

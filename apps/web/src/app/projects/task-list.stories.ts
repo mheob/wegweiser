@@ -4,11 +4,13 @@ import { expect, userEvent, waitFor } from 'storybook/test';
 
 import { ProjectPage } from '#/projects/project-page';
 import { EXAMPLE_PROJECT } from '#/projects/testing/example-project';
+import { allColumnsChosen, projectWith, wideProject } from '#/projects/testing/fields-project';
 import { LONG_PROJECT } from '#/projects/testing/long-project';
 import {
 	type ProjectPageOptions,
 	projectPageProviders,
 } from '#/projects/testing/project-page-providers';
+import { FIELDS } from '#/tasks/testing/example-fields';
 import { dragOnto, found } from '#/tasks/testing/story-drag';
 import preview from '#storybook/preview';
 import { t } from '#storybook/translate';
@@ -21,6 +23,49 @@ import { t } from '#storybook/translate';
  */
 const setup = (options: ProjectPageOptions = {}): ReturnType<typeof applicationConfig> =>
 	applicationConfig({ providers: projectPageProviders(options) });
+
+/** @returns The project with every field as a column. */
+const wide = (): ProjectPageOptions => {
+	const project = wideProject();
+	return { project, storage: allColumnsChosen(project) };
+};
+
+/**
+ * @param canvasElement - The story.
+ * @returns For each section with tasks, where its columns start and how wide they are.
+ */
+const columnsOf = (canvasElement: HTMLElement): number[][] =>
+	[...canvasElement.querySelectorAll('thead')].map((head) =>
+		[...head.querySelectorAll('th')].flatMap((cell) => {
+			const { left, width } = cell.getBoundingClientRect();
+			return [Math.round(left), Math.round(width)];
+		}),
+	);
+
+/**
+ * @param canvasElement - The story.
+ * @returns The names of the tasks of the first section.
+ */
+const firstNames = (canvasElement: HTMLElement): string[] =>
+	[...canvasElement.querySelectorAll('section:first-of-type tbody th a')].map(
+		(link) => link.textContent,
+	);
+
+const pageFits = async (): Promise<void> =>
+	expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+
+/** The least widths, in rem. */
+const LEAST = { field: 9, name: 16 } as const;
+const FIELD_COUNT = 8;
+
+/**
+ * @param cell - A cell of the list.
+ * @returns Its width in rem, with a pixel for rounding.
+ */
+function widthOf(cell: Element): number {
+	const rem = Number(getComputedStyle(document.documentElement).fontSize.replace('px', ''));
+	return (cell.getBoundingClientRect().width + 1) / rem;
+}
 
 const meta = preview.meta({
 	component: ProjectPage,
@@ -118,5 +163,139 @@ export const LongNamesNarrow = meta.story({
 		const [first] = canvas.getAllByRole('button', { name: t('tasks.move.button') });
 		await userEvent.click(first);
 		await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+	},
+});
+
+/** The first two fields are columns until the person chooses; those of two sections are in line. */
+export const TwoFields = meta.story({
+	decorators: [setup({ project: projectWith(FIELDS.text, FIELDS.amount, FIELDS.date) })],
+	async play({ canvas, canvasElement }) {
+		await expect(canvas.getAllByRole('columnheader', { name: FIELDS.text.name })).toHaveLength(2);
+		await expect(canvas.getAllByRole('columnheader', { name: FIELDS.amount.name })).toHaveLength(2);
+		await expect(canvas.queryByRole('columnheader', { name: FIELDS.date.name })).toBeNull();
+		const [first, second] = columnsOf(canvasElement);
+		await expect(second).toStrictEqual(first);
+		await pageFits();
+	},
+});
+
+/** The name stays readable, nothing runs into the next column, and only the table scrolls sideways. */
+export const EightFieldsWithLongNames = meta.story({
+	decorators: [setup(wide())],
+	async play({ canvasElement }) {
+		const [first, second] = columnsOf(canvasElement);
+		await expect(second).toStrictEqual(first);
+		const name = found(canvasElement.querySelector('tbody th'));
+		await expect(widthOf(name)).toBeGreaterThanOrEqual(LEAST.name);
+		await expect(
+			canvasElement.querySelectorAll('section:first-of-type thead .task-field'),
+		).toHaveLength(FIELD_COUNT);
+		for (const cell of canvasElement.querySelectorAll('.task-field')) {
+			// oxlint-disable-next-line no-await-in-loop -- one after the other
+			await expect(widthOf(cell)).toBeGreaterThanOrEqual(LEAST.field);
+			// oxlint-disable-next-line no-await-in-loop -- one after the other
+			await expect(cell.scrollWidth).toBeLessThanOrEqual(cell.clientWidth);
+		}
+		await pageFits();
+	},
+});
+
+/** Also someone without a mouse reaches the columns that are out of sight. */
+export const ScrollByKeyboard = meta.story({
+	decorators: [setup(wide())],
+	async play({ canvas, canvasElement }) {
+		const scroller = found(canvasElement.querySelector('.wg-table-wrap'));
+		await expect(scroller.scrollWidth).toBeGreaterThan(scroller.clientWidth);
+		canvas.getByRole('button', { name: t('tasks.view.columns') }).focus();
+		await userEvent.tab();
+		await expect(scroller).toHaveFocus();
+	},
+});
+
+export const ArchivedCompany = meta.story({
+	decorators: [setup({ project: projectWith(FIELDS.provider) })],
+	async play({ canvas }) {
+		const cell = canvas.getByRole('cell', { name: /Alte Gärtnerei/u });
+		await expect(cell).toHaveTextContent(t('providers.archived'));
+	},
+});
+
+export const AllEmpty = meta.story({
+	decorators: [
+		setup({
+			project: { ...EXAMPLE_PROJECT, fields: [FIELDS.text, FIELDS.amount] },
+		}),
+	],
+	async play({ canvas }) {
+		await expect(canvas.getAllByText(t('tasks.fields.none'))).toHaveLength(6);
+	},
+});
+
+/** On a phone with large text each field is a line with its name. */
+export const EightFieldsNarrow = meta.story({
+	beforeEach() {
+		document.documentElement.dataset['textsize'] = 'large';
+		return () => {
+			delete document.documentElement.dataset['textsize'];
+		};
+	},
+	decorators: [setup(wide())],
+	globals: { viewport: { isRotated: false, value: 'mobile1' } },
+	async play({ canvas, canvasElement }) {
+		await userEvent.click(canvas.getByRole('button', { name: t('tasks.view.columns') }));
+		const [first, second] = canvasElement.querySelectorAll<HTMLElement>('tbody .task-field');
+		await expect(first).toHaveAttribute('data-label', FIELDS.text.name);
+		await expect(getComputedStyle(first, '::before').content).toContain(FIELDS.text.name);
+		await expect(second.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+			first.getBoundingClientRect().bottom,
+		);
+		for (const scroller of canvasElement.querySelectorAll('.wg-table-wrap')) {
+			// oxlint-disable-next-line no-await-in-loop -- one after the other
+			await expect(scroller.scrollWidth).toBeLessThanOrEqual(scroller.clientWidth);
+		}
+		await pageFits();
+	},
+});
+
+const TWO_FIELDS = projectWith(FIELDS.text, FIELDS.amount, FIELDS.date);
+
+/** The direction switches by keyboard and keeps the focus. */
+export const SortByKeyboard = meta.story({
+	decorators: [setup({ project: TWO_FIELDS })],
+	async play({ canvas, canvasElement }) {
+		const sort = canvas.getByLabelText(t('tasks.view.sort'));
+		await userEvent.selectOptions(sort, FIELDS.amount.id);
+		await expect(firstNames(canvasElement)).toStrictEqual([
+			'Hecke schneiden',
+			'Dachrinne reinigen',
+		]);
+
+		sort.focus();
+		await userEvent.tab();
+		const direction = canvas.getByRole('button', { name: t('tasks.view.sort.ascending') });
+		await userEvent.keyboard('{Enter}');
+		await expect(direction).toHaveFocus();
+		await expect(direction).toHaveTextContent(t('tasks.view.sort.descending'));
+		await expect(firstNames(canvasElement)).toStrictEqual([
+			'Dachrinne reinigen',
+			'Hecke schneiden',
+		]);
+	},
+});
+
+/** A tick applies at once and keeps the focus; Escape gives it back to the button. */
+export const ChooseColumnsByKeyboard = meta.story({
+	decorators: [setup({ project: TWO_FIELDS })],
+	async play({ canvas }) {
+		const button = canvas.getByRole('button', { name: t('tasks.view.columns') });
+		button.focus();
+		await userEvent.keyboard('{Enter}');
+		await userEvent.tab();
+		const box = canvas.getByRole('checkbox', { name: FIELDS.text.name });
+		await userEvent.keyboard(' ');
+		await expect(box).toHaveFocus();
+		await expect(canvas.queryByRole('columnheader', { name: FIELDS.text.name })).toBeNull();
+		await userEvent.keyboard('{Escape}');
+		await expect(button).toHaveFocus();
 	},
 });

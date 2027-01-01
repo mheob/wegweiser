@@ -1,0 +1,14 @@
+<fieldset class="wg-card wg-card--outlined wg-fieldset columns">
+	<legend class="wg-sr">{{ 'tasks.view.columns' | t }}</legend>
+	@for (choice of choices(); track choice.id) {
+		<label class="wg-check">
+			<input
+				type="checkbox"
+				[id]="'task-column-' + choice.id"
+				[checked]="choice.checked"
+				(change)="choose(choice.id, $event.target)"
+			/>
+			<span>{{ choice.name }}</span>
+		</label>
+	}
+</fieldset>

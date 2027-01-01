@@ -5,3 +5,8 @@ ul {
 	list-style: none;
 	overflow-wrap: anywhere;
 }
+
+/* Beside the fields of a project the column has a fixed width: a long mark wraps in it. */
+:host-context(.task-table--fields) .wg-chip {
+	white-space: normal;
+}

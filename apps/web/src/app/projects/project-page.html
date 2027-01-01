@@ -30,7 +30,7 @@
 		role="tabpanel"
 		[attr.aria-labelledby]="'view-tab-' + view.current().view"
 	>
-		<app-task-toolbar />
+		<app-task-toolbar [project]="shown" />
 
 		<app-task-messages />
 

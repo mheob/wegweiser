@@ -12,16 +12,40 @@
 				{{ (section.empty ? 'tasks.list.sectionEmpty' : 'tasks.list.noMatch') | t }}
 			</p>
 		} @else {
-			<div class="wg-table-wrap">
-				<table class="wg-table wg-table--stack" [attr.aria-labelledby]="'section-' + section.id">
+			<!-- With columns of its own it may scroll sideways: focusable, so the keyboard can do that too. -->
+			<div
+				class="wg-table-wrap"
+				[attr.role]="columns().length > 0 ? 'group' : null"
+				[attr.tabindex]="columns().length > 0 ? 0 : null"
+				[attr.aria-labelledby]="columns().length > 0 ? 'section-' + section.id : null"
+			>
+				<table
+					class="wg-table wg-table--stack"
+					[class.task-table--fields]="columns().length > 0"
+					[attr.aria-labelledby]="'section-' + section.id"
+				>
 					<thead>
 						<tr>
-							<th scope="col">{{ 'tasks.column.name' | t }}</th>
-							<th scope="col">{{ 'tasks.column.due' | t }}</th>
-							<th scope="col">{{ 'tasks.column.priority' | t }}</th>
+							<th scope="col" [attr.aria-sort]="ariaSort('name')">{{ 'tasks.column.name' | t }}</th>
+							<th scope="col" [attr.aria-sort]="ariaSort('due')">{{ 'tasks.column.due' | t }}</th>
+							<th scope="col" [attr.aria-sort]="ariaSort('priority')">
+								{{ 'tasks.column.priority' | t }}
+							</th>
 							<th scope="col">{{ 'tasks.column.responsible' | t }}</th>
+							@for (field of columns(); track field.id) {
+								<th
+									scope="col"
+									class="task-field"
+									[class.num]="isNumeric(field)"
+									[attr.aria-sort]="ariaSort(field.id)"
+								>
+									{{ field.name }}
+								</th>
+							}
 							@if (canWrite()) {
-								<th scope="col"><span class="wg-sr">{{ 'tasks.column.actions' | t }}</span></th>
+								<th scope="col" class="task-actions">
+									<span class="wg-sr">{{ 'tasks.column.actions' | t }}</span>
+								</th>
 							}
 						</tr>
 					</thead>
@@ -59,6 +83,25 @@
 										<app-task-people [people]="row.responsible" />
 									}
 								</td>
+								@for (value of row.values; track value.field.id) {
+									<td
+										class="task-field"
+										[class.num]="isNumeric(value.field)"
+										[attr.data-label]="value.field.name"
+									>
+										@if (value.shown.text === null) {
+											<span class="wg-small">{{ 'tasks.fields.none' | t }}</span>
+										} @else {
+											{{ value.shown.text }}
+										}
+										@if (value.shown.mark; as mark) {
+											<span class="wg-chip wg-chip--warning">
+												<wg-icon name="warning" />
+												{{ mark }}
+											</span>
+										}
+									</td>
+								}
 								@if (canWrite()) {
 									<td>
 										@if (row.movable) {

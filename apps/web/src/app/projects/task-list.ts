@@ -1,4 +1,6 @@
+/* oxlint-disable typescript/prefer-readonly-parameter-types -- the shared types are mutable */
 import { ChangeDetectionStrategy, Component } from '@angular/core';
+import type { ListField } from '@wegweiser/shared';
 
 import { TPipe } from '#/i18n/t-pipe';
 import { SectionViewDirective } from '#/projects/section-view';
@@ -11,6 +13,7 @@ import { TaskNameComponent } from '#/tasks/task-name';
 import { TaskPeopleComponent } from '#/tasks/task-people';
 import { TaskPriorityComponent } from '#/tasks/task-priority';
 import { TaskRows } from '#/tasks/task-rows';
+import { IconComponent } from '#/ui/icon';
 import { StatusChipComponent } from '#/ui/status-chip';
 
 /**
@@ -22,6 +25,7 @@ import { StatusChipComponent } from '#/ui/status-chip';
 	imports: [
 		DragTaskDirective,
 		DropTasksDirective,
+		IconComponent,
 		StatusChipComponent,
 		TaskAddComponent,
 		TaskDueComponent,
@@ -36,4 +40,17 @@ import { StatusChipComponent } from '#/ui/status-chip';
 	styleUrl: './task-list.css',
 	templateUrl: './task-list.html',
 })
-export class TaskListComponent extends SectionViewDirective {}
+export class TaskListComponent extends SectionViewDirective {
+	protected readonly isNumeric = ({ type }: ListField): boolean =>
+		type === 'amount' || type === 'number';
+
+	/**
+	 * @param column - A standard sort or the id of a field.
+	 * @returns The direction its header names, null when the tasks are sorted by something else.
+	 */
+	protected ariaSort(column: string): 'ascending' | 'descending' | null {
+		const { by, descending } = this.order();
+		if (by !== column) return null;
+		return descending ? 'descending' : 'ascending';
+	}
+}
