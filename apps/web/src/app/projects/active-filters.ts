@@ -72,6 +72,13 @@ export class ActiveFiltersComponent {
 
 	public constructor() {
 		effect(() => {
+			const project = this.project();
+			if (!this.byTrade()) return;
+			untracked(() => {
+				this.trades.follow(project);
+			});
+		});
+		effect(() => {
 			this.entries();
 			this.failed();
 			untracked(() => {
@@ -112,7 +119,7 @@ export class ActiveFiltersComponent {
 	 */
 	protected retry(button: EventTarget | null): void {
 		this.hold(button);
-		this.trades.load();
+		this.trades.load(this.project());
 	}
 
 	/**

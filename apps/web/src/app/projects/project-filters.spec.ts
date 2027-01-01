@@ -30,6 +30,7 @@ import {
 	type Page,
 	press,
 	render,
+	reopen,
 	row,
 	textOf,
 } from '#/projects/testing/project-page-harness';
@@ -719,6 +720,36 @@ function roofProject(): ProjectDetail {
 	};
 }
 
+const NEW_COMPANY = {
+	...ROOFER,
+	company: 'Muster Bedachung',
+	id: 'aaaaaaaa-0000-4000-8000-000000000099',
+};
+
+/**
+ * @returns A new answer of the same project: a colleague gave the hedge to a company that was just
+ *   added.
+ */
+function withNewCompany(): ProjectDetail {
+	const project = roofProject();
+	return {
+		...project,
+		tasks: project.tasks.map((task) =>
+			task.id === TASKS.hedge ? withCompany(task, NEW_COMPANY.id) : task,
+		),
+	};
+}
+
+/** As `deliver`, while a request is open.
+ *
+ * @param page - The page.
+ * @param project - What the load answers.
+ */
+const arriveAsking = async (page: Page, project: ProjectDetail): Promise<void> => {
+	page.projects.detail.set(project);
+	await pass();
+};
+
 describe('the filter by trade', () => {
 	let http: HttpTestingController;
 
@@ -835,6 +866,106 @@ describe('the filter by trade', () => {
 		await pass();
 
 		expect(textOf(page.host.querySelector('.task-notice'))).toContain(HIDDEN);
+	});
+
+	it('says that a new task is there when the trades could not be loaded', async () => {
+		const page = await start();
+		await filterByTrade();
+		await fail(page);
+		await addTask(page);
+		await pass();
+
+		expect(textOf(page.host.querySelector('.task-notice'))).toBe('„Laub rechen“ ist angelegt.');
+	});
+
+	const answerBoth = async (page: Page): Promise<void> => {
+		http.expectOne(API_PATHS.providers).flush({ providers: [ROOFER, NEW_COMPANY] });
+		await page.fixture.whenStable();
+	};
+
+	it('finds the task of a company that a load of the project brings', async () => {
+		const page = await start();
+		await filterByTrade();
+		await answer(page);
+		await arriveAsking(page, withNewCompany());
+
+		// The trades known so far stay in use meanwhile.
+		expect([names(page.host), said(page.host)]).toStrictEqual([
+			[GUTTER],
+			'1 Aufgabe wird angezeigt.',
+		]);
+
+		await answerBoth(page);
+
+		expect(names(page.host)).toStrictEqual([GUTTER, HEDGE]);
+	});
+
+	it('hides nothing and says so when the trades cannot be loaded again', async () => {
+		const page = await start();
+		await filterByTrade();
+		await answer(page);
+		await arriveAsking(page, withNewCompany());
+		await fail(page);
+
+		expect(names(page.host)).toHaveLength(3);
+		expect(textOf(page.host.querySelector(`${LINE} [role="alert"]`))).toContain(
+			'Die Gewerke konnten nicht geladen werden.',
+		);
+	});
+
+	it('asks once more when the project arrives while the trades are loading', async () => {
+		const page = await start();
+		await filterByTrade();
+		await arriveAsking(page, withNewCompany());
+		// This answer may be older than the company.
+		http.expectOne(API_PATHS.providers).flush({ providers: [ROOFER] });
+		await pass();
+
+		expect(names(page.host)).toStrictEqual([GUTTER]);
+
+		await answerBoth(page);
+
+		expect(names(page.host)).toStrictEqual([GUTTER, HEDGE]);
+	});
+
+	it('loads the trades of an earlier visit again when the page opens', async () => {
+		const page = await start();
+		await filterByTrade();
+		await answer(page);
+		const again = reopen(page, withNewCompany());
+		await pass();
+
+		expect(names(again.host)).toStrictEqual([GUTTER]);
+
+		await answerBoth(again);
+
+		expect(names(again.host)).toStrictEqual([GUTTER, HEDGE]);
+	});
+
+	it('loads the trades again for a filter that is set after a load of the project', async () => {
+		const page = await start();
+		await openForm(page, FIELDS.provider);
+		await clickAsking(page, 'task-filter-by-trade');
+		await answer(page);
+		await arriveAsking(page, withNewCompany());
+		http.expectNone(API_PATHS.providers);
+		await choose(page, 'task-filter-trade', 'Dach');
+		await clickAsking(page, 'task-filter-apply');
+		await answerBoth(page);
+
+		expect(names(page.host)).toStrictEqual([GUTTER, HEDGE]);
+	});
+
+	it('asks nothing for a load of the project once the filter is removed', async () => {
+		const page = await start();
+		await filterByTrade();
+		await answer(page);
+		await click(page, remove(FIELDS.provider));
+		await arriveAsking(page, withNewCompany());
+
+		expect(names(page.host)).toHaveLength(3);
+
+		http.expectNone(API_PATHS.providers);
 	});
 
 	it('loads again in the form, and the focus stays there', async () => {

@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
 import { SessionStore } from '#/auth/session-store';
 import { ADMIN_ME, BOARD_ME } from '#/auth/testing/example-people';
 import { FakeSession } from '#/auth/testing/fake-session-store';
+import { EXAMPLE_PROJECT } from '#/projects/testing/example-project';
 import { ProvidersApi } from '#/providers/providers-api';
 import { EXAMPLE_PROVIDERS } from '#/providers/testing/example-providers';
 import { TradesSource } from '#/providers/trades-source';
@@ -61,7 +62,7 @@ describe(TradesSource, () => {
 		expect(source.trades()).toStrictEqual([]);
 		expect(state()).toStrictEqual({ failed: false, known: false, loading: false });
 
-		source.load();
+		source.load(EXAMPLE_PROJECT);
 		TestBed.tick();
 		http.expectNone(API_PATHS.providers);
 	});
@@ -136,7 +137,7 @@ describe(TradesSource, () => {
 
 		expect(state()).toStrictEqual({ failed: true, known: false, loading: false });
 
-		source.load();
+		source.load(EXAMPLE_PROJECT);
 
 		expect(state()).toStrictEqual({ failed: false, known: false, loading: true });
 

@@ -1,6 +1,6 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the shared types are mutable */
 import { computed, effect, inject, Injectable, Injector, untracked } from '@angular/core';
-import { intlTag, type ListedProvider, sameName } from '@wegweiser/shared';
+import { intlTag, type ListedProvider, type ProjectDetail, sameName } from '@wegweiser/shared';
 
 import { SessionStore } from '#/auth/session-store';
 import { I18n } from '#/i18n/i18n';
@@ -40,6 +40,9 @@ class TradesSource {
 	private readonly i18n = inject(I18n);
 	private readonly injector = inject(Injector);
 	private readonly session = inject(SessionStore);
+	/** The answers of projects the trades were loaded for, or are being loaded. */
+	private readonly covered = new WeakSet<ProjectDetail>();
+	private asked = false;
 
 	/** Archived providers too: their tasks are still there. Null while they are not known. */
 	private readonly providers = computed<readonly Traded[] | null>(() => {
@@ -80,9 +83,32 @@ class TradesSource {
 		return list?.error() !== undefined && !list.isLoading();
 	}
 
-	/** Loads the trades again, after a failure or because they may be from an earlier visit. */
-	public load(): void {
-		this.list()?.reload();
+	/**
+	 * Loads the trades again, after a failure or because they may be from an earlier visit. What is
+	 * known stays in use meanwhile.
+	 *
+	 * @param project - The loaded project whose tasks they are for.
+	 */
+	public load(project: ProjectDetail): void {
+		const list = this.list();
+		if (list === null) return;
+		// The first call here finds the load that reading the list has just started.
+		const isCovered = list.isLoading() && (!this.asked || this.covered.has(project));
+		this.asked = true;
+		this.covered.add(project);
+		if (isCovered || list.reload()) return;
+		// The answer on its way may be older than the project: the api asks once more after it.
+		this.injector.get(ProvidersApi).reload();
+	}
+
+	/**
+	 * Loads the trades again if the project was loaded after them: its tasks may name a company that is
+	 * not known yet, and the filter would hide them without a word.
+	 *
+	 * @param project - The loaded project whose tasks are filtered by trade.
+	 */
+	public follow(project: ProjectDetail): void {
+		if (!this.covered.has(project)) this.load(project);
 	}
 
 	/** @returns The list; the first call with the permission creates the api, which loads it. */

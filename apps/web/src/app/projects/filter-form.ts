@@ -161,7 +161,7 @@ export class FilterFormComponent {
 	protected chooseBy(by: Draft['by']): void {
 		this.edit({ by });
 		// The trades may be from an earlier visit.
-		if (by === 'trade') this.source.load();
+		if (by === 'trade') this.source.load(this.project());
 	}
 
 	protected chooseTrade(select: EventTarget | null): void {
@@ -195,7 +195,7 @@ export class FilterFormComponent {
 	/** The button goes away with the failure, so the focus moves on before. */
 	protected retry(): void {
 		this.focus('trade');
-		this.source.load();
+		this.source.load(this.project());
 	}
 
 	protected apply(event: Event): void {
