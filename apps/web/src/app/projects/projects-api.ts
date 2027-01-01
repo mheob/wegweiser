@@ -1,6 +1,14 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- RxJS observables are mutable */
 import { HttpClient, httpResource, type HttpResourceRef } from '@angular/common/http';
-import { computed, DestroyRef, inject, Injectable, type Signal } from '@angular/core';
+import {
+	computed,
+	DestroyRef,
+	inject,
+	Injectable,
+	type Signal,
+	signal,
+	untracked,
+} from '@angular/core';
 import type {
 	CreatedResponse,
 	CreateProjectRequest,
@@ -47,9 +55,11 @@ export class ProjectsApi {
 		(body) => projectListResponseSchema.parse(body),
 	);
 
-	private readonly reloadList = reloader(this.projects);
-	/** The reload of each project resource whose owner still lives. */
-	private readonly open = new Set<() => void>();
+	private readonly list = reloader(this.projects);
+	/** How to load each project resource again whose owner still lives. */
+	private readonly open = signal<readonly ReturnType<typeof reloader>[]>([]);
+	/** Whether every open project was loaded after the last change. */
+	public readonly upToDate = computed(() => this.open().every(({ waiting }) => !waiting()));
 
 	/**
 	 * One project with its sections and tasks. Call it in an injection context, such as a field of a
@@ -124,18 +134,18 @@ export class ProjectsApi {
 		parse: (body: unknown) => T,
 	): HttpResourceRef<T | undefined> {
 		const resource = this.resource<T>(url, parse);
-		const reload = reloader(resource);
-		this.open.add(reload);
+		const own = reloader(resource);
+		this.open.update((open) => [...open, own]);
 		inject(DestroyRef).onDestroy(() => {
-			this.open.delete(reload);
+			this.open.update((open) => open.filter((other) => other !== own));
 		});
 		return resource;
 	}
 
 	/** Loads the list and every open project again, after a change elsewhere or a stale answer. */
 	public reload(): void {
-		this.reloadList();
-		for (const reload of this.open) reload();
+		this.list.reload();
+		for (const { reload } of untracked(this.open)) reload();
 	}
 
 	public async create(input: Readonly<CreateProjectRequest>): Promise<ApiResult<CreatedResponse>> {

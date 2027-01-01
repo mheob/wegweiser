@@ -359,6 +359,25 @@ describe(FieldSettingsComponent, () => {
 		expect(http.expectOne(fieldUrl(FIELDS.cost)).request.body).toStrictEqual({ index: 3 });
 	});
 
+	it('waits for a load that was asked after the move, not for an older one', async () => {
+		await open();
+		TestBed.inject(ProjectsApi).reload();
+		await turn();
+		const [older] = takeLoads();
+		assert(older);
+		await click(`#field-down-${FIELDS.reference}`);
+		await agree(fieldUrl(FIELDS.reference), 'PATCH');
+		older.flush({ fields: EXAMPLE_FIELDS });
+		await turn();
+		await click(`#field-down-${FIELDS.cost}`);
+		http.expectNone(fieldUrl(FIELDS.cost));
+
+		await answer();
+		await click(`#field-down-${FIELDS.cost}`);
+
+		expect(http.expectOne(fieldUrl(FIELDS.cost)).request.body).toStrictEqual({ index: 3 });
+	});
+
 	it('deletes a field with the number of tasks it said', async () => {
 		await open();
 		await click(`#field-delete-${FIELDS.cost}`);

@@ -87,6 +87,8 @@ class NamedRows<T extends Named> {
 	/** After a move or a deletion, until a load shows it: the id of the element that keeps the focus. */
 	private readonly pending = signal<string | null>(null);
 	private reorderAgreed = false;
+	/** Whether rows arrived since `reorderAgreed`. */
+	private reorderArrived = false;
 
 	public readonly newName = signal('');
 	public readonly adding = signal(false);
@@ -126,10 +128,18 @@ class NamedRows<T extends Named> {
 			const rows = this.all();
 			untracked(() => {
 				for (const { id, name } of rows) this.drafts.get(id)?.loaded(name);
-				this.settleOrder();
+				this.reorderArrived = this.reorderAgreed;
 				this.closeVanished();
 				this.takeOver();
 				this.before = rows;
+			});
+		});
+		effect(() => {
+			this.all();
+			// An answer that was on its way during the change is older: another load follows it.
+			if (!this.api.upToDate()) return;
+			untracked(() => {
+				this.settleOrder();
 			});
 		});
 	}
@@ -411,11 +421,12 @@ class NamedRows<T extends Named> {
 		return draft;
 	}
 
-	/** The first load after an agreed change of the order: the buttons work again. */
+	/** A load asked after the agreed change of the order is there: the buttons work again. */
 	private settleOrder(): void {
 		const target = this.pending();
-		if (!this.reorderAgreed || target === null) return;
+		if (!this.reorderArrived || target === null) return;
 		this.reorderAgreed = false;
+		this.reorderArrived = false;
 		this.pending.set(null);
 		this.focus(target, true);
 	}

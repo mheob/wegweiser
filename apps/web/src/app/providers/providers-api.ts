@@ -38,7 +38,7 @@ function held<T>(resource: HttpResourceRef<T | undefined>): Held {
 		drop: () => {
 			resource.set(undefined);
 		},
-		reload: reloader(resource),
+		reload: reloader(resource).reload,
 	};
 }
 
