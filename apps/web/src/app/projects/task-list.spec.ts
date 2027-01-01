@@ -1,6 +1,6 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- DOM types are mutable */
 import { TestBed } from '@angular/core/testing';
-import type { ProjectDetail, TaskSummary } from '@wegweiser/shared';
+import type { ListedTask, ProjectDetail } from '@wegweiser/shared';
 import { afterEach, assert, describe, expect, it, vi } from 'vite-plus/test';
 
 import { SessionStore } from '#/auth/session-store';
@@ -33,7 +33,7 @@ const names = (host: HTMLElement): string[] =>
 /**
  * @returns The tasks of the example, taken apart for the loads of a spec.
  */
-function exampleTasks(): readonly [TaskSummary, TaskSummary, TaskSummary, TaskSummary] {
+function exampleTasks(): readonly [ListedTask, ListedTask, ListedTask, ListedTask] {
 	const [gutter, hedge, contractor, lawn] = EXAMPLE_PROJECT.tasks;
 	return [gutter, hedge, contractor, lawn];
 }

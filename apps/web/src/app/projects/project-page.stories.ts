@@ -7,7 +7,7 @@ import { expect, userEvent, waitFor } from 'storybook/test';
 import { BOARD_ME } from '#/auth/testing/example-people';
 import { provideFakeSession } from '#/auth/testing/fake-session-store';
 import { ProjectPage } from '#/projects/project-page';
-import { EXAMPLE_PROJECT, exampleTask, TASKS } from '#/projects/testing/example-project';
+import { EXAMPLE_PROJECT, exampleListedTask, TASKS } from '#/projects/testing/example-project';
 import {
 	type FakeProjectsApi,
 	type ProjectsAnswers,
@@ -35,7 +35,7 @@ function setup(answers: ProjectsAnswers = {}): ReturnType<typeof applicationConf
 			...project,
 			tasks:
 				method === 'create'
-					? [...project.tasks, exampleTask(TASKS.lawn.replace('a', 'd'), 'Laub rechen')]
+					? [...project.tasks, exampleListedTask(TASKS.lawn.replace('a', 'd'), 'Laub rechen')]
 					: project.tasks.map((task) =>
 							task.id === args[0] && method === 'complete'
 								? { ...task, completedAt: '2027-01-05T10:00:00.000Z' }

@@ -135,30 +135,54 @@ type TaskFieldParam = Infer<typeof taskFieldParamSchema>;
 
 const shownFieldShape = { id: uuid(), name: string() };
 /** Without the write limit: what is stored is always readable. */
-const shownTextSchema = nullable(string());
-const shownDateSchema = nullable(iso.date());
-const shownChoiceSchema = nullable(uuid());
+const shownTextSchema = string();
+const shownAmountSchema = number().check(int());
+const shownDateSchema = iso.date();
+/** The id of one of the options. */
+const shownChoiceSchema = uuid();
 const shownOptionSchema = object({ id: uuid(), name: string() });
 /** Never more than this: the contact details of a provider do not travel with a task. */
 const shownProviderSchema = object({ archived: boolean(), company: string(), id: uuid() });
 
 /** A field of the project with the value it has on one task, null for none. */
 const taskFieldSchema = discriminatedUnion('type', [
-	object({ ...shownFieldShape, type: literal('text'), value: shownTextSchema }),
-	object({ ...shownFieldShape, type: literal('number'), value: numberValueSchema }),
-	object({ ...shownFieldShape, type: literal('amount'), value: centsSchema }),
-	object({ ...shownFieldShape, type: literal('date'), value: shownDateSchema }),
+	object({ ...shownFieldShape, type: literal('text'), value: nullable(shownTextSchema) }),
+	object({ ...shownFieldShape, type: literal('number'), value: nullable(decimalSchema) }),
+	object({ ...shownFieldShape, type: literal('amount'), value: nullable(shownAmountSchema) }),
+	object({ ...shownFieldShape, type: literal('date'), value: nullable(shownDateSchema) }),
 	object({
 		...shownFieldShape,
 		options: array(shownOptionSchema),
 		type: literal('choice'),
-		/** The id of one of the options. */
-		value: shownChoiceSchema,
+		value: nullable(shownChoiceSchema),
 	}),
 	object({ ...shownFieldShape, type: literal('person'), value: nullable(personRefSchema) }),
 	object({ ...shownFieldShape, type: literal('provider'), value: nullable(shownProviderSchema) }),
 ]);
 type TaskField = Infer<typeof taskFieldSchema>;
+
+/** A field of the project as its tasks are listed, sorted and filtered by it. */
+const listFieldSchema = object({
+	...shownFieldShape,
+	/** In their order; empty unless the type is `choice`. */
+	options: array(shownOptionSchema),
+	type: fieldTypeSchema,
+});
+type ListField = Infer<typeof listFieldSchema>;
+
+const listedValueShape = { field: uuid() };
+
+/** The value a listed task has in a field of the project, named by its id. A field without one is left out. */
+const listValueSchema = discriminatedUnion('type', [
+	object({ ...listedValueShape, type: literal('text'), value: shownTextSchema }),
+	object({ ...listedValueShape, type: literal('number'), value: decimalSchema }),
+	object({ ...listedValueShape, type: literal('amount'), value: shownAmountSchema }),
+	object({ ...listedValueShape, type: literal('date'), value: shownDateSchema }),
+	object({ ...listedValueShape, type: literal('choice'), value: shownChoiceSchema }),
+	object({ ...listedValueShape, type: literal('person'), value: personRefSchema }),
+	object({ ...listedValueShape, type: literal('provider'), value: shownProviderSchema }),
+]);
+type ListValue = Infer<typeof listValueSchema>;
 
 /** A change of an amount of a task, only for people with `amounts.read`. */
 const amountChangeSchema = object({
@@ -184,6 +208,8 @@ export type {
 	CreateOptionRequest,
 	DeleteUsedRequest,
 	FieldType,
+	ListField,
+	ListValue,
 	ProjectField,
 	ProjectFieldOption,
 	ProjectFieldsResponse,
@@ -200,6 +226,8 @@ export {
 	decimalSchema,
 	deleteUsedSchema,
 	FIELD_TYPES,
+	listFieldSchema,
+	listValueSchema,
 	MAX_CENTS,
 	MAX_DECIMALS,
 	MAX_WHOLE_DIGITS,

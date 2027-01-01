@@ -1,7 +1,10 @@
 import {
 	ASSIGNEE_ROLES,
+	type ListedTask,
+	type ListValue,
 	type PersonRef,
 	plainTextToRichText,
+	type ProjectDetail,
 	type RichText,
 	type TaskDetail,
 	type TaskSummary,
@@ -20,7 +23,7 @@ import {
 	type TasksRepository,
 	createTasksRepository,
 } from '#/db/tasks-repository';
-import { amountHistory, taskFields } from '#/fields/task-fields';
+import { amountHistory, projectFields, taskFields } from '#/fields/task-fields';
 import type { Access } from '#/projects/project-access';
 import { asSeen, assignablePeople } from '#/tasks/task-people';
 
@@ -116,20 +119,50 @@ async function load(
 }
 
 /**
+ * @param task - A task of a section.
+ * @param shown - What is known about the tasks of the project, by position.
+ * @param valuesByTask - What they have in its fields.
+ * @returns The task with its values and, in their order, its sub-tasks that have any.
+ */
+function listedTaskOf(
+	task: TaskRecord,
+	shown: Shown,
+	valuesByTask: ReadonlyMap<string, ListValue[]>,
+): ListedTask {
+	const subtaskValues = shown.all
+		.filter((child: TaskRecord) => child.parentId === task.id)
+		.flatMap(({ completedAt, id, name }: TaskRecord) => {
+			const values = valuesByTask.get(id);
+			return values === undefined
+				? []
+				: [{ completedAt: completedAt?.toISOString() ?? null, id, name, values }];
+		});
+	return { ...summaryOf(task, shown), subtaskValues, values: valuesByTask.get(task.id) ?? [] };
+}
+
+/**
  * @param db - The database.
  * @param projectId - The project.
- * @returns Its tasks without sub-tasks, by section and position.
+ * @param canReadAmounts - Whether the reader has `amounts.read`.
+ * @returns Its fields, and its tasks by section and position, each with its values and those of its
+ *   sub-tasks. Nothing in it tells someone without the right that there is an amount.
  */
-async function listProjectTasks(db: Db, projectId: string): Promise<TaskSummary[]> {
+async function listProjectTasks(
+	db: Db,
+	projectId: string,
+	canReadAmounts: boolean,
+): Promise<Pick<ProjectDetail, 'fields' | 'tasks'>> {
 	const all = await createTasksRepository(db).ofProject(projectId);
 	const sections = await createProjectsRepository(db).sections(projectId);
 	const shown = await load(db, projectId, all);
+	const { fields, valuesByTask } = await projectFields(db, projectId, canReadAmounts);
 	// The tasks come by position, so filtering by section keeps their order.
-	return sections.flatMap((section: Readonly<{ id: string }>) =>
+	const tasks = sections.flatMap((section: Readonly<{ id: string }>) =>
 		all
 			.filter((task: TaskRecord) => task.sectionId === section.id)
-			.map((task: TaskRecord) => summaryOf(task, shown)),
+			.map((task: TaskRecord) => listedTaskOf(task, shown, valuesByTask)),
 	);
+	return { fields, tasks };
 }
 
 /**

@@ -1,45 +1,100 @@
-import type { AmountChange, FieldType, PersonRef, TaskField } from '@wegweiser/shared';
+import type {
+	AmountChange,
+	FieldType,
+	ListField,
+	ListValue,
+	PersonRef,
+	TaskField,
+} from '@wegweiser/shared';
 
 import { listAmountChanges } from '#/db/audit';
 import type { Db } from '#/db/client';
-import { type FieldRecord, type ValueRecord, createFieldsRepository } from '#/db/fields-repository';
+import {
+	type FieldRecord,
+	type FieldsRepository,
+	type ValueRecord,
+	createFieldsRepository,
+} from '#/db/fields-repository';
 import { createProvidersRepository } from '#/db/providers-repository';
 import { type TaskRecord, createTasksRepository } from '#/db/tasks-repository';
 import { asSeen, assignablePeople } from '#/tasks/task-people';
 
-// The fields of a project as one task shows them.
+// The fields of a project with the values of its tasks, for one task and for the whole project.
 
 type Task = Pick<TaskRecord, 'id' | 'projectId'>;
-type ShownProvider = Extract<TaskField, { type: 'provider' }>['value'];
+type ShownProvider = Extract<ListValue, { type: 'provider' }>['value'];
 
-/** Whom and what the values of a task name, by id. */
+/** Whom and what the values of tasks name, by id. */
 interface Named {
 	readonly people: ReadonlyMap<string, Readonly<PersonRef>>;
-	readonly providers: ReadonlyMap<string, Readonly<NonNullable<ShownProvider>>>;
+	readonly providers: ReadonlyMap<string, Readonly<ShownProvider>>;
 }
 
 /**
  * @param db - The database.
  * @param projectId - The project.
- * @param values - The values of a task.
+ * @param values - Values of its tasks.
  * @returns Whom and what they name: people as the project sees them, providers without contact
  *   details.
  */
 async function namedIn(db: Db, projectId: string, values: readonly ValueRecord[]): Promise<Named> {
-	const userIds = values.flatMap(({ userId }) => (userId === null ? [] : [userId]));
-	const providerIds = values.flatMap(({ providerId }) => (providerId === null ? [] : [providerId]));
+	const userIds = new Set(values.flatMap(({ userId }) => (userId === null ? [] : [userId])));
+	const providerIds = new Set(
+		values.flatMap(({ providerId }) => (providerId === null ? [] : [providerId])),
+	);
 	// Most tasks name nobody, so nothing is asked for them.
 	const people =
-		userIds.length === 0
+		userIds.size === 0
 			? new Map<string, PersonRef>()
 			: asSeen(
-					await createTasksRepository(db).people(userIds),
+					await createTasksRepository(db).people([...userIds]),
 					await assignablePeople(db, projectId),
 				);
 	const providers =
-		providerIds.length === 0 ? [] : await createProvidersRepository(db).names(providerIds);
+		providerIds.size === 0 ? [] : await createProvidersRepository(db).names([...providerIds]);
 	return { people, providers: new Map(providers.map((provider) => [provider.id, provider])) };
 }
+
+/** What the reader may know of a project's fields and of some values in them. */
+interface Readable<V extends ValueRecord> {
+	/** In the order of the project. */
+	readonly fields: readonly FieldRecord[];
+	readonly named: Named;
+	readonly values: readonly V[];
+}
+
+/**
+ * The one place that leaves out amounts: whatever shows fields or values starts here.
+ *
+ * @param db - The database.
+ * @param projectId - The project.
+ * @param canReadAmounts - Whether the reader has `amounts.read`.
+ * @param load - Reads the values to show. Not called without a field to show.
+ * @returns The fields of the project, the values and whom they name. Without the right, amount
+ *   fields and their values are left out as if there were none.
+ */
+// oxlint-disable-next-line max-params -- the database, the project, the right and the values
+async function readable<V extends ValueRecord>(
+	db: Db,
+	projectId: string,
+	canReadAmounts: boolean,
+	load: (repository: FieldsRepository) => Promise<V[]>,
+): Promise<Readable<V>> {
+	const repository = createFieldsRepository(db);
+	const all = await repository.ofProject(projectId);
+	const fields = all.filter(({ type }) => type !== 'amount' || canReadAmounts);
+	const ids = new Set(fields.map(({ id }) => id));
+	const loaded = fields.length === 0 ? [] : await load(repository);
+	const values = loaded.filter(({ fieldId }) => ids.has(fieldId));
+	return { fields, named: await namedIn(db, projectId, values), values };
+}
+
+/** `Omit` for each type of a union on its own, so that type and value stay together. */
+type OmitEach<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
+/** A type with its value, null for none. */
+type Shown = OmitEach<TaskField, 'id' | 'name' | 'options'>;
+/** A type with a value. */
+type Filled = OmitEach<ListValue, 'field'>;
 
 type Values = Omit<ValueRecord, 'fieldId'>;
 
@@ -53,34 +108,39 @@ const NO_VALUE: Values = {
 	userId: null,
 };
 
-/** How a field of each type is shown with its value on the task. */
-const SHOWN: Readonly<
-	Record<FieldType, (field: FieldRecord, value: Values, named: Named) => TaskField>
-> = {
-	amount: ({ id, name }, { cents }) => ({ id, name, type: 'amount', value: cents }),
-	choice: ({ id, name, options }, { optionId }) => ({
-		id,
-		name,
-		options: [...options],
-		type: 'choice',
-		value: optionId,
-	}),
-	date: ({ id, name }, { date }) => ({ id, name, type: 'date', value: date }),
-	number: ({ id, name }, { number }) => ({ id, name, type: 'number', value: number }),
-	person: ({ id, name }, { userId }, { people }) => ({
-		id,
-		name,
-		type: 'person',
-		value: people.get(userId ?? '') ?? null,
-	}),
-	provider: ({ id, name }, { providerId }, { providers }) => ({
-		id,
-		name,
+/** How a value of each type is shown. */
+const SHOWN: Readonly<Record<FieldType, (value: Values, named: Named) => Shown>> = {
+	amount: ({ cents }) => ({ type: 'amount', value: cents }),
+	choice: ({ optionId }) => ({ type: 'choice', value: optionId }),
+	date: ({ date }) => ({ type: 'date', value: date }),
+	number: ({ number }) => ({ type: 'number', value: number }),
+	person: ({ userId }, { people }) => ({ type: 'person', value: people.get(userId ?? '') ?? null }),
+	provider: ({ providerId }, { providers }) => ({
 		type: 'provider',
 		value: providers.get(providerId ?? '') ?? null,
 	}),
-	text: ({ id, name }, { text }) => ({ id, name, type: 'text', value: text }),
+	text: ({ text }) => ({ type: 'text', value: text }),
 };
+
+/**
+ * @param shown - A type with its value.
+ * @returns Whether there is a value.
+ */
+function isFilled(shown: Shown): shown is Filled {
+	return shown.value !== null;
+}
+
+/**
+ * @param field - A field of the project.
+ * @param shown - The value a task has in it.
+ * @returns The field as the task shows it.
+ */
+function fieldWith(field: FieldRecord, shown: Shown): TaskField {
+	const { id, name, options } = field;
+	return shown.type === 'choice'
+		? { id, name, ...shown, options: [...options] }
+		: { id, name, ...shown };
+}
 
 /**
  * @param db - The database.
@@ -90,16 +150,63 @@ const SHOWN: Readonly<
  *   Without the right, amount fields are left out as if there were none.
  */
 async function taskFields(db: Db, task: Task, canReadAmounts: boolean): Promise<TaskField[]> {
-	const repository = createFieldsRepository(db);
-	const fields = await repository.ofProject(task.projectId);
-	const visible = fields.filter(({ type }) => type !== 'amount' || canReadAmounts);
-	if (visible.length === 0) return [];
-	const values = await repository.values(task.id);
-	const named = await namedIn(db, task.projectId, values);
-	return visible.map((field) => {
+	const { fields, named, values } = await readable(
+		db,
+		task.projectId,
+		canReadAmounts,
+		async (repository) => repository.values(task.id),
+	);
+	return fields.map((field) => {
 		const value = values.find(({ fieldId }) => fieldId === field.id);
-		return SHOWN[field.type](field, value ?? NO_VALUE, named);
+		return fieldWith(field, SHOWN[field.type](value ?? NO_VALUE, named));
 	});
+}
+
+/** The fields of a project and what its tasks have in them. */
+interface ProjectFields {
+	readonly fields: ListField[];
+	/** The values of each task and sub-task in the order of the fields; a task without any is left out. */
+	readonly valuesByTask: ReadonlyMap<string, ListValue[]>;
+}
+
+/**
+ * @param db - The database.
+ * @param projectId - The project.
+ * @param canReadAmounts - Whether the reader has `amounts.read`.
+ * @returns Its fields in their order and the values of all its tasks. Without the right, amount
+ *   fields are left out as if there were none.
+ */
+async function projectFields(
+	db: Db,
+	projectId: string,
+	canReadAmounts: boolean,
+): Promise<ProjectFields> {
+	const { fields, named, values } = await readable(
+		db,
+		projectId,
+		canReadAmounts,
+		async (repository) => repository.valuesOfProject(projectId),
+	);
+	const valuesByTask = new Map<string, ListValue[]>();
+	// Field by field, so the values of every task come in the order of the fields.
+	for (const { id, type } of fields) {
+		for (const value of values.filter(({ fieldId }) => fieldId === id)) {
+			const shown = SHOWN[type](value, named);
+			if (isFilled(shown)) {
+				const own = valuesByTask.get(value.taskId) ?? [];
+				valuesByTask.set(value.taskId, [...own, { field: id, ...shown }]);
+			}
+		}
+	}
+	return {
+		fields: fields.map(({ id, name, options, type }) => ({
+			id,
+			name,
+			options: [...options],
+			type,
+		})),
+		valuesByTask,
+	};
 }
 
 /**
@@ -123,4 +230,4 @@ async function amountHistory(db: Db, task: Task): Promise<AmountChange[]> {
 	}));
 }
 
-export { amountHistory, taskFields };
+export { amountHistory, projectFields, taskFields };

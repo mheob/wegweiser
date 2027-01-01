@@ -2,6 +2,7 @@
 import {
 	array,
 	boolean,
+	extend,
 	gte,
 	int,
 	iso,
@@ -22,6 +23,7 @@ import {
 } from 'zod/mini';
 
 import { type AccessLevel, accessLevelSchema } from '#/access';
+import { listFieldSchema, listValueSchema } from '#/fields';
 import { personRefSchema } from '#/person-ref';
 import { type Role, roleSchema } from '#/roles';
 import { positionSchema, somethingToChange, withoutNull } from '#/schema-parts';
@@ -65,13 +67,35 @@ type CreatedResponse = Infer<typeof createdResponseSchema>;
 const sectionSchema = object({ id: uuid(), name: string() });
 type Section = Infer<typeof sectionSchema>;
 
+const listedValuesSchema = array(listValueSchema);
+
+/** What a sub-task of a listed task has in the fields of the project. */
+const subtaskValuesSchema = object({
+	completedAt: nullable(iso.datetime()),
+	id: uuid(),
+	name: string(),
+	values: listedValuesSchema,
+});
+type SubtaskValues = Infer<typeof subtaskValuesSchema>;
+
+const listedTaskSchema = extend(taskSummarySchema, {
+	/** Only the sub-tasks with a value, in their order. */
+	subtaskValues: array(subtaskValuesSchema),
+	/** Its own values, in the order of the fields. */
+	values: listedValuesSchema,
+});
+/** A task in the list and on the board of its project. */
+type ListedTask = Infer<typeof listedTaskSchema>;
+
 const projectDetailSchema = object({
 	archived: boolean(),
+	/** In their order; without `amounts.read` nothing tells of an amount field. */
+	fields: array(listFieldSchema),
 	id: uuid(),
 	level: accessLevelSchema,
 	name: string(),
 	sections: array(sectionSchema),
-	tasks: array(taskSummarySchema),
+	tasks: array(listedTaskSchema),
 });
 type ProjectDetail = Infer<typeof projectDetailSchema>;
 
@@ -160,6 +184,7 @@ export type {
 	CreateSectionRequest,
 	DeleteSectionRequest,
 	IdParam,
+	ListedTask,
 	ProjectDetail,
 	ProjectHistoryResponse,
 	ProjectListResponse,
@@ -169,6 +194,7 @@ export type {
 	RightsResponse,
 	Section,
 	SetRightsRequest,
+	SubtaskValues,
 	UpdateSectionRequest,
 };
 export {
@@ -187,5 +213,6 @@ export {
 	rightsSnapshotSchema,
 	sectionSchema,
 	setRightsSchema,
+	subtaskValuesSchema,
 	updateSectionSchema,
 };

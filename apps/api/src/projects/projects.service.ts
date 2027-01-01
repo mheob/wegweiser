@@ -11,6 +11,7 @@ import {
 	type SetRightsRequest,
 	type UpdateSectionRequest,
 	getTranslator,
+	hasAppPermission,
 	hasLevel,
 } from '@wegweiser/shared';
 
@@ -235,15 +236,16 @@ export class ProjectsService {
 	/**
 	 * @param principal - The signed-in person.
 	 * @param projectId - The project.
-	 * @returns The project with its sections and tasks.
+	 * @returns The project with its sections, fields and tasks.
 	 */
 	public async detail(principal: Principal, projectId: string): Promise<ProjectDetail> {
 		const access = await this.access.require(principal, projectId, 'read');
 		const project = await this.projects.findById(projectId);
 		if (project === null) throw new ApiCodeException(HttpStatus.NOT_FOUND, 'not_found');
 		const sections = await this.projects.sections(projectId);
-		const tasks = await listProjectTasks(this.db, projectId);
-		return { ...access, id: project.id, name: project.name, sections, tasks };
+		const canReadAmounts = hasAppPermission(principal.roles, 'amounts.read');
+		const listed = await listProjectTasks(this.db, projectId, canReadAmounts);
+		return { ...access, ...listed, id: project.id, name: project.name, sections };
 	}
 
 	/**

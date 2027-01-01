@@ -77,6 +77,28 @@ function formatDecimal(value: string, locale: Locale): string {
 }
 
 /**
+ * @param value - A number in the form of `decimalSchema`.
+ * @returns It in units of its last possible decimal: up to 18 digits, too many for a `number`.
+ */
+function scaled(value: string): bigint {
+	const [whole = '', decimals = ''] = value.split('.');
+	return BigInt(whole + decimals.padEnd(MAX_DECIMALS, '0'));
+}
+
+/**
+ * Compares two numbers exactly, to sort by them.
+ *
+ * @param a - A number in the form of `decimalSchema`.
+ * @param b - Another one.
+ * @returns Less than 0 when `a` is smaller, more than 0 when it is larger, 0 when they are equal.
+ */
+function compareDecimals(a: string, b: string): number {
+	const first = scaled(a);
+	const second = scaled(b);
+	return Number(first > second) - Number(first < second);
+}
+
+/**
  * @param text - An amount in euros as people type it.
  * @returns The number without its `€`. At most one: a second one is left for the reader to refuse.
  */
@@ -129,4 +151,4 @@ function formatCents(cents: number, locale: Locale): string {
 	return format.format(cents / CENTS_PER_EURO);
 }
 
-export { formatCents, formatDecimal, isTooLarge, parseCents, parseDecimal };
+export { compareDecimals, formatCents, formatDecimal, isTooLarge, parseCents, parseDecimal };
