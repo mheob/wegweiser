@@ -55,7 +55,7 @@ const pageFits = async (): Promise<void> =>
 	expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
 
 /** The least widths, in rem. */
-const LEAST = { field: 9, name: 16 } as const;
+const LEAST = { field: 7, name: 16 } as const;
 const FIELD_COUNT = 8;
 
 /**

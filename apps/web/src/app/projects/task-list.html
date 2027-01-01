@@ -103,7 +103,7 @@
 									</td>
 								}
 								@if (canWrite()) {
-									<td>
+									<td class="task-actions">
 										@if (row.movable) {
 											<app-task-move-menu
 												[taskId]="row.task.id"
