@@ -2,7 +2,6 @@
 import { computed, Directive, inject, input } from '@angular/core';
 import type {
 	ListedTask,
-	ListField,
 	MoveTaskRequest,
 	ProjectDetail,
 	Section,
@@ -16,9 +15,8 @@ import { I18n } from '#/i18n/i18n';
 import { ShownTasks } from '#/projects/shown-tasks';
 import type { TaskDrop } from '#/tasks/drag-move';
 import { todayInBerlin } from '#/tasks/due-date';
-import { fieldOf, shownValue, type ShownValue } from '#/tasks/field-display';
 import { sortByField } from '#/tasks/field-sort';
-import { ProjectViewSettings, shownColumns, shownSort } from '#/tasks/project-view-settings';
+import { ProjectViewSettings, shownSort } from '#/tasks/project-view-settings';
 import { TaskActions } from '#/tasks/task-actions';
 import { TaskFocus } from '#/tasks/task-focus';
 import type { MoveTargets } from '#/tasks/task-move-menu';
@@ -35,8 +33,6 @@ interface Row extends TaskRow {
 	readonly move: MoveTargets;
 	/** Whether the person may move it and there is somewhere to go. */
 	readonly movable: boolean;
-	/** Its own values, one for each column. */
-	readonly values: readonly { readonly field: ListField; readonly shown: ShownValue }[];
 }
 
 /** One section with the tasks that are shown. */
@@ -62,12 +58,12 @@ abstract class SectionViewDirective {
 
 	private readonly actions = inject(TaskActions);
 	private readonly focus = inject(TaskFocus);
-	private readonly i18n = inject(I18n);
-	private readonly projectView = inject(ProjectViewSettings);
+	protected readonly i18n = inject(I18n);
+	protected readonly projectView = inject(ProjectViewSettings);
 	private readonly rows = inject(TaskRows);
 	private readonly shownTasks = inject(ShownTasks);
 	private readonly view = inject(ViewSettings);
-	private readonly translator: Translator = (key, params) => this.i18n.translate(key, params);
+	protected readonly translator: Translator = (key, params) => this.i18n.translate(key, params);
 
 	/** What matches the filters in place of each task that is shown, by its id. */
 	private readonly found = computed(
@@ -77,11 +73,6 @@ abstract class SectionViewDirective {
 	private readonly fieldSort = computed(() => {
 		const { fields, id } = this.project();
 		return shownSort(this.projectView.of(id), fields);
-	});
-	/** The fields that are columns. */
-	protected readonly columns = computed<readonly ListField[]>(() => {
-		const { fields, id } = this.project();
-		return shownColumns(this.projectView.of(id), fields);
 	});
 	/** What the tasks are sorted by: a standard sort or the id of a field. */
 	protected readonly order = computed(() => {
@@ -189,10 +180,6 @@ abstract class SectionViewDirective {
 			movable: this.canWrite() && targets,
 			move,
 			responsible: this.people(task),
-			values: this.columns().map((field) => ({
-				field,
-				shown: shownValue(fieldOf(field, task.values), this.translator, this.i18n.locale()),
-			})),
 		};
 	}
 

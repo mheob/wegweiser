@@ -364,7 +364,6 @@ describe(FieldSettingsComponent, () => {
 		TestBed.inject(ProjectsApi).reload();
 		await turn();
 		const [older] = takeLoads();
-		assert(older);
 		await click(`#field-down-${FIELDS.reference}`);
 		await agree(fieldUrl(FIELDS.reference), 'PATCH');
 		older.flush({ fields: EXAMPLE_FIELDS });

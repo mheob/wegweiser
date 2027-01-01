@@ -5,6 +5,7 @@ import { expect, userEvent, waitFor } from 'storybook/test';
 import { ProjectPage } from '#/projects/project-page';
 import { EXAMPLE_PROJECT } from '#/projects/testing/example-project';
 import { allColumnsChosen, projectWith, wideProject } from '#/projects/testing/fields-project';
+import { linesOf } from '#/projects/testing/lines-of';
 import { LONG_PROJECT } from '#/projects/testing/long-project';
 import {
 	type ProjectPageOptions,
@@ -169,6 +170,8 @@ export const TwoFields = meta.story({
 		await expect(canvas.queryByRole('columnheader', { name: FIELDS.date.name })).toBeNull();
 		const [first, second] = columnsOf(canvasElement);
 		await expect(second).toStrictEqual(first);
+		// Nothing is out of sight: no stop for the keyboard, no group to read out.
+		await expect(canvas.queryByRole('group', { name: t('common.sideScroll') })).toBeNull();
 		await pageFits();
 	},
 });
@@ -194,15 +197,31 @@ export const EightFieldsWithLongNames = meta.story({
 	},
 });
 
+/** Also the longest number and amount there can be stay on one line. */
+export const LongestNumbers = meta.story({
+	decorators: [setup(wide())],
+	async play({ canvasElement }) {
+		await document.fonts.ready;
+		const numbers = canvasElement.querySelectorAll('td.num');
+		await expect(numbers.length).toBeGreaterThan(0);
+		for (const cell of numbers) {
+			// oxlint-disable-next-line no-await-in-loop -- one after the other
+			await expect(linesOf(cell, /\d.*\d/u)).toBe(1);
+		}
+	},
+});
+
 /** Also someone without a mouse reaches the columns that are out of sight. */
 export const ScrollByKeyboard = meta.story({
 	decorators: [setup(wide())],
 	async play({ canvas, canvasElement }) {
 		const scroller = found(canvasElement.querySelector('.wg-table-wrap'));
 		await expect(scroller.scrollWidth).toBeGreaterThan(scroller.clientWidth);
+		await waitFor(async () => expect(scroller).toHaveAttribute('tabindex', '0'));
 		canvas.getByRole('button', { name: t('tasks.view.columns') }).focus();
 		await userEvent.tab();
 		await expect(scroller).toHaveFocus();
+		await expect(scroller).toHaveAccessibleName(t('common.sideScroll'));
 	},
 });
 

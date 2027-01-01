@@ -12,13 +12,7 @@
 				{{ (section.empty ? 'tasks.list.sectionEmpty' : 'tasks.list.noMatch') | t }}
 			</p>
 		} @else {
-			<!-- With columns of its own it may scroll sideways: focusable, so the keyboard can do that too. -->
-			<div
-				class="wg-table-wrap"
-				[attr.role]="columns().length > 0 ? 'group' : null"
-				[attr.tabindex]="columns().length > 0 ? 0 : null"
-				[attr.aria-labelledby]="columns().length > 0 ? 'section-' + section.id : null"
-			>
+			<div class="wg-table-wrap" appSideScroll>
 				<table
 					class="wg-table wg-table--stack"
 					[class.task-table--fields]="columns().length > 0"
@@ -37,6 +31,7 @@
 									scope="col"
 									class="task-field"
 									[class.num]="isNumeric(field)"
+									[style.--number-width.rem]="widths().get(field.id)"
 									[attr.aria-sort]="ariaSort(field.id)"
 								>
 									{{ field.name }}
@@ -84,7 +79,7 @@
 										<app-task-people [people]="row.responsible" />
 									}
 								</td>
-								@for (value of row.values; track value.field.id) {
+								@for (value of values().get(row.task.id); track value.field.id) {
 									<td
 										class="task-field"
 										[class.num]="isNumeric(value.field)"

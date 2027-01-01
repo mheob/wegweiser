@@ -8,6 +8,7 @@ import { AppVersion } from '#/api/app-version';
 import { WegIdentity } from '#/api/weg-identity';
 import { ProjectPage } from '#/projects/project-page';
 import { projectWith } from '#/projects/testing/fields-project';
+import { linesOf } from '#/projects/testing/lines-of';
 import { projectPageProviders } from '#/projects/testing/project-page-providers';
 import { provideNotificationSettings } from '#/settings/testing/fake-notification-settings';
 import { Shell } from '#/shell/shell';
@@ -36,24 +37,6 @@ const PROJECT: ProjectDetail = {
 		example.tasks.slice(index, index + 1).map((task) => withAmount(task, cents)),
 	),
 };
-
-/**
- * @param cell - A cell with an amount.
- * @param part - What to look for in its text.
- * @returns On how many lines that part is.
- */
-function linesOf(cell: Element, part: RegExp): number {
-	const text = found(
-		[...cell.querySelectorAll('span')]
-			.map(({ firstChild }) => firstChild)
-			.find((node) => node instanceof Text && part.test(node.data)),
-	);
-	const match = found(part.exec(text.nodeValue ?? ''));
-	const range = document.createRange();
-	range.setStart(text, match.index);
-	range.setEnd(text, match.index + match[0].length);
-	return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size;
-}
 
 const hashLocation = withHashLocation();
 

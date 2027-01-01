@@ -64,7 +64,8 @@ thead th:nth-child(4) {
 	}
 
 	.task-table--fields thead th {
-		width: 7.1rem;
+		/* Numbers that need more say so (`widths` in `task-list.ts`). */
+		width: max(7.1rem, var(--number-width, 0rem));
 		white-space: normal;
 		hyphens: auto;
 	}
