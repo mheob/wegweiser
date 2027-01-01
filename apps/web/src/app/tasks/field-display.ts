@@ -1,6 +1,8 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the shared types are mutable */
 import {
 	formatCents,
+	type ListField,
+	type ListValue,
 	type Locale,
 	type PersonRef,
 	type ProviderNamesResponse,
@@ -90,6 +92,22 @@ function optionsOf(field: TaskField, offered: Offered, t: Translator): FieldOpti
 }
 
 /**
+ * @param field - A field of the project.
+ * @param values - What a listed task or sub-task has in the fields.
+ * @returns The field with its value, null without one.
+ */
+function fieldOf(field: ListField, values: readonly ListValue[]): TaskField {
+	const { id, name, options, type } = field;
+	const own = values.find((value) => value.field === id);
+	if (type === 'choice') {
+		return { id, name, options, type, value: own?.type === type ? own.value : null };
+	}
+	if (own === undefined || own.type === 'choice') return { id, name, type, value: null };
+	const { field: _, ...filled } = own;
+	return { id, name, ...filled };
+}
+
+/**
  * @param field - A field with a plain value.
  * @param locale - The language shown.
  * @returns The value as people read it, null without one.
@@ -129,4 +147,4 @@ function shownValue(field: TaskField, t: Translator, locale: Locale): ShownValue
 }
 
 export type { Offered, ShownProvider };
-export { companiesOf, optionsOf, shownValue };
+export { companiesOf, fieldOf, optionsOf, shownValue };

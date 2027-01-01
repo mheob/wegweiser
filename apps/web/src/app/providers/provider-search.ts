@@ -1,6 +1,8 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the shared types are mutable */
 import { type ListedProvider, type Provider, sameName } from '@wegweiser/shared';
 
+import { folded } from '#/i18n/folded';
+
 interface ProviderFilter {
 	/** Whether archived providers are shown too. */
 	readonly archived: boolean;
@@ -8,16 +10,6 @@ interface ProviderFilter {
 	readonly text: string;
 	/** A trade, or an empty string for all. */
 	readonly trade: string;
-}
-
-/**
- * @param text - A text.
- * @param tag - The BCP 47 tag of the language.
- * @returns The text without differences in case or in the Unicode form of an umlaut. The upper case
- *   last, because it also makes `ß` and `SS` the same.
- */
-function folded(text: string, tag: string): string {
-	return text.normalize('NFC').toLocaleLowerCase(tag).toLocaleUpperCase(tag);
 }
 
 /**
