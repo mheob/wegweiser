@@ -1,3 +1,4 @@
+import { registerProjectSettingsTexts } from '@wegweiser/shared';
 import { expect, fn, userEvent, waitFor } from 'storybook/test';
 
 import { DeleteFieldDialogComponent } from '#/projects/delete-field-dialog';
@@ -10,6 +11,9 @@ const meta = preview.meta({
 		dismissed: fn<() => void>(),
 		name: 'Kosten',
 		used: 4,
+	},
+	beforeEach() {
+		registerProjectSettingsTexts();
 	},
 	component: DeleteFieldDialogComponent,
 	title: 'Projects/Delete field dialog',

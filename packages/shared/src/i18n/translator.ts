@@ -4,6 +4,7 @@ import { intlTag } from '#/i18n/format';
 import { DEFAULT_LOCALE, type Locale } from '#/i18n/locales';
 import { de } from '#/i18n/messages/de/index';
 import type { helpArea } from '#/i18n/messages/de/lazy/help';
+import type { projectSettingsArea } from '#/i18n/messages/de/lazy/project-settings';
 
 const formatters = new Map<string, IntlMessageFormat>();
 
@@ -42,8 +43,11 @@ function tryFormat(locale: Locale, text: string, params?: MessageParams): string
 // must name its loader here: the record is typed by `Locale`.
 const LOADERS: Readonly<Record<Locale, () => Messages | Promise<Messages>>> = {
 	de: async () => {
-		const { helpArea: area } = await import('#/i18n/messages/de/lazy/help');
-		return { ...de, ...area };
+		const [help, projectSettings] = await Promise.all([
+			import('#/i18n/messages/de/lazy/help'),
+			import('#/i18n/messages/de/lazy/project-settings'),
+		]);
+		return { ...de, ...help.helpArea, ...projectSettings.projectSettingsArea };
 	},
 	en: async () => {
 		const { en } = await import('#/i18n/messages/en/index');
@@ -54,11 +58,13 @@ const LOADERS: Readonly<Record<Locale, () => Messages | Promise<Messages>>> = {
 const translators = new Map<Locale, Translator>();
 const pending = new Map<Locale, Promise<Translator>>();
 
-/** The German texts that are loaded: the fallback of every language. The help area adds its own. */
+/** The German texts that are loaded: the fallback of every language. The lazy areas add their own. */
 const german: Record<string, string> = { ...de };
 
 /** Every key of the German catalog, each with its text. */
-export type Messages = Readonly<Record<keyof typeof de | keyof typeof helpArea, string>>;
+export type Messages = Readonly<
+	Record<keyof typeof de | keyof typeof helpArea | keyof typeof projectSettingsArea, string>
+>;
 export type MessageKey = keyof Messages;
 
 /** The values a message takes. Typed text is a value, so ICU characters in it stay as typed. */
@@ -109,7 +115,7 @@ export const germanTranslator: Translator = createTranslator(DEFAULT_LOCALE, de)
 
 /**
  * @param locale - The language to load.
- * @returns Its whole catalog, the help area included.
+ * @returns Its whole catalog, the lazy areas included.
  */
 export async function loadMessages(locale: Locale): Promise<Messages> {
 	return LOADERS[locale]();

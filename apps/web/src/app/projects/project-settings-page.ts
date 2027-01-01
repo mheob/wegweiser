@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { hasLevel, type ProjectDetail } from '@wegweiser/shared';
+import { hasLevel, type ProjectDetail, registerProjectSettingsTexts } from '@wegweiser/shared';
 import { map } from 'rxjs';
 
 import { ProblemAlertComponent } from '#/auth/problem-alert';
@@ -109,6 +109,7 @@ export class ProjectSettingsPage {
 	protected readonly failed = computed(() => this.resource.error() !== undefined);
 
 	public constructor() {
+		registerProjectSettingsTexts();
 		effect(() => {
 			const project = this.project();
 			if (project === undefined || hasLevel(project.level, 'delete')) return;

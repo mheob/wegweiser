@@ -1,6 +1,6 @@
 import { provideRouter } from '@angular/router';
 import { applicationConfig } from '@storybook/angular-vite';
-import type { ProjectField } from '@wegweiser/shared';
+import { type ProjectField, registerProjectSettingsTexts } from '@wegweiser/shared';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { EXAMPLE_FIELDS, FIELDS_WITHOUT_AMOUNTS } from '#/fields/testing/example-fields';
@@ -42,6 +42,9 @@ const optionOf = (name: string): string => t('projects.options.nameOf', { name }
 
 const meta = preview.meta({
 	args: { project: { ...EXAMPLE_PROJECT, level: 'manage' } },
+	beforeEach() {
+		registerProjectSettingsTexts();
+	},
 	component: FieldSettingsComponent,
 	title: 'Projects/Field settings',
 });
