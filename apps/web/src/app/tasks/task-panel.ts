@@ -43,6 +43,7 @@ import {
 import type { ApiResult } from '#/api/api-result';
 import { lastLoaded } from '#/api/last-loaded';
 import { ProblemAlertComponent } from '#/auth/problem-alert';
+import { AttachmentUploads } from '#/files/attachment-uploads';
 import { I18n } from '#/i18n/i18n';
 import { TPipe } from '#/i18n/t-pipe';
 import { personName } from '#/people/person-name';
@@ -50,7 +51,6 @@ import { ProjectsApi } from '#/projects/projects-api';
 import { projectsProblemText } from '#/projects/projects-problem-text';
 import { RichTextEditorComponent } from '#/rich-text/rich-text-editor';
 import { RichTextViewComponent } from '#/rich-text/rich-text-view';
-import { AttachmentUploads } from '#/tasks/attachment-uploads';
 import { CommentDrafts } from '#/tasks/comment-drafts';
 import { formatDue, isUnfinished } from '#/tasks/due-date';
 import { DuplicateDialogComponent } from '#/tasks/duplicate-dialog';
@@ -601,7 +601,7 @@ export class TaskPanelComponent {
 		// Its sub-tasks are deleted with it.
 		for (const taskId of [id, ...this.task().children.map((child) => child.id)]) {
 			this.drafts.discard(taskId);
-			this.uploads.discard(taskId);
+			this.uploads.discard({ id: taskId, kind: 'task' });
 		}
 		if (!this.destroyed) this.dialog()?.nativeElement.close();
 		// Not the address of this panel any more: the person has gone elsewhere.

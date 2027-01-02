@@ -23,12 +23,12 @@ import { filter, scan, startWith } from 'rxjs';
 import { isMissing, lastLoaded } from '#/api/last-loaded';
 import { ProblemAlertComponent } from '#/auth/problem-alert';
 import { SessionStore } from '#/auth/session-store';
+import { AttachmentUploads } from '#/files/attachment-uploads';
 import { I18n } from '#/i18n/i18n';
 import { TPipe } from '#/i18n/t-pipe';
 import { NotFoundPage } from '#/pages/not-found-page';
 import { ProjectPage } from '#/projects/project-page';
 import { ProjectsApi } from '#/projects/projects-api';
-import { AttachmentUploads } from '#/tasks/attachment-uploads';
 import { CommentDrafts } from '#/tasks/comment-drafts';
 import { LostSaves } from '#/tasks/lost-saves';
 import { LostSavesComponent } from '#/tasks/lost-saves-list';
@@ -213,7 +213,7 @@ export class TaskRoute {
 		const loaded = this.loaded?.id === taskId ? this.loaded : null;
 		const tasks = [{ id: taskId, name: loaded?.name ?? '' }, ...(loaded?.children ?? [])];
 		for (const { id, name } of tasks) {
-			this.uploads.giveUp(id);
+			this.uploads.giveUp({ id, kind: 'task' });
 			for (const body of this.drafts.takeUnsent(id)) {
 				const text = richTextToPlainText(body);
 				const field = this.i18n.translate('tasks.comments.heading');

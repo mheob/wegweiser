@@ -1,3 +1,4 @@
+/* oxlint-disable import/max-dependencies -- one file per namespace */
 import { access } from '#/i18n/messages/en/access';
 import { audit } from '#/i18n/messages/en/audit';
 import { auth } from '#/i18n/messages/en/auth';
@@ -5,6 +6,7 @@ import { common } from '#/i18n/messages/en/common';
 import { editor } from '#/i18n/messages/en/editor';
 import { help } from '#/i18n/messages/en/help';
 import { mail } from '#/i18n/messages/en/mail';
+import { maintenance } from '#/i18n/messages/en/maintenance';
 import { notification } from '#/i18n/messages/en/notification';
 import { pages } from '#/i18n/messages/en/pages';
 import { people } from '#/i18n/messages/en/people';
@@ -31,6 +33,7 @@ export const en: Messages = {
 	...editor,
 	...help,
 	...mail,
+	...maintenance,
 	...notification,
 	...pages,
 	...people,

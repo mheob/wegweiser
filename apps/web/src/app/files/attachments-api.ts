@@ -2,7 +2,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import {
-	API_PATHS,
 	type CreateAttachmentRequest,
 	type UploadTicket,
 	uploadTicketSchema,
@@ -10,7 +9,8 @@ import {
 import type { Observable } from 'rxjs';
 
 import { type ApiResult, REQUEST_FAILED, sendRequest } from '#/api/api-result';
-import { ProjectsApi } from '#/projects/projects-api';
+import { type FileOwner, filePath, filesPath } from '#/files/file-owner';
+import { FileReloads } from '#/files/file-reloads';
 
 const HTTP_OK = 200;
 const HTTP_REDIRECT = 300;
@@ -47,24 +47,22 @@ async function ended(request: XMLHttpRequest): Promise<ApiResult> {
 	});
 }
 
-/** The requests for files of tasks. What changes the shown files loads the tasks again. */
+/** The requests for files. What changes the shown files loads their owner again. */
 @Injectable({ providedIn: 'root' })
 class AttachmentsApi {
 	private readonly http = inject(HttpClient);
-	private readonly projects = inject(ProjectsApi);
+	private readonly reloads = inject(FileReloads);
 
 	/**
-	 * @param taskId - The task or sub-task.
+	 * @param owner - What the file belongs to.
 	 * @param file - The name, size and type of the file.
 	 * @returns Where and how to send it, or the code of the refusal.
 	 */
 	public async announce(
-		taskId: string,
+		owner: FileOwner,
 		file: Readonly<CreateAttachmentRequest>,
 	): Promise<ApiResult<UploadTicket>> {
-		const sent = await sendRequest(
-			this.http.post(`${API_PATHS.tasks}/${taskId}/attachments`, file),
-		);
+		const sent = await sendRequest(this.http.post(filesPath(owner), file));
 		if (!sent.ok) return sent;
 		const parsed = uploadTicketSchema.safeParse(sent.value);
 		return parsed.success ? { ok: true, value: parsed.data } : REQUEST_FAILED;
@@ -105,21 +103,31 @@ class AttachmentsApi {
 	}
 
 	/**
+	 * @param owner - What the file belongs to.
 	 * @param id - An announced file whose bytes were sent.
 	 * @returns Success once everyone sees it, or the code of the refusal.
 	 */
-	public async confirm(id: string): Promise<ApiResult> {
-		return this.change(this.http.post(`${API_PATHS.attachments}/${id}/confirm`, null));
+	public async confirm(owner: FileOwner, id: string): Promise<ApiResult> {
+		return this.change(owner, this.http.post(`${filePath(owner, id)}/confirm`, null));
 	}
 
-	public async remove(id: string): Promise<ApiResult> {
-		return this.change(this.http.delete(`${API_PATHS.attachments}/${id}`));
+	public async remove(owner: FileOwner, id: string): Promise<ApiResult> {
+		return this.change(owner, this.http.delete(filePath(owner, id)));
 	}
 
-	private async change(request: Observable<unknown>): Promise<ApiResult> {
+	/**
+	 * @param owner - What the file belongs to.
+	 * @param id - A file it lists.
+	 * @returns The address of its download.
+	 */
+	public address(owner: FileOwner, id: string): string {
+		return `${filePath(owner, id)}/file`;
+	}
+
+	private async change(owner: FileOwner, request: Observable<unknown>): Promise<ApiResult> {
 		const sent = await sendRequest(request);
 		if (!sent.ok) return sent;
-		this.projects.reload();
+		this.reloads.reload(owner);
 		return { ok: true, value: undefined };
 	}
 }

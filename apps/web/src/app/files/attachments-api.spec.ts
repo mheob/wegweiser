@@ -5,11 +5,15 @@ import { TestBed } from '@angular/core/testing';
 import { API_PATHS } from '@wegweiser/shared';
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
+import { AttachmentsApi } from '#/files/attachments-api';
+import type { FileOwner } from '#/files/file-owner';
+import { FileReloads } from '#/files/file-reloads';
+import { exampleFile } from '#/files/testing/fake-attachments-api';
 import { ProjectsApi } from '#/projects/projects-api';
-import { AttachmentsApi } from '#/tasks/attachments-api';
-import { exampleFile } from '#/tasks/testing/fake-attachments-api';
 
 const TASK_ID = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
+const TASK: FileOwner = { id: TASK_ID, kind: 'task' };
+const DATE: FileOwner = { id: TASK_ID, kind: 'maintenance' };
 const FILE_ID = 'eeeeeeee-0000-4000-8000-000000000001';
 const NO_CONTENT = { status: 204, statusText: 'No Content' };
 
@@ -84,7 +88,7 @@ describe(AttachmentsApi, () => {
 	it('announces a file and answers where to send it, without a reload', async () => {
 		const file = { name: 'Angebot.pdf', size: 3, type: 'application/pdf' };
 		const ticket = { id: FILE_ID, upload: { headers: { 'X-A': 'b' }, url: '/api/uploads/t' } };
-		const result = api.announce(TASK_ID, file);
+		const result = api.announce(TASK, file);
 		const sent = http.expectOne(`${API_PATHS.tasks}/${TASK_ID}/attachments`);
 
 		expect(sent.request.method).toBe('POST');
@@ -97,7 +101,7 @@ describe(AttachmentsApi, () => {
 	});
 
 	it('answers a failure for an unreadable ticket', async () => {
-		const result = api.announce(TASK_ID, { name: 'a.pdf', size: 3, type: '' });
+		const result = api.announce(TASK, { name: 'a.pdf', size: 3, type: '' });
 		http.expectOne(`${API_PATHS.tasks}/${TASK_ID}/attachments`).flush({ id: 'no' });
 
 		await expect(result).resolves.toStrictEqual({ error: 'request_failed', ok: false });
@@ -111,11 +115,51 @@ describe(AttachmentsApi, () => {
 		},
 		{ method: 'DELETE', name: 'remove' as const, url: `${API_PATHS.attachments}/${FILE_ID}` },
 	])('loads the tasks again after $name', async ({ method, name, url }) => {
-		const result = api[name](FILE_ID);
+		const result = api[name](TASK, FILE_ID);
 		http.expectOne({ method, url }).flush(null, NO_CONTENT);
 
 		await expect(result).resolves.toStrictEqual({ ok: true, value: undefined });
 		expect(reload).toHaveBeenCalledOnce();
+	});
+
+	it('announces a file of an execution at its date', async () => {
+		const ticket = { id: FILE_ID, upload: { headers: {}, url: '/api/uploads/t' } };
+		const result = api.announce(DATE, { name: 'a.pdf', size: 3, type: '' });
+		http
+			.expectOne({ method: 'POST', url: `/api/maintenance/dates/${TASK_ID}/files` })
+			.flush(ticket);
+
+		await expect(result).resolves.toStrictEqual({ ok: true, value: ticket });
+	});
+
+	it.each([
+		{ method: 'POST', name: 'confirm' as const, url: `/api/maintenance/files/${FILE_ID}/confirm` },
+		{ method: 'DELETE', name: 'remove' as const, url: `/api/maintenance/files/${FILE_ID}` },
+	])('loads the maintenance again after $name of its file', async ({ method, name, url }) => {
+		const maintenance = vi.fn<() => void>();
+		TestBed.inject(FileReloads).watchMaintenance(maintenance);
+		const result = api[name](DATE, FILE_ID);
+		http.expectOne({ method, url }).flush(null, NO_CONTENT);
+
+		await expect(result).resolves.toStrictEqual({ ok: true, value: undefined });
+		expect(maintenance).toHaveBeenCalledOnce();
+		expect(reload).not.toHaveBeenCalled();
+	});
+
+	it('answers that a date is gone', async () => {
+		const result = api.announce(DATE, { name: 'a.pdf', size: 3, type: '' });
+		http
+			.expectOne(`/api/maintenance/dates/${TASK_ID}/files`)
+			.flush({ error: 'not_found' }, { status: 404, statusText: 'Not Found' });
+
+		await expect(result).resolves.toStrictEqual({ error: 'not_found', ok: false });
+	});
+
+	it.each([
+		{ address: `/api/attachments/${FILE_ID}/file`, owner: TASK },
+		{ address: `/api/maintenance/files/${FILE_ID}/file`, owner: DATE },
+	])('downloads a file of a $owner.kind from $address', ({ address, owner }) => {
+		expect(api.address(owner, FILE_ID)).toBe(address);
 	});
 
 	it('sends the bytes with the headers of the ticket and tells the progress', async () => {

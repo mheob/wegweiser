@@ -22,9 +22,10 @@ import {
 import type { ApiResult } from '#/api/api-result';
 import { PendingWork } from '#/auth/pending-work';
 import { SessionStore } from '#/auth/session-store';
+import { AttachmentsApi } from '#/files/attachments-api';
+import { type FileOwner, isSameOwner, OWNER_TEXTS } from '#/files/file-owner';
+import { FileReloads } from '#/files/file-reloads';
 import { I18n } from '#/i18n/i18n';
-import { ProjectsApi } from '#/projects/projects-api';
-import { AttachmentsApi } from '#/tasks/attachments-api';
 import { LostSaves } from '#/tasks/lost-saves';
 
 /** Why a file never went to the server. */
@@ -48,18 +49,18 @@ interface Entry extends Upload {
 	/** Who chose the file. */
 	readonly account: string;
 	readonly file: File;
-	readonly taskId: string;
+	readonly owner: FileOwner;
 	/** The announced file that may be attached already: its confirmation was sent, and it is not gone. */
 	readonly confirming: string | null;
 	/** Whether a confirmation of it has had no answer, so nobody knows whether it is attached. */
 	readonly unanswered: boolean;
 }
 
-/** A task that was shown. */
+/** An owner that was shown. */
 interface Shown {
 	readonly name: string;
 	/** What shows it now, `null` once closed. */
-	readonly owner: object | null;
+	readonly viewer: object | null;
 }
 
 /** More at a time only share the line: each takes longer, and the storage gives up slow ones. */
@@ -84,22 +85,22 @@ function problemOf(file: File, name: string): FileProblem | null {
 }
 
 /**
- * The files being attached to tasks. They live as long as the app, so that closing a task does not
- * stop them, and belong to the account and the task they were chosen for. A failure after the task
- * was closed goes to `LostSaves`. While anything is sending, leaving the page asks first.
+ * The files on their way to tasks and to executions of the maintenance. They live as long as the app,
+ * so that closing a page does not stop them, and belong to the account and the owner they were chosen
+ * for. A failure after the owner was closed goes to `LostSaves`. While anything is sending, leaving the page asks first.
  */
 @Injectable({ providedIn: 'root' })
 class AttachmentUploads {
 	private readonly api = inject(AttachmentsApi);
 	private readonly i18n = inject(I18n);
 	private readonly lostSaves = inject(LostSaves);
-	private readonly projects = inject(ProjectsApi);
+	private readonly reloads = inject(FileReloads);
 	private readonly session = inject(SessionStore);
 	private readonly account = computed(() => this.session.me()?.id ?? '');
 	private readonly all = signal<readonly Entry[]>([]);
 	/** What ends each upload on its way. */
 	private readonly running = new Map<string, AbortController>();
-	private readonly tasks = new Map<string, Shown>();
+	private readonly shown = new Map<string, Shown>();
 	/** Uploads that wait for one of the others to end, in the order chosen. */
 	private readonly waiting: (() => Promise<void>)[] = [];
 	private active = 0;
@@ -129,21 +130,21 @@ class AttachmentUploads {
 	}
 
 	/**
-	 * @param taskId - The task.
+	 * @param owner - What the files belong to.
 	 * @returns The signed-in person's files for it that are not there yet, in the order chosen.
 	 */
-	public uploads(taskId: string): Signal<readonly Upload[]> {
-		return computed(() => this.all().filter((entry) => this.isOwn(entry, taskId)));
+	public uploads(owner: FileOwner): Signal<readonly Upload[]> {
+		return computed(() => this.all().filter((entry) => this.isOwn(entry, owner)));
 	}
 
 	/**
 	 * Uploads files, a few at a time. One that the API would refuse is not sent.
 	 *
-	 * @param taskId - The task.
+	 * @param owner - What the files belong to.
 	 * @param files - What the person chose.
 	 * @param refusal - Why nothing can be attached any more: the files are only named with it.
 	 */
-	public add(taskId: string, files: readonly File[], refusal: ApiErrorCode | null = null): void {
+	public add(owner: FileOwner, files: readonly File[], refusal: ApiErrorCode | null = null): void {
 		const entries = files.map((file): Entry => {
 			this.added += 1;
 			const name = cleanFileName(file.name);
@@ -154,11 +155,11 @@ class AttachmentUploads {
 				file,
 				id: `upload-${this.added}`,
 				name,
+				owner,
 				problem,
 				progress: 0,
 				retryable: problem === null,
 				state: problem === null ? 'sending' : 'failed',
-				taskId,
 				unanswered: false,
 			};
 		});
@@ -168,7 +169,7 @@ class AttachmentUploads {
 
 	/**
 	 * Stops an upload, forgets it and removes what arrived of it, or forgets a failed one. A failed one
-	 * that may be attached is left alone: if it is, the task lists it, and otherwise the daily job
+	 * that may be attached is left alone: if it is, its owner lists it, and otherwise the daily job
 	 * removes it.
 	 *
 	 * @param id - The upload.
@@ -177,7 +178,7 @@ class AttachmentUploads {
 		const entry = this.all().find((other) => other.id === id);
 		this.forget(id);
 		// Also one that waited for its second confirmation.
-		if (entry !== undefined && entry.confirming !== null) this.projects.reload();
+		if (entry !== undefined && entry.confirming !== null) this.reloads.reload(entry.owner);
 	}
 
 	/**
@@ -195,48 +196,46 @@ class AttachmentUploads {
 	}
 
 	/**
-	 * Notes that a task is shown: its failures are seen there. Call it again when the task changes.
+	 * Notes that an owner is shown: its failures are seen there. Call it again when it changes.
 	 *
-	 * @param owner - What shows it.
-	 * @param task - The task.
-	 * @param task.id - Its id.
-	 * @param task.name - Its name, for a failure after it was closed.
+	 * @param viewer - What shows it.
+	 * @param owner - The owner with its name, for a failure after it was closed.
 	 */
-	public open(owner: object, { id, name }: { readonly id: string; readonly name: string }): void {
-		const key = this.key(this.account(), id);
-		if (this.tasks.get(key)?.owner !== owner) this.close(owner);
-		this.tasks.set(key, { name, owner });
+	public open(viewer: object, owner: FileOwner & { readonly name: string }): void {
+		const key = this.key(this.account(), owner);
+		if (this.shown.get(key)?.viewer !== viewer) this.close(viewer);
+		this.shown.set(key, { name: owner.name, viewer });
 	}
 
-	/** @param owner - What showed a task and is gone; the files refused here were seen in it. */
-	public close(owner: object): void {
-		for (const [key, task] of this.tasks) {
-			if (task.owner === owner) {
-				this.tasks.set(key, { ...task, owner: null });
+	/** @param viewer - What showed an owner and is gone; the files refused here were seen in it. */
+	public close(viewer: object): void {
+		for (const [key, shown] of this.shown) {
+			if (shown.viewer === viewer) {
+				this.shown.set(key, { ...shown, viewer: null });
 				this.all.update((all) =>
-					all.filter((entry) => entry.retryable || this.key(entry.account, entry.taskId) !== key),
+					all.filter((entry) => entry.retryable || this.key(entry.account, entry.owner) !== key),
 				);
 			}
 		}
 	}
 
 	/**
-	 * Stops and forgets the files for a task that was deleted here.
+	 * Stops and forgets the files for an owner that was deleted here.
 	 *
-	 * @param taskId - The task.
+	 * @param owner - What the files belong to.
 	 */
-	public discard(taskId: string): void {
-		for (const { id } of this.uploads(taskId)()) this.forget(id);
+	public discard(owner: FileOwner): void {
+		for (const { id } of this.uploads(owner)()) this.forget(id);
 	}
 
 	/**
-	 * Hands on the files for a task that is gone, or out of reach: nothing else would show them.
+	 * Hands on the files for an owner that is gone, or out of reach: nothing else would show them.
 	 *
-	 * @param taskId - The task.
+	 * @param owner - What the files belong to.
 	 */
-	public giveUp(taskId: string): void {
+	public giveUp(owner: FileOwner): void {
 		for (const entry of this.all()) {
-			if (this.isOwn(entry, taskId)) {
+			if (this.isOwn(entry, owner)) {
 				this.forget(entry.id);
 				if (entry.retryable) this.report(entry, 'not_found');
 			}
@@ -244,15 +243,15 @@ class AttachmentUploads {
 	}
 
 	/**
-	 * Notes which files a loaded task lists. An upload among them has arrived, although the answer to
+	 * Notes which files a loaded owner lists. An upload among them has arrived, although the answer to
 	 * its confirmation was lost or is still on its way: it goes, and its file stays.
 	 *
-	 * @param taskId - The task.
+	 * @param owner - What the files belong to.
 	 * @param listed - The ids of its files.
 	 */
-	public arrive(taskId: string, listed: readonly string[]): void {
+	public arrive(owner: FileOwner, listed: readonly string[]): void {
 		const arrived = (entry: Entry): boolean =>
-			this.isOwn(entry, taskId) && entry.confirming !== null && listed.includes(entry.confirming);
+			this.isOwn(entry, owner) && entry.confirming !== null && listed.includes(entry.confirming);
 		// Not stopped: `confirm` would take a stopped one for cancelled, and remove the file.
 		if (this.all().some((entry) => arrived(entry))) {
 			this.all.update((all) => all.filter((entry) => !arrived(entry)));
@@ -311,7 +310,7 @@ class AttachmentUploads {
 		// Whoever stopped it has said what becomes of it.
 		if (stop.aborted) return;
 		this.running.delete(entry.id);
-		// The task lists it already.
+		// Its owner lists it already.
 		if (!this.isListed(entry.id)) return;
 		if (result.ok) this.forget(entry.id);
 		else this.fail(entry, result.error);
@@ -329,16 +328,16 @@ class AttachmentUploads {
 	}
 
 	private async upload(entry: Entry, stop: AbortSignal): Promise<ApiResult> {
-		const { file, name, taskId } = entry;
+		const { file, name, owner } = entry;
 		const { size, type } = file;
-		const ticket = await this.api.announce(taskId, { name, size, type });
+		const ticket = await this.api.announce(owner, { name, size, type });
 		if (!ticket.ok) return ticket;
 		const { id } = ticket.value;
 		const sent = await this.deliver(entry, ticket.value, stop);
 		if (sent.ok && !stop.aborted) return this.confirm(entry, id, stop);
 		// Never confirmed: if this does not get through, the daily job removes it.
 		// oxlint-disable-next-line eslint/no-void -- nobody waits for it, and it does not throw
-		if (this.isOwn(entry)) void this.api.remove(id);
+		if (this.isOwn(entry)) void this.api.remove(owner, id);
 		return sent;
 	}
 
@@ -367,7 +366,7 @@ class AttachmentUploads {
 	 */
 	private async confirm(entry: Entry, id: string, stop: AbortSignal): Promise<ApiResult> {
 		if (stop.aborted || !this.isOwn(entry)) return SIGNED_OUT;
-		const result = await this.askToConfirm(entry.id, id);
+		const result = await this.askToConfirm(entry, id);
 		if (!result.ok && GONE.has(result.error)) return result;
 		// Cancelled meanwhile. One that only stopped because the account changed is still in the list.
 		// One that arrived is not, but was never stopped.
@@ -377,14 +376,15 @@ class AttachmentUploads {
 	}
 
 	/**
-	 * @param upload - The id of the upload, which keeps what is known of its file.
+	 * @param entry - The upload, which keeps what is known of its file.
 	 * @param id - The announced file.
 	 * @returns The answer.
 	 */
-	private async askToConfirm(upload: string, id: string): Promise<ApiResult> {
+	private async askToConfirm(entry: Entry, id: string): Promise<ApiResult> {
+		const { id: upload, owner } = entry;
 		const lostBefore = this.isUnanswered(upload);
 		this.change(upload, { confirming: id, unanswered: true });
-		const result = await this.api.confirm(id);
+		const result = await this.api.confirm(owner, id);
 		if (!result.ok && GONE.has(result.error)) {
 			this.change(upload, { confirming: null, unanswered: false });
 		} else {
@@ -403,38 +403,39 @@ class AttachmentUploads {
 	 */
 	private async takeBack(entry: Entry, id: string): Promise<void> {
 		if (!this.isOwn(entry)) return;
-		const removed = await this.api.remove(id);
+		const removed = await this.api.remove(entry.owner, id);
 		if (removed.ok || removed.error === 'not_found') return;
-		this.report(entry, removed.error, 'tasks.attachments.notRemoved');
+		this.report(entry, removed.error, OWNER_TEXTS[entry.owner.kind].notRemoved);
 	}
 
 	private fail(entry: Entry, code: ApiErrorCode): void {
 		const unclear = this.isUnanswered(entry.id);
 		this.change(entry.id, { problem: unclear ? 'unclear' : code, state: 'failed' });
-		const task = this.tasks.get(this.key(entry.account, entry.taskId));
-		const seen = this.isOwn(entry) && (task?.owner ?? null) !== null;
-		if (!seen) this.report(entry, code, unclear ? 'tasks.attachments.unclear' : undefined);
+		const shown = this.shown.get(this.key(entry.account, entry.owner));
+		const seen = this.isOwn(entry) && (shown?.viewer ?? null) !== null;
+		const reason = unclear ? OWNER_TEXTS[entry.owner.kind].unclear : undefined;
+		if (!seen) this.report(entry, code, reason);
 		// What is shown is out of date, or the rights changed.
-		this.projects.reload();
+		this.reloads.reload(entry.owner);
 	}
 
 	private report(
-		{ account, name: text, taskId }: Entry,
+		{ account, name: text, owner }: Entry,
 		code: ApiErrorCode,
 		reason?: MessageKey,
 	): void {
-		const name = this.tasks.get(this.key(account, taskId))?.name ?? '';
+		const name = this.shown.get(this.key(account, owner))?.name ?? '';
 		const field = this.i18n.translate('tasks.attachments.heading');
 		// The reasons given here are for a file that may be attached.
 		this.lostSaves.add({ account, code, field, name, reason, text, unclear: reason !== undefined });
 	}
 
-	private isOwn(entry: Entry, taskId = entry.taskId): boolean {
-		return entry.account === this.account() && entry.taskId === taskId;
+	private isOwn(entry: Entry, owner = entry.owner): boolean {
+		return entry.account === this.account() && isSameOwner(entry.owner, owner);
 	}
 
-	private key(account: string, taskId: string): string {
-		return `${account}/${taskId}`;
+	private key(account: string, { id, kind }: FileOwner): string {
+		return `${account}/${kind}/${id}`;
 	}
 
 	private change(id: string, changes: Partial<Entry>): void {

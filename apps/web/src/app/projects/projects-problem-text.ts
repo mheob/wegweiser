@@ -10,6 +10,7 @@ const KEYS: Readonly<Partial<Record<ApiErrorCode, MessageKey>>> = {
 	forbidden: 'projects.problem.forbidden',
 	last_section: 'projects.problem.lastSection',
 	limit_reached: 'projects.problem.limitReached',
+	maintenance_date_closed: 'maintenance.files.changed',
 	name_taken: 'projects.problem.nameTaken',
 	not_assignable: 'tasks.problem.notAssignable',
 	not_found: 'projects.problem.notFound',

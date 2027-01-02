@@ -13,14 +13,14 @@ import { afterEach, assert, beforeEach, describe, expect, it } from 'vite-plus/t
 import { SessionStore } from '#/auth/session-store';
 import { ADMIN_ME, BOARD_ME } from '#/auth/testing/example-people';
 import { FakeSession } from '#/auth/testing/fake-session-store';
+import { AttachmentUploads } from '#/files/attachment-uploads';
+import { exampleFile } from '#/files/testing/fake-attachments-api';
 import { ProjectsApi } from '#/projects/projects-api';
 import { EXAMPLE_PROJECT, SECTIONS, TASKS } from '#/projects/testing/example-project';
 import { SETTINGS_STORAGE } from '#/settings/settings-store';
-import { AttachmentUploads } from '#/tasks/attachment-uploads';
 import { CommentDrafts } from '#/tasks/comment-drafts';
 import { TaskRoute } from '#/tasks/task-route';
 import { CHILD_ID, ERIKA, exampleDetail } from '#/tasks/testing/example-task';
-import { exampleFile } from '#/tasks/testing/fake-attachments-api';
 import { settled } from '#/tasks/testing/settled';
 
 const PROJECT_URL = `${API_PATHS.projects}/${EXAMPLE_PROJECT.id}`;
@@ -588,7 +588,9 @@ describe(TaskRoute, () => {
 
 	it('names the files that did not reach a task deleted elsewhere', async () => {
 		await open();
-		TestBed.inject(AttachmentUploads).add(TASKS.gutter, [exampleFile('Angebot.pdf')]);
+		TestBed.inject(AttachmentUploads).add({ id: TASKS.gutter, kind: 'task' }, [
+			exampleFile('Angebot.pdf'),
+		]);
 		await write404();
 
 		expect(host.textContent).toContain('Dateien: nicht gespeichert.');
