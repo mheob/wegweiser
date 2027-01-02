@@ -47,5 +47,5 @@
 } @else if (loaded()) {
 	<p>{{ 'maintenance.card.empty' | t }}</p>
 } @else if (!failed()) {
-	<p role="status">{{ 'maintenance.loading' | t }}</p>
+	<p><output>{{ 'maintenance.loading' | t }}</output></p>
 }

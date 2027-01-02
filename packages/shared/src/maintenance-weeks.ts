@@ -110,7 +110,7 @@ function missingWeeks(log: ReadLog, today: string): string[] {
 		}
 	}
 	// oxlint-disable-next-line unicorn/no-array-sort -- an array of its own; the web app targets ES2022, without `toSorted`
-	return weeks.sort();
+	return weeks.sort((a, b) => a.localeCompare(b));
 }
 
 /**

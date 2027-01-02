@@ -161,7 +161,7 @@ function isReminderOver(delivery: Checked, entries: ReadonlyMap<string, LiveEntr
 	const reminder = reminderOf(delivery);
 	if (reminder === null) return false;
 	const entry = entries.get(reminder.entryId);
-	if (entry === undefined || !entry.recipients.has(delivery.recipientId)) return true;
+	if (entry?.recipients.has(delivery.recipientId) !== true) return true;
 	return !entry.due.has(`${delivery.kind} ${reminder.key}`);
 }
 

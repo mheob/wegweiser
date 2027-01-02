@@ -78,7 +78,7 @@ async function record({ entry, repository }: EntryChange, event: WeeksEvent): Pr
 	await repository.recordEvent({
 		actorId,
 		// Days as `yyyy-MM-dd` sort as text.
-		data: { weeks: weeks.toSorted() },
+		data: { weeks: weeks.toSorted((a, b) => a.localeCompare(b)) },
 		entryId: entry.id,
 		kind,
 		occurredAt: now,

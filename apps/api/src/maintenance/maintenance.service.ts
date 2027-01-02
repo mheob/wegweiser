@@ -114,7 +114,7 @@ async function resumedWeek(tx: Db, entryId: string, due: string): Promise<string
 	);
 	const first = weekStartOf(due);
 	// Days as `yyyy-MM-dd` sort as text.
-	return [first, ...after].toSorted().at(LAST) ?? first;
+	return [first, ...after].toSorted((a, b) => a.localeCompare(b)).at(LAST) ?? first;
 }
 
 /**

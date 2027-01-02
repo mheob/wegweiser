@@ -39,7 +39,7 @@ function byYear(weeks: readonly string[]): Map<number, number[]> {
 	const years = new Map<number, number[]>();
 	const sorted = [...weeks];
 	// oxlint-disable-next-line unicorn/no-array-sort -- a copy; the web app targets ES2022, without `toSorted`
-	sorted.sort();
+	sorted.sort((a, b) => a.localeCompare(b));
 	for (const start of sorted) {
 		const { week, year } = isoWeekOf(start);
 		years.set(year, [...(years.get(year) ?? []), week]);

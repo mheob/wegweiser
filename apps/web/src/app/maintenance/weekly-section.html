@@ -19,7 +19,7 @@
 			[year]="shown"
 			(toggled)="toggle($event)"
 		/>
-		<p id="weeks-chosen" role="status" class="weekly__chosen">{{ chosenText() }}</p>
+		<p class="weekly__chosen"><output id="weeks-chosen">{{ chosenText() }}</output></p>
 		@if (choseElsewhere()) {
 			<p>
 				<button id="weeks-clear" type="button" class="wg-btn wg-btn--tertiary" (click)="clear()">

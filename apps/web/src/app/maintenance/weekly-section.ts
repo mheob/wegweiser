@@ -218,7 +218,7 @@ class WeeklySectionComponent {
 			.filter(([, use]) => use === NEEDS[action])
 			.map(([week]) => week);
 		// oxlint-disable-next-line unicorn/no-array-sort -- as above
-		weeks.sort();
+		weeks.sort((a, b) => a.localeCompare(b));
 		const first = weeks.at(0);
 		if (first === undefined || weeks.length > MAX_WEEKS_AT_ONCE) {
 			this.missed.set(first === undefined ? NEEDS[action] : 'tooMany');
