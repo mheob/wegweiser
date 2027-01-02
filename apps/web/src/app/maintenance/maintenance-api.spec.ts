@@ -12,6 +12,7 @@ import { FakeSession } from '#/auth/testing/fake-session-store';
 import { AttachmentUploads } from '#/files/attachment-uploads';
 import { MaintenanceApi } from '#/maintenance/maintenance-api';
 import { exampleDate, exampleEntry } from '#/maintenance/testing/example-maintenance';
+import { ProvidersApi } from '#/providers/providers-api';
 
 const LIST_URL = API_PATHS.maintenance;
 const PEOPLE_URL = `${LIST_URL}/people`;
@@ -178,6 +179,23 @@ describe(MaintenanceApi, () => {
 
 		await expect(sent).resolves.toStrictEqual({ error: 'maintenance_changed', ok: false });
 
+		await loadedAgain();
+	});
+
+	it('loads the providers again when a choice is refused', async () => {
+		await load();
+		TestBed.inject(ProvidersApi);
+		TestBed.tick();
+		http.expectOne(API_PATHS.providers).flush({ providers: [] });
+		await settle();
+
+		const sent = api.update(ENTRY.id, { ...INPUT, revision: 1 });
+		http.expectOne(URL).flush({ error: 'not_assignable' }, { status: 409, statusText: 'Conflict' });
+
+		await expect(sent).resolves.toStrictEqual({ error: 'not_assignable', ok: false });
+
+		TestBed.tick();
+		http.expectOne(API_PATHS.providers).flush({ providers: [] });
 		await loadedAgain();
 	});
 

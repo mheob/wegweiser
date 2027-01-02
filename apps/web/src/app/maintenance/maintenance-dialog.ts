@@ -182,6 +182,16 @@ class MaintenanceDialogComponent {
 				else if (this.waitsForLatest()) this.refill(entry);
 			});
 		});
+		// A choice was refused: what the reloaded lists no longer offer is taken back, else every
+		// further save is refused too. A list that failed to load says nothing about that.
+		effect(() => {
+			const people = this.people();
+			const providers = this.providers();
+			if (this.problem() !== 'not_assignable' || this.listsFailed()) return;
+			untracked(() => {
+				this.dropUnassignable(people, providers);
+			});
+		});
 		afterNextRender(() => {
 			this.open();
 			this.dialog().nativeElement.querySelector<HTMLElement>('#maintenance-name')?.focus();
@@ -302,6 +312,28 @@ class MaintenanceDialogComponent {
 		if (!agreed) return;
 		if (question === 'latest') this.wantLatest();
 		else this.close();
+	}
+
+	/**
+	 * What the entry has already stays: only a new choice is refused.
+	 *
+	 * @param people - Who can be chosen now.
+	 * @param providers - The providers as they are now.
+	 */
+	private dropUnassignable(
+		people: MaintenancePeopleResponse['people'],
+		providers: readonly ListedProvider[],
+	): void {
+		const own = this.entry();
+		const known = new Set([...people, ...(own?.responsible ?? [])].map(({ id }) => id));
+		const { providerId, responsibleIds } = this.draft();
+		const offered =
+			providerId === own?.provider?.id ||
+			providers.some(({ archivedAt, id }) => id === providerId && archivedAt === null);
+		this.patch({
+			providerId: offered ? providerId : '',
+			responsibleIds: responsibleIds.filter((id) => known.has(id)),
+		});
 	}
 
 	private patch(changes: Partial<MaintenanceDraft>): void {

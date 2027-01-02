@@ -21,6 +21,7 @@ import {
 	MAINTENANCE_PERFORMERS,
 	type MessageKey,
 	type Moment,
+	outageStart,
 	registerMaintenanceTexts,
 	type Translator,
 } from '@wegweiser/shared';
@@ -134,11 +135,19 @@ class MaintenancePage {
 		groupMaintenance(this.entries(), this.filter(), todayInBerlin(new Date())),
 	);
 	protected readonly count = computed(() => this.groups().count);
+	/** Nothing is shown for the one reason that every entry is ended and the switch is off. */
+	protected readonly onlyEnded = computed(() => {
+		const { kind, performer } = this.filter();
+		return (
+			kind === '' && performer === '' && this.entries().every(({ endedAt }) => endedAt !== null)
+		);
+	});
 
 	protected readonly toDo = computed(() =>
 		this.groups().toDo.map(({ date, entry, point }) => ({
 			detail: this.toDoText(point, date),
 			entryId: entry.id,
+			followUp: point.kind === 'overdue' && entry.performer === 'property_management',
 			id: `${date.id}-${point.kind}`,
 			name: entry.name,
 			performer: performerText(entry, this.translator),
@@ -287,8 +296,22 @@ class MaintenancePage {
 		return this.i18n.translate('maintenance.at', values);
 	}
 
+	/**
+	 * @param date - A date with an outage that is to be announced.
+	 * @param by - The last day to announce it.
+	 * @returns When the outage starts and until when to announce it.
+	 */
+	private announceText(date: MaintenanceDate, by: string): string {
+		const locale = this.i18n.locale();
+		const start = outageStart(date);
+		return this.i18n.translate('maintenance.announceOutage', {
+			date: formatDue(by, locale),
+			start: start === null ? '' : formatDue(start, locale),
+		});
+	}
+
 	private toDoText({ kind, on }: AttentionPoint, date: MaintenanceDate): string {
-		if (kind === 'announce') return this.day('maintenance.announceBy', on);
+		if (kind === 'announce') return this.announceText(date, on);
 		if (kind === 'report_missing') return this.day('maintenance.doneOn', on);
 		return this.day('maintenance.due', date.due);
 	}

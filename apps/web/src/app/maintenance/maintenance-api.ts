@@ -1,6 +1,6 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- RxJS observables and the shared types are mutable */
 import { HttpClient, httpResource, type HttpResourceRef } from '@angular/common/http';
-import { computed, DestroyRef, inject, Injectable, type Signal } from '@angular/core';
+import { computed, DestroyRef, inject, Injectable, Injector, type Signal } from '@angular/core';
 import {
 	type ApiErrorCode,
 	API_PATHS,
@@ -32,6 +32,7 @@ import { type ApiResult, REQUEST_FAILED, sendRequest } from '#/api/api-result';
 import { reloader } from '#/api/reloader';
 import { SessionStore } from '#/auth/session-store';
 import { FileReloads } from '#/files/file-reloads';
+import { ProvidersApi } from '#/providers/providers-api';
 
 /** The refusals after which what is shown is older than what is stored. */
 const OUTDATED: ReadonlySet<ApiErrorCode> = new Set<ApiErrorCode>([
@@ -71,6 +72,8 @@ function held<T>(resource: HttpResourceRef<T | undefined>): Held {
 export class MaintenanceApi {
 	private readonly http = inject(HttpClient);
 	private readonly session = inject(SessionStore);
+	/** The providers are fetched when asked for: they have a permission and a life of their own. */
+	private readonly injector = inject(Injector);
 	/** Who asks: null while nobody may. */
 	private readonly account = computed(() =>
 		this.session.can('maintenance.manage') ? (this.session.me()?.id ?? null) : null,
@@ -330,6 +333,8 @@ export class MaintenanceApi {
 	private async send(request: Observable<unknown>): Promise<ApiResult<unknown>> {
 		const sent = await this.ask(request);
 		if (sent.ok || OUTDATED.has(sent.error)) this.reload();
+		// A provider that was just archived or deleted must not stay on offer.
+		if (!sent.ok && sent.error === 'not_assignable') this.injector.get(ProvidersApi).reload();
 		return sent;
 	}
 

@@ -91,7 +91,7 @@
 					<option [value]="place"></option>
 				}
 			</datalist>
-			<div class="wg-field" [class.wg-field--error]="problems().has('kind')">
+			<div class="wg-field">
 				<label class="wg-label" for="maintenance-kind">{{ 'maintenance.form.kind' | t }}</label>
 				<select
 					id="maintenance-kind"
@@ -105,14 +105,8 @@
 						</option>
 					}
 				</select>
-				@if (problems().get('kind'); as text) {
-					<p id="maintenance-kind-error" class="wg-error provider-form__text">
-						<wg-icon name="x-circle" />
-						{{ text }}
-					</p>
-				}
 			</div>
-			<div class="wg-field" [class.wg-field--error]="problems().has('performer')">
+			<div class="wg-field">
 				<label class="wg-label" for="maintenance-performer">{{
 					'maintenance.form.performer' | t
 				}}</label>
@@ -128,12 +122,6 @@
 						</option>
 					}
 				</select>
-				@if (problems().get('performer'); as text) {
-					<p id="maintenance-performer-error" class="wg-error provider-form__text">
-						<wg-icon name="x-circle" />
-						{{ text }}
-					</p>
-				}
 			</div>
 			@if (draft().performer === 'provider') {
 				<div class="wg-field" [class.wg-field--error]="problems().has('providerId')">
@@ -171,7 +159,7 @@
 					}
 				</div>
 			}
-			<div class="wg-field" [class.wg-field--error]="problems().has('unit')">
+			<div class="wg-field">
 				<label class="wg-label" for="maintenance-unit">{{ 'maintenance.form.unit' | t }}</label>
 				<select
 					id="maintenance-unit"
@@ -185,12 +173,6 @@
 						</option>
 					}
 				</select>
-				@if (problems().get('unit'); as text) {
-					<p id="maintenance-unit-error" class="wg-error provider-form__text">
-						<wg-icon name="x-circle" />
-						{{ text }}
-					</p>
-				}
 			</div>
 			@if (draft().unit !== 'once') {
 				<div class="wg-field" [class.wg-field--error]="problems().has('count')">

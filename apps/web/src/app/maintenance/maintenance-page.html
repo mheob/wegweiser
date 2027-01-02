@@ -82,7 +82,11 @@
 	} @else if (count() > 0) {
 		{{ 'maintenance.count' | t: { count: count() } }}
 	} @else if (entries().length > 0) {
-		{{ 'maintenance.noMatch' | t }}
+		@if (onlyEnded()) {
+			{{ 'maintenance.onlyEnded' | t }}
+		} @else {
+			{{ 'maintenance.noMatch' | t }}
+		}
 	} @else if (empty()) {
 		{{ 'maintenance.empty' | t }}
 	}
@@ -114,6 +118,10 @@
 						</span>
 						&ngsp;
 						<span>{{ line.detail }}</span>
+						@if (line.followUp) {
+							&ngsp;
+							<span class="wg-small">{{ 'maintenance.followUp' | t }}</span>
+						}
 					</li>
 				}
 			</ul>

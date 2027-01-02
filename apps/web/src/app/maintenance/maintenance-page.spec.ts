@@ -4,7 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { API_PATHS, type ListedMaintenance } from '@wegweiser/shared';
+import { addDays, API_PATHS, type ListedMaintenance } from '@wegweiser/shared';
 import { afterEach, assert, beforeEach, describe, expect, it } from 'vite-plus/test';
 
 import { SessionStore } from '#/auth/session-store';
@@ -12,10 +12,17 @@ import { ADMIN_ME, BOARD_ME } from '#/auth/testing/example-people';
 import { FakeSession } from '#/auth/testing/fake-session-store';
 import { MaintenanceApi } from '#/maintenance/maintenance-api';
 import { MaintenancePage } from '#/maintenance/maintenance-page';
-import { exampleMaintenance } from '#/maintenance/testing/example-maintenance';
+import {
+	exampleDate,
+	exampleEntry,
+	exampleMaintenance,
+} from '#/maintenance/testing/example-maintenance';
+import { formatDue, todayInBerlin } from '#/tasks/due-date';
 
 const textOf = (element: Element | null): string =>
 	element?.textContent.replaceAll(/\s+/gu, ' ').trim() ?? '';
+
+const german = (day: string): string => formatDue(day, 'de');
 
 async function settle(): Promise<void> {
 	await TestBed.inject(ApplicationRef).whenStable();
@@ -74,6 +81,54 @@ describe(MaintenancePage, () => {
 		// The ended entry is hidden.
 		expect(status()).toBe('4 Einträge');
 		expect(textOf(host)).not.toContain('Tausch Rauchmelder');
+	});
+
+	it('says when the outage is on the line to announce it, and to ask the property management', async () => {
+		const today = todayInBerlin(new Date());
+		const start = addDays(today, 10);
+		const late = addDays(today, -20);
+		await answer([
+			exampleEntry(1, {
+				announceDays: 7,
+				dates: [exampleDate(1, { appointment: { date: start, time: null }, due: start })],
+				name: 'Wartung Aufzug 2',
+				performer: 'provider',
+			}),
+			exampleEntry(2, {
+				dates: [exampleDate(2, { due: late })],
+				name: 'Sichtprüfung Gelände',
+				performer: 'property_management',
+			}),
+			exampleEntry(3, {
+				dates: [exampleDate(3, { due: late })],
+				name: 'Prüfung Dach',
+				performer: 'board',
+			}),
+		]);
+
+		const lines = [...host.querySelectorAll('[aria-labelledby="maintenance-todo"] li')].map(
+			(line) => textOf(line),
+		);
+
+		expect(lines.find((line) => line.includes('Aufzug 2'))).toContain(
+			`Ausfall ${german(start)}, ankündigen bis ${german(addDays(start, -7))}`,
+		);
+		expect(lines.filter((line) => line.includes('nachfragen'))).toHaveLength(1);
+		expect(lines.find((line) => line.includes('Gelände'))).toContain('nachfragen');
+	});
+
+	it('says that there are only ended entries and points to the switch', async () => {
+		const today = todayInBerlin(new Date());
+		await answer(exampleMaintenance(today).filter(({ endedAt }) => endedAt !== null));
+
+		expect(status()).toBe('Es gibt nur beendete Einträge. Mit „Beendete anzeigen“ siehst du sie.');
+
+		const ended = host.querySelector<HTMLInputElement>('.maintenance-filter input');
+		assert(ended !== null);
+		ended.click();
+		await settle();
+
+		expect(status()).toBe('1 Eintrag');
 	});
 
 	it('counts again with the filters and says when none match', async () => {
