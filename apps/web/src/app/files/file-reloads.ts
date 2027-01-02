@@ -1,4 +1,4 @@
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, Injector } from '@angular/core';
 
 import type { FileOwner } from '#/files/file-owner';
 import { ProjectsApi } from '#/projects/projects-api';
@@ -10,7 +10,8 @@ import { ProjectsApi } from '#/projects/projects-api';
  */
 @Injectable({ providedIn: 'root' })
 export class FileReloads {
-	private readonly projects = inject(ProjectsApi);
+	/** The projects are fetched when asked for: a page of the maintenance has no use for them. */
+	private readonly injector = inject(Injector);
 	private readonly maintenance: (() => void)[] = [];
 
 	/** @param reload - Loads the open entries of the maintenance again; called as long as the app lives. */
@@ -20,7 +21,7 @@ export class FileReloads {
 
 	/** @param owner - What the files belong to. */
 	public reload(owner: FileOwner): void {
-		if (owner.kind === 'task') this.projects.reload();
+		if (owner.kind === 'task') this.injector.get(ProjectsApi).reload();
 		else for (const reload of this.maintenance) reload();
 	}
 }

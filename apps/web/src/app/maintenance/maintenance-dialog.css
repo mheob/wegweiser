@@ -1,0 +1,20 @@
+/* What the fields of a maintenance add to the frame of the form of a provider. */
+.maintenance-people {
+	display: grid;
+	gap: var(--space-2);
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.maintenance-people legend {
+	margin-block-end: var(--space-2);
+	padding: 0;
+}
+
+/* A long company name must not widen the form. */
+.wg-select {
+	min-width: 0;
+	max-width: 100%;
+}

@@ -1,0 +1,209 @@
+<div class="wg-pagehead">
+	<div>
+		<p class="wg-overline">{{ 'maintenance.overline' | t }}</p>
+		<h1 id="maintenance-title" class="wg-title" tabindex="-1">{{ 'maintenance.heading' | t }}</h1>
+		<p class="wg-lead">{{ 'maintenance.lead' | t }}</p>
+	</div>
+	@if (mayCreate() && !empty()) {
+		<div class="wg-pagehead__actions">
+			<button
+				id="maintenance-create"
+				type="button"
+				class="wg-btn wg-btn--primary"
+				(click)="openForm()"
+			>
+				<wg-icon name="plus" />
+				{{ 'maintenance.create' | t }}
+			</button>
+		</div>
+	}
+</div>
+
+<!-- Always there: screen readers announce only what appears in a live region that already exists. -->
+<div #notice role="status" tabindex="-1">
+	@if (created(); as name) {
+		<div class="wg-banner wg-banner--success">
+			<wg-icon name="check-circle" />
+			<p>{{ 'maintenance.created' | t: { name } }}</p>
+		</div>
+	}
+</div>
+
+@if (problem(); as key) {
+	<app-problem-alert [text]="key | t" />
+}
+
+@if (entries().length > 0) {
+	<div class="maintenance-filter" role="search" [attr.aria-label]="'maintenance.filter.label' | t">
+		<div class="wg-field maintenance-filter__field">
+			<label class="wg-label" for="maintenance-filter-kind">
+				{{ 'maintenance.filter.kind' | t }}
+			</label>
+			<select id="maintenance-filter-kind" class="wg-select" (change)="chooseKind($event.target)">
+				<option value="" [selected]="filter().kind === ''">
+					{{ 'maintenance.filter.kindAll' | t }}
+				</option>
+				@for (option of kinds; track option.value) {
+					<option [value]="option.value" [selected]="filter().kind === option.value">
+						{{ option.key | t }}
+					</option>
+				}
+			</select>
+		</div>
+		<div class="wg-field maintenance-filter__field">
+			<label class="wg-label" for="maintenance-filter-performer">
+				{{ 'maintenance.filter.performer' | t }}
+			</label>
+			<select
+				id="maintenance-filter-performer"
+				class="wg-select"
+				(change)="choosePerformer($event.target)"
+			>
+				<option value="" [selected]="filter().performer === ''">
+					{{ 'maintenance.filter.performerAll' | t }}
+				</option>
+				@for (option of performers; track option.value) {
+					<option [value]="option.value" [selected]="filter().performer === option.value">
+						{{ option.key | t }}
+					</option>
+				}
+			</select>
+		</div>
+		<label class="wg-check">
+			<input type="checkbox" [checked]="filter().ended" (change)="showEnded($event.target)" />
+			{{ 'maintenance.filter.ended' | t }}
+		</label>
+	</div>
+}
+
+<p class="maintenance-status" role="status">
+	@if (loading()) {
+		{{ 'maintenance.loading' | t }}
+	} @else if (count() > 0) {
+		{{ 'maintenance.count' | t: { count: count() } }}
+	} @else if (entries().length > 0) {
+		{{ 'maintenance.noMatch' | t }}
+	} @else if (empty()) {
+		{{ 'maintenance.empty' | t }}
+	}
+</p>
+@if (empty()) {
+	<button id="maintenance-create" type="button" class="wg-btn wg-btn--primary" (click)="openForm()">
+		<wg-icon name="plus" />
+		{{ 'maintenance.create' | t }}
+	</button>
+}
+
+@if (count() > 0) {
+	<section aria-labelledby="maintenance-todo">
+		<h2 id="maintenance-todo">{{ 'maintenance.toDo' | t }}</h2>
+		@if (toDo().length === 0) {
+			<p>{{ 'maintenance.toDoNone' | t }}</p>
+		} @else {
+			<ul class="maintenance-lines" aria-labelledby="maintenance-todo">
+				@for (line of toDo(); track line.id) {
+					<li class="maintenance-line">
+						<app-maintenance-status-chip [status]="line.status" />
+						&ngsp;
+						<span class="maintenance-line__name">
+							<a class="maintenance-link" [routerLink]="['/wartung', line.entryId]">{{
+								line.name
+							}}</a>
+							&ngsp;
+							<span class="wg-small">{{ line.performer }}</span>
+						</span>
+						&ngsp;
+						<span>{{ line.detail }}</span>
+					</li>
+				}
+			</ul>
+		}
+	</section>
+
+	<section aria-labelledby="maintenance-ahead">
+		<h2 id="maintenance-ahead">{{ 'maintenance.ahead' | t }}</h2>
+		@if (ahead().length === 0) {
+			<p>{{ 'maintenance.aheadNone' | t }}</p>
+		} @else {
+			<ul class="maintenance-lines" aria-labelledby="maintenance-ahead">
+				@for (line of ahead(); track line.id) {
+					<li class="maintenance-line">
+						<app-maintenance-status-chip [status]="line.status" />
+						&ngsp;
+						<span class="maintenance-line__name">
+							<a class="maintenance-link" [routerLink]="['/wartung', line.entryId]">{{
+								line.name
+							}}</a>
+							&ngsp;
+							<span class="wg-small">{{ line.performer }}</span>
+						</span>
+						&ngsp;
+						<span>{{ line.detail }}</span>
+					</li>
+				}
+			</ul>
+		}
+	</section>
+
+	@if (places().length > 0) {
+		<section aria-labelledby="maintenance-places-title">
+			<h2 id="maintenance-places-title">{{ 'maintenance.byPlace' | t }}</h2>
+			@for (group of places(); track group.place) {
+				<h3 [id]="'maintenance-place-' + $index">{{ group.place }}</h3>
+				<ul class="maintenance-entries" [attr.aria-labelledby]="'maintenance-place-' + $index">
+					@for (row of group.rows; track row.id) {
+						<li class="wg-card wg-card--outlined maintenance-entry">
+							<div class="maintenance-entry__head">
+								<a class="maintenance-link" [routerLink]="['/wartung', row.id]">{{ row.name }}</a>
+								@if (row.ended) {
+									&ngsp;
+									<app-maintenance-status-chip status="ended" />
+								}
+							</div>
+							<dl class="maintenance-entry__facts">
+								<div>
+									<dt class="wg-small">{{ 'maintenance.column.next' | t }}</dt>
+									<dd>{{ row.next ?? ('maintenance.next.none' | t) }}</dd>
+								</div>
+								<div>
+									<dt class="wg-small">{{ 'maintenance.column.interval' | t }}</dt>
+									<dd>{{ row.interval }}</dd>
+								</div>
+								<div>
+									<dt class="wg-small">{{ 'maintenance.column.performer' | t }}</dt>
+									<dd>{{ row.performer }}</dd>
+								</div>
+								<div>
+									<dt class="wg-small">{{ 'maintenance.column.last' | t }}</dt>
+									<dd>
+										@if (row.last; as last) {
+											{{ last.text }}
+											&ngsp;
+											<app-maintenance-status-chip [status]="last.status" />
+										} @else {
+											{{ 'maintenance.last.none' | t }}
+										}
+									</dd>
+								</div>
+							</dl>
+						</li>
+					}
+				</ul>
+			}
+		</section>
+	}
+}
+
+@if (creating()) {
+	<app-maintenance-dialog
+		[busy]="busy()"
+		[entry]="null"
+		[listsFailed]="listsFailed()"
+		[people]="people()"
+		[places]="placesInUse()"
+		[problem]="formProblem()"
+		[providers]="providers()"
+		(submitted)="create($event)"
+		(dismissed)="closeForm()"
+	/>
+}

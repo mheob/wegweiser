@@ -11,6 +11,7 @@ export const pages = {
 	'pages.overview.showAllOf': 'Show all: {title}',
 	'pages.overview.text': 'Here are your next tasks and your projects.',
 	'pages.title.invitation': 'Invitation – WEGweiser',
+	'pages.title.maintenance': 'Maintenance – WEGweiser',
 	'pages.title.myTasks': 'My tasks – WEGweiser',
 	'pages.title.notFound': 'Page not found – WEGweiser',
 	'pages.title.overview': 'Overview – WEGweiser',

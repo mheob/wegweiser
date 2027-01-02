@@ -9,7 +9,7 @@ export const BOARD_ME: MeResponse = {
 	locale: 'de',
 	methods: { passkeys: 1, password: false, sso: [], totp: false },
 	name: 'Erika Beispiel',
-	permissions: ['amounts.read', 'providers.manage'],
+	permissions: ['amounts.read', 'providers.manage', 'maintenance.manage'],
 	roles: ['board'],
 	setupComplete: true,
 };

@@ -42,6 +42,7 @@ describe('navigation groups', () => {
 			'meine-aufgaben',
 			'projekte',
 			'dienstleister',
+			'wartung',
 		]);
 		expect(tabItems(groups)).toHaveLength(MAX_TABS);
 	});
@@ -53,6 +54,15 @@ describe('navigation groups', () => {
 		expect(pathsOf(allowed)).toContain('dienstleister');
 		expect(pathsOf(others)).not.toContain('dienstleister');
 		expect(tabItems(allowed).map((item) => item.path)).not.toContain('dienstleister');
+	});
+
+	it('shows "Wartung" after the service providers only with its permission', () => {
+		const allowed = visibleGroups(NAV_GROUPS, (permission) => permission === 'maintenance.manage');
+		const others = visibleGroups(NAV_GROUPS, (permission) => permission !== 'maintenance.manage');
+
+		expect(pathsOf(allowed)).toContain('wartung');
+		expect(pathsOf(others)).not.toContain('wartung');
+		expect(tabItems(allowed).map((item) => item.path)).not.toContain('wartung');
 	});
 
 	it('never needs "Mehr" with the entries of today', () => {

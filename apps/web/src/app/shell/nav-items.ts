@@ -37,6 +37,13 @@ export const NAV_GROUPS: readonly NavGroup[] = [
 				tabBar: false,
 				tourAnchor: 'providers',
 			},
+			{
+				icon: 'wrench',
+				labelKey: 'shell.nav.maintenance',
+				path: 'wartung',
+				permission: 'maintenance.manage',
+				tabBar: false,
+			},
 		],
 		labelKey: 'shell.group.board',
 	},
