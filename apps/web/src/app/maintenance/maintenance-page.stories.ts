@@ -3,7 +3,7 @@
 import type { ApplicationConfig } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { applicationConfig } from '@storybook/angular-vite';
-import { type ListedMaintenance, registerMaintenanceTexts } from '@wegweiser/shared';
+import { type ListedMaintenance, registerMaintenanceTexts, weekStartOf } from '@wegweiser/shared';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { BOARD_ME } from '#/auth/testing/example-people';
@@ -12,6 +12,7 @@ import { MaintenancePage } from '#/maintenance/maintenance-page';
 import { exampleEntry, exampleMaintenance } from '#/maintenance/testing/example-maintenance';
 import { provideMaintenance } from '#/maintenance/testing/fake-maintenance-api';
 import { provideProviders } from '#/providers/testing/fake-providers-api';
+import { todayInBerlin } from '#/tasks/due-date';
 import preview from '#storybook/preview';
 import { t } from '#storybook/translate';
 
@@ -70,6 +71,31 @@ export const Filled = meta.story({
 		await waitFor(async () =>
 			expect(status).toHaveTextContent(t('maintenance.count', { count: 1 })),
 		);
+	},
+});
+
+const TODAY = todayInBerlin(new Date());
+const WEEKLY = exampleEntry(8, {
+	dates: [],
+	interval: { count: 1, unit: 'week' },
+	kind: 'own_check',
+	name: 'Kontrolle Keller',
+	performer: 'house_staff',
+	reportExpected: false,
+	weekly: {
+		marks: [],
+		periods: [{ from: weekStartOf(TODAY), to: null }],
+	},
+});
+
+const WITH_WEEKLY = [...exampleMaintenance(), WEEKLY];
+
+export const Weekly = meta.story({
+	decorators: [applicationConfig(setup(WITH_WEEKLY))],
+	async play({ canvas }) {
+		const list = within(canvas.getByRole('list', { name: t('maintenance.weekly') }));
+		await expect(list.getByRole('link', { name: WEEKLY.name })).toBeVisible();
+		await expect(list.getByText(t('maintenance.weeks.summaryNone'))).toBeVisible();
 	},
 });
 

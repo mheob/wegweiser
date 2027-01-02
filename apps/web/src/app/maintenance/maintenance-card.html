@@ -1,0 +1,51 @@
+<div class="wg-card__head">
+	<h2 id="maintenance-card-title" class="wg-card__heading" tabindex="-1">
+		{{ 'maintenance.heading' | t }}
+	</h2>
+	<a
+		class="wg-card__more"
+		routerLink="/wartung"
+		[attr.aria-label]="'maintenance.card.moreLabel' | t"
+	>
+		{{ 'maintenance.card.more' | t }}
+		<wg-icon name="arrow-right" />
+	</a>
+</div>
+
+@if (failed()) {
+	<app-load-problem
+		returnTo="maintenance-card-title"
+		[reload]="retry"
+		[text]="(loaded() ? 'maintenance.card.outdated' : 'maintenance.problem.load') | t"
+	/>
+}
+
+@if (lines().length > 0) {
+	<ul class="wg-list" aria-labelledby="maintenance-card-title">
+		@for (line of lines(); track line.id) {
+			<li class="wg-row">
+				<app-maintenance-status-chip [status]="line.status" />
+				&ngsp;
+				<span class="maintenance-card__name">
+					<a class="maintenance-card__link" [routerLink]="['/wartung', line.entryId]">{{
+						line.name
+					}}</a>
+					&ngsp;
+					<span class="wg-small">{{ line.performer }}</span>
+				</span>
+				&ngsp;
+				<span class="wg-row__meta">
+					{{ line.detail }}
+					@if (line.followUp) {
+						&ngsp;
+						<span class="wg-small">{{ 'maintenance.followUp' | t }}</span>
+					}
+				</span>
+			</li>
+		}
+	</ul>
+} @else if (loaded()) {
+	<p>{{ 'maintenance.card.empty' | t }}</p>
+} @else if (!failed()) {
+	<p role="status">{{ 'maintenance.loading' | t }}</p>
+}

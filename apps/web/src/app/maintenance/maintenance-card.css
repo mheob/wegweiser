@@ -1,0 +1,30 @@
+:host {
+	display: block;
+}
+
+/* In line with the heading of the card, whose padding is enough at its end. */
+.wg-row {
+	flex-wrap: wrap;
+	gap: var(--space-1) var(--space-4);
+	padding-inline: 0;
+	overflow-wrap: anywhere;
+}
+
+.wg-row:last-child {
+	border-block-end: 0;
+}
+
+.maintenance-card__name {
+	display: flex;
+	flex: 1 1 12rem;
+	flex-wrap: wrap;
+	gap: 0 var(--space-2);
+	align-items: center;
+	min-width: 0;
+}
+
+.maintenance-card__link {
+	display: inline-flex;
+	align-items: center;
+	min-height: var(--touch-min);
+}

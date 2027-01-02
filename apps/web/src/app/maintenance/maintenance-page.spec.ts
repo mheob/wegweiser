@@ -5,7 +5,7 @@ import { ApplicationRef } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
-import { addDays, API_PATHS, type ListedMaintenance } from '@wegweiser/shared';
+import { addDays, API_PATHS, type ListedMaintenance, weekStartOf } from '@wegweiser/shared';
 import { afterEach, assert, beforeEach, describe, expect, it } from 'vite-plus/test';
 
 import { SessionStore } from '#/auth/session-store';
@@ -74,6 +74,28 @@ describe(MaintenancePage, () => {
 	}
 
 	const status = (): string => textOf(host.querySelector('.maintenance-status'));
+
+	it('lists weekly entries on their own, without a next date by place', async () => {
+		const from = weekStartOf(todayInBerlin(new Date()));
+		await answer([
+			exampleEntry(1, {
+				dates: [],
+				interval: { count: 1, unit: 'week' },
+				name: 'Kontrolle Keller',
+				performer: 'house_staff',
+				reportExpected: false,
+				weekly: { marks: [], periods: [{ from, to: null }] },
+			}),
+		]);
+
+		const section = host.querySelector('[aria-labelledby="maintenance-weekly"]');
+
+		expect(textOf(section)).toContain('Wöchentlich');
+		expect(textOf(section)).toContain(
+			'Kontrolle Keller Hauspersonal Noch ist keine Woche bestätigt.',
+		);
+		expect(textOf(host.querySelector('.maintenance-entry'))).not.toContain('Nächster Termin');
+	});
 
 	it('says what it is and shows the three lists', async () => {
 		expect(status()).toBe('Die Wartungen werden geladen.');

@@ -2,10 +2,11 @@
 import { provideRouter } from '@angular/router';
 import { applicationConfig } from '@storybook/angular-vite';
 import type { MyTask, ProjectListResponse } from '@wegweiser/shared';
-import { expect, within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 
 import { BOARD_ME } from '#/auth/testing/example-people';
 import { provideFakeSession } from '#/auth/testing/fake-session-store';
+import { provideMaintenance } from '#/maintenance/testing/fake-maintenance-api';
 import { OverviewPage } from '#/pages/overview-page';
 import { provideProjects } from '#/projects/testing/fake-projects-api';
 import { EXAMPLE_MY_TASKS, exampleMyTask, MY_TASKS } from '#/tasks/testing/example-my-tasks';
@@ -35,6 +36,7 @@ function setup({
 		providers: [
 			provideProjects(projects, state === undefined ? {} : { list: state }),
 			provideMyTasks(tasks, state),
+			provideMaintenance(state === undefined ? undefined : [], state === 'error' ? 0 : state),
 			provideFakeSession(BOARD_ME),
 			provideRouter([]),
 		],
@@ -56,6 +58,7 @@ export const Overview = meta.story({
 		await expect(within(tasks).getAllByRole('listitem')).toHaveLength(5);
 		const projects = canvas.getByRole('list', { name: t('projects.heading') });
 		await expect(within(projects).getAllByRole('listitem')).toHaveLength(2);
+		await expect(await canvas.findByRole('list', { name: t('maintenance.heading') })).toBeVisible();
 		const title = t('tasks.mine.next');
 		await expect(
 			canvas.getByRole('link', { name: t('pages.overview.showAllOf', { title }) }),
@@ -82,8 +85,8 @@ export const Loading = meta.story({
 export const Failed = meta.story({
 	decorators: [setup({ state: 'error' })],
 	async play({ canvas }) {
-		await expect(canvas.getAllByRole('alert')).toHaveLength(2);
-		await expect(canvas.getAllByRole('button', { name: t('projects.page.retry') })).toHaveLength(2);
+		await waitFor(async () => expect(canvas.getAllByRole('alert')).toHaveLength(3));
+		await expect(canvas.getAllByRole('button', { name: t('projects.page.retry') })).toHaveLength(3);
 	},
 });
 

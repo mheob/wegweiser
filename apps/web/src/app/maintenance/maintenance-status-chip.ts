@@ -16,7 +16,8 @@ type DateStatus =
 	| 'open'
 	| 'report_seen';
 
-type MaintenanceStatus = Attention | DateStatus | 'ended';
+/** `missing` is for the weeks of a weekly entry. */
+type MaintenanceStatus = Attention | DateStatus | 'ended' | 'missing';
 
 type Meta = StatusMeta & { readonly labelKey: MessageKey };
 
@@ -36,6 +37,7 @@ const META: Readonly<Record<MaintenanceStatus, Meta>> = {
 	dropped: { icon: 'x', labelKey: 'maintenance.status.dropped', variant: 'neutral' },
 	ended: { icon: 'lock', labelKey: 'maintenance.status.ended', variant: 'neutral' },
 	hv_done: { icon: 'check', labelKey: 'maintenance.status.hvDone', variant: 'info' },
+	missing: { icon: 'warning', labelKey: 'maintenance.status.missing', variant: 'danger' },
 	not_done: { icon: 'x-circle', labelKey: 'maintenance.status.notDone', variant: 'danger' },
 	open: { icon: 'circle-dashed', labelKey: 'maintenance.status.open', variant: 'neutral' },
 	overdue: { icon: 'clock', labelKey: 'maintenance.status.overdue', variant: 'danger' },

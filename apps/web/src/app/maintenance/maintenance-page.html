@@ -154,6 +154,27 @@
 		}
 	</section>
 
+	@if (weekly().length > 0) {
+		<section aria-labelledby="maintenance-weekly">
+			<h2 id="maintenance-weekly">{{ 'maintenance.weekly' | t }}</h2>
+			<ul class="maintenance-lines" aria-labelledby="maintenance-weekly">
+				@for (line of weekly(); track line.entryId) {
+					<li class="maintenance-line">
+						<span class="maintenance-line__name">
+							<a class="maintenance-link" [routerLink]="['/wartung', line.entryId]">{{
+								line.name
+							}}</a>
+							&ngsp;
+							<span class="wg-small">{{ line.performer }}</span>
+						</span>
+						&ngsp;
+						<span>{{ line.summary }}</span>
+					</li>
+				}
+			</ul>
+		</section>
+	}
+
 	@if (places().length > 0) {
 		<section aria-labelledby="maintenance-places-title">
 			<h2 id="maintenance-places-title">{{ 'maintenance.byPlace' | t }}</h2>
@@ -170,10 +191,12 @@
 								}
 							</div>
 							<dl class="maintenance-entry__facts">
-								<div>
-									<dt class="wg-small">{{ 'maintenance.column.next' | t }}</dt>
-									<dd>{{ row.next ?? ('maintenance.next.none' | t) }}</dd>
-								</div>
+								@if (!row.weekly) {
+									<div>
+										<dt class="wg-small">{{ 'maintenance.column.next' | t }}</dt>
+										<dd>{{ row.next ?? ('maintenance.next.none' | t) }}</dd>
+									</div>
+								}
 								<div>
 									<dt class="wg-small">{{ 'maintenance.column.interval' | t }}</dt>
 									<dd>{{ row.interval }}</dd>
@@ -182,18 +205,20 @@
 									<dt class="wg-small">{{ 'maintenance.column.performer' | t }}</dt>
 									<dd>{{ row.performer }}</dd>
 								</div>
-								<div>
-									<dt class="wg-small">{{ 'maintenance.column.last' | t }}</dt>
-									<dd>
-										@if (row.last; as last) {
-											{{ last.text }}
-											&ngsp;
-											<app-maintenance-status-chip [status]="last.status" />
-										} @else {
-											{{ 'maintenance.last.none' | t }}
-										}
-									</dd>
-								</div>
+								@if (!row.weekly || row.last) {
+									<div>
+										<dt class="wg-small">{{ 'maintenance.column.last' | t }}</dt>
+										<dd>
+											@if (row.last; as last) {
+												{{ last.text }}
+												&ngsp;
+												<app-maintenance-status-chip [status]="last.status" />
+											} @else {
+												{{ 'maintenance.last.none' | t }}
+											}
+										</dd>
+									</div>
+								}
 							</dl>
 						</li>
 					}

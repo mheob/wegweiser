@@ -12,4 +12,9 @@
 <div class="wg-dash">
 	<app-next-tasks-card class="wg-span-6" />
 	<app-projects-card class="wg-span-6" />
+	@if (mayMaintain()) {
+		@defer (on immediate) {
+			<app-maintenance-card class="wg-span-6" />
+		}
+	}
 </div>
