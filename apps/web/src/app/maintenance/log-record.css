@@ -18,3 +18,8 @@ h3 {
 .log-record__text {
 	white-space: pre-line;
 }
+
+app-file-list {
+	display: block;
+	margin-block-end: var(--space-3);
+}
