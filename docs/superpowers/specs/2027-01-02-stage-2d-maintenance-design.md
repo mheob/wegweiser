@@ -1,6 +1,6 @@
 # Stage 2d: Maintenance – Design
 
-Status: 2027-01-02, waiting for Alex's approval. Written in a brainstorming with Alex for the stage 2d epic (#169). Points marked **(Alex)** are Alex's decisions; everything else is the builder's call and can be corrected when Alex reviews this document. The main design is `2026-12-01-wegweiser-design.md` (the spec); this document details its stage 2 and builds on the designs of 2a, 2b and 2c.
+Status: 2027-01-02, approved by Alex. Written in a brainstorming with Alex for the stage 2d epic (#169). Points marked **(Alex)** are Alex's decisions; everything else is the builder's call and can still be corrected. The main design is `2026-12-01-wegweiser-design.md` (the spec); this document details its stage 2 and builds on the designs of 2a, 2b and 2c.
 
 ## 1. Intent
 
