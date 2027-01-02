@@ -14,7 +14,7 @@ export const tour = {
 		'Mit „Hilfe“ öffnest du Anleitungen Schritt für Schritt und findest die Adresse, an die du dich wendest, wenn du nicht weiterkommst.',
 	'tour.step.help.title': 'Hilfe und Kontakt',
 	'tour.step.maintenance.text':
-		'Unter „Wartung“ stehen die Wartungen, Prüfungen und eigenen Kontrollen: was zu tun ist und was schon erledigt ist. Auf dem Handy öffnest du die Seite über „Projekte“.',
+		'Unter „Wartung“ stehen die Wartungen, Prüfungen und eigenen Kontrollen: was zu tun ist und was schon erledigt ist. Was gerade ansteht, zeigt dir auch die Karte „Wartung“ auf der „Übersicht“. Auf dem Handy öffnest du die Seite über „Projekte“.',
 	'tour.step.maintenance.title': 'Wartung',
 	'tour.step.navigation.text':
 		'Hier erreichst du die Seiten. Auf dem Handy ist die Leiste am unteren Rand; „Meine Aufgaben“ öffnest du dort über die Übersicht.',

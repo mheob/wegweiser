@@ -11,9 +11,9 @@ interface Shot {
 	readonly mask?: RegExp;
 	/**
 	 * Whether the maintenance gets its invented entries first; `:id` in the route is then the entry of
-	 * the lift.
+	 * the lift or the weekly one.
 	 */
-	readonly maintenance?: true;
+	readonly maintenance?: 'lift' | 'weekly';
 	/**
 	 * What the page shows of an invented project: its settings, scrolled to its fields, or its list with
 	 * a filter. These shots come last: the other pages show no project.
@@ -34,8 +34,9 @@ interface Shot {
 const SHOTS: readonly Shot[] = [
 	{ file: 'admin-history-2.png', mask: /\b20\d\d\b/u, route: '/personen/verlauf' },
 	{ file: 'admin-invite-1.png', route: '/personen' },
-	{ file: 'maintenance-entries-1.png', maintenance: true, route: '/wartung' },
-	{ file: 'maintenance-log-1.png', maintenance: true, route: '/wartung/:id' },
+	{ file: 'maintenance-entries-1.png', maintenance: 'lift', route: '/wartung' },
+	{ file: 'maintenance-log-1.png', maintenance: 'lift', route: '/wartung/:id' },
+	{ file: 'maintenance-weeks-3.png', maintenance: 'weekly', route: '/wartung/:id' },
 	{ file: 'projects-fields-1.png', project: 'fields', route: '/projekte/:id/einstellungen' },
 	{ file: 'projects-filter-5.png', project: 'filter', route: '/projekte/:id' },
 	{ file: 'projects-my-tasks-1.png', route: '/meine-aufgaben' },

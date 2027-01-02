@@ -1,10 +1,10 @@
 // cspell:ignore filechooser Hausv
-import type { Locator, Page } from '@playwright/test';
 import { API_PATHS, rhythmDate } from '@wegweiser/shared';
 
 import { expectNoViolations } from '#support/axe';
+import { day, shown } from '#support/days';
 import { exampleEmail, expect, test } from '#support/fixtures';
-import { tabTo } from '#support/keyboard';
+import { press, tabTo, typeDay } from '#support/keyboard';
 import {
 	maintenanceLink,
 	openDateOf,
@@ -24,55 +24,6 @@ import { member, region } from '#support/projects';
 
 const schemes = ['light', 'dark'] as const;
 const QUARTER = { count: 3, unit: 'month' } as const;
-const DAY_MS = 86_400_000;
-
-/**
- * @param offset - Days from today.
- * @returns That day in Berlin as `yyyy-MM-dd`.
- */
-function day(offset: number): string {
-	return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(
-		Date.now() + offset * DAY_MS,
-	);
-}
-
-/**
- * @param value - A day as `yyyy-MM-dd`.
- * @returns It as the app shows it in German.
- */
-function shown(value: string): string {
-	return value.split('-').toReversed().join('.');
-}
-
-/**
- * Moves the focus to a field with the keyboard and types a date whose day and month are the same:
- * their order in the field is the browser's.
- *
- * @param page - The page.
- * @param field - The date field.
- * @param value - The day as `yyyy-MM-dd`.
- */
-async function typeDay(page: Page, field: Locator, value: string): Promise<void> {
-	await tabTo(page, field);
-	const [year = '', month = '', date = ''] = value.split('-');
-
-	expect(month).toBe(date);
-
-	await page.keyboard.type(`${date}${month}${year}`);
-
-	await expect(field).toHaveValue(value);
-}
-
-/**
- * @param page - The page.
- * @param target - What is pressed with the keyboard.
- */
-async function press(page: Page, target: Locator): Promise<void> {
-	// The dialog sets its own focus as it opens, and what was there before it gets it back: going
-	// forward reaches every control from both.
-	await tabTo(page, target);
-	await page.keyboard.press('Enter');
-}
 
 test('an entry is created, planned, announced, done with a report and taken back', async ({
 	page,

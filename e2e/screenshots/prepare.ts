@@ -1,5 +1,6 @@
 import { type APIRequestContext, expect, type Page } from '@playwright/test';
 import {
+	addDays,
 	API_PATHS,
 	auditListResponseSchema,
 	type Locale,
@@ -9,7 +10,14 @@ import {
 
 import type { Shot } from '#screenshots/shots';
 import { seedField, seedOption, seedValue } from '#support/fields';
-import { planEntry, seedEntry, seedPast } from '#support/maintenance';
+import {
+	planEntry,
+	seedConfirmed,
+	seedDropped,
+	seedEntry,
+	seedPast,
+	seedWeekly,
+} from '#support/maintenance';
 import { writeHeaders } from '#support/people';
 import { type Seeded, seedProject, seedSubtask, seedTask } from '#support/projects';
 import { listProviders, seedProvider } from '#support/providers';
@@ -32,8 +40,10 @@ const PROVIDERS = [
 	{ company: 'Müller Wärme GmbH', phone: '+49 800 5550103', trades: ['Heizung', 'Sanitär'] },
 ];
 
-/** The entry whose page is shown; the dates around the frozen day of the browser. */
+/** The entry whose next date is shown; the dates around the frozen day of the browser. */
 const LIFT = 'Wartung Aufzug 1';
+/** The entry whose weeks are shown. */
+const WEEKLY = 'Sichtkontrolle Aufzug 1';
 
 /** The invented project for the shots of the fields and the filter. */
 const PROJECT = { project: 'Dachsanierung', task: 'Angebote einholen' };
@@ -145,20 +155,55 @@ async function seedLift(request: APIRequestContext, baseURL: string | undefined)
 }
 
 /**
+ * The weekly entry: confirmed up to the end of May, one week with a defect, one dropped and one
+ * missing.
+ *
+ * @param request - The API client of the admin.
+ * @param baseURL - The `baseURL` fixture.
+ * @returns Its id.
+ */
+async function seedWeeks(request: APIRequestContext, baseURL: string | undefined): Promise<string> {
+	const first = '2026-01-05';
+	const defect = '2026-02-23';
+	const dropped = '2026-03-30';
+	const missing = '2026-04-06';
+	const id = await seedWeekly(request, baseURL, { due: first, name: WEEKLY, place: 'Haus A' });
+	const weeks = Array.from({ length: 21 }, (_value, index) => addDays(first, 7 * index)).filter(
+		(week) => week !== dropped && week !== missing,
+	);
+	await seedConfirmed(request, baseURL, {
+		id,
+		weeks: weeks.map((week) =>
+			week === defect
+				? { note: 'Licht flackert', result: 'defect', week }
+				: { note: null, result: 'no_findings', week },
+		),
+	});
+	await seedDropped(request, baseURL, { id, reason: 'Der Aufzug stand still.', weeks: [dropped] });
+	return id;
+}
+
+/**
  * Fills the maintenance once: the shots of all languages share one database.
  *
  * @param page - The page of the admin.
  * @param baseURL - The `baseURL` fixture.
- * @returns The id of the entry of the lift.
+ * @returns The ids of the entry of the lift and of the weekly one.
  */
-async function fillMaintenance(page: Page, baseURL: string | undefined): Promise<string> {
+async function fillMaintenance(
+	page: Page,
+	baseURL: string | undefined,
+): Promise<Readonly<Record<NonNullable<Shot['maintenance']>, string>>> {
 	const { request } = page;
 	const listed = await request.get(API_PATHS.maintenance);
 	const { entries } = maintenanceListResponseSchema.parse(await listed.json());
-	const known = entries.find(({ name }) => name === LIFT);
-	if (known !== undefined) return known.id;
+	const idOf = (wanted: string): string | undefined =>
+		entries.find(({ name }) => name === wanted)?.id;
+	const lift = idOf(LIFT);
+	const weekly = idOf(WEEKLY);
+	if (lift !== undefined && weekly !== undefined) return { lift, weekly };
 	await seedOtherEntries(request, baseURL);
-	return seedLift(request, baseURL);
+	return { lift: await seedLift(request, baseURL), weekly: await seedWeeks(request, baseURL) };
 }
 
 /**
@@ -235,8 +280,9 @@ async function seedFilledProject(page: Page, baseURL: string | undefined): Promi
 async function fill(page: Page, shot: Shot, context: ShotContext): Promise<string> {
 	// The tasks of the project name these companies.
 	if (shot.providers === true || shot.project !== undefined) await fillProviders(page, context);
-	if (shot.maintenance === true) {
-		return shot.route.replace(':id', await fillMaintenance(page, context.baseURL));
+	if (shot.maintenance !== undefined) {
+		const entries = await fillMaintenance(page, context.baseURL);
+		return shot.route.replace(':id', entries[shot.maintenance]);
 	}
 	if (shot.project === undefined) return shot.route;
 	const listed = await page.request.get(API_PATHS.projects);
@@ -273,10 +319,24 @@ async function filterByCompany(page: Page): Promise<void> {
 }
 
 /**
- * @param page - The page of a shot.
- * @param shot - The shot; without a project there is nothing to do.
+ * @param page - The page of a weekly entry.
  */
-async function showProject(page: Page, shot: Shot): Promise<void> {
+async function scrollToWeeks(page: Page): Promise<void> {
+	const title = page.locator('#weeks-title');
+	await expect(title).toBeVisible();
+	await title.evaluate((element) => {
+		element.scrollIntoView({ block: 'start' });
+	});
+}
+
+/**
+ * Brings what the shot is about into view.
+ *
+ * @param page - The page of a shot.
+ * @param shot - The shot.
+ */
+async function showSubject(page: Page, shot: Shot): Promise<void> {
+	if (shot.maintenance === 'weekly') await scrollToWeeks(page);
 	if (shot.project === 'fields') await scrollToFields(page);
 	if (shot.project === 'filter') await filterByCompany(page);
 }
@@ -314,7 +374,7 @@ async function openShot(page: Page, shot: Shot, context: ShotContext): Promise<v
 	await expect(page.locator(`html[lang="${context.language}"]`)).toHaveCount(1);
 	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 	await page.waitForLoadState('networkidle');
-	await showProject(page, shot);
+	await showSubject(page, shot);
 	await page.evaluate(async () => {
 		await document.fonts.ready;
 	});

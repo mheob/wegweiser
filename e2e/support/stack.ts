@@ -1,5 +1,7 @@
+import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { text } from 'node:stream/consumers';
 
@@ -19,6 +21,7 @@ const FIRST_ADMIN = { email: 'erika@example.org', name: 'Erika Beispiel' } as co
 const CRON_SECRET = process.env.E2E_CRON_SECRET ?? 'local-cron-secret-for-the-compose-stack-only';
 
 const LINK_PREFIX = 'Invitation link: ';
+const MAIL_PREFIX = 'Mail: ';
 const REFUSED = 'An admin already exists';
 
 /** What a command printed and how it ended. */
@@ -29,17 +32,18 @@ interface CommandResult {
 }
 
 /**
- * Runs the operator's first-admin command (plan 1b, Task 6) in the app container of the local stack.
+ * Runs Node in the app container of the local stack.
  *
+ * @param args - The arguments of Node.
+ * @param input - Its standard input.
  * @returns How it ended and what it printed.
  */
-async function runFirstAdminCommand(): Promise<CommandResult> {
-	const args = ['--name', FIRST_ADMIN.name, '--email', FIRST_ADMIN.email];
-	const command = spawn(
-		'docker',
-		['compose', 'exec', '-T', 'app', 'node', 'dist/cli/invite-first-admin.js', ...args],
-		{ cwd: REPOSITORY_ROOT, stdio: ['ignore', 'pipe', 'pipe'] },
-	);
+async function runNodeInApp(args: readonly string[], input = ''): Promise<CommandResult> {
+	const command = spawn('docker', ['compose', 'exec', '-T', 'app', 'node', ...args], {
+		cwd: REPOSITORY_ROOT,
+		stdio: ['pipe', 'pipe', 'pipe'],
+	});
+	command.stdin.end(input);
 	const [stdout, stderr] = await Promise.all([
 		text(command.stdout),
 		text(command.stderr),
@@ -61,7 +65,14 @@ async function inviteFirstAdmin(): Promise<string> {
 	if (process.env.BASE_URL !== undefined) {
 		throw new Error('The first-admin command runs only against the local stack');
 	}
-	const { exitCode, stderr, stdout } = await runFirstAdminCommand();
+	// The operator's first-admin command (plan 1b, Task 6).
+	const { exitCode, stderr, stdout } = await runNodeInApp([
+		'dist/cli/invite-first-admin.js',
+		'--name',
+		FIRST_ADMIN.name,
+		'--email',
+		FIRST_ADMIN.email,
+	]);
 	const lines = stdout.split('\n');
 	const linkLine = lines.find((line) => line.startsWith(LINK_PREFIX));
 	if (exitCode === 0 && linkLine !== undefined) return linkLine.slice(LINK_PREFIX.length).trim();
@@ -73,4 +84,47 @@ async function inviteFirstAdmin(): Promise<string> {
 	throw new Error(`The first-admin command failed (${exitCode}): ${printed} ${stderr}`.trim());
 }
 
-export { ADMIN_STATE, CRON_SECRET, FIRST_ADMIN, SIGNED_OUT, inviteFirstAdmin };
+/** A mail as it would go to the mail service. */
+interface SentMail {
+	readonly subject: string;
+	readonly text: string;
+	/** The address of the recipient. */
+	readonly to: string;
+}
+
+/**
+ * @param sent - What would go to the mail service.
+ * @returns The mail.
+ */
+function sentMailOf(sent: unknown): SentMail {
+	assert.ok(typeof sent === 'object' && sent !== null && 'subject' in sent && 'text' in sent);
+	assert.ok('to' in sent && Array.isArray(sent.to));
+	const recipient: unknown = sent.to[0];
+	assert.ok(typeof recipient === 'object' && recipient !== null && 'email' in recipient);
+	return {
+		subject: String(sent.subject),
+		text: String(sent.text),
+		to: String(recipient.email),
+	};
+}
+
+/**
+ * Runs the job of the morning with mail on, which the stack has off (`#support/morning-job`). It
+ * takes every reminder that is due, also those of the entries of other tests, and each goes out
+ * only once: only one test may call it.
+ *
+ * @returns The mails it would have sent.
+ * @throws {Error} When the job fails.
+ */
+async function runMorningJob(): Promise<SentMail[]> {
+	const script = await readFile(path.join(import.meta.dirname, 'morning-job.ts'), 'utf8');
+	const args = ['--input-type=module-typescript', '-'];
+	const { exitCode, stderr, stdout } = await runNodeInApp(args, script);
+	if (exitCode !== 0) throw new Error(`The job of the morning failed (${exitCode}): ${stderr}`);
+	return stdout
+		.split('\n')
+		.filter((line) => line.startsWith(MAIL_PREFIX))
+		.map((line) => sentMailOf(JSON.parse(line.slice(MAIL_PREFIX.length))));
+}
+
+export { ADMIN_STATE, CRON_SECRET, FIRST_ADMIN, SIGNED_OUT, inviteFirstAdmin, runMorningJob };

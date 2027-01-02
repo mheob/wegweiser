@@ -15,6 +15,9 @@ export const help = {
 	'help.glossary.board.term': 'Advisory board (Beirat)',
 	'help.glossary.board.text':
 		'The Verwaltungsbeirat. It supports and checks the property management and represents the owners towards it.',
+	'help.glossary.calendarWeek.term': 'Calendar week',
+	'help.glossary.calendarWeek.text':
+		'A week from Monday to Sunday with its number in the year. Week 1 is the week with 4 January in it. A year has 52 or 53 calendar weeks.',
 	'help.glossary.customField.term': 'Custom field',
 	'help.glossary.customField.text':
 		'Something a project also records in its tasks, for example the costs or the company that does the work. Every project has its own fields.',
@@ -112,16 +115,18 @@ export const help = {
 	'help.guide.maintenanceEntries.step2.text':
 		'Choose "Add entry" and enter a name and the installation or place. Two lifts are two entries, and so are the maintenance and the inspection of one lift. Then choose the "Kind" and under "Carried out by" who does the work. For "Provider" choose a company from the shared list.',
 	'help.guide.maintenanceEntries.step3.text':
-		'Under "Repeats" choose weeks, months, years or "once". Every two weeks is the shortest; weekly checks will follow. Under "Next date (due by)" enter one particular day.',
+		'Under "Repeats" choose weeks, months, years or "once". For something that is checked every week there is "every week"; the guide "Confirm weekly checks" shows how it works. Under "Next date (due by)" enter one particular day.',
 	'help.guide.maintenanceEntries.step4.text':
 		'Under "Responsible" choose people with the role of the advisory board. Without a choice the whole board counts. Say whether a report is expected. If something is out of service during the work, tick "Something is out of service" and enter how many days ahead you announce it. Do not write private details about people in the note. Save with "Add".',
 	'help.guide.maintenanceEntries.step5.text':
-		'"To do" lists what needs someone: an overdue date, an outage you have to announce, a missing appointment with the company or property management or a missing report. Below are the next 90 days and all entries by installation or place.',
+		'"To do" lists what needs someone: an overdue date, an outage you have to announce, a missing appointment with the company or property management, a missing report or missing weeks. Below are the next 90 days, the weekly checks and all entries by installation or place.',
 	'help.guide.maintenanceEntries.step6.text':
-		'Narrow the lists with "Kind" and "Carried out by". "Show ended entries" also shows entries you no longer need.',
+		'The card "Maintenance" on the "Overview" also shows the first five points of "To do". WEGweiser also reminds by e-mail in the morning of what is missing or overdue, each time only once. The reminder goes to the responsible people, or to the whole board when nobody is chosen. In the "Settings" you decide whether and how often you get e-mails.',
 	'help.guide.maintenanceEntries.step7.text':
-		'Choose the name of an entry to open it. With "Edit" you change its details. A new repetition counts from the open date.',
+		'Narrow the lists with "Kind" and "Carried out by". "Show ended entries" also shows entries you no longer need.',
 	'help.guide.maintenanceEntries.step8.text':
+		'Choose the name of an entry to open it. With "Edit" you change its details. A new repetition counts from the open date.',
+	'help.guide.maintenanceEntries.step9.text':
 		'When you no longer need an entry, choose "End". There are no new dates then. An overdue open date is logged as "Not done", and so are all dates that have passed since then. Otherwise the open date is removed. The log stays, and "Resume" brings the entry back. "Delete" is at the very bottom and works only while nothing is logged, for example for an entry added by mistake.',
 	'help.guide.maintenanceEntries.title': 'Add maintenance entries',
 	'help.guide.maintenanceLog.lead':
@@ -149,6 +154,28 @@ export const help = {
 	'help.guide.maintenanceLog.step10.text':
 		'Ten years after the day of an execution, WEGweiser automatically deletes its files and the names of the participants. Dates, results and notes stay. "History" shows who changed what and when.',
 	'help.guide.maintenanceLog.title': 'Log executions',
+	'help.guide.maintenanceWeeks.lead':
+		'You confirm what is checked every week by calendar week, several weeks at once if you like.',
+	'help.guide.maintenanceWeeks.step1.text':
+		'On the page "Maintenance" choose "Add entry" and under "Repeats" choose "every week". Under "First week" enter any day of the week from which it counts. That week may already be over.',
+	'help.guide.maintenanceWeeks.step2.text':
+		'If you keep a paper list on site, have every check signed there with the date and initials, not with the full name. Then a photo of the list shows no name either. In WEGweiser you do not enter who did the check.',
+	'help.guide.maintenanceWeeks.step3.alt': 'The page of a weekly entry with the choice of weeks.',
+	'help.guide.maintenanceWeeks.step3.text':
+		'Open the entry. "Weeks" shows all calendar weeks of a year; with "Year" you change the year. Tick the weeks you want to record. The running week works already, later ones do not yet.',
+	'help.guide.maintenanceWeeks.step4.text':
+		'Choose "Confirm". If there was a defect, tick "defect found" for that week and describe it. With "Choose a photo" you can attach a photo of the signed list. It belongs to all weeks you confirm in this step.',
+	'help.guide.maintenanceWeeks.step5.text':
+		'If nobody had to check in a week, choose "Drop" and write down why. The week is not missing then.',
+	'help.guide.maintenanceWeeks.step6.text':
+		'If you made a mistake, tick the week and choose "Take back". The week is open again, and its note or reason is deleted. The photo is deleted once you take back the last week it belongs to.',
+	'help.guide.maintenanceWeeks.step7.text':
+		'A week without a record is "still open" at first. From the 10th of the next month on it says "missing". What counts is the month of the Sunday of that week. Missing weeks are on the page "Maintenance" under "To do" and on the "Overview" in the card "Maintenance". You can record them at any time.',
+	'help.guide.maintenanceWeeks.step8.text':
+		'When you no longer need the check, choose "End". The running week and all later ones no longer count then. If it should repeat at another interval instead of every week, end the entry and add a new one.',
+	'help.guide.maintenanceWeeks.step9.text':
+		'Ten years after the last week a photo belongs to, WEGweiser deletes it automatically. Weeks, results and notes stay.',
+	'help.guide.maintenanceWeeks.title': 'Confirm weekly checks',
 	'help.guide.projectsComments.lead': 'Under a task you discuss everything that belongs to it.',
 	'help.guide.projectsComments.step1.text':
 		'Open a task. "Comments" lists all of them, the oldest first, with name, date and time. In the list and on the card a number shows how many there are. You can write with the right "Comment" or higher. In an archived project you can only read.',
@@ -324,7 +351,7 @@ export const help = {
 	'help.guide.settingsNotifications.step1.text':
 		'Open "Settings" and go to "Notifications by e-mail".',
 	'help.guide.settingsNotifications.step2.text':
-		'WEGweiser writes to you when someone makes you responsible for a task and when one of your open tasks is due today. This also applies when one of your roles is responsible. You are told about new comments on tasks you are responsible for, involved in or have commented on yourself. You are also told when someone changes your roles.',
+		'WEGweiser writes to you when someone makes you responsible for a task and when one of your open tasks is due today. This also applies when one of your roles is responsible. You are told about new comments on tasks you are responsible for, involved in or have commented on yourself. You are also told when someone changes your roles. If you are on the advisory board, WEGweiser also reminds you of the maintenance: of an overdue date or a missing appointment, of an outage you have to announce, of a missing report and of missing weeks. This applies to entries you are responsible for or for which nobody is chosen.',
 	'help.guide.settingsNotifications.step3.text':
 		'Choose "At once", "Once a day at 7 a.m." or "Off". The summary only comes when there is something new.',
 	'help.guide.settingsNotifications.step4.text':
@@ -395,7 +422,7 @@ export const help = {
 		'The execution is recorded, but nobody from the advisory board has seen the report yet. "Report seen" confirms it. Where no report is expected, it simply says "Done".',
 	'help.hint.notifications.label': 'What does WEGweiser notify me about?',
 	'help.hint.notifications.text':
-		'You get a notification when someone makes you responsible for a task, also through one of your roles, when an open task you are responsible for is due today, when there is a new comment on a task you are responsible for, involved in or have commented on, and when someone changes your roles.',
+		'You get a notification when someone makes you responsible for a task, also through one of your roles, when an open task you are responsible for is due today, when there is a new comment on a task you are responsible for, involved in or have commented on, and when someone changes your roles. The advisory board also gets reminders of the maintenance.',
 	'help.hint.passkey.label': 'What is a passkey?',
 	'help.hint.passkey.text':
 		'A passkey replaces the password. You confirm the sign-in on your device with your fingerprint, your face or the device PIN.',

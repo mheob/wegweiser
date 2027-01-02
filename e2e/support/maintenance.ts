@@ -1,6 +1,7 @@
 import { type APIRequestContext, expect, type Locator, type Page } from '@playwright/test';
 import {
 	API_PATHS,
+	type ConfirmWeeksRequest,
 	createdResponseSchema,
 	type CreateMaintenanceRequest,
 	type Execution,
@@ -79,6 +80,75 @@ async function seedEntry(
 	});
 	expect(created.status()).toBe(CREATED);
 	return createdResponseSchema.parse(await created.json()).id;
+}
+
+/**
+ * Creates an entry with a check in every week through the API.
+ *
+ * @param request - The API client of someone from the Beirat.
+ * @param baseURL - The `baseURL` fixture.
+ * @param entry - Its name, its place and a day of the first week.
+ * @returns Its id.
+ */
+async function seedWeekly(
+	request: APIRequestContext,
+	baseURL: string | undefined,
+	entry: Readonly<SeedEntry>,
+): Promise<string> {
+	return seedEntry(request, baseURL, {
+		announceDays: null,
+		interval: { count: 1, unit: 'week' },
+		kind: 'own_check',
+		performer: 'house_staff',
+		reportExpected: false,
+		...entry,
+	});
+}
+
+/**
+ * Confirms weeks of a weekly entry through the API.
+ *
+ * @param request - The API client of someone from the Beirat.
+ * @param baseURL - The `baseURL` fixture.
+ * @param confirmed - The entry and its weeks.
+ * @param confirmed.id - The entry.
+ * @param confirmed.weeks - Their Mondays and what was found.
+ */
+async function seedConfirmed(
+	request: APIRequestContext,
+	baseURL: string | undefined,
+	confirmed: { readonly id: string; readonly weeks: ConfirmWeeksRequest['weeks'] },
+): Promise<void> {
+	const { revision } = await entryDetail(request, confirmed.id);
+	const response = await request.post(`${API_PATHS.maintenance}/${confirmed.id}/weeks/confirm`, {
+		data: { revision, weeks: confirmed.weeks },
+		headers: writeHeaders(baseURL),
+	});
+	expect(response.ok(), `confirming the weeks: ${response.status()}`).toBe(true);
+}
+
+/**
+ * Drops weeks of a weekly entry through the API.
+ *
+ * @param request - The API client of someone from the Beirat.
+ * @param baseURL - The `baseURL` fixture.
+ * @param dropped - The entry and its weeks.
+ * @param dropped.id - The entry.
+ * @param dropped.reason - Why nobody checked.
+ * @param dropped.weeks - Their Mondays.
+ */
+async function seedDropped(
+	request: APIRequestContext,
+	baseURL: string | undefined,
+	dropped: { readonly id: string; readonly reason: string; readonly weeks: string[] },
+): Promise<void> {
+	const { id, reason, weeks } = dropped;
+	const { revision } = await entryDetail(request, id);
+	const response = await request.post(`${API_PATHS.maintenance}/${id}/weeks/drop`, {
+		data: { reason, revision, weeks },
+		headers: writeHeaders(baseURL),
+	});
+	expect(response.ok(), `dropping the weeks: ${response.status()}`).toBe(true);
 }
 
 /**
@@ -197,7 +267,10 @@ export {
 	openDateOf,
 	openMaintenance,
 	planEntry,
+	seedConfirmed,
 	seedDateFile,
+	seedDropped,
 	seedEntry,
 	seedPast,
+	seedWeekly,
 };
