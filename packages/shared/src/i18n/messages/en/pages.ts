@@ -12,6 +12,7 @@ export const pages = {
 	'pages.overview.text': 'Here are your next tasks and your projects.',
 	'pages.title.invitation': 'Invitation – WEGweiser',
 	'pages.title.maintenance': 'Maintenance – WEGweiser',
+	'pages.title.maintenanceEntry': 'Maintenance entry – WEGweiser',
 	'pages.title.myTasks': 'My tasks – WEGweiser',
 	'pages.title.notFound': 'Page not found – WEGweiser',
 	'pages.title.overview': 'Overview – WEGweiser',

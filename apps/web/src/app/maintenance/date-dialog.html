@@ -1,0 +1,45 @@
+<app-entry-dialog
+	[busy]="busy()"
+	[changed]="changed()"
+	[heading]="heading()"
+	[problem]="problem()"
+	[removeLabel]="removeLabel()"
+	[submitLabel]="'maintenance.dialog.save' | t"
+	(submitted)="submit()"
+	(removed)="remove()"
+	(dismissed)="dismissed.emit()"
+>
+	<div class="wg-field" [class.wg-field--error]="refused()">
+		<label class="wg-label" for="date-day">{{ label() | t }}</label>
+		<input
+			id="date-day"
+			class="wg-input"
+			type="date"
+			aria-required="true"
+			[readOnly]="busy()"
+			[value]="draft().day"
+			[attr.aria-invalid]="refused()"
+			[attr.aria-describedby]="refused() ? 'date-day-error' : null"
+			(input)="edit('day', $event.target)"
+		/>
+		@if (refused()) {
+			<p id="date-day-error" class="wg-error entry-text">
+				<wg-icon name="x-circle" />
+				{{ 'maintenance.dialog.dateError' | t }}
+			</p>
+		}
+	</div>
+	@if (mode() === 'appointment') {
+		<div class="wg-field">
+			<label class="wg-label" for="date-time">{{ 'maintenance.dialog.appointmentTime' | t }}</label>
+			<input
+				id="date-time"
+				class="wg-input"
+				type="time"
+				[readOnly]="busy()"
+				[value]="draft().time"
+				(input)="edit('time', $event.target)"
+			/>
+		</div>
+	}
+</app-entry-dialog>

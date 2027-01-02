@@ -1,0 +1,96 @@
+<app-entry-dialog
+	[busy]="busy()"
+	[changed]="changed()"
+	[heading]="'maintenance.dialog.outageTitle' | t"
+	[problem]="problem()"
+	[removeLabel]="removeLabel()"
+	[submitLabel]="'maintenance.dialog.save' | t"
+	(submitted)="submit()"
+	(removed)="submitted.emit(null)"
+	(dismissed)="dismissed.emit()"
+>
+	<div class="wg-field" [class.wg-field--error]="problems().has('from')">
+		<label class="wg-label" for="outage-from">{{ 'maintenance.dialog.outageFrom' | t }}</label>
+		<input
+			id="outage-from"
+			class="wg-input"
+			type="date"
+			aria-required="true"
+			[readOnly]="busy()"
+			[value]="draft().from"
+			[attr.aria-invalid]="problems().has('from')"
+			[attr.aria-describedby]="problems().has('from') ? 'outage-from-error' : null"
+			(input)="edit('from', $event.target)"
+		/>
+		@if (problems().get('from'); as text) {
+			<p id="outage-from-error" class="wg-error entry-text">
+				<wg-icon name="x-circle" />
+				{{ text }}
+			</p>
+		}
+	</div>
+	<div class="wg-field">
+		<label class="wg-label" for="outage-from-time">{{
+			'maintenance.dialog.outageFromTime' | t
+		}}</label>
+		<input
+			id="outage-from-time"
+			class="wg-input"
+			type="time"
+			[readOnly]="busy()"
+			[value]="draft().fromTime"
+			(input)="edit('fromTime', $event.target)"
+		/>
+	</div>
+	<div class="wg-field" [class.wg-field--error]="problems().has('until')">
+		<label class="wg-label" for="outage-until">{{ 'maintenance.dialog.outageUntil' | t }}</label>
+		<input
+			id="outage-until"
+			class="wg-input"
+			type="date"
+			[readOnly]="busy()"
+			[value]="draft().until"
+			[attr.aria-invalid]="problems().has('until')"
+			[attr.aria-describedby]="problems().has('until') ? 'outage-until-error' : null"
+			(input)="edit('until', $event.target)"
+		/>
+		@if (problems().get('until'); as text) {
+			<p id="outage-until-error" class="wg-error entry-text">
+				<wg-icon name="x-circle" />
+				{{ text }}
+			</p>
+		}
+	</div>
+	<div class="wg-field">
+		<label class="wg-label" for="outage-until-time">{{
+			'maintenance.dialog.outageUntilTime' | t
+		}}</label>
+		<input
+			id="outage-until-time"
+			class="wg-input"
+			type="time"
+			[readOnly]="busy()"
+			[value]="draft().untilTime"
+			(input)="edit('untilTime', $event.target)"
+		/>
+	</div>
+	<div class="wg-field" [class.wg-field--error]="problems().has('text')">
+		<label class="wg-label" for="outage-text">{{ 'maintenance.dialog.outageText' | t }}</label>
+		<textarea
+			id="outage-text"
+			class="wg-textarea"
+			aria-required="true"
+			[readOnly]="busy()"
+			[value]="draft().text"
+			[attr.aria-invalid]="problems().has('text')"
+			[attr.aria-describedby]="problems().has('text') ? 'outage-text-error' : null"
+			(input)="edit('text', $event.target)"
+		></textarea>
+		@if (problems().get('text'); as text) {
+			<p id="outage-text-error" class="wg-error entry-text">
+				<wg-icon name="x-circle" />
+				{{ text }}
+			</p>
+		}
+	</div>
+</app-entry-dialog>

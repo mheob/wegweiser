@@ -1,5 +1,10 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the shared types are mutable */
-import { addDays, type ListedMaintenance, type MaintenanceDate } from '@wegweiser/shared';
+import {
+	addDays,
+	type ListedMaintenance,
+	type MaintenanceDate,
+	type MaintenanceDetail,
+} from '@wegweiser/shared';
 
 import { todayInBerlin } from '#/tasks/due-date';
 
@@ -157,4 +162,63 @@ function exampleMaintenance(today: string = todayInBerlin(new Date())): ListedMa
 	];
 }
 
-export { doneDate, exampleDate, exampleEntry, exampleMaintenance };
+/**
+ * @param changes - What differs from an entry in use with one open date far ahead.
+ * @returns An invented detail of an entry, as the api answers it.
+ */
+function exampleDetail(changes: Partial<MaintenanceDetail> = {}): MaintenanceDetail {
+	return {
+		...exampleEntry(1, { name: 'Wartung Aufzug 1', place: 'Aufzug 1' }),
+		filesEnabled: true,
+		history: [],
+		reopenableDateId: null,
+		...changes,
+	};
+}
+
+/**
+ * @param today - The day in Berlin.
+ * @returns An invented entry with an outage to announce, a log of a done date without a report, a
+ *   dropped one and one that was not done, and its history.
+ */
+function exampleLogged(today: string = todayInBerlin(new Date())): MaintenanceDetail {
+	const open = exampleDate(2, {
+		due: addDays(today, DAYS.announced),
+		outage: {
+			from: { date: addDays(today, DAYS.appointment), time: '08:00' },
+			text: 'Aufzug 1 steht',
+			until: { date: addDays(today, DAYS.appointment), time: '12:00' },
+		},
+	});
+	const done = doneDate(3, addDays(today, DAYS.done), {
+		note: 'Seile geprüft.',
+		participants: 'Erika Beispiel',
+	});
+	return exampleDetail({
+		announceDays: 7,
+		dates: [
+			open,
+			done,
+			exampleDate(4, {
+				dropReason: 'Der Aufzug wurde umgebaut.',
+				due: addDays(today, DAYS.past),
+				state: 'dropped',
+			}),
+			exampleDate(5, { due: addDays(today, DAYS.longAgo), state: 'not_done' }),
+		],
+		history: [
+			{
+				actor: { active: true, id: '0b1f6c1e-3f3a-4f43-9a58-6f2f1d0a1a11', name: 'Erika Beispiel' },
+				date: done.due,
+				fields: [],
+				id: '1',
+				kind: 'done',
+				occurredAt: '2026-11-03T10:00:00.000Z',
+			},
+		],
+		name: 'Wartung Aufzug 1',
+		reopenableDateId: done.id,
+	});
+}
+
+export { doneDate, exampleDate, exampleDetail, exampleEntry, exampleLogged, exampleMaintenance };

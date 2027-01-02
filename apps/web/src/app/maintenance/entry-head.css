@@ -1,0 +1,27 @@
+:host {
+	display: block;
+}
+
+.wg-pagehead > div {
+	min-width: 0;
+}
+
+.wg-banner,
+.wg-card {
+	margin-block-end: var(--space-5);
+}
+
+.entry-fields {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+	gap: var(--space-3) var(--space-5);
+	margin: 0;
+}
+
+.entry-fields > div {
+	min-width: 0;
+}
+
+.entry-fields dd {
+	margin: 0;
+}

@@ -116,6 +116,15 @@ export const routes: Routes = [
 				title: 'pages.title.maintenance',
 			},
 			{
+				canActivate: [permissionGuard('maintenance.manage')],
+				loadComponent: async () => {
+					const { MaintenanceEntryPage } = await import('#/maintenance/maintenance-entry-page');
+					return MaintenanceEntryPage;
+				},
+				path: 'wartung/:id',
+				title: 'pages.title.maintenanceEntry',
+			},
+			{
 				// One component for both, so the list stays as it is while a task opens and closes.
 				children: [
 					{ children: [], path: 'projekte/:id', title: 'pages.title.project' },

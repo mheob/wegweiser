@@ -33,7 +33,7 @@ const providerGuards = all
 	.flatMap((route) => route.canActivate ?? [])
 	.filter((guard) => isGuard(guard));
 const maintenanceGuards = all
-	.filter((route) => route.path === 'wartung')
+	.filter((route) => (route.path ?? '').startsWith('wartung'))
 	.flatMap((route) => route.canActivate ?? [])
 	.filter((guard) => isGuard(guard));
 const titled = all.filter((route) => route.title !== undefined);
@@ -47,7 +47,7 @@ describe('the route table', () => {
 		// A title is a key of the German catalog, not text and not a resolver.
 		expect(titled.filter((route) => !isMessageKey(route.title))).toStrictEqual([]);
 		// The help pages are mounted twice, in the shell and in the plain layout.
-		expect(titled).toHaveLength(23);
+		expect(titled).toHaveLength(24);
 	});
 
 	it('mounts the help pages in the shell and in the plain layout', () => {
@@ -67,15 +67,19 @@ describe('the route table', () => {
 	});
 
 	it.each([
-		{ answer: 'true', me: BOARD_ME, name: 'opens the maintenance for the board' },
-		{ answer: '/', me: ADMIN_ME, name: 'keeps an admin without the role out of the maintenance' },
-	])('$name', async ({ answer, me }) => {
+		{ answers: ['true', 'true'], me: BOARD_ME, name: 'opens the maintenance for the board' },
+		{
+			answers: ['/', '/'],
+			me: ADMIN_ME,
+			name: 'keeps an admin without the role out of the maintenance',
+		},
+	])('$name', async ({ answers, me }) => {
 		TestBed.configureTestingModule({ providers: [provideFakeSession(me), provideRouter([])] });
 		const results = await TestBed.runInInjectionContext(async () =>
 			Promise.all(maintenanceGuards.map(async (guard) => guard())),
 		);
 
-		expect(results.map(String)).toStrictEqual([answer]);
+		expect(results.map(String)).toStrictEqual(answers);
 	});
 
 	it('guards the list of the service providers and the page of one', () => {

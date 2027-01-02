@@ -1,0 +1,94 @@
+<article class="wg-card wg-card--outlined" [attr.aria-labelledby]="'record-' + date().id">
+	<div class="log-record__head">
+		<h3 [id]="'record-' + date().id" tabindex="-1">
+			@if (view().doneOn; as day) {
+				{{ 'maintenance.doneOn' | t: { date: day } }}
+			} @else {
+				{{ 'maintenance.due' | t: { date: view().due } }}
+			}
+		</h3>
+		<app-maintenance-status-chip [status]="view().status" />
+	</div>
+	@if (view().done) {
+		<p>
+			{{ 'maintenance.due' | t: { date: view().due } }}
+			@if (view().punctual; as key) {
+				<span>· {{ key | t }}</span>
+			}
+		</p>
+	}
+	@if (view().result; as key) {
+		<p>{{ key | t }}</p>
+	}
+	@if (date().dropReason; as reason) {
+		<p class="log-record__text">{{ 'maintenance.record.reason' | t }}: {{ reason }}</p>
+	}
+	@if (date().note; as note) {
+		<p class="log-record__text">{{ note }}</p>
+	}
+	@if (date().outage; as outage) {
+		<p class="log-record__text">{{ 'maintenance.open.outage' | t }}: {{ outage.text }}</p>
+	}
+	@if (date().participants; as participants) {
+		<p class="log-record__text">
+			{{ 'maintenance.dialog.participants' | t }}: {{ participants }}
+			@if (view().namesUntil; as day) {
+				<span class="wg-small">{{
+					'maintenance.record.participantsUntil' | t: { date: day }
+				}}</span>
+			}
+		</p>
+	}
+	@if (view().done) {
+		<app-file-list
+			[owner]="view().owner"
+			[ownerName]="entry().name"
+			[files]="date().files"
+			[refusal]="null"
+			[enabled]="entry().filesEnabled"
+			[within]="'record-' + date().id"
+			[headingLevel]="4"
+		/>
+	}
+	@if (view().done || reopenable()) {
+		<div class="wg-btnrow">
+			@if (view().unseen) {
+				<button
+					[id]="'record-report-' + date().id"
+					type="button"
+					class="wg-btn wg-btn--secondary wg-btn--sm"
+					[attr.aria-disabled]="busy()"
+					[attr.aria-describedby]="'record-' + date().id"
+					(click)="press('report')"
+				>
+					<wg-icon name="shield-check" />
+					{{ 'maintenance.record.reportSeen' | t }}
+				</button>
+			}
+			@if (view().done) {
+				<button
+					[id]="'record-correct-' + date().id"
+					type="button"
+					class="wg-btn wg-btn--secondary wg-btn--sm"
+					[attr.aria-disabled]="busy()"
+					[attr.aria-describedby]="'record-' + date().id"
+					(click)="press('correct')"
+				>
+					{{ 'maintenance.record.correct' | t }}
+				</button>
+			}
+			@if (reopenable()) {
+				<button
+					[id]="'record-reopen-' + date().id"
+					type="button"
+					class="wg-btn wg-btn--tertiary wg-btn--sm"
+					[attr.aria-disabled]="busy()"
+					[attr.aria-describedby]="'record-' + date().id"
+					(click)="press('reopen')"
+				>
+					{{ 'maintenance.record.reopen' | t }}
+				</button>
+			}
+		</div>
+	}
+</article>

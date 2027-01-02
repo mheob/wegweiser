@@ -1,0 +1,131 @@
+<!-- Above the rest, so it stays when the entry turns out to be gone. -->
+<app-lost-saves />
+@if (missing()) {
+	<app-not-found-page />
+} @else {
+	<p class="entry-back">
+		<a class="entry-link" routerLink="/wartung">{{ 'maintenance.detail.all' | t }}</a>
+	</p>
+
+	<!-- Always there: screen readers announce only what appears in a live region that already exists. -->
+	<div id="entry-status" role="status">
+		@if (status(); as key) {
+			<div class="wg-banner wg-banner--success">
+				<wg-icon name="check-circle" />
+				<p>{{ key | t }}</p>
+			</div>
+		}
+	</div>
+	<div id="entry-notice" role="status">
+		@if (announcementReset()) {
+			<div class="wg-banner wg-banner--warning">
+				<wg-icon name="warning" />
+				<p>{{ 'maintenance.detail.announcementReset' | t }}</p>
+			</div>
+		}
+	</div>
+
+	@if (loadProblem(); as key) {
+		<app-problem-alert [text]="key | t" />
+	}
+	@if (refusalText(); as key) {
+		<app-problem-alert [text]="key | t" [takesFocus]="true" />
+	}
+	@if (recordGone()) {
+		<app-problem-alert [text]="'maintenance.detail.recordGone' | t" />
+	}
+	@if (loading()) {
+		<p role="status">{{ 'maintenance.detail.loading' | t }}</p>
+	}
+
+	@if (entry(); as shown) {
+		<app-entry-head [busy]="busy()" [entry]="shown" (action)="onHead($event)" />
+		@if (open(); as date) {
+			<app-open-date
+				[busy]="busy()"
+				[date]="date"
+				[entry]="shown"
+				(action)="onOpenDate($event)"
+				(announce)="announce($event)"
+			/>
+		}
+		<app-maintenance-log
+			[busy]="busy()"
+			[entry]="shown"
+			(past)="addPast()"
+			(action)="onRecord($event)"
+		/>
+		<app-maintenance-history [events]="shown.history" />
+
+		@if (question(); as asked) {
+			@switch (asked.kind) {
+				@case ('delete') {
+					<app-confirm-dialog
+						[heading]="'maintenance.detail.deleteTitle' | t: { name: shown.name }"
+						[text]="'maintenance.detail.deleteText' | t"
+						[action]="'maintenance.detail.delete' | t"
+						(confirmed)="confirm(asked)"
+						(dismissed)="question.set(null)"
+					/>
+				}
+				@case ('end') {
+					<app-confirm-dialog
+						[heading]="'maintenance.detail.endTitle' | t: { name: shown.name }"
+						[text]="'maintenance.detail.endText' | t"
+						[action]="'maintenance.detail.end' | t"
+						(confirmed)="confirm(asked)"
+						(dismissed)="question.set(null)"
+					/>
+				}
+				@default {
+					<app-confirm-dialog
+						[heading]="'maintenance.detail.reopenTitle' | t"
+						[text]="'maintenance.detail.reopenText' | t"
+						[action]="'maintenance.record.reopen' | t"
+						(confirmed)="confirm(asked)"
+						(dismissed)="question.set(null)"
+					/>
+				}
+			}
+		}
+	}
+}
+
+<!-- Outside of what can go away behind them: a refusal must not take the typed values along. -->
+@if (editing(); as base) {
+	<app-entry-edit [entry]="base" (saved)="showSaved($event)" (dismissed)="closeEditing()" />
+}
+@if (shownForm(); as shown) {
+	@switch (shown.kind) {
+		@case ('close') {
+			<app-close-dialog
+				[busy]="busy()"
+				[date]="shown.date"
+				[entry]="shown.entry"
+				[mode]="shown.mode"
+				[problem]="formProblem()"
+				(submitted)="submitClose($event)"
+				(dismissed)="closeForm()"
+			/>
+		}
+		@case ('date') {
+			<app-date-dialog
+				[busy]="busy()"
+				[date]="shown.date"
+				[mode]="shown.mode"
+				[problem]="formProblem()"
+				(submitted)="submitDate($event)"
+				(dismissed)="closeForm()"
+			/>
+		}
+		@default {
+			<app-outage-form
+				[busy]="busy()"
+				[outage]="shown.date?.outage ?? null"
+				[problem]="formProblem()"
+				(submitted)="submitOutage($event)"
+				(dismissed)="closeForm()"
+			/>
+		}
+	}
+}

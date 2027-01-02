@@ -31,4 +31,29 @@ function loadProblem(error: Readonly<Error> | undefined, allowed: boolean): Mess
 	return error === undefined ? null : 'maintenance.problem.load';
 }
 
-export { formProblem, loadProblem };
+/** What a refused action of an entry says on its page. */
+const PAGE_KEYS: Readonly<Partial<Record<ApiErrorCode, MessageKey>>> = {
+	forbidden: 'maintenance.problem.forbidden',
+	maintenance_changed: 'maintenance.detail.changed',
+	maintenance_date_closed: 'maintenance.detail.dateClosed',
+	maintenance_logged: 'maintenance.detail.logged',
+	maintenance_not_reversible: 'maintenance.detail.notReversible',
+	not_found: 'maintenance.detail.gone',
+};
+
+/** What a refused form of an action says: it names what became of the typed values. */
+const ACTION_KEYS: Readonly<Partial<Record<ApiErrorCode, MessageKey>>> = {
+	forbidden: 'maintenance.dialog.forbidden',
+	invalid_request: 'maintenance.dialog.invalid',
+	maintenance_changed: 'maintenance.dialog.changed',
+	maintenance_date_closed: 'maintenance.dialog.closed',
+	not_found: 'maintenance.dialog.gone',
+};
+
+const actionProblem = (code: ApiErrorCode): MessageKey =>
+	ACTION_KEYS[code] ?? 'maintenance.problem.other';
+
+const pageProblem = (code: ApiErrorCode): MessageKey =>
+	PAGE_KEYS[code] ?? 'maintenance.problem.other';
+
+export { actionProblem, formProblem, loadProblem, pageProblem };

@@ -1,0 +1,38 @@
+import { applicationConfig } from '@storybook/angular-vite';
+import { registerMaintenanceTexts } from '@wegweiser/shared';
+import { expect } from 'storybook/test';
+
+import { EntryHeadComponent } from '#/maintenance/entry-head';
+import { exampleDate, exampleDetail } from '#/maintenance/testing/example-maintenance';
+import preview from '#storybook/preview';
+import { t } from '#storybook/translate';
+
+const meta = preview.meta({
+	args: {
+		entry: exampleDetail({
+			announceDays: 7,
+			dates: [exampleDate(1)],
+			note: {
+				content: [
+					{ content: [{ text: 'Schlüssel beim Hauspersonal.', type: 'text' }], type: 'paragraph' },
+				],
+				type: 'doc',
+			},
+		}),
+	},
+	beforeEach() {
+		registerMaintenanceTexts();
+	},
+	component: EntryHeadComponent,
+	decorators: [applicationConfig({ providers: [] })],
+	title: 'Maintenance/Entry head',
+});
+
+export const WithoutLog = meta.story({
+	async play({ canvas }) {
+		await expect(
+			canvas.getByRole('button', { name: t('maintenance.detail.delete') }),
+		).toBeVisible();
+		await expect(canvas.getByText('Schlüssel beim Hauspersonal.')).toBeVisible();
+	},
+});

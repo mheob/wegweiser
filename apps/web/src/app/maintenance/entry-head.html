@@ -1,0 +1,89 @@
+<div class="wg-pagehead">
+	<div>
+		<p class="wg-overline">{{ entry().place }}</p>
+		<h1 class="wg-title" tabindex="-1">{{ entry().name }}</h1>
+	</div>
+	<div class="wg-pagehead__actions">
+		<button
+			id="entry-edit"
+			type="button"
+			class="wg-btn wg-btn--secondary"
+			[attr.aria-disabled]="busy()"
+			(click)="press('edit')"
+		>
+			<wg-icon name="edit" />
+			{{ 'maintenance.detail.edit' | t }}
+		</button>
+		<!-- One button for both, so it keeps the focus. -->
+		<button
+			id="entry-end"
+			type="button"
+			class="wg-btn wg-btn--secondary"
+			[attr.aria-disabled]="busy()"
+			(click)="press(view().endedOn === null ? 'end' : 'resume')"
+		>
+			@if (view().endedOn === null) {
+				{{ 'maintenance.detail.end' | t }}
+			} @else {
+				{{ 'maintenance.detail.resume' | t }}
+			}
+		</button>
+		@if (deletable()) {
+			<button
+				id="entry-delete"
+				type="button"
+				class="wg-btn wg-btn--danger"
+				[attr.aria-disabled]="busy()"
+				(click)="press('delete')"
+			>
+				{{ 'maintenance.detail.delete' | t }}
+			</button>
+		}
+	</div>
+</div>
+
+@if (view().endedOn; as date) {
+	<div class="wg-banner wg-banner--info">
+		<wg-icon name="lock" />
+		<p>{{ 'maintenance.detail.endedOn' | t: { date } }}</p>
+	</div>
+}
+
+<section class="wg-card wg-card--outlined" aria-labelledby="entry-fields-title">
+	<h2 id="entry-fields-title" class="wg-card__title">{{ 'maintenance.detail.fields' | t }}</h2>
+	<dl class="entry-fields">
+		<div>
+			<dt class="wg-small">{{ 'maintenance.form.kind' | t }}</dt>
+			<dd>{{ view().kind | t }}</dd>
+		</div>
+		<div>
+			<dt class="wg-small">{{ 'maintenance.column.performer' | t }}</dt>
+			<dd>{{ view().performer }}</dd>
+		</div>
+		<div>
+			<dt class="wg-small">{{ 'maintenance.column.interval' | t }}</dt>
+			<dd>{{ view().interval }}</dd>
+		</div>
+		<div>
+			<dt class="wg-small">{{ 'maintenance.detail.responsible' | t }}</dt>
+			<dd>{{ view().responsible || ('maintenance.detail.responsibleAll' | t) }}</dd>
+		</div>
+		<div>
+			<dt class="wg-small">{{ 'maintenance.detail.report' | t }}</dt>
+			<dd>{{ view().report | t }}</dd>
+		</div>
+		<div>
+			<dt class="wg-small">{{ 'maintenance.detail.outage' | t }}</dt>
+			<dd>
+				@if (view().announceDays === null) {
+					{{ 'maintenance.detail.outageNone' | t }}
+				} @else {
+					{{ 'maintenance.detail.outageDays' | t: { count: view().announceDays ?? 0 } }}
+				}
+			</dd>
+		</div>
+	</dl>
+	@if (entry().note; as note) {
+		<app-rich-text-view [value]="note" [headingOffset]="2" />
+	}
+</section>

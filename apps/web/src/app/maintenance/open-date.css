@@ -1,0 +1,40 @@
+:host {
+	display: block;
+	margin-block-end: var(--space-5);
+}
+
+.open-date__head {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-2) var(--space-3);
+	align-items: center;
+}
+
+.open-date__facts {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+	gap: var(--space-4) var(--space-5);
+}
+
+.open-date__facts > div {
+	min-width: 0;
+}
+
+.open-date__facts dd {
+	display: grid;
+	justify-items: start;
+	gap: var(--space-1);
+	margin: 0;
+}
+
+.open-date__text {
+	white-space: pre-line;
+}
+
+.open-date__announce {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-3) var(--space-4);
+	align-items: end;
+	margin-block-end: var(--space-4);
+}

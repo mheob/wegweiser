@@ -5,6 +5,7 @@ import { signal } from '@angular/core';
 import type {
 	CreatedResponse,
 	ListedMaintenance,
+	MaintenanceDetail,
 	MaintenancePeopleResponse,
 } from '@wegweiser/shared';
 
@@ -59,4 +60,68 @@ function provideMaintenance(
 	};
 }
 
-export { PEOPLE, provideMaintenance };
+/** What a change of the fake answers: the entry after it, made from the one before. */
+type Change = (entry: MaintenanceDetail) => MaintenanceDetail;
+
+const CHANGES = [
+	'addPast',
+	'correct',
+	'done',
+	'drop',
+	'end',
+	'moveDue',
+	'reopen',
+	'resume',
+	'setAnnounced',
+	'setAppointment',
+	'setOutage',
+	'setReport',
+	'update',
+] as const;
+type ChangeName = (typeof CHANGES)[number];
+
+/**
+ * @param detail - The entry the fake starts with.
+ * @param changes - What each change makes of it; one without leaves it as it is.
+ * @param state - Leave it out for an entry that is there.
+ * @returns A provider that puts a fake in place of `MaintenanceApi`, for stories of one entry.
+ */
+function provideMaintenanceEntry(
+	detail: MaintenanceDetail,
+	changes: Partial<Record<ChangeName, Change>> = {},
+	state?: ListState,
+): AngularProvider {
+	return {
+		provide: MaintenanceApi,
+		useFactory: () => {
+			const held = signal(detail);
+			const change = (name: ChangeName) => async (): Promise<ApiResult<MaintenanceDetail>> => {
+				await Promise.resolve();
+				return { ok: true, value: (changes[name] ?? ((entry) => entry))(held()) };
+			};
+			return {
+				...Object.fromEntries(CHANGES.map((name) => [name, change(name)])),
+				entries: resource({ entries: [detail] }),
+				entry: (): object => ({
+					...resource(detail, state),
+					set: (value: MaintenanceDetail): void => {
+						held.set(value);
+					},
+					value: held.asReadonly(),
+				}),
+				latest: async (): Promise<ApiResult<MaintenanceDetail>> => {
+					await Promise.resolve();
+					return { ok: true, value: held() };
+				},
+				people: resource({ people: PEOPLE }),
+				reload: (): boolean => true,
+				remove: async (): Promise<ApiResult> => {
+					await Promise.resolve();
+					return { ok: true, value: undefined };
+				},
+			};
+		},
+	};
+}
+
+export { PEOPLE, provideMaintenance, provideMaintenanceEntry };
