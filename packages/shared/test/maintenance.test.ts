@@ -234,6 +234,53 @@ const entry = {
 	rhythmStart: '2027-03-31',
 };
 
+type Takes = (day: string) => boolean;
+const enteredDays: [string, Takes][] = [
+	['first due date', (day) => createMaintenanceSchema.safeParse({ ...input, due: day }).success],
+	['moved due date', (day) => maintenanceDueSchema.safeParse({ due: day, revision: 1 }).success],
+	[
+		'due date on resuming',
+		(day) => resumeMaintenanceSchema.safeParse({ due: day, revision: 1 }).success,
+	],
+	[
+		'due date of a past execution',
+		(day) => pastMaintenanceSchema.safeParse({ ...execution, due: day, revision: 1 }).success,
+	],
+	['day it was done', (day) => executionSchema.safeParse({ ...execution, doneOn: day }).success],
+	[
+		'next date after done',
+		(day) => doneMaintenanceSchema.safeParse({ ...execution, next: day, revision: 1 }).success,
+	],
+	[
+		'next date after a drop',
+		(day) => dropMaintenanceSchema.safeParse({ next: day, reason: 'Doppelt', revision: 1 }).success,
+	],
+	[
+		'day of the announcement',
+		(day) => maintenanceAnnouncedSchema.safeParse({ on: day, revision: 1 }).success,
+	],
+	[
+		'appointment',
+		(day) =>
+			maintenanceAppointmentSchema.safeParse({ appointment: moment(day), revision: 1 }).success,
+	],
+	['start of an outage', (day) => takesOutage({ from: moment(day) })],
+	['end of an outage', (day) => takesOutage({ from: moment('2000-01-01'), until: moment(day) })],
+];
+
+describe.each(enteredDays)('the %s', (_name, takes) => {
+	it.each([
+		['2000-01-01', true],
+		['2099-12-31', true],
+		['1999-12-31', false],
+		['2100-01-01', false],
+		['0027-03-31', false],
+		['9999-12-31', false],
+	])('may be %s: %s', (day, accepted) => {
+		expect(takes(day)).toBe(accepted);
+	});
+});
+
 describe('maintenance responses', () => {
 	it('lists entries with their dates', () => {
 		expect(maintenanceListResponseSchema.parse({ entries: [entry] })).toStrictEqual({
@@ -247,6 +294,16 @@ describe('maintenance responses', () => {
 
 		expect(maintenanceDateSchema.safeParse(long).success).toBe(true);
 		expect(maintenanceListResponseSchema.safeParse({ entries: [stored] }).success).toBe(true);
+	});
+
+	it('reads days outside the limits of writing', () => {
+		expect(maintenanceDateSchema.safeParse({ ...date, due: '1999-12-31' }).success).toBe(true);
+	});
+
+	it.each(['9:00', '09:00:00'])('answers times to the minute only, not %s', (time) => {
+		const appointment = { date: '2027-03-01', time };
+
+		expect(maintenanceDateSchema.safeParse({ ...date, appointment }).success).toBe(false);
 	});
 
 	it('shows an entry with its history, and that the announcement was reset', () => {

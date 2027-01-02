@@ -70,10 +70,19 @@ const afterYearZero = refine<string>(
 /** A date a person chooses. */
 const chosenDateSchema = iso.date().check(afterYearZero);
 
+function areDistinct(values: readonly string[]): boolean {
+	return new Set(values).size === values.length;
+}
+
+/** For a list of chosen ids. */
+const distinctIds = refine<string[]>(areDistinct, 'must not repeat');
+
 export {
+	areDistinct,
 	centsSchema,
 	chosenDateSchema,
 	countSchema,
+	distinctIds,
 	oneLine,
 	optionalText,
 	positionSchema,

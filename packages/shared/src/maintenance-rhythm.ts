@@ -67,18 +67,22 @@ interface ContinueRhythmInput {
 }
 
 /**
+ * A new interval or a next date a person chose sets the start of the rhythm anew, possibly after
+ * the due date of the date that is then closed. The later of the two counts as the closed date.
+ *
  * @param input - The rhythm and the date that is closed.
- * @returns The first date after both the due date and the closing, and those passed over.
+ * @returns The first date after both that date and the closing, and those passed over.
  */
 function continueRhythm(input: ContinueRhythmInput): Continuation {
 	const { due, interval, start } = input;
 	const skipped: string[] = [];
 	if (interval.unit === 'once') return { next: null, skipped };
 
-	const after = input.closedOn > due ? input.closedOn : due;
+	const closed = start > due ? start : due;
+	const after = input.closedOn > closed ? input.closedOn : closed;
 	let date = start;
 	for (let n = 1; date <= after; n += 1) {
-		if (date > due) skipped.push(date);
+		if (date > closed) skipped.push(date);
 		date = rhythmDate(start, interval, n);
 	}
 	return { next: date, skipped };

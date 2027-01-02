@@ -100,6 +100,16 @@ describe(continueRhythm, () => {
 		).toStrictEqual({ next: '2027-03-31', skipped: [] });
 	});
 
+	// The rhythm was set anew after the closed date, which is not one of its dates.
+	it.each(['2027-05-10', '2027-04-20'])(
+		'takes a later start for the closed date, closed on %s',
+		(closedOn) => {
+			expect(
+				continueRhythm({ closedOn, due: '2027-03-31', interval: quarterly, start: '2027-04-30' }),
+			).toStrictEqual({ next: '2027-07-30', skipped: [] });
+		},
+	);
+
 	it('finds no next date for a single one', () => {
 		expect(
 			continueRhythm({

@@ -30,7 +30,13 @@ import { attachmentSchema } from '#/attachments';
 import { shownProviderSchema } from '#/fields';
 import { personRefSchema } from '#/person-ref';
 import { richTextSchema, richTextShapeSchema } from '#/rich-text';
-import { chosenDateSchema, optionalText, requiredLine, withoutNull } from '#/schema-parts';
+import {
+	chosenDateSchema,
+	distinctIds,
+	optionalText,
+	requiredLine,
+	withoutNull,
+} from '#/schema-parts';
 import { personIdSchema } from '#/tasks';
 
 const MAX_MAINTENANCE_NAME = 200;
@@ -44,6 +50,8 @@ const MAX_OUTAGE_TEXT = 500;
 const MAX_EXECUTION_NOTE = 2000;
 const MAX_PARTICIPANTS = 500;
 const MAX_DROP_REASON = 500;
+const FIRST_DAY = '2000-01-01';
+const LAST_DAY = '2099-12-31';
 
 const MAINTENANCE_KINDS = ['maintenance', 'inspection', 'own_check'] as const;
 type MaintenanceKind = (typeof MAINTENANCE_KINDS)[number];
@@ -81,6 +89,16 @@ const MAINTENANCE_EVENT_KINDS = [
 ] as const;
 type MaintenanceEventKind = (typeof MAINTENANCE_EVENT_KINDS)[number];
 
+// Far off years would take the rhythm forever, or fill the log with thousands of skipped dates.
+const withinYears = refine<string>(
+	(day: string) => day >= FIRST_DAY && day <= LAST_DAY,
+	'year out of range',
+);
+/** A day a person enters for a maintenance. */
+const enteredDaySchema = chosenDateSchema.check(withinYears);
+/** `HH:MM`, read as it is written, so that a value that comes back can be sent again. */
+const timeSchema = iso.time({ precision: -1 });
+
 const kindSchema = zodEnum(MAINTENANCE_KINDS);
 const performerSchema = zodEnum(MAINTENANCE_PERFORMERS);
 const resultSchema = zodEnum(EXECUTION_RESULTS);
@@ -102,10 +120,7 @@ const storedIntervalSchema = discriminatedUnion('unit', [
 type MaintenanceInterval = Infer<typeof intervalSchema>;
 
 /** A day, or a day with a time (`HH:MM`). */
-const momentSchema = strictObject({
-	date: chosenDateSchema,
-	time: nullable(iso.time({ precision: -1 })),
-});
+const momentSchema = strictObject({ date: enteredDaySchema, time: nullable(timeSchema) });
 type Moment = Infer<typeof momentSchema>;
 
 const outageTextSchema = string().check(
@@ -133,11 +148,6 @@ const outageSchema = strictObject({
 }).check(endsAfterStart);
 type Outage = Infer<typeof outageSchema>;
 
-const distinctPeople = refine<string[]>(
-	(ids: readonly string[]) => new Set(ids).size === ids.length,
-	'responsible must not repeat',
-);
-
 const entryShape = {
 	/** Days ahead an outage is announced, null when none is expected. */
 	announceDays: nullable(number().check(int(), gte(0), lte(MAX_ANNOUNCE_DAYS))),
@@ -150,7 +160,7 @@ const entryShape = {
 	/** Set exactly when a provider carries it out. */
 	providerId: nullable(uuid().check(toLowerCase())),
 	reportExpected: boolean(),
-	responsibleIds: array(personIdSchema).check(distinctPeople),
+	responsibleIds: array(personIdSchema).check(distinctIds),
 };
 
 interface Performed {
@@ -170,7 +180,7 @@ const revisionSchema = int32().check(gte(1));
 const maintenanceInputSchema = strictObject(entryShape).check(providerMatches);
 type MaintenanceInput = Infer<typeof maintenanceInputSchema>;
 
-const createMaintenanceSchema = strictObject({ ...entryShape, due: chosenDateSchema }).check(
+const createMaintenanceSchema = strictObject({ ...entryShape, due: enteredDaySchema }).check(
 	providerMatches,
 );
 type CreateMaintenanceRequest = Infer<typeof createMaintenanceSchema>;
@@ -184,10 +194,10 @@ type UpdateMaintenanceRequest = Infer<typeof updateMaintenanceSchema>;
 const maintenanceRevisionSchema = strictObject({ revision: revisionSchema });
 type MaintenanceRevisionRequest = Infer<typeof maintenanceRevisionSchema>;
 
-const resumeMaintenanceSchema = strictObject({ due: chosenDateSchema, revision: revisionSchema });
+const resumeMaintenanceSchema = strictObject({ due: enteredDaySchema, revision: revisionSchema });
 type ResumeMaintenanceRequest = Infer<typeof resumeMaintenanceSchema>;
 
-const maintenanceDueSchema = strictObject({ due: chosenDateSchema, revision: revisionSchema });
+const maintenanceDueSchema = strictObject({ due: enteredDaySchema, revision: revisionSchema });
 type MaintenanceDueRequest = Infer<typeof maintenanceDueSchema>;
 
 const maintenanceAppointmentSchema = strictObject({
@@ -203,13 +213,13 @@ const maintenanceOutageSchema = strictObject({
 type MaintenanceOutageRequest = Infer<typeof maintenanceOutageSchema>;
 
 const maintenanceAnnouncedSchema = strictObject({
-	on: nullable(chosenDateSchema),
+	on: nullable(enteredDaySchema),
 	revision: revisionSchema,
 });
 type MaintenanceAnnouncedRequest = Infer<typeof maintenanceAnnouncedSchema>;
 
 const executionShape = {
-	doneOn: chosenDateSchema,
+	doneOn: enteredDaySchema,
 	note: optionalText(string().check(maxLength(MAX_EXECUTION_NOTE), withoutNull)),
 	participants: optionalText(string().check(maxLength(MAX_PARTICIPANTS), withoutNull)),
 	reportSeen: boolean(),
@@ -220,7 +230,7 @@ const executionSchema = strictObject(executionShape);
 type Execution = Infer<typeof executionSchema>;
 
 /** The next due date a person confirms; null only for a single date. */
-const nextSchema = nullable(chosenDateSchema);
+const nextSchema = nullable(enteredDaySchema);
 
 const doneMaintenanceSchema = strictObject({
 	...executionShape,
@@ -245,7 +255,7 @@ type MaintenanceReportRequest = Infer<typeof maintenanceReportSchema>;
 /** An execution from before; without a due date of its own it was due on the day it was done. */
 const pastMaintenanceSchema = strictObject({
 	...executionShape,
-	due: optional(chosenDateSchema),
+	due: optional(enteredDaySchema),
 	revision: revisionSchema,
 });
 type PastMaintenanceRequest = Infer<typeof pastMaintenanceSchema>;
@@ -253,7 +263,7 @@ type PastMaintenanceRequest = Infer<typeof pastMaintenanceSchema>;
 const dateSchema = iso.date();
 const timestampSchema = iso.datetime();
 /** Without the write limits, as every response schema. */
-const shownMomentSchema = object({ date: dateSchema, time: nullable(string()) });
+const shownMomentSchema = object({ date: dateSchema, time: nullable(timeSchema) });
 const shownOutageSchema = object({
 	from: shownMomentSchema,
 	text: string(),
