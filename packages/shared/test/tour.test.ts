@@ -79,11 +79,17 @@ describe('the tour steps', () => {
 		]);
 	});
 
-	it('shows three to seven steps for every set of permissions', () => {
+	it('points the maintenance step at the link of the projects page on a phone', () => {
+		const step = TOUR_STEPS.find(({ id }) => id === 'maintenance');
+
+		expect(step).toMatchObject({ anchor: 'maintenance', route: 'projekte' });
+	});
+
+	it('shows three to eight steps for every set of permissions', () => {
 		const counts = PERMISSION_SETS.map((set) => tourSteps(set, []).length);
 
 		expect(Math.min(...counts)).toBeGreaterThanOrEqual(3);
-		expect(Math.max(...counts)).toBeLessThanOrEqual(7);
+		expect(Math.max(...counts)).toBeLessThanOrEqual(8);
 	});
 
 	it('links only to guides that exist', () => {
@@ -103,8 +109,9 @@ describe('the tour steps', () => {
 	it('keeps the step of a permission out of the list of everyone else', () => {
 		const guarded = TOUR_STEPS.filter((step) => step.permission !== undefined);
 
-		expect(guarded.map((step) => step.id)).toStrictEqual(['providers', 'people']);
+		expect(guarded.map((step) => step.id)).toStrictEqual(['providers', 'maintenance', 'people']);
 		expect(ids([])).not.toContain('providers');
+		expect(ids([])).not.toContain('maintenance');
 		expect(ids([])).not.toContain('people');
 	});
 });

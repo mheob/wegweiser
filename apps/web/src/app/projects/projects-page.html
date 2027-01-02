@@ -16,7 +16,11 @@
 				</a>
 			}
 			@if (canSeeMaintenance()) {
-				<a class="wg-btn wg-btn--secondary projects-nav-link" routerLink="/wartung">
+				<a
+					class="wg-btn wg-btn--secondary projects-nav-link"
+					data-tour="maintenance"
+					routerLink="/wartung"
+				>
 					<wg-icon name="wrench" />
 					{{ 'shell.nav.maintenance' | t }}
 				</a>

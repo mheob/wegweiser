@@ -2,6 +2,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { formatBerlinDate, type MaintenanceDetail, type Translator } from '@wegweiser/shared';
 
+import { InfoHint } from '#/help/info-hint';
 import { I18n } from '#/i18n/i18n';
 import { TPipe } from '#/i18n/t-pipe';
 import { intervalText, KIND_KEYS, performerText } from '#/maintenance/interval-text';
@@ -13,7 +14,7 @@ type HeadAction = 'edit' | 'end' | 'resume';
 /** The top of the page of an entry: its name, what can be done with it, its fields and note. */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [IconComponent, RichTextViewComponent, TPipe],
+	imports: [IconComponent, InfoHint, RichTextViewComponent, TPipe],
 	selector: 'app-entry-head',
 	styleUrl: './entry-head.css',
 	templateUrl: './entry-head.html',

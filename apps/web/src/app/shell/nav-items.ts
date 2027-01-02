@@ -43,6 +43,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
 				path: 'wartung',
 				permission: 'maintenance.manage',
 				tabBar: false,
+				tourAnchor: 'maintenance',
 			},
 		],
 		labelKey: 'shell.group.board',

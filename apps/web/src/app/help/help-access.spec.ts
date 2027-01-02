@@ -60,10 +60,11 @@ describe(HelpAccess, () => {
 			'signIn',
 			'settings',
 			'projects',
+			'maintenance',
 		]);
 		expect(ids(access)).toContain('settings-notifications');
 		expect(ids(access).filter((id) => id.startsWith('admin-'))).toStrictEqual([]);
-		expect(access.glossary()).toHaveLength(14);
+		expect(access.glossary()).toHaveLength(18);
 	});
 
 	it('shows the guide about service providers only to those who may see them', () => {

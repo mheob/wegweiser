@@ -39,7 +39,10 @@
 }
 
 <section class="wg-card wg-card--outlined" aria-labelledby="entry-fields-title">
-	<h2 id="entry-fields-title" class="wg-card__title">{{ 'maintenance.detail.fields' | t }}</h2>
+	<div class="wg-heading-row">
+		<h2 id="entry-fields-title" class="wg-card__title">{{ 'maintenance.detail.fields' | t }}</h2>
+		<app-info-hint hint="reportSeen" />
+	</div>
 	<dl class="entry-fields">
 		<div>
 			<dt class="wg-small">{{ 'maintenance.form.kind' | t }}</dt>

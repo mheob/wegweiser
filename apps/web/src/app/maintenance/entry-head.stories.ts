@@ -1,3 +1,4 @@
+import { provideRouter } from '@angular/router';
 import { applicationConfig } from '@storybook/angular-vite';
 import { registerMaintenanceTexts } from '@wegweiser/shared';
 import { expect } from 'storybook/test';
@@ -24,7 +25,7 @@ const meta = preview.meta({
 		registerMaintenanceTexts();
 	},
 	component: EntryHeadComponent,
-	decorators: [applicationConfig({ providers: [] })],
+	decorators: [applicationConfig({ providers: [provideRouter([])] })],
 	title: 'Maintenance/Entry head',
 });
 

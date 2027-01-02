@@ -149,7 +149,7 @@ describe('the steps of the tour', () => {
 		await tour.start();
 
 		expect([tour.step()?.id]).toStrictEqual(['purpose']);
-		expect(tour.progress()).toStrictEqual({ current: 1, total: 6 });
+		expect(tour.progress()).toStrictEqual({ current: 1, total: 7 });
 		expect(opened).toStrictEqual([]);
 	});
 
@@ -169,9 +169,10 @@ describe('the steps of the tour', () => {
 	});
 
 	it('ends after the last step', async () => {
-		renderAnchors(['navigation', 'help', 'settings', 'projects', 'providers']);
+		renderAnchors(['navigation', 'help', 'settings', 'projects', 'providers', 'maintenance']);
 		const { api, tour } = setup(UNSEEN);
 		await tour.start();
+		await tour.next();
 		await tour.next();
 		await tour.next();
 		await tour.next();
@@ -194,7 +195,7 @@ describe('the steps of the tour', () => {
 		await tour.next();
 
 		expect([tour.step()?.id]).toStrictEqual(['settings']);
-		expect(tour.progress()).toStrictEqual({ current: 3, total: 5 });
+		expect(tour.progress()).toStrictEqual({ current: 3, total: 6 });
 		// The person is already on the page of the missing element, so nothing is opened.
 		expect(opened).toStrictEqual([]);
 	});

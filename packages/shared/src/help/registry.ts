@@ -4,7 +4,7 @@ import type { AppPermission } from '#/access';
 // Types are hoisted, so this may precede the exports.
 const PLAIN: GuideStep = {};
 
-export const TOPICS = ['signIn', 'settings', 'projects', 'admin'] as const;
+export const TOPICS = ['signIn', 'settings', 'projects', 'maintenance', 'admin'] as const;
 export type TopicId = (typeof TOPICS)[number];
 
 export const GLOSSARY_IDS = [
@@ -13,7 +13,11 @@ export const GLOSSARY_IDS = [
 	'customField',
 	'deletedPerson',
 	'history',
+	'inspection',
+	'interval',
 	'involved',
+	'maintenance',
+	'ownCheck',
 	'passkey',
 	'project',
 	'propertyManagement',
@@ -30,6 +34,8 @@ export const GUIDE_IDS = [
 	'admin-history',
 	'admin-invite',
 	'admin-reset-access',
+	'maintenance-entries',
+	'maintenance-log',
 	'projects-comments',
 	'projects-fields',
 	'projects-files',
@@ -248,6 +254,52 @@ export const GUIDES: readonly Guide[] = [
 		topic: 'projects',
 	},
 	{
+		glossary: [
+			'maintenance',
+			'inspection',
+			'ownCheck',
+			'interval',
+			'serviceProvider',
+			'board',
+			'propertyManagement',
+		],
+		id: 'maintenance-entries',
+		permission: 'maintenance.manage',
+		public: false,
+		related: ['maintenance-log', 'projects-providers'],
+		steps: [
+			{ screenshot: 'maintenance-entries-1.png' },
+			PLAIN,
+			PLAIN,
+			PLAIN,
+			PLAIN,
+			PLAIN,
+			PLAIN,
+			PLAIN,
+		],
+		topic: 'maintenance',
+	},
+	{
+		glossary: ['maintenance', 'inspection', 'interval', 'board', 'propertyManagement'],
+		id: 'maintenance-log',
+		permission: 'maintenance.manage',
+		public: false,
+		related: ['maintenance-entries'],
+		steps: [
+			{ screenshot: 'maintenance-log-1.png' },
+			PLAIN,
+			PLAIN,
+			PLAIN,
+			PLAIN,
+			PLAIN,
+			PLAIN,
+			PLAIN,
+			PLAIN,
+			PLAIN,
+		],
+		topic: 'maintenance',
+	},
+	{
 		glossary: ['board'],
 		id: 'admin-invite',
 		permission: 'users.manage',
@@ -291,7 +343,11 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
 	{ id: 'customField', public: false },
 	{ id: 'deletedPerson', public: false },
 	{ id: 'history', public: false },
+	{ id: 'inspection', public: false },
+	{ id: 'interval', public: false },
 	{ id: 'involved', public: false },
+	{ id: 'maintenance', public: false },
+	{ id: 'ownCheck', public: false },
 	{ id: 'passkey', public: true },
 	{ id: 'project', public: false },
 	{ id: 'propertyManagement', public: false },

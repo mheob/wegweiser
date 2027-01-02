@@ -3,11 +3,13 @@ import {
 	API_PATHS,
 	auditListResponseSchema,
 	type Locale,
+	maintenanceListResponseSchema,
 	projectListResponseSchema,
 } from '@wegweiser/shared';
 
 import type { Shot } from '#screenshots/shots';
 import { seedField, seedOption, seedValue } from '#support/fields';
+import { planEntry, seedEntry, seedPast } from '#support/maintenance';
 import { writeHeaders } from '#support/people';
 import { type Seeded, seedProject, seedSubtask, seedTask } from '#support/projects';
 import { listProviders, seedProvider } from '#support/providers';
@@ -29,6 +31,9 @@ const PROVIDERS = [
 	},
 	{ company: 'Müller Wärme GmbH', phone: '+49 800 5550103', trades: ['Heizung', 'Sanitär'] },
 ];
+
+/** The entry whose page is shown; the dates around the frozen day of the browser. */
+const LIFT = 'Wartung Aufzug 1';
 
 /** The invented project for the shots of the fields and the filter. */
 const PROJECT = { project: 'Dachsanierung', task: 'Angebote einholen' };
@@ -91,6 +96,69 @@ async function fillProviders(page: Page, context: ShotContext): Promise<void> {
 		// oxlint-disable-next-line eslint/no-await-in-loop -- one after the other
 		await seedProvider(page.request, context.baseURL, provider);
 	}
+}
+
+/**
+ * The entries beside the lift: one overdue, one ahead.
+ *
+ * @param request - The API client of the admin.
+ * @param baseURL - The `baseURL` fixture.
+ */
+async function seedOtherEntries(
+	request: APIRequestContext,
+	baseURL: string | undefined,
+): Promise<void> {
+	await seedEntry(request, baseURL, {
+		due: '2026-06-08',
+		kind: 'inspection',
+		name: 'Prüfung Blitzschutz',
+		place: 'Dach',
+	});
+	await seedEntry(request, baseURL, {
+		due: '2026-07-06',
+		name: 'Wartung Heizungsanlage',
+		place: 'Heizraum',
+	});
+}
+
+/**
+ * The entry whose page is shown, planned and with a line in its log.
+ *
+ * @param request - The API client of the admin.
+ * @param baseURL - The `baseURL` fixture.
+ * @returns Its id.
+ */
+async function seedLift(request: APIRequestContext, baseURL: string | undefined): Promise<string> {
+	const id = await seedEntry(request, baseURL, { due: '2026-07-14', name: LIFT, place: 'Haus A' });
+	const day = '2026-06-29';
+	await planEntry(request, baseURL, {
+		appointment: day,
+		id,
+		outage: {
+			from: { date: day, time: '08:00' },
+			text: 'Der linke Aufzug steht still',
+			until: { date: day, time: '12:00' },
+		},
+	});
+	await seedPast(request, baseURL, { execution: { doneOn: '2026-04-14' }, id });
+	return id;
+}
+
+/**
+ * Fills the maintenance once: the shots of all languages share one database.
+ *
+ * @param page - The page of the admin.
+ * @param baseURL - The `baseURL` fixture.
+ * @returns The id of the entry of the lift.
+ */
+async function fillMaintenance(page: Page, baseURL: string | undefined): Promise<string> {
+	const { request } = page;
+	const listed = await request.get(API_PATHS.maintenance);
+	const { entries } = maintenanceListResponseSchema.parse(await listed.json());
+	const known = entries.find(({ name }) => name === LIFT);
+	if (known !== undefined) return known.id;
+	await seedOtherEntries(request, baseURL);
+	return seedLift(request, baseURL);
 }
 
 /**
@@ -167,6 +235,9 @@ async function seedFilledProject(page: Page, baseURL: string | undefined): Promi
 async function fill(page: Page, shot: Shot, context: ShotContext): Promise<string> {
 	// The tasks of the project name these companies.
 	if (shot.providers === true || shot.project !== undefined) await fillProviders(page, context);
+	if (shot.maintenance === true) {
+		return shot.route.replace(':id', await fillMaintenance(page, context.baseURL));
+	}
 	if (shot.project === undefined) return shot.route;
 	const listed = await page.request.get(API_PATHS.projects);
 	const { projects } = projectListResponseSchema.parse(await listed.json());

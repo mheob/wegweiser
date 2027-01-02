@@ -18,9 +18,21 @@ export const helpArea = {
 	'help.glossary.history.term': 'Verlauf der Rechte',
 	'help.glossary.history.text':
 		'Eine Liste aller Einladungen und Änderungen an Rollen und Zugängen. Dort steht, wer wann was geändert hat. Niemand kann die Liste nachträglich ändern.',
+	'help.glossary.inspection.term': 'Prüfung durch eine Prüfstelle',
+	'help.glossary.inspection.text':
+		'Eine Untersuchung durch eine zugelassene Stelle, zum Beispiel die Hauptprüfung eines Aufzugs.',
+	'help.glossary.interval.term': 'Wiederholung',
+	'help.glossary.interval.text':
+		'Wie oft etwas wiederkommt, zum Beispiel alle 3 Monate oder jedes Jahr. Daraus schlägt WEGweiser den nächsten Termin vor.',
 	'help.glossary.involved.term': 'Beteiligt',
 	'help.glossary.involved.text':
 		'Personen, die an einer Aufgabe mitwirken, ohne für sie verantwortlich zu sein.',
+	'help.glossary.maintenance.term': 'Wartung',
+	'help.glossary.maintenance.text':
+		'Regelmäßige Arbeit an einer Anlage, damit sie sicher läuft, zum Beispiel an Aufzug oder Heizung.',
+	'help.glossary.ownCheck.term': 'Eigene Kontrolle',
+	'help.glossary.ownCheck.text':
+		'Eine Kontrolle, die ihr selbst oder das Haus erledigt, zum Beispiel ein Blick auf die Notbeleuchtung.',
 	'help.glossary.passkey.term': 'Passkey',
 	'help.glossary.passkey.text':
 		'Eine Anmeldung ohne Passwort. Du bestätigst auf deinem Gerät mit Fingerabdruck, Gesicht oder der PIN des Geräts.',
@@ -88,6 +100,52 @@ export const helpArea = {
 	'help.guide.adminResetAccess.step3.text':
 		'Gib der Person den neuen Link, wie bei einer Einladung nur ihr selbst. Er gilt 7 Tage und funktioniert nur einmal.',
 	'help.guide.adminResetAccess.title': 'Einen Zugang zurücksetzen',
+	'help.guide.maintenanceEntries.lead':
+		'Der Beirat führt für jede Wartung, Prüfung und eigene Kontrolle einen Eintrag, der bleibt.',
+	'help.guide.maintenanceEntries.step1.alt':
+		'Die Seite »Wartung« mit den Listen »Zu tun« und »Nächste 90 Tage«.',
+	'help.guide.maintenanceEntries.step1.text':
+		'Öffne »Wartung« in der Navigation. Auf dem Handy öffnest du »Projekte« und wählst dort »Wartung«. Die Seite ist die Kontrollliste des Beirats. Den offiziellen Nachweis führt die Hausverwaltung.',
+	'help.guide.maintenanceEntries.step2.text':
+		'Wähle »Eintrag anlegen« und gib einen Namen und die Anlage oder den Ort ein. Zwei Aufzüge sind zwei Einträge, und Wartung und Prüfung eines Aufzugs ebenfalls. Dann wählst du die »Art« und unter »Durchgeführt von«, wer die Arbeit macht. Bei »Dienstleister« wählst du eine Firma aus der gemeinsamen Liste.',
+	'help.guide.maintenanceEntries.step3.text':
+		'Unter »Wiederholung« wählst du Wochen, Monate, Jahre oder »einmalig«. Alle zwei Wochen ist das Kürzeste, wöchentliche Prüfungen folgen. Bei »Nächster Termin (fällig bis)« trägst du einen bestimmten Tag ein.',
+	'help.guide.maintenanceEntries.step4.text':
+		'Unter »Verantwortlich« wählst du Personen mit der Rolle Beirat. Ohne Auswahl zählt der ganze Beirat. Lege fest, ob ein Bericht erwartet wird. Fällt bei der Arbeit etwas aus, setze den Haken bei »Es fällt etwas aus« und trage ein, wie viele Tage vorher ihr das ankündigt. Schreib in die Notiz keine privaten Angaben über Personen. Speichere mit »Anlegen«.',
+	'help.guide.maintenanceEntries.step5.text':
+		'Unter »Zu tun« steht, was jemanden braucht: ein überfälliger Termin, ein Ausfall, den ihr ankündigen müsst, ein fehlender Termin mit Firma oder Hausverwaltung oder ein fehlender Bericht. Darunter folgen die nächsten 90 Tage und alle Einträge nach Anlage oder Ort.',
+	'help.guide.maintenanceEntries.step6.text':
+		'Mit »Art« und »Durchgeführt von« grenzt du die Listen ein. »Beendete anzeigen« zeigt auch Einträge, die ihr nicht mehr braucht.',
+	'help.guide.maintenanceEntries.step7.text':
+		'Wähle den Namen eines Eintrags, um ihn zu öffnen. Mit »Bearbeiten« änderst du die Angaben. Änderst du die Wiederholung, zählt sie vom offenen Termin an.',
+	'help.guide.maintenanceEntries.step8.text':
+		'Braucht ihr einen Eintrag nicht mehr, wähle »Beenden«. Es gibt dann keine neuen Termine, das Protokoll bleibt, und mit »Fortsetzen« nehmt ihr ihn wieder in Gebrauch. »Löschen« steht ganz unten und geht nur, solange nichts protokolliert ist, zum Beispiel bei einem versehentlich angelegten Eintrag.',
+	'help.guide.maintenanceEntries.title': 'Wartungen anlegen',
+	'help.guide.maintenanceLog.lead':
+		'Auf der Seite eines Eintrags planst du den nächsten Termin und hältst fest, was passiert ist.',
+	'help.guide.maintenanceLog.step1.alt':
+		'Die Seite eines Eintrags mit den Angaben und der Karte »Nächster Termin«.',
+	'help.guide.maintenanceLog.step1.text':
+		'Öffne einen Eintrag auf der Seite »Wartung«. Unter »Nächster Termin« steht der offene Termin. Je Eintrag gibt es immer nur einen.',
+	'help.guide.maintenanceLog.step2.text':
+		'Mit »Termin eintragen« hältst du den vereinbarten Tag fest, wenn du magst mit Uhrzeit. Die Fälligkeit bleibt dabei. Mit »Verschieben« änderst du die Fälligkeit. Die ursprüngliche bleibt sichtbar und zählt.',
+	'help.guide.maintenanceLog.step3.text':
+		'Fällt etwas aus, wähle »Ausfall eintragen«: Beginn, auf Wunsch Ende und Uhrzeiten, und was ausfällt. WEGweiser nennt dir, bis wann ihr den Ausfall ankündigen müsst. Ist noch kein Ausfall eingetragen, zählt dafür der Termin.',
+	'help.guide.maintenanceLog.step4.text':
+		'Habt ihr den Ausfall angekündigt, trage bei »Angekündigt am« den Tag ein und setze den Haken bei »Angekündigt«. Verschiebt sich der Beginn auf einen anderen Tag, entfernt WEGweiser den Haken, und ihr kündigt neu an.',
+	'help.guide.maintenanceLog.step5.text':
+		'Ist die Arbeit erledigt, wähle »Als erledigt eintragen«: den Tag, das Ergebnis, auf Wunsch eine Notiz und die Teilnehmer. Den nächsten Termin schlägt WEGweiser vor, du kannst ihn ändern. Sind inzwischen weitere Termine vergangen, zeigt dir das Formular, welche als nicht erledigt gelten.',
+	'help.guide.maintenanceLog.step6.text':
+		'Fällt ein Termin weg, wähle »Entfällt« und schreib den Grund dazu.',
+	'help.guide.maintenanceLog.step7.text':
+		'Alles Abgeschlossene steht unter »Protokoll«. Wird ein Bericht erwartet, steht dort »Erledigt laut HV«, bis jemand aus dem Beirat »Bericht gesehen« wählt. Mit »Datei hinzufügen« kannst du den Bericht ablegen. Nötig ist das nicht, das Original bleibt bei der Hausverwaltung.',
+	'help.guide.maintenanceLog.step8.text':
+		'Mit »Korrigieren« änderst du eine erledigte Durchführung. Hast du den falschen Eintrag abgehakt, wähle »Zurücknehmen«. Das geht nur beim letzten Abschluss und nur, solange am nächsten Termin noch nichts geplant ist. Ergebnis, Notiz, Teilnehmer oder Grund und die Dateien werden dabei gelöscht.',
+	'help.guide.maintenanceLog.step9.text':
+		'Mit »Frühere Durchführung eintragen« ergänzt du, was vor WEGweiser passiert ist. So beginnt das Protokoll nicht leer.',
+	'help.guide.maintenanceLog.step10.text':
+		'Zehn Jahre nach dem Tag der Durchführung löscht WEGweiser automatisch die Dateien und die Namen der Teilnehmer. Daten, Ergebnisse und Notizen bleiben. Wer wann was geändert hat, steht unter »Verlauf«.',
+	'help.guide.maintenanceLog.title': 'Durchführungen protokollieren',
 	'help.guide.projectsComments.lead': 'Unter einer Aufgabe besprichst du alles, was zu ihr gehört.',
 	'help.guide.projectsComments.step1.text':
 		'Öffne eine Aufgabe. Unter »Kommentare« stehen alle Kommentare, der älteste zuerst, mit Name, Datum und Uhrzeit. In der Liste und auf der Karte zeigt eine Zahl, wie viele es sind. Schreiben darfst du mit dem Recht »Kommentieren« oder höher. In einem archivierten Projekt kannst du nur lesen.',
@@ -204,7 +262,7 @@ export const helpArea = {
 	'help.guide.projectsProviders.step8.text':
 		'Nach dem Archivieren bewahrt WEGweiser Kontakte, Telefon, E-Mail-Adresse, Adresse und Notiz noch drei Jahre auf und löscht sie danach automatisch. Firma und Gewerke bleiben. Das Datum steht auf der Seite der Firma. Holst du sie vorher zurück, wird nichts gelöscht. Auch eine archivierte Firma kannst du bearbeiten, zum Beispiel um einen Kontakt früher zu entfernen; Angaben, die du nach Ablauf der Frist einträgst, werden in der nächsten Nacht gelöscht.',
 	'help.guide.projectsProviders.step9.text':
-		'»Löschen« entfernt eine Firma sofort mit allen Angaben und Kontakten, zum Beispiel wenn sie doppelt in der Liste steht. Das lässt sich nicht rückgängig machen. Steht die Firma noch in einer Aufgabe, lässt sie sich nicht löschen. Das kann auch eine Aufgabe sein, die du nicht siehst. Archiviere die Firma in diesem Fall.',
+		'»Löschen« entfernt eine Firma sofort mit allen Angaben und Kontakten, zum Beispiel wenn sie doppelt in der Liste steht. Das lässt sich nicht rückgängig machen. Steht die Firma noch in einer Aufgabe oder in einem Eintrag der Wartung, lässt sie sich nicht löschen. Das kann auch etwas sein, das du nicht siehst. Archiviere die Firma in diesem Fall.',
 	'help.guide.projectsProviders.title': 'Dienstleister pflegen',
 	'help.guide.projectsRights.lead':
 		'Admins legen Projekte an. Wer ein Projekt verwalten darf, bestimmt, wer es sehen und ändern kann.',

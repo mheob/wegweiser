@@ -1,3 +1,4 @@
+import { provideRouter } from '@angular/router';
 import { applicationConfig } from '@storybook/angular-vite';
 import { registerMaintenanceTexts } from '@wegweiser/shared';
 import { expect } from 'storybook/test';
@@ -17,7 +18,9 @@ const meta = preview.meta({
 	},
 	component: MaintenanceLogComponent,
 	decorators: [
-		applicationConfig({ providers: [provideAttachments({}), provideFakeSession(BOARD_ME)] }),
+		applicationConfig({
+			providers: [provideAttachments({}), provideFakeSession(BOARD_ME), provideRouter([])],
+		}),
 	],
 	title: 'Maintenance/Log',
 });

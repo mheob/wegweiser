@@ -2,6 +2,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import type { MaintenanceDate, MaintenanceDetail } from '@wegweiser/shared';
 
+import { InfoHint } from '#/help/info-hint';
 import { TPipe } from '#/i18n/t-pipe';
 import { LogRecordComponent, type RecordAction } from '#/maintenance/log-record';
 import { IconComponent } from '#/ui/icon';
@@ -14,7 +15,7 @@ interface RecordRequest {
 /** The closed dates of an entry, newest first, and the way to add one from before. */
 @Component({
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [IconComponent, LogRecordComponent, TPipe],
+	imports: [IconComponent, InfoHint, LogRecordComponent, TPipe],
 	selector: 'app-maintenance-log',
 	styleUrl: './maintenance-log.css',
 	templateUrl: './maintenance-log.html',

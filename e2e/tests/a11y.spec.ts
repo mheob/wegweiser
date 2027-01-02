@@ -52,6 +52,7 @@ test('no axe violations on the signed-in pages in light and dark', async ({ page
 		{ heading: 'Sicherheit', path: '/einstellungen/sicherheit' },
 		{ heading: 'Personen', path: '/personen' },
 		{ heading: 'Verlauf der Rechte', path: '/personen/verlauf' },
+		{ heading: 'Wartung', path: '/wartung' },
 	]);
 });
 
@@ -62,6 +63,8 @@ test('no axe violations on the help pages in light and dark', async ({ page }) =
 		{ heading: 'Eigene Felder nutzen', path: '/hilfe/projects-fields' },
 		{ heading: 'Aufgaben sortieren und filtern', path: '/hilfe/projects-filter' },
 		{ heading: 'Dienstleister pflegen', path: '/hilfe/projects-providers' },
+		{ heading: 'Wartungen anlegen', path: '/hilfe/maintenance-entries' },
+		{ heading: 'Durchführungen protokollieren', path: '/hilfe/maintenance-log' },
 		{ heading: 'Begriffe', path: '/hilfe/begriffe' },
 	]);
 });
