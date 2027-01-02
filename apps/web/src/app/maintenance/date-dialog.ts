@@ -57,6 +57,8 @@ class DateDialogComponent {
 	public readonly date = input.required<MaintenanceDate | null>();
 	public readonly mode = input.required<DateMode>();
 	public readonly problem = input<MessageKey | null>(null);
+	/** Whether the entry has weeks: then it goes on with the week of the day. */
+	public readonly weekly = input(false);
 
 	public readonly dismissed = output();
 	public readonly submitted = output<DatePlan>();
@@ -79,7 +81,10 @@ class DateDialogComponent {
 	protected readonly refused = computed(() => this.attempted() && this.planOf() === null);
 
 	protected readonly heading = computed(() => this.i18n.translate(HEADINGS[this.mode()]));
-	protected readonly label = computed(() => LABELS[this.mode()]);
+	protected readonly asksForWeek = computed(() => this.weekly() && this.mode() === 'resume');
+	protected readonly label = computed<MessageKey>(() =>
+		this.asksForWeek() ? 'maintenance.form.firstWeek' : LABELS[this.mode()],
+	);
 	protected readonly removeLabel = computed(() =>
 		this.mode() === 'appointment' && this.date()?.appointment
 			? this.i18n.translate('maintenance.dialog.appointmentRemove')

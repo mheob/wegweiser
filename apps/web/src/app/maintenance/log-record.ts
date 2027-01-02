@@ -39,6 +39,8 @@ function punctuality(doneOn: string | null, originalDue: string): MessageKey | n
 })
 class LogRecordComponent {
 	public readonly busy = input(false);
+	/** Whether it is only shown, without its actions. */
+	public readonly closed = input(false);
 	public readonly date = input.required<MaintenanceDate>();
 	public readonly entry = input.required<MaintenanceDetail>();
 	/** Whether this closing can be taken back right now. */

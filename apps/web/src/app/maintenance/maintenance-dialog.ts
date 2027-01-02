@@ -17,6 +17,7 @@ import {
 } from '@angular/core';
 import {
 	type ApiErrorCode,
+	isWeekly,
 	type ListedProvider,
 	MAINTENANCE_KINDS,
 	MAINTENANCE_PERFORMERS,
@@ -55,6 +56,7 @@ type TextField = 'announceDays' | 'count' | 'due' | 'name' | 'place' | 'provider
 
 const UNITS = [
 	{ key: 'maintenance.form.unitOnce', value: 'once' },
+	{ key: 'maintenance.form.unitWeekly', value: 'weekly' },
 	{ key: 'maintenance.form.unitWeek', value: 'week' },
 	{ key: 'maintenance.form.unitMonth', value: 'month' },
 	{ key: 'maintenance.form.unitYear', value: 'year' },
@@ -121,7 +123,6 @@ class MaintenanceDialogComponent {
 		key: PERFORMER_KEYS[value],
 		value,
 	}));
-	protected readonly units = UNITS;
 	protected readonly draft = signal(draftOf(null));
 	/** The question on top of the form, and whether it was answered with yes. */
 	protected readonly asking = signal<'discard' | 'latest' | null>(null);
@@ -146,9 +147,13 @@ class MaintenanceDialogComponent {
 		const chosen = new Set(this.draft().responsibleIds);
 		return [...people, ...others].map(({ id, name }) => ({ checked: chosen.has(id), id, name }));
 	});
-	protected readonly weekly = computed(() => {
-		const { count, unit } = this.draft();
-		return unit === 'week' && count.trim() === '1';
+	protected readonly weekly = computed(() => this.draft().unit === 'weekly');
+	/** A stored entry stays weekly, or not: its log would not fit the other kind. */
+	protected readonly units = computed(() => {
+		const entry = this.entry();
+		if (entry === null) return UNITS;
+		const weekly = isWeekly(entry.interval);
+		return UNITS.filter(({ value }) => (value === 'weekly') === weekly);
 	});
 	protected readonly problemKey = computed(() => {
 		const code = this.problem();

@@ -37,10 +37,14 @@ export const maintenanceArea = {
 	'maintenance.detail.end': 'Beenden',
 	'maintenance.detail.endText':
 		'Es gibt dann keine neuen Termine. Ein überfälliger offener Termin gilt als nicht erledigt, ebenso alle Termine, die seither vergangen sind. Sonst wird der offene Termin entfernt. Das Protokoll bleibt.',
+	'maintenance.detail.endTextWeekly':
+		'Die laufende Woche und alle späteren zählen dann nicht mehr. Die Wochen davor bleiben und lassen sich weiter eintragen.',
 	'maintenance.detail.endTitle': '„{name}“ beenden?',
 	'maintenance.detail.ended': 'Der Eintrag ist beendet.',
 	'maintenance.detail.endedOn':
 		'Beendet am {date}. Es gibt keine neuen Termine, das Protokoll bleibt.',
+	'maintenance.detail.endedOnWeekly':
+		'Beendet am {date}. Seitdem zählen keine Wochen mehr. Offene Wochen davor könnt ihr noch eintragen.',
 	'maintenance.detail.fields': 'Angaben',
 	'maintenance.detail.gone': 'Diesen Eintrag gibt es nicht mehr.',
 	'maintenance.detail.loading': 'Der Eintrag wird geladen.',
@@ -155,6 +159,9 @@ export const maintenanceArea = {
 	'maintenance.form.dueError': 'Bitte ein Datum zwischen 2000 und 2099 eingeben.',
 	'maintenance.form.editTitle': 'Eintrag bearbeiten',
 	'maintenance.form.editorError': 'Der Editor konnte nicht geladen werden. Lade die Seite neu.',
+	'maintenance.form.firstWeek': 'Erste Woche',
+	'maintenance.form.firstWeekHint':
+		'Wähle einen beliebigen Tag dieser Woche. Gezählt wird von Montag bis Sonntag.',
 	'maintenance.form.forbidden':
 		'Du darfst Wartungen nicht mehr ändern. Deine Eingaben sind nicht gespeichert.',
 	'maintenance.form.gone':
@@ -195,8 +202,10 @@ export const maintenanceArea = {
 	'maintenance.form.unitMonth': 'in Monaten',
 	'maintenance.form.unitOnce': 'einmalig',
 	'maintenance.form.unitWeek': 'in Wochen',
+	'maintenance.form.unitWeekly': 'jede Woche',
 	'maintenance.form.unitYear': 'in Jahren',
-	'maintenance.form.weekly': 'Wöchentliche Prüfungen folgen. Alle zwei Wochen geht schon jetzt.',
+	'maintenance.form.weekly':
+		'Für eine Prüfung in jeder Woche wähle bei „Wiederholung“ die Angabe „jede Woche“.',
 	'maintenance.heading': 'Wartung',
 	'maintenance.history.about': '{what}, fällig bis {date}',
 	'maintenance.history.announced': 'Ankündigung geändert',
@@ -294,4 +303,51 @@ export const maintenanceArea = {
 	'maintenance.status.reportSeen': 'Bericht gesehen',
 	'maintenance.toDo': 'Zu tun',
 	'maintenance.toDoNone': 'Gerade ist nichts zu tun.',
+	'maintenance.weeks.ahead': 'kommt noch',
+	'maintenance.weeks.chooseMarked': 'Wähle zuerst Wochen, die schon bestätigt oder entfallen sind.',
+	'maintenance.weeks.chooseOpen': 'Wähle zuerst Wochen, die noch nicht eingetragen sind.',
+	'maintenance.weeks.chosen': '{count, plural, one {# Woche} other {# Wochen}} ausgewählt',
+	'maintenance.weeks.closed':
+		'Diese Wochen sind inzwischen eingetragen oder zählen nicht mehr. Deine Eingaben stehen noch hier, lassen sich aber nicht mehr speichern.',
+	'maintenance.weeks.confirm': 'Bestätigen',
+	'maintenance.weeks.confirmTitle': 'Wochen bestätigen',
+	'maintenance.weeks.confirmationGone':
+		'Eine Bestätigung wurde inzwischen zurückgenommen. Die Dateien dazu sind gelöscht.',
+	'maintenance.weeks.confirmations': 'Bestätigungen',
+	'maintenance.weeks.confirmed': 'Die Wochen sind bestätigt.',
+	'maintenance.weeks.confirmedBy': 'Bestätigt am {date} von {name}',
+	'maintenance.weeks.defectNote': 'Was ist der Mangel?',
+	'maintenance.weeks.defectNoteError': 'Bitte den Mangel beschreiben, höchstens {max} Zeichen.',
+	'maintenance.weeks.drop': 'Entfällt',
+	'maintenance.weeks.dropReason': 'Warum entfällt die Kontrolle?',
+	'maintenance.weeks.dropTitle': 'Wochen entfallen',
+	'maintenance.weeks.dropped': 'Die Wochen sind als entfallen eingetragen.',
+	'maintenance.weeks.droppedTitle': 'Entfallene Wochen',
+	'maintenance.weeks.inactive': 'zählt nicht',
+	'maintenance.weeks.legend': 'Wochen {year} auswählen',
+	'maintenance.weeks.lineOf': '{week}: {text}',
+	'maintenance.weeks.none': 'Für diesen Eintrag zählen noch keine Wochen.',
+	'maintenance.weeks.numbers': '{count, plural, other {KW}} {weeks}',
+	'maintenance.weeks.pending': 'noch offen',
+	'maintenance.weeks.period': '{week}, {from} bis {until}',
+	'maintenance.weeks.photo': 'Foto der unterschriebenen Liste (freiwillig)',
+	'maintenance.weeks.photoAdd': 'Foto auswählen',
+	'maintenance.weeks.photoFor': 'Es gehört zu allen Wochen, die du jetzt bestätigst.',
+	'maintenance.weeks.reset': 'Zurücknehmen',
+	'maintenance.weeks.resetDone': 'Die Wochen sind zurückgenommen.',
+	'maintenance.weeks.resetText':
+		'{weeks}: Diese Wochen sind dann wieder offen. Die Notizen und Gründe dazu werden gelöscht. Das Foto einer Bestätigung wird gelöscht, sobald du ihre letzte Woche zurücknimmst.',
+	'maintenance.weeks.resetTitle': 'Wochen zurücknehmen?',
+	'maintenance.weeks.stateConfirmed': 'bestätigt',
+	'maintenance.weeks.stateDefect': 'mit Mangel',
+	'maintenance.weeks.stateDropped': 'entfallen',
+	'maintenance.weeks.stateMissing': 'fehlt',
+	'maintenance.weeks.summary': '{confirmed} von {total, plural, one {# Woche} other {# Wochen}}',
+	'maintenance.weeks.summaryMissing':
+		'{summary}, {count, plural, one {es fehlt} other {es fehlen}} {weeks}',
+	'maintenance.weeks.summaryNone': 'Noch ist keine Woche bestätigt.',
+	'maintenance.weeks.taken':
+		'Diese Woche ist inzwischen eingetragen oder zählt nicht mehr und wird nicht gespeichert.',
+	'maintenance.weeks.title': 'Wochen',
+	'maintenance.weeks.year': 'Jahr',
 } as const;

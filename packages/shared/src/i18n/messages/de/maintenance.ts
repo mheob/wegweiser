@@ -5,6 +5,10 @@ export const maintenance = {
 		'Das Entfernen hat nicht geklappt. Prüfe, ob die Datei noch an der Durchführung hängt.',
 	'maintenance.files.unclear':
 		'Es ist unklar, ob die Datei angehängt ist. Bitte sieh bei der Durchführung nach.',
+	'maintenance.files.weeksNotRemoved':
+		'Das Entfernen hat nicht geklappt. Prüfe, ob die Datei noch an der Bestätigung hängt.',
+	'maintenance.files.weeksUnclear':
+		'Es ist unklar, ob die Datei angehängt ist. Bitte sieh bei der Bestätigung nach.',
 	'maintenance.lost.changed': 'Der Eintrag wurde inzwischen geändert.',
 	'maintenance.lost.failed': 'Bitte versuche es noch einmal.',
 } as const;

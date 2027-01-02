@@ -5,7 +5,7 @@ import { type ListedProvider, registerMaintenanceTexts } from '@wegweiser/shared
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
 import { MaintenanceDialogComponent } from '#/maintenance/maintenance-dialog';
-import { exampleEntry } from '#/maintenance/testing/example-maintenance';
+import { exampleEntry, exampleWeekly } from '#/maintenance/testing/example-maintenance';
 import { PEOPLE } from '#/maintenance/testing/fake-maintenance-api';
 import { EXAMPLE_PROVIDERS } from '#/providers/testing/example-providers';
 import preview from '#storybook/preview';
@@ -23,6 +23,9 @@ const ENTRY = exampleEntry(1, {
 	provider: { archived: false, company: PROVIDER.company, id: PROVIDER.id },
 	responsible: [{ active: true, id: PEOPLE[0]?.id ?? '', name: PEOPLE[0]?.name ?? '' }],
 });
+
+const WEEKS_YEAR = 2026;
+const WEEKLY = exampleWeekly(WEEKS_YEAR);
 
 const meta = preview.meta({
 	args: {
@@ -79,11 +82,9 @@ export const Create = meta.story({
 
 		const unit = dialog.getByRole('combobox', { name: t('maintenance.form.unit') });
 		await userEvent.selectOptions(unit, 'week');
-		await expect(dialog.getByText(t('maintenance.form.weekly'))).toBeVisible();
 		const count = dialog.getByRole('textbox', { name: t('maintenance.form.count') });
 		await userEvent.clear(count);
 		await userEvent.type(count, '2');
-		await expect(dialog.queryByText(t('maintenance.form.weekly'))).toBeNull();
 
 		await expect(dialog.getByText(t('maintenance.form.responsibleNone'))).toBeVisible();
 		await userEvent.click(dialog.getByRole('checkbox', { name: 'Özlem Muster' }));
@@ -106,6 +107,62 @@ export const Create = meta.story({
 				responsibleIds: [PEOPLE[1]?.id],
 			},
 		});
+	},
+});
+
+/** Every week: a first week instead of a date, and neither a report nor an outage. */
+export const Weekly = meta.story({
+	async play({ args, canvas }) {
+		const dialog = within(await canvas.findByRole('dialog'));
+		await userEvent.type(
+			dialog.getByRole('textbox', { name: t('maintenance.form.name') }),
+			'Kontrolle Aufzug 1',
+		);
+		await userEvent.type(
+			dialog.getByRole('combobox', { name: t('maintenance.form.place') }),
+			'Aufzug 1',
+		);
+		await userEvent.selectOptions(
+			dialog.getByRole('combobox', { name: t('maintenance.form.performer') }),
+			'house_staff',
+		);
+		await userEvent.selectOptions(
+			dialog.getByRole('combobox', { name: t('maintenance.form.unit') }),
+			'weekly',
+		);
+
+		await expect(dialog.queryByRole('checkbox', { name: t('maintenance.form.report') })).toBeNull();
+		await expect(dialog.queryByRole('checkbox', { name: t('maintenance.form.outage') })).toBeNull();
+		const first = dialog.getByLabelText(t('maintenance.form.firstWeek'));
+		await expect(first).toHaveAccessibleDescription(t('maintenance.form.firstWeekHint'));
+		await userEvent.type(first, '2027-01-06');
+		await userEvent.click(dialog.getByRole('button', { name: t('maintenance.form.create') }));
+		await expect(args.submitted).toHaveBeenCalledExactlyOnceWith({
+			due: '2027-01-06',
+			input: {
+				announceDays: null,
+				interval: { count: 1, unit: 'week' },
+				kind: 'maintenance',
+				name: 'Kontrolle Aufzug 1',
+				note: null,
+				performer: 'house_staff',
+				place: 'Aufzug 1',
+				providerId: null,
+				reportExpected: false,
+				responsibleIds: [],
+			},
+		});
+	},
+});
+
+/** An entry that is weekly stays so, and the form says why. */
+export const EditWeekly = meta.story({
+	args: { entry: WEEKLY },
+	async play({ canvas }) {
+		const unit = canvas.getByRole('combobox', { name: t('maintenance.form.unit') });
+		await expect(unit).toHaveValue('weekly');
+		await expect(within(unit).getAllByRole('option')).toHaveLength(1);
+		await expect(unit).toHaveAccessibleDescription(t('maintenance.form.rhythmFixed'));
 	},
 });
 

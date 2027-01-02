@@ -1,0 +1,41 @@
+.confirm-week,
+.confirm-photo {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--space-2);
+}
+
+.confirm-week__note {
+	white-space: pre-line;
+}
+
+.confirm-photo {
+	padding-block-start: var(--space-4);
+	border-block-start: thin solid var(--line);
+}
+
+.confirm-photo h3 {
+	margin: 0;
+}
+
+.confirm-photo > .wg-btn {
+	justify-self: start;
+}
+
+.confirm-photo__files {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.confirm-photo__files li {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-2) var(--space-3);
+	align-items: center;
+	justify-content: space-between;
+}
+
+.confirm-photo__files span {
+	min-width: 0;
+}

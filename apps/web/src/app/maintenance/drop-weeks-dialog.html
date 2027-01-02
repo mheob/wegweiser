@@ -1,0 +1,39 @@
+<app-entry-dialog
+	[busy]="busy()"
+	[changed]="reason() !== ''"
+	[heading]="'maintenance.weeks.dropTitle' | t"
+	[problem]="problem()"
+	[submitLabel]="'maintenance.weeks.drop' | t"
+	(submitted)="submit()"
+	(dismissed)="dismissed.emit()"
+>
+	<ul class="entry-text">
+		@for (row of rows(); track row.week) {
+			<li>
+				{{ row.name }}
+				@if (row.taken) {
+					<p class="wg-small entry-text">{{ 'maintenance.weeks.taken' | t }}</p>
+				}
+			</li>
+		}
+	</ul>
+	<div class="wg-field" [class.wg-field--error]="refused()">
+		<label class="wg-label" for="drop-weeks-reason">{{ 'maintenance.weeks.dropReason' | t }}</label>
+		<textarea
+			id="drop-weeks-reason"
+			class="wg-textarea"
+			aria-required="true"
+			[readOnly]="busy()"
+			[value]="reason()"
+			[attr.aria-invalid]="refused()"
+			[attr.aria-describedby]="refused() ? 'drop-weeks-reason-error' : null"
+			(input)="edit($event.target)"
+		></textarea>
+		@if (refused()) {
+			<p id="drop-weeks-reason-error" class="wg-error entry-text">
+				<wg-icon name="x-circle" />
+				{{ 'maintenance.dialog.reasonError' | t: { max: maxReason } }}
+			</p>
+		}
+	</div>
+</app-entry-dialog>

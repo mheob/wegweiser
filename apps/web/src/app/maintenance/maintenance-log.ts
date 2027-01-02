@@ -32,6 +32,9 @@ class MaintenanceLogComponent {
 		this.entry().dates.filter(({ state }) => state !== 'open'),
 	);
 
+	/** A weekly entry has single dates only from before; they are shown and not changed. */
+	protected readonly closed = computed(() => this.entry().weekly !== null);
+
 	protected add(): void {
 		if (!this.busy()) this.past.emit();
 	}

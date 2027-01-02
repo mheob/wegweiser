@@ -1,14 +1,14 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the shared types are mutable */
 // What one line of the history of an entry says happened.
-import {
-	isoWeekOf,
-	type Locale,
-	type MaintenanceEvent,
-	type MaintenanceEventKind,
-	type MessageKey,
-	type Translator,
+import type {
+	Locale,
+	MaintenanceEvent,
+	MaintenanceEventKind,
+	MessageKey,
+	Translator,
 } from '@wegweiser/shared';
 
+import { weeksText } from '#/maintenance/weeks-text';
 import { formatDue } from '#/tasks/due-date';
 
 const KIND_KEYS: Readonly<
@@ -58,15 +58,6 @@ function fileText({ file, kind }: MaintenanceEvent, t: Translator): string {
 		return t(key, { file });
 	}
 	return t(added ? 'maintenance.history.fileAddedGone' : 'maintenance.history.fileRemovedGone');
-}
-
-function weeksText(weeks: readonly string[], t: Translator): string {
-	return weeks
-		.map((start) => {
-			const { week, year } = isoWeekOf(start);
-			return t('maintenance.history.week', { week: String(week), year: String(year) });
-		})
-		.join(', ');
 }
 
 function whatText(event: MaintenanceEvent, t: Translator): string {

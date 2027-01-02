@@ -1,15 +1,22 @@
 import { API_PATHS, type MessageKey } from '@wegweiser/shared';
 
-/** What files belong to. For the maintenance it is the date that was done, not its entry. */
+/**
+ * What files belong to. For the maintenance it is the date that was done, or the confirmation of
+ * weeks, not the entry.
+ */
 interface FileOwner {
 	readonly id: string;
-	readonly kind: 'maintenance' | 'task';
+	readonly kind: 'confirmation' | 'maintenance' | 'task';
 }
 
 /** The texts that send the person back to the owner. */
 const OWNER_TEXTS: Readonly<
 	Record<FileOwner['kind'], { readonly notRemoved: MessageKey; readonly unclear: MessageKey }>
 > = {
+	confirmation: {
+		notRemoved: 'maintenance.files.weeksNotRemoved',
+		unclear: 'maintenance.files.weeksUnclear',
+	},
 	maintenance: {
 		notRemoved: 'maintenance.files.notRemoved',
 		unclear: 'maintenance.files.unclear',
@@ -17,14 +24,20 @@ const OWNER_TEXTS: Readonly<
 	task: { notRemoved: 'tasks.attachments.notRemoved', unclear: 'tasks.attachments.unclear' },
 };
 
+/** Where a new file is announced, before the id of its owner. */
+const OWNER_PATHS: Readonly<Record<FileOwner['kind'], string>> = {
+	confirmation: `${API_PATHS.maintenance}/confirmations`,
+	maintenance: `${API_PATHS.maintenance}/dates`,
+	task: API_PATHS.tasks,
+};
+
 /**
  * @param owner - What the files belong to.
  * @returns The address where a new file is announced.
  */
 function filesPath(owner: FileOwner): string {
-	return owner.kind === 'task'
-		? `${API_PATHS.tasks}/${owner.id}/attachments`
-		: `${API_PATHS.maintenance}/dates/${owner.id}/files`;
+	const files = owner.kind === 'task' ? 'attachments' : 'files';
+	return `${OWNER_PATHS[owner.kind]}/${owner.id}/${files}`;
 }
 
 /**

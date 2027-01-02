@@ -43,6 +43,14 @@ describe(eventText, () => {
 			text: 'Wochen bestätigt (KW 53/2026, KW 1/2027)',
 		},
 		{
+			changes: {
+				kind: 'weeks_confirmed',
+				// Weeks 52 and 53 of 2026, then 2 to 4 and 12 of 2027.
+				weeks: ['2026-12-21', '2026-12-28', '2027-01-11', '2027-01-18', '2027-01-25', '2027-03-22'],
+			},
+			text: 'Wochen bestätigt (KW 52–53/2026, KW 2–4, 12/2027)',
+		},
+		{
 			changes: { kind: 'weeks_dropped', weeks: ['2027-03-01'] },
 			text: 'Woche als entfallen eingetragen (KW 9/2027)',
 		},

@@ -1,6 +1,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the shared types are mutable */
 import {
 	createMaintenanceSchema,
+	isWeekly,
 	MAX_ANNOUNCE_DAYS,
 	MAX_INTERVAL_COUNT,
 	type MaintenanceEntry,
@@ -15,7 +16,8 @@ import {
 	sameRichText,
 } from '@wegweiser/shared';
 
-type Unit = MaintenanceInterval['unit'];
+/** Every week is a choice of its own: such an entry has calendar weeks and no single dates. */
+type Unit = MaintenanceInterval['unit'] | 'weekly';
 
 /** An entry as typed. */
 interface MaintenanceDraft {
@@ -26,9 +28,9 @@ interface MaintenanceDraft {
 	/** Empty while none is chosen. */
 	readonly providerId: string;
 	readonly unit: Unit;
-	/** Every how many weeks, months or years. */
+	/** Every how many weeks, months or years; of no use for once and every week. */
 	readonly count: string;
-	/** The first date, only for a new entry. */
+	/** The first date, or a day of the first week; only for a new entry. */
 	readonly due: string;
 	readonly responsibleIds: readonly string[];
 	readonly reportExpected: boolean;
@@ -93,7 +95,7 @@ function draftOf(entry: MaintenanceEntry | null): MaintenanceDraft {
 		providerId: entry.provider?.id ?? '',
 		reportExpected,
 		responsibleIds: entry.responsible.map(({ id }) => id),
-		unit: interval.unit,
+		unit: isWeekly(interval) ? 'weekly' : interval.unit,
 	};
 }
 
@@ -175,19 +177,24 @@ function problemOf(field: DraftField, issue: Issue): FieldProblem {
 
 /**
  * @param draft - The form.
+ * @param isNew - Whether it creates an entry, which can still become a weekly one.
  * @returns How often, and the problem of the number.
  */
-function intervalFrom(draft: MaintenanceDraft): {
+function intervalFrom(
+	draft: MaintenanceDraft,
+	isNew: boolean,
+): {
 	interval: MaintenanceInterval;
 	problem: FieldProblem | null;
 } {
 	const { unit } = draft;
+	if (unit === 'weekly') return { interval: { count: 1, unit: 'week' }, problem: null };
 	if (unit === 'once') return { interval: { unit }, problem: null };
 	const count = wholeNumber(draft.count, 1, MAX_INTERVAL_COUNT);
 	const weekly = unit === 'week' && count === 1;
 	if (count !== null && !weekly) return { interval: { count, unit }, problem: null };
 	const problem: FieldProblem = weekly
-		? { key: 'maintenance.form.weekly' }
+		? { key: isNew ? 'maintenance.form.weekly' : 'maintenance.form.rhythmFixed' }
 		: { key: 'maintenance.form.countError', params: { max: String(MAX_INTERVAL_COUNT) } };
 	return { interval: { unit: 'once' }, problem };
 }
@@ -212,29 +219,55 @@ function providerFrom({ performer, providerId }: MaintenanceDraft): {
 
 /**
  * @param draft - The form.
+ * @param draft.announceDays - The typed lead time.
+ * @param draft.outage - Whether there is an outage.
+ * @param draft.reportExpected - Whether a report is expected.
+ * @param draft.unit - How often.
+ * @returns What is expected around a date, and the problem of the lead time. A weekly entry expects
+ *   no report and no outage; what was chosen for them before is hidden.
+ */
+function expectedFrom({ announceDays, outage, reportExpected, unit }: MaintenanceDraft): {
+	readonly days: number | null;
+	readonly problem: FieldProblem | null;
+	readonly report: boolean;
+} {
+	if (unit === 'weekly') return { days: null, problem: null, report: false };
+	if (!outage) return { days: null, problem: null, report: reportExpected };
+	const days = wholeNumber(announceDays, 0, MAX_ANNOUNCE_DAYS);
+	const params = { max: String(MAX_ANNOUNCE_DAYS) };
+	return {
+		days,
+		problem: days === null ? { key: 'maintenance.form.announceError', params } : null,
+		report: reportExpected,
+	};
+}
+
+/**
+ * @param draft - The form.
+ * @param isNew - Whether it creates an entry.
  * @returns What the schema checks, and the problems it cannot find: what is typed as a number, and a
  *   missing provider.
  */
-function fieldsFrom(draft: MaintenanceDraft): {
+function fieldsFrom(
+	draft: MaintenanceDraft,
+	isNew: boolean,
+): {
 	readonly fields: Readonly<Record<string, unknown>>;
 	readonly problems: Map<DraftField, FieldProblem>;
 } {
 	const problems = new Map<DraftField, FieldProblem>();
-	const { interval, problem } = intervalFrom(draft);
+	const { interval, problem } = intervalFrom(draft, isNew);
 	if (problem !== null) problems.set('count', problem);
 
-	const days = draft.outage ? wholeNumber(draft.announceDays, 0, MAX_ANNOUNCE_DAYS) : null;
-	if (draft.outage && days === null) {
-		const params = { max: String(MAX_ANNOUNCE_DAYS) };
-		problems.set('announceDays', { key: 'maintenance.form.announceError', params });
-	}
+	const expected = expectedFrom(draft);
+	if (expected.problem !== null) problems.set('announceDays', expected.problem);
 
 	const { performer, providerId, missing } = providerFrom(draft);
 	if (missing) problems.set('providerId', { key: 'maintenance.form.providerError' });
 
 	return {
 		fields: {
-			announceDays: days,
+			announceDays: expected.days,
 			interval,
 			kind: draft.kind,
 			name: draft.name,
@@ -242,7 +275,7 @@ function fieldsFrom(draft: MaintenanceDraft): {
 			performer,
 			place: draft.place,
 			providerId,
-			reportExpected: draft.reportExpected,
+			reportExpected: expected.report,
 			responsibleIds: [...draft.responsibleIds],
 		},
 		problems,
@@ -257,7 +290,7 @@ function fieldsFrom(draft: MaintenanceDraft): {
  * @returns What to send, or the first problem of each field.
  */
 function checkDraft(draft: MaintenanceDraft, isNew: boolean): CheckedDraft {
-	const { fields, problems } = fieldsFrom(draft);
+	const { fields, problems } = fieldsFrom(draft, isNew);
 	const parsed = isNew
 		? createMaintenanceSchema.safeParse({ ...fields, due: draft.due })
 		: maintenanceInputSchema.safeParse(fields);

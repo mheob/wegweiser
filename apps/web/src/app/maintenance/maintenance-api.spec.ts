@@ -145,6 +145,25 @@ describe(MaintenanceApi, () => {
 		['PUT', `/dates/${DATE}/report`, async () => api.setReport(DATE, { revision: 1, seen: true })],
 		['POST', `/dates/${DATE}/reopen`, async () => api.reopen(DATE, { revision: 1 })],
 		['POST', `/${ENTRY.id}/past`, async () => api.addPast(ENTRY.id, { ...EXECUTION, revision: 1 })],
+		[
+			'POST',
+			`/${ENTRY.id}/weeks/confirm`,
+			async () =>
+				api.confirmWeeks(ENTRY.id, {
+					revision: 1,
+					weeks: [{ note: null, result: 'no_findings', week: '2027-03-01' }],
+				}),
+		],
+		[
+			'POST',
+			`/${ENTRY.id}/weeks/drop`,
+			async () => api.dropWeeks(ENTRY.id, { reason: 'x', revision: 1, weeks: ['2027-03-01'] }),
+		],
+		[
+			'POST',
+			`/${ENTRY.id}/weeks/reset`,
+			async () => api.resetWeeks(ENTRY.id, { revision: 1, weeks: ['2027-03-01'] }),
+		],
 	] as const)('sends %s %s and loads everything again', async (method, path, send) => {
 		await load();
 

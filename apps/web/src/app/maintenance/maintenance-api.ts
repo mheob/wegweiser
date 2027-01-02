@@ -4,11 +4,13 @@ import { computed, DestroyRef, inject, Injectable, Injector, type Signal } from 
 import {
 	type ApiErrorCode,
 	API_PATHS,
+	type ConfirmWeeksRequest,
 	type CreatedResponse,
 	createdResponseSchema,
 	type CreateMaintenanceRequest,
 	type DoneMaintenanceRequest,
 	type DropMaintenanceRequest,
+	type DropWeeksRequest,
 	type MaintenanceAnnouncedRequest,
 	type MaintenanceAppointmentRequest,
 	type MaintenanceDetail,
@@ -23,6 +25,7 @@ import {
 	type MaintenanceRevisionRequest,
 	type PastMaintenanceRequest,
 	type RecordMaintenanceRequest,
+	type ResetWeeksRequest,
 	type ResumeMaintenanceRequest,
 	type UpdateMaintenanceRequest,
 } from '@wegweiser/shared';
@@ -196,6 +199,42 @@ export class MaintenanceApi {
 		input: Readonly<PastMaintenanceRequest>,
 	): Promise<ApiResult<MaintenanceDetail>> {
 		return this.change(this.http.post(`${API_PATHS.maintenance}/${id}/past`, input));
+	}
+
+	/**
+	 * Confirms weeks of a weekly entry in one step.
+	 *
+	 * @param id - The id of the entry.
+	 * @param input - The weeks with their results, and the revision they are based on.
+	 * @returns The entry after it, with the id of the confirmation that takes the files; or the code
+	 *   of the refusal.
+	 */
+	public async confirmWeeks(
+		id: string,
+		input: Readonly<ConfirmWeeksRequest>,
+	): Promise<ApiResult<MaintenanceDetail>> {
+		return this.change(this.http.post(`${API_PATHS.maintenance}/${id}/weeks/confirm`, input));
+	}
+
+	public async dropWeeks(
+		id: string,
+		input: Readonly<DropWeeksRequest>,
+	): Promise<ApiResult<MaintenanceDetail>> {
+		return this.change(this.http.post(`${API_PATHS.maintenance}/${id}/weeks/drop`, input));
+	}
+
+	/**
+	 * Takes confirmed and dropped weeks back.
+	 *
+	 * @param id - The id of the entry.
+	 * @param input - The weeks, and the revision they are based on.
+	 * @returns The entry after it, or the code of the refusal.
+	 */
+	public async resetWeeks(
+		id: string,
+		input: Readonly<ResetWeeksRequest>,
+	): Promise<ApiResult<MaintenanceDetail>> {
+		return this.change(this.http.post(`${API_PATHS.maintenance}/${id}/weeks/reset`, input));
 	}
 
 	public async moveDue(

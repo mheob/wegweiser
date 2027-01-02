@@ -165,16 +165,22 @@
 					id="maintenance-unit"
 					class="wg-select"
 					[disabled]="busy()"
+					[attr.aria-describedby]="entry() === null ? null : 'maintenance-rhythm'"
 					(change)="editUnit($event.target)"
 				>
-					@for (option of units; track option.value) {
+					@for (option of units(); track option.value) {
 						<option [value]="option.value" [selected]="draft().unit === option.value">
 							{{ option.key | t }}
 						</option>
 					}
 				</select>
+				@if (entry() !== null) {
+					<p id="maintenance-rhythm" class="wg-small provider-form__text">
+						{{ 'maintenance.form.rhythmFixed' | t }}
+					</p>
+				}
 			</div>
-			@if (draft().unit !== 'once') {
+			@if (draft().unit !== 'once' && !weekly()) {
 				<div class="wg-field" [class.wg-field--error]="problems().has('count')">
 					<label class="wg-label" for="maintenance-count">{{ 'maintenance.form.count' | t }}</label>
 					<input
@@ -186,13 +192,7 @@
 						[readOnly]="busy()"
 						[value]="draft().count"
 						[attr.aria-invalid]="problems().has('count')"
-						[attr.aria-describedby]="
-							problems().has('count')
-								? 'maintenance-count-error'
-								: weekly()
-									? 'maintenance-weekly'
-									: null
-						"
+						[attr.aria-describedby]="problems().has('count') ? 'maintenance-count-error' : null"
 						(input)="edit('count', $event.target)"
 					/>
 					@if (problems().get('count'); as text) {
@@ -202,17 +202,12 @@
 						</p>
 					}
 				</div>
-				<div role="status">
-					@if (weekly() && !problems().has('count')) {
-						<p id="maintenance-weekly" class="wg-hint provider-form__text">
-							{{ 'maintenance.form.weekly' | t }}
-						</p>
-					}
-				</div>
 			}
 			@if (entry() === null) {
 				<div class="wg-field" [class.wg-field--error]="problems().has('due')">
-					<label class="wg-label" for="maintenance-due">{{ 'maintenance.form.due' | t }}</label>
+					<label class="wg-label" for="maintenance-due">{{
+						(weekly() ? 'maintenance.form.firstWeek' : 'maintenance.form.due') | t
+					}}</label>
 					<input
 						id="maintenance-due"
 						class="wg-input"
@@ -222,9 +217,20 @@
 						[readOnly]="busy()"
 						[value]="draft().due"
 						[attr.aria-invalid]="problems().has('due')"
-						[attr.aria-describedby]="problems().has('due') ? 'maintenance-due-error' : null"
+						[attr.aria-describedby]="
+							problems().has('due')
+								? 'maintenance-due-error'
+								: weekly()
+									? 'maintenance-due-hint'
+									: null
+						"
 						(input)="edit('due', $event.target)"
 					/>
+					@if (weekly()) {
+						<p id="maintenance-due-hint" class="wg-small provider-form__text">
+							{{ 'maintenance.form.firstWeekHint' | t }}
+						</p>
+					}
 					@if (problems().get('due'); as text) {
 						<p id="maintenance-due-error" class="wg-error provider-form__text">
 							<wg-icon name="x-circle" />
@@ -254,52 +260,54 @@
 				</div>
 			</fieldset>
 
-			<label class="wg-check">
-				<input
-					id="maintenance-report"
-					type="checkbox"
-					[checked]="draft().reportExpected"
-					[disabled]="busy()"
-					(change)="editReport($event.target)"
-				/>
-				{{ 'maintenance.form.report' | t }}
-			</label>
-			<label class="wg-check">
-				<input
-					id="maintenance-outage"
-					type="checkbox"
-					[checked]="draft().outage"
-					[disabled]="busy()"
-					(change)="editOutage($event.target)"
-				/>
-				{{ 'maintenance.form.outage' | t }}
-			</label>
-			@if (draft().outage) {
-				<div class="wg-field" [class.wg-field--error]="problems().has('announceDays')">
-					<label class="wg-label" for="maintenance-announce">{{
-						'maintenance.form.announceDays' | t
-					}}</label>
+			@if (!weekly()) {
+				<label class="wg-check">
 					<input
-						id="maintenance-announce"
-						class="wg-input"
-						type="text"
-						autocomplete="off"
-						inputmode="numeric"
-						[readOnly]="busy()"
-						[value]="draft().announceDays"
-						[attr.aria-invalid]="problems().has('announceDays')"
-						[attr.aria-describedby]="
-							problems().has('announceDays') ? 'maintenance-announce-error' : null
-						"
-						(input)="edit('announceDays', $event.target)"
+						id="maintenance-report"
+						type="checkbox"
+						[checked]="draft().reportExpected"
+						[disabled]="busy()"
+						(change)="editReport($event.target)"
 					/>
-					@if (problems().get('announceDays'); as text) {
-						<p id="maintenance-announce-error" class="wg-error provider-form__text">
-							<wg-icon name="x-circle" />
-							{{ text }}
-						</p>
-					}
-				</div>
+					{{ 'maintenance.form.report' | t }}
+				</label>
+				<label class="wg-check">
+					<input
+						id="maintenance-outage"
+						type="checkbox"
+						[checked]="draft().outage"
+						[disabled]="busy()"
+						(change)="editOutage($event.target)"
+					/>
+					{{ 'maintenance.form.outage' | t }}
+				</label>
+				@if (draft().outage) {
+					<div class="wg-field" [class.wg-field--error]="problems().has('announceDays')">
+						<label class="wg-label" for="maintenance-announce">{{
+							'maintenance.form.announceDays' | t
+						}}</label>
+						<input
+							id="maintenance-announce"
+							class="wg-input"
+							type="text"
+							autocomplete="off"
+							inputmode="numeric"
+							[readOnly]="busy()"
+							[value]="draft().announceDays"
+							[attr.aria-invalid]="problems().has('announceDays')"
+							[attr.aria-describedby]="
+								problems().has('announceDays') ? 'maintenance-announce-error' : null
+							"
+							(input)="edit('announceDays', $event.target)"
+						/>
+						@if (problems().get('announceDays'); as text) {
+							<p id="maintenance-announce-error" class="wg-error provider-form__text">
+								<wg-icon name="x-circle" />
+								{{ text }}
+							</p>
+						}
+					</div>
+				}
 			}
 
 			<div class="wg-field" [class.wg-field--error]="problems().has('note')">
