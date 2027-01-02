@@ -85,10 +85,12 @@ async function addMember(current: Setup, name: string): Promise<string> {
 describe('the reminders of the maintenance', () => {
 	let setup: Setup | undefined;
 
-	async function start(): Promise<Setup & { readonly sent: readonly OutgoingMail[] }> {
-		const sender = new MemoryMailSender();
-		setup = await startMaintenance({}, sender);
-		return { ...setup, sent: sender.sent };
+	async function start(): Promise<
+		Setup & { readonly mail: MemoryMailSender; readonly sent: readonly OutgoingMail[] }
+	> {
+		const mail = new MemoryMailSender();
+		setup = await startMaintenance({}, mail);
+		return { ...setup, mail, sent: mail.sent };
 	}
 
 	afterEach(async () => {
@@ -141,6 +143,22 @@ describe('the reminders of the maintenance', () => {
 
 		await expect(createAt(current, '2027-04-01T04:59:00Z')).resolves.toBe(0);
 		await expect(createAt(current)).resolves.toBe(1);
+	});
+
+	it('wait while mail is off, and go out once it is on', async () => {
+		const current = await start();
+		await create(current);
+		current.mail.enabled = false;
+
+		await expect(runMorning(current)).resolves.toMatchObject({ counts: { reminders: 0 } });
+		await expect(current.db.$count(maintenanceReminders)).resolves.toBe(0);
+		await expect(current.db.$count(notifications)).resolves.toBe(0);
+
+		current.mail.enabled = true;
+
+		await expect(runMorning(current, '2027-04-02T05:00:00Z')).resolves.toMatchObject({
+			counts: { reminders: 1, sent: 1 },
+		});
 	});
 
 	it('are created once, also after their notifications were deleted', async () => {

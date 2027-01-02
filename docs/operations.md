@@ -205,7 +205,7 @@ The app sends mail through [Scaleway Transactional Email](https://www.scaleway.c
 
 - After an invitation, a reset or a reactivation, the people page always shows the link, the date it expires and a button to copy it. It also says whether the link went out by mail; when it did not, the admin forwards it by hand. The link is valid for 7 days and works once; a reset voids the person's older links.
 - Notifications go out at once, in the daily summary at 7 a.m. (Europe/Berlin) or not at all, as each person chooses. A mail that fails stays pending: the job `notifications-retry` tries an immediate one again, the job `notifications-digest` a summary. After 5 failed attempts the app gives a notification up.
-- Notifications that wait while mail is off are marked as skipped by the next job. They are not sent later, when mail is switched on.
+- Notifications that wait while mail is off are marked as skipped by the next job. They are not sent later, when mail is switched on. The reminders of the maintenance are the exception: while mail is off none is created, and the first morning with mail sends those that are due then.
 - Test the setup from your own machine, never in a GitHub workflow. Build shared and the API first, as for [the first admin](#the-first-admin):
 
   ```sh

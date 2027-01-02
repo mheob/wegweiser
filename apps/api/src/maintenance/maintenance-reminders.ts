@@ -9,6 +9,7 @@ import {
 } from '#/db/maintenance-reminders-repository';
 import { createMaintenanceRepository } from '#/db/maintenance-repository';
 import { notifyAll } from '#/db/notifications';
+import { MAIL_SENDER, type MailSender } from '#/mail/mail-sender';
 import {
 	type DueReminder,
 	dueReminders,
@@ -66,18 +67,22 @@ async function reminderStates(
 /** Reminds the board of what the maintenance needs. */
 @Injectable()
 class MaintenanceReminders {
-	public constructor(@Inject(DB) private readonly db: Db) {}
+	public constructor(
+		@Inject(DB) private readonly db: Db,
+		@Inject(MAIL_SENDER) private readonly mail: MailSender,
+	) {}
 
 	/**
 	 * Creates the reminders that are due and were never created, from 07:00 in Berlin on: one per
 	 * entry and date, for everyone it concerns now. They are due just before the end of today's
-	 * digest, so that it holds them.
+	 * digest, so that it holds them. While mail is off none is created: each is created only once,
+	 * and would be skipped for good.
 	 *
 	 * @param now - The time of the run.
 	 * @returns The ids of the notifications, for `NotificationDispatcher.sendNow`.
 	 */
 	public async create(now: Readonly<Date>): Promise<string[]> {
-		if (berlinHour(now) < DIGEST_LOCAL_HOUR) return [];
+		if (!this.mail.enabled || berlinHour(now) < DIGEST_LOCAL_HOUR) return [];
 		const dueAt = new Date(berlinDigestCutoff(now).getTime() - 1);
 		return this.db.transaction(async (tx) => {
 			const states = await reminderStates(tx, berlinDate(now));
