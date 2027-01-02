@@ -112,9 +112,9 @@ export const helpArea = {
 	'help.guide.maintenanceEntries.step2.text':
 		'Wähle »Eintrag anlegen« und gib einen Namen und die Anlage oder den Ort ein. Zwei Aufzüge sind zwei Einträge, und Wartung und Prüfung eines Aufzugs ebenfalls. Dann wählst du die »Art« und unter »Durchgeführt von«, wer die Arbeit macht. Bei »Dienstleister« wählst du eine Firma aus der gemeinsamen Liste.',
 	'help.guide.maintenanceEntries.step3.text':
-		'Unter »Wiederholung« wählst du Wochen, Monate, Jahre oder »einmalig«. Für etwas, das jede Woche geprüft wird, gibt es »jede Woche«. Wie das geht, steht in der Anleitung »Wöchentliche Kontrollen bestätigen«. Bei »Nächster Termin (fällig bis)« trägst du einen bestimmten Tag ein.',
+		'Unter »Wiederholung« wählst du Wochen, Monate, Jahre oder »einmalig«. Für etwas, das jede Woche geprüft wird, gibt es »jede Woche«. Wie das geht, steht in der Anleitung »Wöchentliche Kontrollen bestätigen«. Bei »Nächster Termin (fällig bis)« trägst du einen bestimmten Tag ein, bei »jede Woche« stattdessen unter »Erste Woche« einen Tag der Woche, ab der gezählt wird.',
 	'help.guide.maintenanceEntries.step4.text':
-		'Unter »Verantwortlich« wählst du Personen mit der Rolle Beirat. Ohne Auswahl zählt der ganze Beirat. Lege fest, ob ein Bericht erwartet wird. Fällt bei der Arbeit etwas aus, setze den Haken bei »Es fällt etwas aus« und trage ein, wie viele Tage vorher ihr das ankündigt. Schreib in die Notiz keine privaten Angaben über Personen. Speichere mit »Anlegen«.',
+		'Unter »Verantwortlich« wählst du Personen mit der Rolle Beirat. Ohne Auswahl zählt der ganze Beirat. Lege fest, ob ein Bericht erwartet wird. Fällt bei der Arbeit etwas aus, setze den Haken bei »Es fällt etwas aus« und trage ein, wie viele Tage vorher ihr das ankündigt. Bei »jede Woche« gibt es weder Bericht noch Ausfall. Schreib in die Notiz keine privaten Angaben über Personen. Speichere mit »Anlegen«.',
 	'help.guide.maintenanceEntries.step5.text':
 		'Unter »Zu tun« steht, was jemanden braucht: ein überfälliger Termin, ein Ausfall, den ihr ankündigen müsst, ein fehlender Termin mit Firma oder Hausverwaltung, ein fehlender Bericht oder fehlende Wochen. Darunter folgen die nächsten 90 Tage, die wöchentlichen Kontrollen und alle Einträge nach Anlage oder Ort.',
 	'help.guide.maintenanceEntries.step6.text':
@@ -160,15 +160,15 @@ export const helpArea = {
 	'help.guide.maintenanceWeeks.step3.alt':
 		'Die Seite eines wöchentlichen Eintrags mit der Auswahl der Wochen.',
 	'help.guide.maintenanceWeeks.step3.text':
-		'Öffne den Eintrag. Unter »Wochen« stehen alle Kalenderwochen (KW) eines Jahres, mit »Jahr« wechselst du das Jahr. Setze den Haken bei den Wochen, die du eintragen willst. Die laufende Woche geht schon, spätere noch nicht.',
+		'Öffne den Eintrag. Unter »Wochen« stehen alle Kalenderwochen (KW) eines Jahres, zuerst das Jahr der ältesten fehlenden Woche. Mit »Jahr« wechselst du das Jahr. Setze den Haken bei den Wochen, die du eintragen willst. Deine Auswahl bleibt, auch wenn du das Jahr wechselst. Die laufende Woche geht schon, spätere noch nicht.',
 	'help.guide.maintenanceWeeks.step4.text':
 		'Wähle »Bestätigen«. Gab es einen Mangel, setze bei dieser Woche den Haken bei »Mangel festgestellt« und beschreibe ihn. Mit »Foto auswählen« kannst du ein Foto der unterschriebenen Liste anhängen. Es gehört zu allen Wochen, die du gerade bestätigst.',
 	'help.guide.maintenanceWeeks.step5.text':
 		'Musste in einer Woche niemand prüfen, wähle »Entfällt« und schreib den Grund dazu. Die Woche fehlt dann nicht.',
 	'help.guide.maintenanceWeeks.step6.text':
-		'Hast du dich vertan, setze den Haken bei der Woche und wähle »Zurücknehmen«. Die Woche ist dann wieder offen, und ihre Notiz oder ihr Grund wird gelöscht. Das Foto wird gelöscht, sobald du die letzte Woche zurücknimmst, zu der es gehört.',
+		'Hast du dich vertan, setze den Haken bei der Woche und wähle »Zurücknehmen«. Wenn die Woche noch zählt, ist sie dann wieder offen. Die Notiz oder der Grund dazu wird gelöscht. Das Foto wird gelöscht, sobald du die letzte Woche zurücknimmst, zu der es gehört.',
 	'help.guide.maintenanceWeeks.step7.text':
-		'Eine Woche ohne Eintrag ist zuerst »noch offen«. Ab dem 10. des nächsten Monats steht dort »fehlt«. Es zählt der Monat, in dem der Sonntag der Woche liegt. Fehlende Wochen stehen auf der Seite »Wartung« unter »Zu tun« und auf der »Übersicht« in der Karte »Wartung«. Du kannst sie jederzeit nachtragen.',
+		'Eine Woche ohne Eintrag ist zuerst »noch offen«. Ab dem 10. des nächsten Monats steht dort »fehlt«. Es zählt der Monat, in dem der Sonntag der Woche liegt. Fehlende Wochen stehen auf der Seite »Wartung« unter »Zu tun«. Die Karte »Wartung« auf der »Übersicht« zeigt nur die ersten fünf Punkte daraus. Fehlende Wochen kannst du jederzeit nachtragen.',
 	'help.guide.maintenanceWeeks.step8.text':
 		'Braucht ihr die Kontrolle nicht mehr, wähle »Beenden«. Die laufende Woche und alle späteren zählen dann nicht mehr. Soll statt jeder Woche ein anderer Abstand gelten, beende den Eintrag und lege einen neuen an.',
 	'help.guide.maintenanceWeeks.step9.text':

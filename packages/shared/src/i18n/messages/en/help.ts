@@ -115,9 +115,9 @@ export const help = {
 	'help.guide.maintenanceEntries.step2.text':
 		'Choose "Add entry" and enter a name and the installation or place. Two lifts are two entries, and so are the maintenance and the inspection of one lift. Then choose the "Kind" and under "Carried out by" who does the work. For "Provider" choose a company from the shared list.',
 	'help.guide.maintenanceEntries.step3.text':
-		'Under "Repeats" choose weeks, months, years or "once". For something that is checked every week there is "every week"; the guide "Confirm weekly checks" shows how it works. Under "Next date (due by)" enter one particular day.',
+		'Under "Repeats" choose weeks, months, years or "once". For something that is checked every week there is "every week"; the guide "Confirm weekly checks" shows how it works. Under "Next date (due by)" enter one particular day. For "every week" enter a day of the week from which it counts under "First week" instead.',
 	'help.guide.maintenanceEntries.step4.text':
-		'Under "Responsible" choose people with the role of the advisory board. Without a choice the whole board counts. Say whether a report is expected. If something is out of service during the work, tick "Something is out of service" and enter how many days ahead you announce it. Do not write private details about people in the note. Save with "Add".',
+		'Under "Responsible" choose people with the role of the advisory board. Without a choice the whole board counts. Say whether a report is expected. If something is out of service during the work, tick "Something is out of service" and enter how many days ahead you announce it. "Every week" has neither a report nor an outage. Do not write private details about people in the note. Save with "Add".',
 	'help.guide.maintenanceEntries.step5.text':
 		'"To do" lists what needs someone: an overdue date, an outage you have to announce, a missing appointment with the company or property management, a missing report or missing weeks. Below are the next 90 days, the weekly checks and all entries by installation or place.',
 	'help.guide.maintenanceEntries.step6.text':
@@ -162,15 +162,15 @@ export const help = {
 		'If you keep a paper list on site, have every check signed there with the date and initials, not with the full name. Then a photo of the list shows no name either. In WEGweiser you do not enter who did the check.',
 	'help.guide.maintenanceWeeks.step3.alt': 'The page of a weekly entry with the choice of weeks.',
 	'help.guide.maintenanceWeeks.step3.text':
-		'Open the entry. "Weeks" shows all calendar weeks of a year; with "Year" you change the year. Tick the weeks you want to record. The running week works already, later ones do not yet.',
+		'Open the entry. "Weeks" shows all calendar weeks of a year, at first the year of the oldest missing week. With "Year" you change the year. Tick the weeks you want to record. Your choice stays when you change the year. The running week works already, later ones do not yet.',
 	'help.guide.maintenanceWeeks.step4.text':
 		'Choose "Confirm". If there was a defect, tick "defect found" for that week and describe it. With "Choose a photo" you can attach a photo of the signed list. It belongs to all weeks you confirm in this step.',
 	'help.guide.maintenanceWeeks.step5.text':
 		'If nobody had to check in a week, choose "Drop" and write down why. The week is not missing then.',
 	'help.guide.maintenanceWeeks.step6.text':
-		'If you made a mistake, tick the week and choose "Take back". The week is open again, and its note or reason is deleted. The photo is deleted once you take back the last week it belongs to.',
+		'If you made a mistake, tick the week and choose "Take back". If the week still counts, it is open again. Its note or reason is deleted. The photo is deleted once you take back the last week it belongs to.',
 	'help.guide.maintenanceWeeks.step7.text':
-		'A week without a record is "still open" at first. From the 10th of the next month on it says "missing". What counts is the month of the Sunday of that week. Missing weeks are on the page "Maintenance" under "To do" and on the "Overview" in the card "Maintenance". You can record them at any time.',
+		'A week without a record is "still open" at first. From the 10th of the next month on it says "missing". What counts is the month of the Sunday of that week. Missing weeks are on the page "Maintenance" under "To do". The card "Maintenance" on the "Overview" shows only the first five points of it. You can record missing weeks at any time.',
 	'help.guide.maintenanceWeeks.step8.text':
 		'When you no longer need the check, choose "End". The running week and all later ones no longer count then. If it should repeat at another interval instead of every week, end the entry and add a new one.',
 	'help.guide.maintenanceWeeks.step9.text':
