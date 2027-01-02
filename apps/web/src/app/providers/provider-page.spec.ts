@@ -415,7 +415,7 @@ describe(ProviderPage, () => {
 			.flush({ error: 'provider_in_use' }, CONFLICT);
 	}
 
-	const IN_USE = 'Diese Firma steht noch in Aufgaben und kann deshalb nicht gelöscht werden.';
+	const IN_USE = 'Diese Firma wird noch verwendet und kann deshalb nicht gelöscht werden.';
 
 	it('says that a provider in use cannot be deleted, and offers to archive it', async () => {
 		await show();

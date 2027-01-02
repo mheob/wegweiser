@@ -14,7 +14,12 @@ import request from 'supertest';
 import { afterEach, describe, expect, it } from 'vite-plus/test';
 
 import { DB, type Db } from '#/db/client';
-import { serviceProviderContacts, serviceProviderTrades, serviceProviders } from '#/db/schema';
+import {
+	maintenanceEntries,
+	serviceProviderContacts,
+	serviceProviderTrades,
+	serviceProviders,
+} from '#/db/schema';
 import { asOwner } from '#test/db-roles';
 import { captureLogs } from '#test/logs';
 import { createTestApp, type TestApp } from '#test/test-app';
@@ -29,6 +34,7 @@ const UNAUTHENTICATED = { body: { error: 'unauthenticated' }, status: 401 };
 const FORBIDDEN = { body: { error: 'forbidden' }, status: 403 };
 const NOT_FOUND = { body: { error: 'not_found' }, status: 404 };
 const CHANGED = { body: { error: 'provider_changed' }, status: 409 };
+const IN_USE = { body: { error: 'provider_in_use' }, status: 409 };
 const INVALID = { body: { error: 'invalid_request' }, status: 400 };
 
 /** Every field, with what people type: umlauts, a line break, a phone number with signs. */
@@ -464,6 +470,36 @@ describe('the providers api', () => {
 		await expect(db.select().from(serviceProviderContacts)).resolves.toMatchObject([
 			{ providerId: other },
 		]);
+	});
+
+	it('is not deleted when a maintenance entry names it at the last moment', async () => {
+		const setup = await start();
+		const id = await create(setup);
+		const db = setup.app.get<Db>(DB);
+		await asOwner(db, async () => {
+			await db.execute(
+				sql.raw(`create function name_provider() returns trigger language plpgsql as $$ begin
+					insert into maintenance_entries
+						(name, place, kind, performer, provider_id, interval_unit, rhythm_start,
+							report_expected, created_by)
+					values ('Wartung', 'Keller', 'maintenance', 'provider', old.id, 'once', '2027-03-31',
+						false, old.created_by);
+					return old;
+				end $$`),
+			);
+			await db.execute(
+				sql.raw(`create trigger name_provider before delete on service_providers
+					for each row execute function name_provider()`),
+			);
+		});
+		const logs = captureLogs();
+
+		const res = await write(setup.app, setup.board.cookie, ['delete', `${PROVIDERS}/${id}`]);
+
+		expect(answerOf(res)).toStrictEqual(IN_USE);
+		expect(logs()).toBe('');
+		await expect(read(setup, id)).resolves.toMatchObject({ id });
+		await expect(db.select().from(maintenanceEntries)).resolves.toStrictEqual([]);
 	});
 
 	it('changes nothing in a failing write and logs no contact detail', async () => {

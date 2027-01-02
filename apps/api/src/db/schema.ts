@@ -6,6 +6,7 @@ export * from '#/db/auth-tables';
 export * from '#/db/comment-tables';
 export * from '#/db/field-tables';
 export * from '#/db/job-tables';
+export * from '#/db/maintenance-tables';
 export * from '#/db/notification-tables';
 export * from '#/db/project-tables';
 export * from '#/db/provider-tables';

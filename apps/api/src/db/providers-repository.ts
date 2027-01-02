@@ -6,6 +6,7 @@ import type { Db } from '#/db/client';
 import { isForeignKeyViolation } from '#/db/errors';
 import {
 	customFieldValues,
+	maintenanceEntries,
 	serviceProviderContacts,
 	serviceProviderTrades,
 	serviceProviders,
@@ -13,8 +14,11 @@ import {
 } from '#/db/schema';
 import type { TaskRecord } from '#/db/tasks-repository';
 
-/** The foreign key that keeps a provider while a task names it. */
-const VALUES_OF_PROVIDER = 'custom_field_values_provider_id_service_providers_id_fk';
+/** The foreign keys that keep a provider while a task or a maintenance entry names it. */
+const NAMING_A_PROVIDER = [
+	'custom_field_values_provider_id_service_providers_id_fk',
+	'maintenance_entries_provider_id_service_providers_id_fk',
+];
 
 interface ContactRecord {
 	readonly name: string;
@@ -90,9 +94,10 @@ interface ProvidersRepository {
 	readonly lock: (providerId: string) => Promise<ProviderState | null>;
 	/**
 	 * Keeps the provider from being changed, archived or deleted until this transaction ends, while
-	 * others may choose it too. Only inside `transaction`, after the lock of the project.
+	 * others may choose it too. Only inside `transaction`, after the lock of the project or of the
+	 * maintenance entry.
 	 *
-	 * @returns Whether a task can choose it: there is such a provider, and it is not archived.
+	 * @returns Whether it can be chosen: there is such a provider, and it is not archived.
 	 */
 	readonly lockForChoice: (providerId: string) => Promise<boolean>;
 	/** @returns The names of these providers, unsorted. */
@@ -109,7 +114,7 @@ interface ProvidersRepository {
 	 *   left out.
 	 */
 	readonly openTaskCounts: (projectIds: readonly string[]) => Promise<Map<string, number>>;
-	/** @returns Whether any task names the provider, whoever may see it. */
+	/** @returns Whether any task or maintenance entry names the provider, whoever may see it. */
 	readonly isInUse: (providerId: string) => Promise<boolean>;
 	/**
 	 * @param exceptId - A provider to leave out, or `null` for none.
@@ -139,19 +144,19 @@ interface ProvidersRepository {
 	 * @param at - When the provider was archived, or `null` to bring it back.
 	 */
 	readonly setArchived: (providerId: string, at: Readonly<Date> | null) => Promise<void>;
-	/** Its trades and contacts go with it. A provider that a task names throws (`isStillNamed`). */
+	/** Its trades and contacts go with it. One that is still in use throws (`isStillNamed`). */
 	readonly remove: (providerId: string) => Promise<void>;
 }
 
 /**
- * Whether `remove` failed because a task names the provider, also when it was named after `isInUse`
- * looked.
+ * Whether `remove` failed because a task or a maintenance entry names the provider, also when it was
+ * named after `isInUse` looked.
  *
  * @param error - Anything thrown.
- * @returns Whether it is the violation of the foreign key of the values.
+ * @returns Whether it is the violation of one of their foreign keys.
  */
 function isStillNamed(error: unknown): boolean {
-	return isForeignKeyViolation(error, VALUES_OF_PROVIDER);
+	return NAMING_A_PROVIDER.some((constraint) => isForeignKeyViolation(error, constraint));
 }
 
 /** A provider without its trades and contacts. */
@@ -286,12 +291,18 @@ function createProvidersRepository(db: Db): ProvidersRepository {
 		},
 
 		async isInUse(providerId) {
-			const rows = await db
+			const values = await db
 				.select({ taskId: customFieldValues.taskId })
 				.from(customFieldValues)
 				.where(eq(customFieldValues.providerId, providerId))
 				.limit(1);
-			return rows.length > 0;
+			if (values.length > 0) return true;
+			const entries = await db
+				.select({ id: maintenanceEntries.id })
+				.from(maintenanceEntries)
+				.where(eq(maintenanceEntries.providerId, providerId))
+				.limit(1);
+			return entries.length > 0;
 		},
 
 		async list() {

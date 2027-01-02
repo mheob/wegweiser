@@ -307,7 +307,7 @@ test('a company shows its tasks and is not deleted while a task names it', async
 	const dialog = page.getByRole('dialog', { name: `„${company}“ löschen?` });
 	await dialog.getByRole('button', { name: 'Löschen' }).click();
 
-	await expect(page.getByText('Diese Firma steht noch in Aufgaben')).toBeVisible();
+	await expect(page.getByText('Diese Firma wird noch verwendet')).toBeVisible();
 
 	// Archived, it stays in the task with a mark and cannot be chosen anew.
 	const archived = await request.post(`${API_PATHS.providers}/${providerId}/archive`, {

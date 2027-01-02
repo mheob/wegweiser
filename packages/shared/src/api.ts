@@ -61,7 +61,7 @@ export const API_ERROR_CODES = [
 	'limit_reached',
 	// More tasks have a value now than the person confirmed to delete.
 	'usage_changed',
-	// A task names the service provider, so it cannot be deleted.
+	// A task or a maintenance entry names the service provider, so it cannot be deleted.
 	'provider_in_use',
 	// The maintenance entry was changed since the person opened it.
 	'maintenance_changed',

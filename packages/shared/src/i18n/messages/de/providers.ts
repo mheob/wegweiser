@@ -109,9 +109,9 @@ export const providers = {
 	'providers.problem.forbidden': 'Dafür fehlt dir das Recht.',
 	'providers.problem.gone': 'Diesen Dienstleister gibt es nicht mehr.',
 	'providers.problem.inUse':
-		'Diese Firma steht noch in Aufgaben und kann deshalb nicht gelöscht werden. Du kannst sie stattdessen archivieren.',
+		'Diese Firma wird noch verwendet und kann deshalb nicht gelöscht werden. Du kannst sie stattdessen archivieren.',
 	'providers.problem.inUseArchived':
-		'Diese Firma steht noch in Aufgaben und kann deshalb nicht gelöscht werden.',
+		'Diese Firma wird noch verwendet und kann deshalb nicht gelöscht werden.',
 	'providers.problem.load': 'Die Dienstleister konnten nicht geladen werden.',
 	'providers.problem.loadOne': 'Der Dienstleister konnte nicht geladen werden.',
 	'providers.problem.loadTasks': 'Die Aufgaben konnten nicht geladen werden.',
