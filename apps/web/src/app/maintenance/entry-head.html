@@ -39,10 +39,7 @@
 }
 
 <section class="wg-card wg-card--outlined" aria-labelledby="entry-fields-title">
-	<div class="wg-heading-row">
-		<h2 id="entry-fields-title" class="wg-card__title">{{ 'maintenance.detail.fields' | t }}</h2>
-		<app-info-hint hint="reportSeen" />
-	</div>
+	<h2 id="entry-fields-title" class="wg-card__title">{{ 'maintenance.detail.fields' | t }}</h2>
 	<dl class="entry-fields">
 		<div>
 			<dt class="wg-small">{{ 'maintenance.form.kind' | t }}</dt>
@@ -61,7 +58,12 @@
 			<dd>{{ view().responsible || ('maintenance.detail.responsibleAll' | t) }}</dd>
 		</div>
 		<div>
-			<dt class="wg-small">{{ 'maintenance.detail.report' | t }}</dt>
+			<dt class="wg-small entry-fields__hinted">
+				{{ 'maintenance.detail.report' | t }}
+				@if (entry().reportExpected) {
+					<app-info-hint hint="reportSeen" />
+				}
+			</dt>
 			<dd>{{ view().report | t }}</dd>
 		</div>
 		<div>

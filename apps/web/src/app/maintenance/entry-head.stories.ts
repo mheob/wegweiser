@@ -33,5 +33,17 @@ export const InUse = meta.story({
 	async play({ canvas }) {
 		await expect(canvas.getByRole('button', { name: t('maintenance.detail.end') })).toBeVisible();
 		await expect(canvas.getByText('Schlüssel beim Hauspersonal.')).toBeVisible();
+		await expect(
+			canvas.getByRole('button', { name: t('help.hint.reportSeen.label') }),
+		).toBeVisible();
+	},
+});
+
+export const WithoutReport = meta.story({
+	args: { entry: exampleDetail({ reportExpected: false }) },
+	async play({ canvas }) {
+		await expect(
+			canvas.queryByRole('button', { name: t('help.hint.reportSeen.label') }),
+		).toBeNull();
 	},
 });

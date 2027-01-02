@@ -122,7 +122,7 @@ export const help = {
 	'help.guide.maintenanceEntries.step7.text':
 		'Choose the name of an entry to open it. With "Edit" you change its details. A new repetition counts from the open date.',
 	'help.guide.maintenanceEntries.step8.text':
-		'When you no longer need an entry, choose "End". There are no new dates then, the log stays, and "Resume" brings the entry back. "Delete" is at the very bottom and works only while nothing is logged, for example for an entry added by mistake.',
+		'When you no longer need an entry, choose "End". There are no new dates then. An overdue open date is logged as "Not done", otherwise it is removed. The log stays, and "Resume" brings the entry back. "Delete" is at the very bottom and works only while nothing is logged, for example for an entry added by mistake.',
 	'help.guide.maintenanceEntries.title': 'Add maintenance entries',
 	'help.guide.maintenanceLog.lead':
 		'On the page of an entry you plan the next date and record what happened.',
@@ -133,7 +133,7 @@ export const help = {
 	'help.guide.maintenanceLog.step2.text':
 		'With "Set appointment" you record the day you agreed on, with a time if you like. The due date stays. With "Move" you change the due date. The original one stays visible and counts.',
 	'help.guide.maintenanceLog.step3.text':
-		'If something will be out of service, choose "Record outage": when it begins, optionally when it ends and the times, and what is out of service. WEGweiser tells you by when you have to announce it. While no outage is recorded, the appointment counts for that.',
+		'If something will be out of service, choose "Record outage": when it begins, optionally when it ends and the times, and what is out of service. If "Something is out of service" is ticked on the entry, WEGweiser tells you by when you have to announce it; while no outage is recorded, the appointment counts for that. Otherwise you can tick it with "Edit".',
 	'help.guide.maintenanceLog.step4.text':
 		'Once you have announced the outage, enter the day under "Announced on" and tick "Announced". If the outage moves to start on another day, WEGweiser removes the tick and you announce it again.',
 	'help.guide.maintenanceLog.step5.text':
@@ -143,7 +143,7 @@ export const help = {
 	'help.guide.maintenanceLog.step7.text':
 		'Everything closed is listed under "Log". Where a report is expected, it says "Done according to the management" until someone from the board chooses "Report seen". With "Add file" you can store the report. You do not have to; the original stays with the property management.',
 	'help.guide.maintenanceLog.step8.text':
-		'With "Correct" you change a done execution. If you ticked off the wrong entry, choose "Take back". That works only for the latest closing and only while nothing is planned for the next date. Result, note, participants or reason and the files are deleted then.',
+		'With "Correct" you change a done execution. If you ticked off the wrong entry, choose "Take back". That works only for the latest closing and only while nothing is planned for the next date. Result, note, participants or reason and the files are deleted then. The dates created by closing it are removed as well, including those logged as "Not done".',
 	'help.guide.maintenanceLog.step9.text':
 		'With "Record an earlier execution" you add what happened before WEGweiser. That way the log does not start empty.',
 	'help.guide.maintenanceLog.step10.text':

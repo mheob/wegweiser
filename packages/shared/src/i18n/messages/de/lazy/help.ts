@@ -119,7 +119,7 @@ export const helpArea = {
 	'help.guide.maintenanceEntries.step7.text':
 		'Wähle den Namen eines Eintrags, um ihn zu öffnen. Mit »Bearbeiten« änderst du die Angaben. Änderst du die Wiederholung, zählt sie vom offenen Termin an.',
 	'help.guide.maintenanceEntries.step8.text':
-		'Braucht ihr einen Eintrag nicht mehr, wähle »Beenden«. Es gibt dann keine neuen Termine, das Protokoll bleibt, und mit »Fortsetzen« nehmt ihr ihn wieder in Gebrauch. »Löschen« steht ganz unten und geht nur, solange nichts protokolliert ist, zum Beispiel bei einem versehentlich angelegten Eintrag.',
+		'Braucht ihr einen Eintrag nicht mehr, wähle »Beenden«. Es gibt dann keine neuen Termine. Ein überfälliger offener Termin steht danach als »Nicht erledigt« im Protokoll, sonst wird er entfernt. Das Protokoll bleibt, und mit »Fortsetzen« nehmt ihr ihn wieder in Gebrauch. »Löschen« steht ganz unten und geht nur, solange nichts protokolliert ist, zum Beispiel bei einem versehentlich angelegten Eintrag.',
 	'help.guide.maintenanceEntries.title': 'Wartungen anlegen',
 	'help.guide.maintenanceLog.lead':
 		'Auf der Seite eines Eintrags planst du den nächsten Termin und hältst fest, was passiert ist.',
@@ -130,7 +130,7 @@ export const helpArea = {
 	'help.guide.maintenanceLog.step2.text':
 		'Mit »Termin eintragen« hältst du den vereinbarten Tag fest, wenn du magst mit Uhrzeit. Die Fälligkeit bleibt dabei. Mit »Verschieben« änderst du die Fälligkeit. Die ursprüngliche bleibt sichtbar und zählt.',
 	'help.guide.maintenanceLog.step3.text':
-		'Fällt etwas aus, wähle »Ausfall eintragen«: Beginn, auf Wunsch Ende und Uhrzeiten, und was ausfällt. WEGweiser nennt dir, bis wann ihr den Ausfall ankündigen müsst. Ist noch kein Ausfall eingetragen, zählt dafür der Termin.',
+		'Fällt etwas aus, wähle »Ausfall eintragen«: Beginn, auf Wunsch Ende und Uhrzeiten, und was ausfällt. Ist beim Eintrag der Haken bei »Es fällt etwas aus« gesetzt, nennt dir WEGweiser, bis wann ihr den Ausfall ankündigen müsst; ist noch kein Ausfall eingetragen, zählt dafür der Termin. Sonst kannst du den Haken über »Bearbeiten« setzen.',
 	'help.guide.maintenanceLog.step4.text':
 		'Habt ihr den Ausfall angekündigt, trage bei »Angekündigt am« den Tag ein und setze den Haken bei »Angekündigt«. Verschiebt sich der Beginn auf einen anderen Tag, entfernt WEGweiser den Haken, und ihr kündigt neu an.',
 	'help.guide.maintenanceLog.step5.text':
@@ -140,7 +140,7 @@ export const helpArea = {
 	'help.guide.maintenanceLog.step7.text':
 		'Alles Abgeschlossene steht unter »Protokoll«. Wird ein Bericht erwartet, steht dort »Erledigt laut HV«, bis jemand aus dem Beirat »Bericht gesehen« wählt. Mit »Datei hinzufügen« kannst du den Bericht ablegen. Nötig ist das nicht, das Original bleibt bei der Hausverwaltung.',
 	'help.guide.maintenanceLog.step8.text':
-		'Mit »Korrigieren« änderst du eine erledigte Durchführung. Hast du den falschen Eintrag abgehakt, wähle »Zurücknehmen«. Das geht nur beim letzten Abschluss und nur, solange am nächsten Termin noch nichts geplant ist. Ergebnis, Notiz, Teilnehmer oder Grund und die Dateien werden dabei gelöscht.',
+		'Mit »Korrigieren« änderst du eine erledigte Durchführung. Hast du den falschen Eintrag abgehakt, wähle »Zurücknehmen«. Das geht nur beim letzten Abschluss und nur, solange am nächsten Termin noch nichts geplant ist. Ergebnis, Notiz, Teilnehmer oder Grund und die Dateien werden dabei gelöscht. Auch die Termine, die durch den Abschluss entstanden sind, werden entfernt, darunter die als »Nicht erledigt« eingetragenen.',
 	'help.guide.maintenanceLog.step9.text':
 		'Mit »Frühere Durchführung eintragen« ergänzt du, was vor WEGweiser passiert ist. So beginnt das Protokoll nicht leer.',
 	'help.guide.maintenanceLog.step10.text':
