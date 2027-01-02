@@ -60,15 +60,19 @@ async function deleteExpiredAttachments(db: Db, before: Readonly<Date>): Promise
  */
 async function deleteAbandonedUploads(db: Db, before: Readonly<Date>): Promise<string[]> {
 	const time = new Date(before);
-	const ofTasks = await db
-		.delete(taskAttachments)
-		.where(and(isNull(taskAttachments.confirmedAt), lt(taskAttachments.createdAt, time)))
-		.returning(TASK_KEY);
-	const ofMaintenance = await db
-		.delete(maintenanceFiles)
-		.where(and(isNull(maintenanceFiles.confirmedAt), lt(maintenanceFiles.createdAt, time)))
-		.returning(MAINTENANCE_KEY);
-	return [...ofTasks, ...ofMaintenance].map((row: KeyRow) => row.key);
+	// Together: when the second fails, the keys of the first are not lost with its rows.
+	// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Drizzle's transaction, a class
+	return db.transaction(async (tx) => {
+		const ofTasks = await tx
+			.delete(taskAttachments)
+			.where(and(isNull(taskAttachments.confirmedAt), lt(taskAttachments.createdAt, time)))
+			.returning(TASK_KEY);
+		const ofMaintenance = await tx
+			.delete(maintenanceFiles)
+			.where(and(isNull(maintenanceFiles.confirmedAt), lt(maintenanceFiles.createdAt, time)))
+			.returning(MAINTENANCE_KEY);
+		return [...ofTasks, ...ofMaintenance].map((row: KeyRow) => row.key);
+	});
 }
 
 /**

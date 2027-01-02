@@ -645,6 +645,23 @@ describe('retention of attachments', () => {
 		await expect(storedKeys(files)).resolves.toStrictEqual([known]);
 	});
 
+	it('keeps a file whose row is added while the storage is listed', async () => {
+		const files = await start();
+		const taskId = await addTask(files, null);
+		const known = await addAttachment(files, taskId);
+		const added: string[] = [];
+		const list = files.storage.list.bind(files.storage);
+		vi.spyOn(files.storage, 'list').mockImplementation(async (cursor) => {
+			added.push(await addAttachment(files, taskId));
+			return list(cursor);
+		});
+
+		await expect(files.retention.run()).resolves.toMatchObject({ orphanedFiles: 0 });
+
+		expect(added).toHaveLength(1);
+		await expect(storedKeys(files)).resolves.toStrictEqual([known, ...added].toSorted());
+	});
+
 	it('fails when the storage cannot be listed', async () => {
 		const files = await start();
 		captureLogs();
@@ -822,6 +839,26 @@ describe('retention of attachments', () => {
 			});
 			await expect(maintenanceKeys(files)).resolves.toStrictEqual([young, confirmed].toSorted());
 			await expect(storedKeys(files)).resolves.toStrictEqual([young, confirmed].toSorted());
+		});
+
+		it('keeps the abandoned uploads of tasks when deleting those of executions fails', async () => {
+			const files = await start();
+			const old = { confirmed: false, created: 1.1 };
+			const ofTask = await addAttachment(files, await addTask(files, null), old);
+			const ofExecution = await addMaintenanceFile(files, '2027-04-01', old);
+			await asOwner(files.db, async () => {
+				await files.db.execute(
+					sql`create function refuse() returns trigger language plpgsql as 'begin raise exception ''refused''; end'`,
+				);
+				await files.db.execute(
+					sql`create trigger refuse before delete on maintenance_files for each row execute function refuse()`,
+				);
+			});
+			captureLogs();
+
+			await expect(files.retention.run()).rejects.toThrow('abandonedUploads');
+			await expect(rowKeys(files)).resolves.toStrictEqual([ofTask]);
+			await expect(storedKeys(files)).resolves.toStrictEqual([ofTask, ofExecution].toSorted());
 		});
 	});
 });
