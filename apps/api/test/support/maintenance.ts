@@ -14,6 +14,7 @@ import { expect } from 'vite-plus/test';
 import type { AppConfig } from '#/config';
 import { DB, type Db } from '#/db/client';
 import { maintenanceDates } from '#/db/schema';
+import type { MailSender } from '#/mail/mail-sender';
 import { createTestApp, type TestApp } from '#test/test-app';
 import { type Route, type SignedIn, signedIn, write } from '#test/users';
 
@@ -52,11 +53,15 @@ type Changes = Readonly<Partial<CreateMaintenanceRequest>>;
 
 /**
  * @param config - What differs from the configuration of the tests, which has no file storage.
+ * @param mailSender - What takes the mails. Default: none goes out.
  * @returns The app at `NOW`, with a board member. The caller closes it.
  */
-async function startMaintenance(config: Partial<AppConfig> = {}): Promise<Setup> {
+async function startMaintenance(
+	config: Partial<AppConfig> = {},
+	mailSender?: MailSender,
+): Promise<Setup> {
 	let time = NOW;
-	const app = await createTestApp({ clock: { now: () => new Date(time) }, config });
+	const app = await createTestApp({ clock: { now: () => new Date(time) }, config, mailSender });
 	const board = await signedIn(app, { name: 'Erika Beispiel', roles: ['board'] });
 	return {
 		app,

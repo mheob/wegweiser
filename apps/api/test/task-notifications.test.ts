@@ -574,9 +574,11 @@ describe('notifications about tasks', () => {
 		expect(addressees(setup)).toStrictEqual(['max@example.org']);
 		await expect(storedDeliveries(setup.app)).resolves.toMatchObject([{ status: 'sent' }]);
 		await expect(
-			relevance.irrelevantDeliveries(setup.app.get<Db>(DB), [
-				{ data: { name: 'Dach', taskId }, id: 'a', kind: 'task.assigned', recipientId: max },
-			]),
+			relevance.irrelevantDeliveries(
+				setup.app.get<Db>(DB),
+				[{ data: { name: 'Dach', taskId }, id: 'a', kind: 'task.assigned', recipientId: max }],
+				new Date(),
+			),
 		).resolves.toStrictEqual(new Set());
 	});
 
@@ -662,9 +664,9 @@ describe('notifications about tasks', () => {
 			recipientId: max,
 		}));
 
-		await expect(relevance.irrelevantDeliveries(dbOf(setup), deliveries)).resolves.toStrictEqual(
-			new Set([unassigned]),
-		);
+		await expect(
+			relevance.irrelevantDeliveries(dbOf(setup), deliveries, new Date()),
+		).resolves.toStrictEqual(new Set([unassigned]));
 	});
 
 	it('gives the digest of the day back when the check fails', async () => {

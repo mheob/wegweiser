@@ -221,7 +221,7 @@ The app sends mail through [Scaleway Transactional Email](https://www.scaleway.c
 | Job | Schedule | What it does |
 | --- | --- | --- |
 | `notifications-retry` | every 2 hours | Sends the mails again that failed or were too slow. |
-| `notifications-digest` | 05:00 and 06:00 | Reminds of the tasks that are due today, then sends the daily summary. It does both from 7 a.m. in Berlin on, in summer and in winter. |
+| `notifications-digest` | 05:00 and 06:00 | Reminds of the tasks that are due today and of what the maintenance needs, then sends the daily summary. When one kind of reminder fails, the rest still goes out and the run counts as failed. It does all of it from 7 a.m. in Berlin on, in summer and in winter. |
 | `retention` | 02:00 | Deletes what has passed its period (see [Retention](#retention)). |
 
 - **Vercel** calls `GET /api/jobs/<name>` with `Authorization: Bearer <CRON_SECRET>`; it sends the variable `CRON_SECRET` of the project by itself. The build output registers the jobs. After a deploy they are listed under Settings, Cron Jobs, where "Run" starts one by hand.

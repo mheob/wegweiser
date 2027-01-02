@@ -155,6 +155,13 @@
 			"when": 1798911747240,
 			"tag": "0021_maintenance_week_events",
 			"breakpoints": true
+		},
+		{
+			"idx": 22,
+			"version": "7",
+			"when": 1798914683702,
+			"tag": "0022_maintenance_reminders",
+			"breakpoints": true
 		}
 	]
 }

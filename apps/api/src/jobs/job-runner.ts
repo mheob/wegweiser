@@ -7,6 +7,7 @@ import { logError } from '#/common/error-log';
 import { DB, type Db } from '#/db/client';
 import { type JobTrigger, recordEnd, recordStart, releaseLease, tryTakeLease } from '#/db/jobs';
 import type { JobName } from '#/jobs/job-registry';
+import { MaintenanceReminders } from '#/maintenance/maintenance-reminders';
 import { NotificationDispatcher } from '#/notifications/notification-dispatcher';
 import { RetentionService } from '#/retention/retention.service';
 import { TaskReminders } from '#/tasks/task-reminders';
@@ -37,7 +38,8 @@ class JobRunner {
 		@Inject(CLOCK) private readonly clock: Clock,
 		@Inject(NotificationDispatcher) private readonly dispatcher: NotificationDispatcher,
 		@Inject(RetentionService) private readonly retention: RetentionService,
-		@Inject(TaskReminders) private readonly reminders: TaskReminders,
+		@Inject(TaskReminders) private readonly taskReminders: TaskReminders,
+		@Inject(MaintenanceReminders) private readonly maintenanceReminders: MaintenanceReminders,
 	) {}
 
 	/**
@@ -63,24 +65,42 @@ class JobRunner {
 	}
 
 	/**
+	 * Creates the reminders of the day. Those of the tasks and of the maintenance are apart: when one
+	 * fails, the other is still created.
+	 *
+	 * @returns The ids of the notifications, and why reminders could not be created.
+	 */
+	private async createReminders(): Promise<{ failures: unknown[]; ids: string[] }> {
+		const ids: string[] = [];
+		const failures: unknown[] = [];
+		const sources = [
+			['Creating the reminders failed', this.taskReminders],
+			['Creating the maintenance reminders failed', this.maintenanceReminders],
+		] as const;
+		for (const [message, reminders] of sources) {
+			try {
+				// oxlint-disable-next-line no-await-in-loop -- one after another, each in its transaction
+				ids.push(...(await reminders.create(this.clock.now())));
+			} catch (error) {
+				// Logged here: the job's log would hold one error only.
+				logError(this.logger, message, error);
+				failures.push(error);
+			}
+		}
+		return { failures, ids };
+	}
+
+	/**
 	 * The morning run: the reminders of the day first, so that its digest holds them.
 	 *
 	 * @returns What happened to the digest's deliveries, and how many reminders were created.
-	 * @throws {Error} When the reminders could not be created, after the digest went out.
+	 * @throws {Error} When reminders could not be created, after the digest went out.
 	 */
 	private async morning(): Promise<JobCounts> {
-		let ids: string[] = [];
-		let failure: { readonly error: unknown } | null = null;
-		try {
-			ids = await this.reminders.create(this.clock.now());
-		} catch (error) {
-			// Logged here: when the digest throws too, only its error would reach the job's log.
-			logError(this.logger, 'Creating the reminders failed', error);
-			failure = { error };
-		}
+		const { failures, ids } = await this.createReminders();
 		await this.dispatcher.sendNow(ids);
 		const counts = await this.dispatcher.digest();
-		if (failure !== null) throw failure.error;
+		if (failures.length > 0) throw failures[0];
 		return { ...counts, reminders: ids.length };
 	}
 

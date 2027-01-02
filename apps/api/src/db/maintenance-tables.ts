@@ -41,6 +41,15 @@ const INTERVAL_UNITS = [
 
 const MARK_STATES = ['confirmed', 'dropped'] as const satisfies readonly WeekMark['state'][];
 
+/** What the board is reminded of. */
+export const MAINTENANCE_REMINDER_KINDS = [
+	'appointment',
+	'announce',
+	'overdue',
+	'report',
+	'weeks',
+] as const;
+
 /**
  * @param column - A column with a day.
  * @returns The condition that it is a Monday, which names a week.
@@ -323,6 +332,30 @@ export const maintenanceFiles = pgTable(
 		check(
 			'maintenance_files_owner_check',
 			sql`num_nonnulls(${table.dateId}, ${table.confirmationId}) = 1`,
+		),
+	],
+);
+
+/**
+ * Which reminders were created: one per entry and date, or month. Notifications are deleted after
+ * a while, so they cannot tell.
+ */
+export const maintenanceReminders = pgTable(
+	'maintenance_reminders',
+	{
+		entryId: uuid('entry_id')
+			.notNull()
+			.references(() => maintenanceEntries.id, { onDelete: 'cascade' }),
+		kind: text('kind', { enum: MAINTENANCE_REMINDER_KINDS }).notNull(),
+		// The date and the day it is about, or the month of missing weeks.
+		key: text('key').notNull(),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+	},
+	(table) => [
+		primaryKey({ columns: [table.entryId, table.kind, table.key] }),
+		check(
+			'maintenance_reminders_kind_check',
+			sql`${table.kind} in (${sqlList(MAINTENANCE_REMINDER_KINDS)})`,
 		),
 	],
 );

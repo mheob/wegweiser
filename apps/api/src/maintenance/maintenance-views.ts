@@ -182,13 +182,17 @@ async function weeklyOf(
 
 /**
  * @param db - The database.
+ * @param entryIds - Only these entries, as far as they exist. Default: all.
  * @returns Every entry, ended ones too, by place and name in German order, each with the dates its
  *   status and its last execution need.
  */
-async function listMaintenance(db: Db): Promise<ListedMaintenance[]> {
+async function listMaintenance(db: Db, entryIds?: readonly string[]): Promise<ListedMaintenance[]> {
 	const repository = createMaintenanceRepository(db);
-	const entries = await toEntries(db, await repository.entries());
-	const dates = groupBy(await repository.listedDates(), ({ entryId }: DateRecord) => entryId);
+	const entries = await toEntries(db, await repository.entries(entryIds));
+	const dates = groupBy(
+		await repository.listedDates(entryIds),
+		({ entryId }: DateRecord) => entryId,
+	);
 	const datesOf = (entryId: string): MaintenanceDate[] =>
 		(dates.get(entryId) ?? []).map((record) => toDate(record));
 	const logOf = await weeklyOf(db, entries);
