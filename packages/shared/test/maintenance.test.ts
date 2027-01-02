@@ -59,7 +59,8 @@ describe('maintenance input schema', () => {
 
 	it.each([
 		[{ unit: 'once' }, true],
-		[{ count: 1, unit: 'week' }, false],
+		[{ count: 1, unit: 'week' }, true],
+		[{ count: 0, unit: 'week' }, false],
 		[{ count: 2, unit: 'week' }, true],
 		[{ count: 1, unit: 'month' }, true],
 		[{ count: 60, unit: 'year' }, true],
@@ -69,7 +70,8 @@ describe('maintenance input schema', () => {
 		[{ count: 1, unit: 'once' }, false],
 		[{ unit: 'month' }, false],
 	])('takes the interval %j: %s', (interval, accepted) => {
-		expect(accepts({ interval })).toBe(accepted);
+		// A weekly entry expects no report and no outage.
+		expect(accepts({ announceDays: null, interval, reportExpected: false })).toBe(accepted);
 	});
 
 	it('names a provider exactly when one carries it out', () => {

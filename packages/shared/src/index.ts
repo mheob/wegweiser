@@ -23,6 +23,8 @@ export * from '#/linked-text';
 export * from '#/maintenance';
 export * from '#/maintenance-rhythm';
 export * from '#/maintenance-status';
+export * from '#/maintenance-weekly';
+export * from '#/maintenance-weeks';
 export * from '#/notifications';
 export * from '#/person-ref';
 export * from '#/projects';

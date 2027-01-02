@@ -28,6 +28,7 @@ import {
 
 import { attachmentSchema } from '#/attachments';
 import { shownProviderSchema } from '#/fields';
+import { isWeekly } from '#/maintenance-weeks';
 import { personRefSchema } from '#/person-ref';
 import { richTextSchema, richTextShapeSchema } from '#/rich-text';
 import {
@@ -43,8 +44,6 @@ const MAX_MAINTENANCE_NAME = 200;
 const MAX_MAINTENANCE_PLACE = 100;
 /** Every n weeks, months or years. */
 const MAX_INTERVAL_COUNT = 60;
-/** "Every week" is a list of calendar weeks of its own, which stage 2d-2 brings. */
-const MIN_WEEK_COUNT = 2;
 const MAX_ANNOUNCE_DAYS = 90;
 const MAX_OUTAGE_TEXT = 500;
 const MAX_EXECUTION_NOTE = 2000;
@@ -108,12 +107,10 @@ const performerSchema = zodEnum(MAINTENANCE_PERFORMERS);
 const resultSchema = zodEnum(EXECUTION_RESULTS);
 
 const onceSchema = strictObject({ unit: literal('once') });
-const weeksSchema = number().check(int(), gte(MIN_WEEK_COUNT), lte(MAX_INTERVAL_COUNT));
-const monthsOrYearsSchema = number().check(int(), gte(1), lte(MAX_INTERVAL_COUNT));
+const countSchema = number().check(int(), gte(1), lte(MAX_INTERVAL_COUNT));
 const intervalSchema = discriminatedUnion('unit', [
 	onceSchema,
-	strictObject({ count: weeksSchema, unit: literal('week') }),
-	strictObject({ count: monthsOrYearsSchema, unit: literal(['month', 'year']) }),
+	strictObject({ count: countSchema, unit: literal(['week', 'month', 'year']) }),
 ]);
 const storedCountSchema = number().check(int(), gte(1));
 /** Without the write limits: what is stored is always readable. */
@@ -178,19 +175,36 @@ const providerMatches = refine<Performed>(
 	'a provider is named exactly when one carries it out',
 );
 
+interface Expected {
+	announceDays: number | null;
+	interval: MaintenanceInterval;
+	reportExpected: boolean;
+}
+
+const weeklyExpectsNothing = refine<Expected>(
+	({ announceDays, interval, reportExpected }: Readonly<Expected>) =>
+		!isWeekly(interval) || (announceDays === null && !reportExpected),
+	'a weekly entry expects no report and no outage',
+);
+
 /** The revision of the entry a change is based on; an older one is refused. */
 const revisionSchema = int32().check(gte(1));
 
-const maintenanceInputSchema = strictObject(entryShape).check(providerMatches);
+const maintenanceInputSchema = strictObject(entryShape).check(
+	providerMatches,
+	weeklyExpectsNothing,
+);
 type MaintenanceInput = Infer<typeof maintenanceInputSchema>;
 
 const createMaintenanceSchema = strictObject({ ...entryShape, due: enteredDaySchema }).check(
 	providerMatches,
+	weeklyExpectsNothing,
 );
 type CreateMaintenanceRequest = Infer<typeof createMaintenanceSchema>;
 
 const updateMaintenanceSchema = strictObject({ ...entryShape, revision: revisionSchema }).check(
 	providerMatches,
+	weeklyExpectsNothing,
 );
 type UpdateMaintenanceRequest = Infer<typeof updateMaintenanceSchema>;
 
@@ -222,9 +236,20 @@ const maintenanceAnnouncedSchema = strictObject({
 });
 type MaintenanceAnnouncedRequest = Infer<typeof maintenanceAnnouncedSchema>;
 
+const executionNoteSchema = optionalText(
+	string().check(maxLength(MAX_EXECUTION_NOTE), withoutNull),
+);
+/** Why a date or a week is dropped. */
+const dropReasonSchema = string().check(
+	trim(),
+	minLength(1),
+	maxLength(MAX_DROP_REASON),
+	withoutNull,
+);
+
 const executionShape = {
 	doneOn: enteredDaySchema,
-	note: optionalText(string().check(maxLength(MAX_EXECUTION_NOTE), withoutNull)),
+	note: executionNoteSchema,
 	participants: optionalText(string().check(maxLength(MAX_PARTICIPANTS), withoutNull)),
 	reportSeen: boolean(),
 	result: resultSchema,
@@ -245,7 +270,7 @@ type DoneMaintenanceRequest = Infer<typeof doneMaintenanceSchema>;
 
 const dropMaintenanceSchema = strictObject({
 	next: nextSchema,
-	reason: string().check(trim(), minLength(1), maxLength(MAX_DROP_REASON), withoutNull),
+	reason: dropReasonSchema,
 	revision: revisionSchema,
 });
 type DropMaintenanceRequest = Infer<typeof dropMaintenanceSchema>;
@@ -397,6 +422,9 @@ export {
 	DATE_STATES,
 	doneMaintenanceSchema,
 	dropMaintenanceSchema,
+	dropReasonSchema,
+	enteredDaySchema,
+	executionNoteSchema,
 	EXECUTION_RESULTS,
 	executionSchema,
 	MAINTENANCE_EVENT_KINDS,
@@ -426,5 +454,6 @@ export {
 	pastMaintenanceSchema,
 	recordMaintenanceSchema,
 	resumeMaintenanceSchema,
+	revisionSchema,
 	updateMaintenanceSchema,
 };
