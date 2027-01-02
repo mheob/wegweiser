@@ -8,6 +8,7 @@ import process from 'node:process';
 const PORT = 8090;
 const MAIL_PREFIX = 'Mail: ';
 const MAIL_HOST = 'api.scaleway.com';
+const LOCAL_HOST = 'localhost';
 const MAIN = '/app/api/dist/main.js';
 /** From 07:00 in Berlin on the job creates reminders; an hour later to be clear of it. */
 const MORNING_HOUR = 8;
@@ -32,7 +33,9 @@ globalThis.Date = new Proxy(RealDate, {
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (input, init) => {
 	const url = new URL(input instanceof Request ? input.url : input);
-	if (url.hostname !== MAIL_HOST) return realFetch(input, init);
+	if (url.hostname === LOCAL_HOST) return realFetch(input, init);
+	// Nothing else may leave the process, whatever the app calls one day.
+	if (url.hostname !== MAIL_HOST) throw new Error(`No request to ${url.hostname} from here`);
 	// One line per mail: JSON has no line break of its own.
 	if (typeof init?.body === 'string') process.stdout.write(`${MAIL_PREFIX}${init.body}\n`);
 	return new Response('{}');
@@ -48,7 +51,7 @@ Object.assign(process.env, {
 });
 await import(MAIN);
 
-const answer = await realFetch(`http://localhost:${PORT}/api/jobs/notifications-digest`, {
+const answer = await realFetch(`http://${LOCAL_HOST}:${PORT}/api/jobs/notifications-digest`, {
 	headers: { Authorization: `Bearer ${process.env.CRON_SECRET ?? ''}` },
 });
 const result = await answer.text();
