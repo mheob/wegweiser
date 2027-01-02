@@ -1,7 +1,6 @@
 /** The maintenance. Its files share the texts `tasks.attachments.*`, but for those that name the task. */
 export const maintenance = {
-	'maintenance.files.changed':
-		'Diese Durchführung wurde inzwischen geändert. Die Ansicht wird neu geladen.',
+	'maintenance.files.changed': 'Diese Durchführung wurde inzwischen geändert.',
 	'maintenance.files.notRemoved':
 		'Das Entfernen hat nicht geklappt. Prüfe, ob die Datei noch an der Durchführung hängt.',
 	'maintenance.files.unclear':

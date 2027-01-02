@@ -25,11 +25,11 @@ import { SessionStore } from '#/auth/session-store';
 import { AttachmentUploads, type Upload, type UploadProblem } from '#/files/attachment-uploads';
 import { AttachmentsApi } from '#/files/attachments-api';
 import { type FileOwner, isSameOwner, OWNER_TEXTS } from '#/files/file-owner';
+import { fileProblemReason, fileProblemText } from '#/files/file-problem-text';
 import { FileReloads } from '#/files/file-reloads';
 import { formatFileSize } from '#/files/file-size';
 import { I18n } from '#/i18n/i18n';
 import { TPipe } from '#/i18n/t-pipe';
-import { projectsProblemText } from '#/projects/projects-problem-text';
 import { LostSaves } from '#/tasks/lost-saves';
 import { IconComponent } from '#/ui/icon';
 
@@ -306,11 +306,12 @@ class FileList {
 	): void {
 		const { account, name, owner } = file;
 		this.reloads.reload(owner);
-		this.deleteProblem.set(projectsProblemText(code, this.translator));
+		this.deleteProblem.set(fileProblemText(code, this.translator));
 		// Only the one who deleted it learns of it.
 		if (!this.destroyed || account === undefined || account !== this.session.me()?.id) return;
 		const field = this.i18n.translate('tasks.attachments.heading');
-		this.lostSaves.add({ account, code, field, name, text: '' });
+		const reason = fileProblemReason(code);
+		this.lostSaves.add({ account, code, field, name, reason, text: '' });
 	}
 
 	private upload(files: readonly File[]): void {
@@ -373,7 +374,7 @@ class FileList {
 		}
 		return problem === 'tooLarge'
 			? this.i18n.translate('tasks.attachments.tooLarge', { max: this.max() })
-			: projectsProblemText(problem, this.translator);
+			: fileProblemText(problem, this.translator);
 	}
 }
 

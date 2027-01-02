@@ -213,6 +213,19 @@ describe(FileList, () => {
 		).toStrictEqual(lost);
 	});
 
+	it('says after the page was left that the execution of a deletion was changed', async () => {
+		const rendered = await render({ hold: ['remove'] });
+		await remove(rendered, 'a1');
+
+		rendered.fixture.destroy();
+		rendered.api.of('remove')[0]?.answer('maintenance_date_closed');
+		await settled();
+
+		expect(TestBed.inject(LostSaves).own()).toMatchObject([
+			{ name: 'Aufzug warten', reason: 'maintenance.files.changed' },
+		]);
+	});
+
 	it('offers only the download where the files cannot be changed', async () => {
 		const { fixture, host } = await render();
 		fixture.componentInstance.refusal.set('forbidden');

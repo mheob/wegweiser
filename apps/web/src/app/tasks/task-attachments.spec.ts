@@ -174,6 +174,14 @@ describe(TaskAttachments, () => {
 		expect(host.querySelector('a, input:not([hidden]), #file-add')).toBeNull();
 	});
 
+	it('offers nothing in an archived project while files are switched off', async () => {
+		const { host } = await render({ archived: true, attachmentsEnabled: false });
+
+		expect(host.textContent).toContain('weder angehängt noch geöffnet');
+		expect(host.textContent).toContain('Angebot.pdf');
+		expect(host.querySelector('a, button, input:not([hidden])')).toBeNull();
+	});
+
 	it('does not tell a reader without files that they are switched off', async () => {
 		const { host } = await render({
 			attachments: [],

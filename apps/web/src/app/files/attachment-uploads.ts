@@ -24,6 +24,7 @@ import { PendingWork } from '#/auth/pending-work';
 import { SessionStore } from '#/auth/session-store';
 import { AttachmentsApi } from '#/files/attachments-api';
 import { type FileOwner, isSameOwner, OWNER_TEXTS } from '#/files/file-owner';
+import { fileProblemReason } from '#/files/file-problem-text';
 import { FileReloads } from '#/files/file-reloads';
 import { I18n } from '#/i18n/i18n';
 import { LostSaves } from '#/tasks/lost-saves';
@@ -87,7 +88,8 @@ function problemOf(file: File, name: string): FileProblem | null {
 /**
  * The files on their way to tasks and to executions of the maintenance. They live as long as the app,
  * so that closing a page does not stop them, and belong to the account and the owner they were chosen
- * for. A failure after the owner was closed goes to `LostSaves`. While anything is sending, leaving the page asks first.
+ * for. A failure after the owner was closed goes to `LostSaves`. While anything is sending, leaving
+ * the page asks first.
  */
 @Injectable({ providedIn: 'root' })
 class AttachmentUploads {
@@ -422,12 +424,21 @@ class AttachmentUploads {
 	private report(
 		{ account, name: text, owner }: Entry,
 		code: ApiErrorCode,
-		reason?: MessageKey,
+		unclear?: MessageKey,
 	): void {
 		const name = this.shown.get(this.key(account, owner))?.name ?? '';
 		const field = this.i18n.translate('tasks.attachments.heading');
-		// The reasons given here are for a file that may be attached.
-		this.lostSaves.add({ account, code, field, name, reason, text, unclear: reason !== undefined });
+		// A text given here is for a file that may be attached.
+		const reason = unclear ?? fileProblemReason(code);
+		this.lostSaves.add({
+			account,
+			code,
+			field,
+			name,
+			reason,
+			text,
+			unclear: unclear !== undefined,
+		});
 	}
 
 	private isOwn(entry: Entry, owner = entry.owner): boolean {

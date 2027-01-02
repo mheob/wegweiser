@@ -625,6 +625,17 @@ describe(AttachmentUploads, () => {
 			},
 		);
 
+		it('says after the page was left that the execution was changed', async () => {
+			const { uploads } = create({ refuse: { announce: 'maintenance_date_closed' } });
+
+			uploads.add(DATE, [exampleFile('a.pdf')]);
+			await settled();
+
+			expect(TestBed.inject(LostSaves).own()).toMatchObject([
+				{ reason: 'maintenance.files.changed', text: 'a.pdf', unclear: false },
+			]);
+		});
+
 		it('does not speak of a task when it is unclear whether the file is there', async () => {
 			const { uploads } = create({ refuse: { confirm: 'request_failed' } });
 
