@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 
-import { addDays, continueRhythm, rhythmDate, type MaintenanceInterval } from '#/index';
+import { addDays, continueRhythm, countedDue, rhythmDate, type MaintenanceInterval } from '#/index';
 
 const monthly: MaintenanceInterval = { count: 1, unit: 'month' };
 const quarterly: MaintenanceInterval = { count: 3, unit: 'month' };
@@ -51,6 +51,20 @@ describe(rhythmDate, () => {
 
 	it('has the start alone for a single date', () => {
 		expect(rhythmDate('2027-05-01', { unit: 'once' }, 0)).toBe('2027-05-01');
+	});
+});
+
+describe(countedDue, () => {
+	it('is the original day of a moved date', () => {
+		const date = { due: '2027-04-15', originalDue: '2027-03-31' };
+
+		expect(countedDue('2026-12-31', date)).toBe('2027-03-31');
+	});
+
+	it('is the moved day when the rhythm starts at it', () => {
+		const date = { due: '2027-03-01', originalDue: '2027-03-31' };
+
+		expect(countedDue('2027-03-01', date)).toBe('2027-03-01');
 	});
 });
 

@@ -315,7 +315,12 @@ describe('maintenance responses', () => {
 			kind: 'updated',
 			occurredAt: '2027-03-03T08:00:00.000Z',
 		};
-		const detail = { ...entry, announcementReset: true, history: [event] };
+		const detail = {
+			...entry,
+			announcementReset: true,
+			history: [event],
+			reopenableDateId: null,
+		};
 
 		expect(maintenanceDetailSchema.parse(detail)).toStrictEqual(detail);
 	});

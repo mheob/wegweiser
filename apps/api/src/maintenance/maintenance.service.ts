@@ -29,14 +29,9 @@ import {
 	changeEntry,
 	changedMeanwhile,
 	closeDate,
-	notFound,
+	requireDetail,
 } from '#/maintenance/maintenance-change';
-import {
-	intervalOf,
-	listMaintenance,
-	maintenanceDetail,
-	noteOf,
-} from '#/maintenance/maintenance-views';
+import { intervalOf, listMaintenance, noteOf } from '#/maintenance/maintenance-views';
 import { berlinDate } from '#/notifications/berlin-time';
 
 /** In days from today. */
@@ -164,7 +159,7 @@ export class MaintenanceService {
 	 * @throws {ApiCodeException} 404 `not_found`.
 	 */
 	public async detail(entryId: string): Promise<MaintenanceDetail> {
-		return this.answer(this.db, entryId);
+		return requireDetail(this.db, entryId);
 	}
 
 	/**
@@ -231,7 +226,7 @@ export class MaintenanceService {
 					occurredAt: this.clock.now(),
 				});
 			}
-			return this.answer(tx, entryId);
+			return requireDetail(tx, entryId);
 		});
 	}
 
@@ -255,7 +250,7 @@ export class MaintenanceService {
 				await repository.update(entryId, { endedAt: now });
 				await repository.recordEvent({ actorId, entryId, kind: 'ended', occurredAt: now });
 			}
-			return this.answer(tx, entryId);
+			return requireDetail(tx, entryId);
 		});
 	}
 
@@ -285,7 +280,7 @@ export class MaintenanceService {
 				kind: 'resumed',
 				occurredAt: this.clock.now(),
 			});
-			return this.answer(tx, entryId);
+			return requireDetail(tx, entryId);
 		});
 	}
 
@@ -327,17 +322,5 @@ export class MaintenanceService {
 		const outcome = { state: 'not_done' } as const;
 		// A date that falls on today is not overdue yet.
 		await closeDate(change, { actorId, closedOn: addDays(today, YESTERDAY), date, now, outcome });
-	}
-
-	/**
-	 * @param db - The database, or the transaction of a change.
-	 * @param entryId - The entry.
-	 * @returns It as the api answers it.
-	 * @throws {ApiCodeException} 404 `not_found`.
-	 */
-	private async answer(db: Db, entryId: string): Promise<MaintenanceDetail> {
-		const detail = await maintenanceDetail(db, entryId);
-		if (detail === null) throw notFound();
-		return detail;
 	}
 }

@@ -48,6 +48,8 @@ interface MaintenanceEventData {
 	readonly due?: string;
 	/** The names of the changed fields. */
 	readonly fields?: readonly string[];
+	/** When a date is closed: the start of the rhythm before, which reopening the date restores. */
+	readonly rhythmStart?: string;
 }
 
 interface NewMaintenanceEvent {
@@ -63,6 +65,8 @@ interface NewMaintenanceEvent {
 interface MaintenanceEventRecord {
 	readonly id: string;
 	readonly actor: PersonRef;
+	/** The date it is about, which may be gone; null for one of the entry itself. */
+	readonly dateId: string | null;
 	readonly kind: MaintenanceEventKind;
 	readonly data: MaintenanceEventData;
 	readonly occurredAt: Readonly<Date>;
@@ -123,12 +127,20 @@ interface MaintenanceRepository {
 	readonly listedDates: () => Promise<DateRecord[]>;
 	/** @returns The open date of the entry, or `null` once it has ended. */
 	readonly openDate: (entryId: string) => Promise<DateRecord | null>;
+	/** @returns The date, or `null`. */
+	readonly findDate: (dateId: string) => Promise<DateRecord | null>;
 	readonly hasClosedDate: (entryId: string) => Promise<boolean>;
-	/** Adds any number of dates. The database refuses a second open one of an entry. */
-	readonly addDates: (dates: readonly NewDate[]) => Promise<void>;
+	/**
+	 * Adds any number of dates. The database refuses a second open one of an entry.
+	 *
+	 * @returns Their ids, in the same order.
+	 */
+	readonly addDates: (dates: readonly NewDate[]) => Promise<string[]>;
 	/** Changes at least one column. */
 	readonly updateDate: (dateId: string, changes: DateChanges) => Promise<void>;
 	readonly removeDate: (dateId: string) => Promise<void>;
+	/** Removes the dates that the closing of this one created: the next one and the skipped ones. */
+	readonly removeCreatedDates: (dateId: string) => Promise<void>;
 	/** @returns The history of the entry, newest first. */
 	readonly events: (entryId: string) => Promise<MaintenanceEventRecord[]>;
 	readonly recordEvent: (event: NewMaintenanceEvent) => Promise<void>;
@@ -212,6 +224,7 @@ async function listEvents(db: Db, entryId: string): Promise<MaintenanceEventReco
 		.select({
 			...PERSON_COLUMNS,
 			data: maintenanceEvents.data,
+			dateId: maintenanceEvents.dateId,
 			eventId: maintenanceEvents.id,
 			kind: maintenanceEvents.kind,
 			occurredAt: maintenanceEvents.occurredAt,
@@ -224,6 +237,7 @@ async function listEvents(db: Db, entryId: string): Promise<MaintenanceEventReco
 		(
 			row: PersonRow & {
 				readonly data: unknown;
+				readonly dateId: string | null;
 				readonly eventId: bigint;
 				readonly kind: MaintenanceEventKind;
 				readonly occurredAt: Readonly<Date>;
@@ -233,6 +247,7 @@ async function listEvents(db: Db, entryId: string): Promise<MaintenanceEventReco
 			// `recordEvent` is the only writer of `data`.
 			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see above
 			data: row.data as MaintenanceEventData,
+			dateId: row.dateId,
 			id: String(row.eventId),
 			kind: row.kind,
 			occurredAt: row.occurredAt,
@@ -250,7 +265,12 @@ function createMaintenanceRepository(db: Db): MaintenanceRepository {
 	return {
 		async addDates(dates) {
 			// Drizzle refuses an insert without rows.
-			if (dates.length > 0) await db.insert(maintenanceDates).values([...dates]);
+			if (dates.length === 0) return [];
+			const added = await db
+				.insert(maintenanceDates)
+				.values([...dates])
+				.returning({ id: maintenanceDates.id });
+			return added.map(({ id }: Readonly<{ id: string }>) => id);
 		},
 
 		async create(entry) {
@@ -275,6 +295,11 @@ function createMaintenanceRepository(db: Db): MaintenanceRepository {
 
 		async events(entryId) {
 			return listEvents(db, entryId);
+		},
+
+		async findDate(dateId) {
+			const rows = await db.select().from(maintenanceDates).where(eq(maintenanceDates.id, dateId));
+			return rows.at(0) ?? null;
 		},
 
 		async findEntry(entryId) {
@@ -345,6 +370,10 @@ function createMaintenanceRepository(db: Db): MaintenanceRepository {
 			await db.delete(maintenanceEntries).where(eq(maintenanceEntries.id, entryId));
 		},
 
+		async removeCreatedDates(dateId) {
+			await db.delete(maintenanceDates).where(eq(maintenanceDates.createdByDateId, dateId));
+		},
+
 		async removeDate(dateId) {
 			await db.delete(maintenanceDates).where(eq(maintenanceDates.id, dateId));
 		},
@@ -384,6 +413,7 @@ function createMaintenanceRepository(db: Db): MaintenanceRepository {
 }
 
 export type {
+	DateChanges,
 	DateRecord,
 	EntryRecord,
 	MaintenanceEventRecord,

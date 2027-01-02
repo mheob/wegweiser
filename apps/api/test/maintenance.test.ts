@@ -3,21 +3,16 @@ import { randomUUID } from 'node:crypto';
 
 import {
 	API_PATHS,
-	type CreateMaintenanceRequest,
 	type ListedMaintenance,
-	type MaintenanceDetail,
 	type MaintenanceInput,
 	type Role,
-	createdResponseSchema,
-	maintenanceDetailSchema,
 	maintenanceListResponseSchema,
 	maintenancePeopleResponseSchema,
 } from '@wegweiser/shared';
-import { and, eq, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import request from 'supertest';
 import { afterEach, describe, expect, it } from 'vite-plus/test';
 
-import { DB, type Db } from '#/db/client';
 import {
 	maintenanceDates,
 	maintenanceEntries,
@@ -31,20 +26,27 @@ import { changeEntry, closeDate } from '#/maintenance/maintenance-change';
 import { countQueries } from '#test/count-queries';
 import { asOwner, failureOf } from '#test/db-roles';
 import { captureLogs } from '#test/logs';
-import { createTestApp, type TestApp } from '#test/test-app';
 import {
-	type Route,
-	type SignedIn,
-	answerOf,
-	createUser,
-	signedIn,
-	write,
-	writeRequest,
-} from '#test/users';
+	type Changes,
+	type NewDate,
+	type Setup,
+	BARE,
+	MAINTENANCE,
+	NOW,
+	change,
+	create,
+	datesOf,
+	fieldsOf,
+	get,
+	read,
+	send,
+	setOpenDate,
+	startMaintenance,
+} from '#test/maintenance';
+import type { TestApp } from '#test/test-app';
+import { type Route, answerOf, createUser, signedIn, write, writeRequest } from '#test/users';
 
-const MAINTENANCE = API_PATHS.maintenance;
 const EVIL_ORIGIN = 'https://evil.example';
-const NOW = new Date('2027-01-10T09:00:00.000Z');
 
 const UNAUTHENTICATED = { body: { error: 'unauthenticated' }, status: 401 };
 const FORBIDDEN = { body: { error: 'forbidden' }, status: 403 };
@@ -56,70 +58,10 @@ const NOT_ASSIGNABLE = { body: { error: 'not_assignable' }, status: 409 };
 const IN_USE = { body: { error: 'provider_in_use' }, status: 409 };
 const DONE = { body: {}, status: 204 };
 
-/** An inspection every quarter by the property management, due at the end of March. */
-const BARE = {
-	announceDays: null,
-	due: '2027-03-31',
-	interval: { count: 3, unit: 'month' },
-	kind: 'inspection',
-	name: 'Sichtprüfung Gelände',
-	note: null,
-	performer: 'property_management',
-	place: 'Gelände',
-	providerId: null,
-	reportExpected: false,
-	responsibleIds: [],
-} satisfies CreateMaintenanceRequest;
-
 const NOTE = {
 	content: [{ content: [{ text: 'Schlüssel beim Beirat.', type: 'text' }], type: 'paragraph' }],
 	type: 'doc',
 } satisfies MaintenanceInput['note'];
-
-type NewDate = typeof maintenanceDates.$inferInsert;
-
-interface Setup {
-	readonly app: TestApp;
-	readonly db: Db;
-	readonly board: SignedIn;
-	/** Moves the app's time. */
-	readonly setTime: (time: string) => void;
-}
-
-type Changes = Readonly<Partial<CreateMaintenanceRequest>>;
-
-/**
- * @param changes - What differs from `BARE`.
- * @returns The fields of an entry, without a due date.
- */
-function fieldsOf(changes: Changes = {}): MaintenanceInput {
-	const { due: _due, ...fields } = { ...BARE, ...changes };
-	return fields;
-}
-
-/**
- * @param setup - The app.
- * @param path - What follows `/api/maintenance`.
- * @returns The answer to the board.
- */
-async function get(setup: Setup, path = ''): Promise<request.Response> {
-	return request(setup.app.getHttpServer())
-		.get(`${MAINTENANCE}${path}`)
-		.set('Cookie', setup.board.cookie);
-}
-
-/**
- * @param setup - The app.
- * @param id - The entry.
- * @returns The entry as the board reads it.
- */
-async function read(setup: Setup, id: string): Promise<MaintenanceDetail> {
-	const res = await get(setup, `/${id}`);
-
-	expect(res.status).toBe(200);
-
-	return maintenanceDetailSchema.parse(res.body);
-}
 
 /**
  * @param setup - The app.
@@ -131,44 +73,6 @@ async function list(setup: Setup): Promise<ListedMaintenance[]> {
 	expect(res.status).toBe(200);
 
 	return maintenanceListResponseSchema.parse(res.body).entries;
-}
-
-/**
- * @param setup - The app.
- * @param route - The method and what follows `/api/maintenance`.
- * @param body - The body.
- * @returns The answer to the board.
- */
-async function send(setup: Setup, route: Route, body: object): Promise<request.Response> {
-	const [method, path] = route;
-	return write(setup.app, setup.board.cookie, [method, `${MAINTENANCE}${path}`]).send(body);
-}
-
-/**
- * @param setup - The app.
- * @param changes - What differs from `BARE`.
- * @returns The new entry's id.
- */
-async function create(setup: Setup, changes: Changes = {}): Promise<string> {
-	const res = await send(setup, ['post', ''], { ...BARE, ...changes });
-
-	expect(res.status).toBe(201);
-
-	return createdResponseSchema.parse(res.body).id;
-}
-
-/**
- * @param setup - The app.
- * @param route - The method and what follows `/api/maintenance`.
- * @param body - The body.
- * @returns The entry the change answered.
- */
-async function change(setup: Setup, route: Route, body: object): Promise<MaintenanceDetail> {
-	const res = await send(setup, route, body);
-
-	expect(res.status).toBe(200);
-
-	return maintenanceDetailSchema.parse(res.body);
 }
 
 /**
@@ -207,22 +111,6 @@ async function addDone(
 
 /**
  * @param setup - The app.
- * @param entryId - The entry, whose open date changes past the routes.
- * @param columns - The new values.
- */
-async function setOpenDate(
-	setup: Setup,
-	entryId: string,
-	columns: Readonly<Partial<NewDate>>,
-): Promise<void> {
-	await setup.db
-		.update(maintenanceDates)
-		.set(columns)
-		.where(and(eq(maintenanceDates.entryId, entryId), eq(maintenanceDates.state, 'open')));
-}
-
-/**
- * @param setup - The app.
  * @param company - Its name.
  * @param archivedAt - When it was archived.
  * @returns The id of a new provider.
@@ -248,14 +136,6 @@ function withProvider(providerId: string): Changes {
 }
 
 /**
- * @param entry - An entry.
- * @returns Its dates as state and due date.
- */
-function datesOf(entry: Readonly<Pick<MaintenanceDetail, 'dates'>>): [string, string][] {
-	return entry.dates.map(({ due, state }) => [state, due]);
-}
-
-/**
  * @param id - An entry.
  * @returns Every write route, with a valid body.
  */
@@ -273,17 +153,9 @@ describe('the maintenance api', () => {
 	let app: TestApp | undefined;
 
 	async function start(): Promise<Setup> {
-		let time = NOW;
-		app = await createTestApp({ clock: { now: () => new Date(time) } });
-		const board = await signedIn(app, { name: 'Erika Beispiel', roles: ['board'] });
-		return {
-			app,
-			board,
-			db: app.get<Db>(DB),
-			setTime: (next) => {
-				time = new Date(next);
-			},
-		};
+		const setup = await startMaintenance();
+		({ app } = setup);
+		return setup;
 	}
 
 	afterEach(async () => {
@@ -352,6 +224,7 @@ describe('the maintenance api', () => {
 				performer: 'provider',
 				place: 'Aufzug 1',
 				provider: { archived: false, company: 'Beispiel Aufzüge GmbH', id: providerId },
+				reopenableDateId: null,
 				reportExpected: true,
 				responsible: [
 					{ active: true, id: setup.board.id, name: 'Erika Beispiel' },

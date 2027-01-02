@@ -23,6 +23,7 @@ import {
 	createMaintenanceRepository,
 } from '#/db/maintenance-repository';
 import { createProvidersRepository } from '#/db/providers-repository';
+import { reversibleClosing } from '#/maintenance/maintenance-reversal';
 
 // How the api answers the entries of the maintenance.
 
@@ -186,7 +187,8 @@ async function maintenanceDetail(db: Db, entryId: string): Promise<MaintenanceDe
 		...entry,
 		dates: dates.map((date) => toDate(date)),
 		history: events.map((event) => toEvent(event)),
+		reopenableDateId: reversibleClosing(record, dates, events)?.dateId ?? null,
 	};
 }
 
-export { intervalOf, listMaintenance, maintenanceDetail, noteOf };
+export { intervalOf, listMaintenance, maintenanceDetail, noteOf, toDate };

@@ -338,6 +338,8 @@ const maintenanceDetailSchema = extend(listedMaintenanceSchema, {
 	/** Set when the change moved the start of an announced outage and removed the tick. */
 	announcementReset: optional(literal(true)),
 	history: array(maintenanceEventSchema),
+	/** The date whose closing can be taken back right now, by the rule of the route `reopen`. */
+	reopenableDateId: nullable(uuid()),
 });
 type MaintenanceDetail = Infer<typeof maintenanceDetailSchema>;
 

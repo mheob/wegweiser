@@ -1,5 +1,10 @@
 import { HttpStatus } from '@nestjs/common';
-import { type Continuation, continueRhythm } from '@wegweiser/shared';
+import {
+	type Continuation,
+	type MaintenanceDetail,
+	continueRhythm,
+	countedDue,
+} from '@wegweiser/shared';
 
 import { ApiCodeException } from '#/common/api-error';
 import type { Db } from '#/db/client';
@@ -9,7 +14,7 @@ import {
 	type MaintenanceRepository,
 	createMaintenanceRepository,
 } from '#/db/maintenance-repository';
-import { intervalOf } from '#/maintenance/maintenance-views';
+import { intervalOf, maintenanceDetail } from '#/maintenance/maintenance-views';
 
 // What every change of an entry, or of one of its dates, goes through.
 
@@ -67,6 +72,50 @@ async function changeEntry<T>(
 	});
 }
 
+/** What a change of one date works with. */
+interface DateChange extends EntryChange {
+	/** The date, as it was before the change. */
+	readonly date: DateRecord;
+}
+
+/**
+ * Runs a change of one date, as `changeEntry`.
+ *
+ * @param db - The database.
+ * @param base - The date and the revision of its entry the change is based on.
+ * @param base.dateId - The date.
+ * @param base.revision - The revision the person saw.
+ * @param fn - The change.
+ * @returns What `fn` returns, after the commit.
+ * @throws {ApiCodeException} 404 `not_found`, 409 `maintenance_changed` for another revision.
+ */
+async function changeDate<T>(
+	db: Db,
+	{ dateId, revision }: { readonly dateId: string; readonly revision: number },
+	fn: (change: DateChange) => Promise<T>,
+): Promise<T> {
+	const found = await createMaintenanceRepository(db).findDate(dateId);
+	if (found === null) throw notFound();
+	return changeEntry(db, { entryId: found.entryId, revision }, async (change) => {
+		// Again under the lock: it may have changed since, or be gone.
+		const date = await change.repository.findDate(dateId);
+		if (date === null) throw notFound();
+		return fn({ ...change, date });
+	});
+}
+
+/**
+ * @param db - The database, or the transaction of a change.
+ * @param entryId - The entry.
+ * @returns It as the api answers it.
+ * @throws {ApiCodeException} 404 `not_found`.
+ */
+async function requireDetail(db: Db, entryId: string): Promise<MaintenanceDetail> {
+	const detail = await maintenanceDetail(db, entryId);
+	if (detail === null) throw notFound();
+	return detail;
+}
+
 /** How a date ends. */
 type Outcome =
 	| (Pick<DateRecord, 'note' | 'participants' | 'reportSeenAt' | 'reportSeenBy'> & {
@@ -101,9 +150,7 @@ async function closeDate(change: EntryChange, closing: Closing): Promise<Continu
 	const closed = { closedAt: now, closedBy: actorId };
 	const continuation = continueRhythm({
 		closedOn,
-		// A new interval starts at the date as it was moved. Its original day, when later, would hide the
-		// dates of the new rhythm up to then.
-		due: entry.rhythmStart === date.due ? date.due : date.originalDue,
+		due: countedDue(entry.rhythmStart, date),
 		interval: intervalOf(entry),
 		start: entry.rhythmStart,
 	});
@@ -121,5 +168,5 @@ async function closeDate(change: EntryChange, closing: Closing): Promise<Continu
 	return continuation;
 }
 
-export type { EntryChange };
-export { changedMeanwhile, changeEntry, closeDate, notFound };
+export type { DateChange, EntryChange, Outcome };
+export { changedMeanwhile, changeDate, changeEntry, closeDate, requireDetail };

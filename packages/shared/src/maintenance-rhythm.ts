@@ -60,10 +60,28 @@ interface Continuation {
 interface ContinueRhythmInput {
 	readonly start: string;
 	readonly interval: MaintenanceInterval;
-	/** The due date of the date that is closed, as it was before any move. */
+	/** The due date of the date that is closed, as `countedDue` says. */
 	readonly due: string;
 	/** The day it was done or dropped. */
 	readonly closedOn: string;
+}
+
+/**
+ * A new interval starts the rhythm at the open date as it was moved. Its original day, when later,
+ * would hide the dates of the new rhythm up to then.
+ *
+ * @param rhythmStart - The first day of the rhythm.
+ * @param date - A date of the entry.
+ * @param date.due - The day it is due, as it was last moved.
+ * @param date.originalDue - The day the rhythm gave it.
+ * @returns The due date the rhythm continues from when the date is closed. A next date comes after
+ *   it, and after the day of the closing.
+ */
+function countedDue(
+	rhythmStart: string,
+	date: { readonly due: string; readonly originalDue: string },
+): string {
+	return rhythmStart === date.due ? date.due : date.originalDue;
 }
 
 /**
@@ -89,4 +107,4 @@ function continueRhythm(input: ContinueRhythmInput): Continuation {
 }
 
 export type { Continuation, ContinueRhythmInput };
-export { addDays, continueRhythm, rhythmDate };
+export { addDays, continueRhythm, countedDue, rhythmDate };
