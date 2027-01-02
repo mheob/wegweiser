@@ -38,8 +38,11 @@ const NOTE: Chosen = {
  * @param files - What is chosen.
  */
 async function chooseByKeyboard(page: Page, panel: Locator, files: Chosen[]): Promise<void> {
-	await tabTo(page, panel.getByRole('button', { name: 'Datei hinzufügen' }));
+	// Waiting switches on the interception of the browser's dialog, and Playwright does not await
+	// that: a key that follows at once can overtake it, and the choice is lost. So the wait starts
+	// before the way to the button, whose answers from the page come after the switch.
 	const chooser = page.waitForEvent('filechooser');
+	await tabTo(page, panel.getByRole('button', { name: 'Datei hinzufügen' }));
 	await page.keyboard.press('Enter');
 	const selection = await chooser;
 	await selection.setFiles(files);
