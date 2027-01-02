@@ -36,7 +36,7 @@ export const maintenanceArea = {
 	'maintenance.detail.edit': 'Bearbeiten',
 	'maintenance.detail.end': 'Beenden',
 	'maintenance.detail.endText':
-		'Es gibt dann keine neuen Termine. Ein überfälliger offener Termin gilt als nicht erledigt, sonst wird er entfernt. Das Protokoll bleibt.',
+		'Es gibt dann keine neuen Termine. Ein überfälliger offener Termin gilt als nicht erledigt, ebenso alle Termine, die seither vergangen sind. Sonst wird der offene Termin entfernt. Das Protokoll bleibt.',
 	'maintenance.detail.endTitle': '„{name}“ beenden?',
 	'maintenance.detail.ended': 'Der Eintrag ist beendet.',
 	'maintenance.detail.endedOn':

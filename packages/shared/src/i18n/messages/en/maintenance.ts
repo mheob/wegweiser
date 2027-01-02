@@ -33,7 +33,7 @@ export const maintenance = {
 	'maintenance.detail.edit': 'Edit',
 	'maintenance.detail.end': 'End',
 	'maintenance.detail.endText':
-		'There are no new dates then. An overdue open date counts as not done, otherwise it is removed. The log stays.',
+		'There are no new dates then. An overdue open date counts as not done, and so do all dates that have passed since then. Otherwise the open date is removed. The log stays.',
 	'maintenance.detail.endTitle': 'End “{name}”?',
 	'maintenance.detail.ended': 'The entry has ended.',
 	'maintenance.detail.endedOn': 'Ended on {date}. There are no new dates; the log stays.',

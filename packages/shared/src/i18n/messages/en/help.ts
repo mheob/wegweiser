@@ -122,7 +122,7 @@ export const help = {
 	'help.guide.maintenanceEntries.step7.text':
 		'Choose the name of an entry to open it. With "Edit" you change its details. A new repetition counts from the open date.',
 	'help.guide.maintenanceEntries.step8.text':
-		'When you no longer need an entry, choose "End". There are no new dates then. An overdue open date is logged as "Not done", otherwise it is removed. The log stays, and "Resume" brings the entry back. "Delete" is at the very bottom and works only while nothing is logged, for example for an entry added by mistake.',
+		'When you no longer need an entry, choose "End". There are no new dates then. An overdue open date is logged as "Not done", and so are all dates that have passed since then. Otherwise the open date is removed. The log stays, and "Resume" brings the entry back. "Delete" is at the very bottom and works only while nothing is logged, for example for an entry added by mistake.',
 	'help.guide.maintenanceEntries.title': 'Add maintenance entries',
 	'help.guide.maintenanceLog.lead':
 		'On the page of an entry you plan the next date and record what happened.',

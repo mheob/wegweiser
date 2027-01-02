@@ -119,7 +119,7 @@ export const helpArea = {
 	'help.guide.maintenanceEntries.step7.text':
 		'Wähle den Namen eines Eintrags, um ihn zu öffnen. Mit »Bearbeiten« änderst du die Angaben. Änderst du die Wiederholung, zählt sie vom offenen Termin an.',
 	'help.guide.maintenanceEntries.step8.text':
-		'Braucht ihr einen Eintrag nicht mehr, wähle »Beenden«. Es gibt dann keine neuen Termine. Ein überfälliger offener Termin steht danach als »Nicht erledigt« im Protokoll, sonst wird er entfernt. Das Protokoll bleibt, und mit »Fortsetzen« nehmt ihr ihn wieder in Gebrauch. »Löschen« steht ganz unten und geht nur, solange nichts protokolliert ist, zum Beispiel bei einem versehentlich angelegten Eintrag.',
+		'Braucht ihr einen Eintrag nicht mehr, wähle »Beenden«. Es gibt dann keine neuen Termine. Ein überfälliger offener Termin steht danach als »Nicht erledigt« im Protokoll, ebenso alle Termine, die seither vergangen sind. Sonst wird der offene Termin entfernt. Das Protokoll bleibt, und mit »Fortsetzen« nehmt ihr ihn wieder in Gebrauch. »Löschen« steht ganz unten und geht nur, solange nichts protokolliert ist, zum Beispiel bei einem versehentlich angelegten Eintrag.',
 	'help.guide.maintenanceEntries.title': 'Wartungen anlegen',
 	'help.guide.maintenanceLog.lead':
 		'Auf der Seite eines Eintrags planst du den nächsten Termin und hältst fest, was passiert ist.',
