@@ -28,7 +28,7 @@ export const help = {
 		'Die Durchführung ist eingetragen, aber noch hat niemand aus dem Beirat den Bericht gesehen. Erst mit »Bericht gesehen« ist das nachgeprüft. Wird kein Bericht erwartet, steht dort nur »Erledigt«.',
 	'help.hint.notifications.label': 'Worüber benachrichtigt mich WEGweiser?',
 	'help.hint.notifications.text':
-		'Du bekommst eine Benachrichtigung, wenn dich jemand für eine Aufgabe verantwortlich macht, auch über eine deiner Rollen, wenn eine offene Aufgabe, für die du verantwortlich bist, heute fällig ist, wenn es einen neuen Kommentar zu einer Aufgabe gibt, für die du verantwortlich bist, an der du beteiligt bist oder die du kommentiert hast, und wenn jemand deine Rollen ändert.',
+		'Du bekommst eine Benachrichtigung, wenn dich jemand für eine Aufgabe verantwortlich macht, auch über eine deiner Rollen, wenn eine offene Aufgabe, für die du verantwortlich bist, heute fällig ist, wenn es einen neuen Kommentar zu einer Aufgabe gibt, für die du verantwortlich bist, an der du beteiligt bist oder die du kommentiert hast, und wenn jemand deine Rollen ändert. Der Beirat bekommt auch Erinnerungen an die Wartung.',
 	'help.hint.passkey.label': 'Was ist ein Passkey?',
 	'help.hint.passkey.text':
 		'Ein Passkey ersetzt das Passwort. Du bestätigst die Anmeldung auf deinem Gerät mit Fingerabdruck, Gesicht oder der PIN des Geräts.',

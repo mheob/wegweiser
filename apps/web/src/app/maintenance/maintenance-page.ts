@@ -1,4 +1,5 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- DOM types and the shared types are mutable */
+/* oxlint-disable import/max-dependencies -- the lists, their filters and the form of one page */
 import {
 	ChangeDetectionStrategy,
 	Component,
@@ -15,14 +16,12 @@ import {
 import { RouterLink } from '@angular/router';
 import {
 	type ApiErrorCode,
-	type AttentionPoint,
 	type MaintenanceDate,
 	type MaintenanceInput,
 	MAINTENANCE_KINDS,
 	MAINTENANCE_PERFORMERS,
 	type MessageKey,
 	type Moment,
-	outageStart,
 	registerMaintenanceTexts,
 	type Translator,
 } from '@wegweiser/shared';
@@ -54,6 +53,8 @@ import {
 	dateStatus,
 	MaintenanceStatusChipComponent,
 } from '#/maintenance/maintenance-status-chip';
+import { shownToDo } from '#/maintenance/to-do-text';
+import { summaryText } from '#/maintenance/weeks-text';
 import { catchLostFocus } from '#/providers/lost-focus';
 import { ProvidersApi } from '#/providers/providers-api';
 import { formatDue, todayInBerlin } from '#/tasks/due-date';
@@ -70,6 +71,8 @@ interface ShownRow {
 	readonly name: string;
 	readonly next: string | null;
 	readonly performer: string;
+	/** A weekly entry has weeks instead of a next date. */
+	readonly weekly: boolean;
 }
 
 const NO_FILTER: MaintenanceFilter = { ended: false, kind: '', performer: '' };
@@ -149,17 +152,14 @@ class MaintenancePage {
 		);
 	});
 
-	protected readonly toDo = computed(() =>
-		this.groups().toDo.map(({ date, entry, point }) => ({
-			detail: this.toDoText(point, date),
-			entryId: entry.id,
-			followUp: point.kind === 'overdue' && entry.performer === 'property_management',
-			id: `${date.id}-${point.kind}`,
-			name: entry.name,
-			performer: performerText(entry, this.translator),
-			status: point.kind,
-		})),
-	);
+	protected readonly toDo = computed(() => {
+		const texts = {
+			locale: this.i18n.locale(),
+			t: this.translator,
+			today: todayInBerlin(new Date()),
+		};
+		return this.groups().toDo.map((line) => shownToDo(line, texts));
+	});
 	protected readonly ahead = computed(() =>
 		this.groups().ahead.map(({ appointment, date, entry }) => ({
 			detail: this.plannedText({ appointment, due: date.due }),
@@ -168,6 +168,14 @@ class MaintenancePage {
 			name: entry.name,
 			performer: performerText(entry, this.translator),
 			status: dateStatus(entry, { ...date, appointment }),
+		})),
+	);
+	protected readonly weekly = computed(() =>
+		this.groups().weekly.map(({ entry, summary }) => ({
+			entryId: entry.id,
+			name: entry.name,
+			performer: performerText(entry, this.translator),
+			summary: summaryText(summary, this.translator),
 		})),
 	);
 	protected readonly places = computed(() =>
@@ -302,6 +310,7 @@ class MaintenancePage {
 			name: entry.name,
 			next: next === null ? null : this.plannedText(next),
 			performer: performerText(entry, this.translator),
+			weekly: entry.weekly !== null,
 		};
 	}
 
@@ -323,26 +332,6 @@ class MaintenancePage {
 		if (time === null) return this.day('maintenance.on', date);
 		const values = { date: formatDue(date, this.i18n.locale()), time };
 		return this.i18n.translate('maintenance.at', values);
-	}
-
-	/**
-	 * @param date - A date with an outage that is to be announced.
-	 * @param by - The last day to announce it.
-	 * @returns When the outage starts and until when to announce it.
-	 */
-	private announceText(date: MaintenanceDate, by: string): string {
-		const locale = this.i18n.locale();
-		const start = outageStart(date);
-		return this.i18n.translate('maintenance.announceOutage', {
-			date: formatDue(by, locale),
-			start: start === null ? '' : formatDue(start, locale),
-		});
-	}
-
-	private toDoText({ kind, on }: AttentionPoint, date: MaintenanceDate): string {
-		if (kind === 'announce') return this.announceText(date, on);
-		if (kind === 'report_missing') return this.day('maintenance.doneOn', on);
-		return this.day('maintenance.due', date.due);
 	}
 }
 

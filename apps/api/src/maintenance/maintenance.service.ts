@@ -11,6 +11,8 @@ import {
 	type ResumeMaintenanceRequest,
 	type UpdateMaintenanceRequest,
 	addDays,
+	isWeekly,
+	weekStartOf,
 } from '@wegweiser/shared';
 
 import { ApiCodeException } from '#/common/api-error';
@@ -23,6 +25,7 @@ import {
 	type ResponsibleRecord,
 	createMaintenanceRepository,
 } from '#/db/maintenance-repository';
+import { createMaintenanceWeeksRepository } from '#/db/maintenance-weeks-repository';
 import { createProvidersRepository } from '#/db/providers-repository';
 import {
 	type EntryChange,
@@ -36,6 +39,9 @@ import { berlinDate } from '#/notifications/berlin-time';
 
 /** In days from today. */
 const YESTERDAY = -1;
+const DAYS_PER_WEEK = 7;
+/** The index of the last of a list. */
+const LAST = -1;
 
 type Fields = Readonly<MaintenanceInput>;
 
@@ -93,6 +99,49 @@ function changedFields(before: Fields, after: Fields): string[] {
 	return [...comparable(after)].flatMap(([name, value]) =>
 		isDeepStrictEqual(value, old.get(name)) ? [] : [name],
 	);
+}
+
+/**
+ * @param tx - The transaction, after the lock of the entry.
+ * @param entryId - A weekly entry that has ended.
+ * @param due - A day in the week from which a person wants it checked again.
+ * @returns The first week of its new period: that one, or the first after the weeks it had.
+ */
+async function resumedWeek(tx: Db, entryId: string, due: string): Promise<string> {
+	const logs = await createMaintenanceWeeksRepository(tx).logsOf([entryId]);
+	const after = (logs.get(entryId)?.periods ?? []).flatMap(({ to }) =>
+		to === null ? [] : [addDays(to, DAYS_PER_WEEK)],
+	);
+	const first = weekStartOf(due);
+	// Days as `yyyy-MM-dd` sort as text.
+	return [first, ...after].toSorted((a, b) => a.localeCompare(b)).at(LAST) ?? first;
+}
+
+/**
+ * @param repository - The repository of the transaction.
+ * @param entry - An entry.
+ * @returns It as a person would save it without a change.
+ */
+async function storedFields(
+	repository: MaintenanceRepository,
+	entry: EntryRecord,
+): Promise<MaintenanceInput> {
+	const responsible = await repository.responsible([entry.id]);
+	return fieldsOf(
+		entry,
+		responsible.map(({ person }: ResponsibleRecord) => person.id),
+	);
+}
+
+/**
+ * @param entry - An entry.
+ * @param after - Its new state.
+ * @throws {ApiCodeException} 409 `maintenance_rhythm_fixed` when it would become weekly, or no
+ *   longer be.
+ */
+function requireSameKind(entry: EntryRecord, after: Fields): void {
+	if (isWeekly(intervalOf(entry)) === isWeekly(after.interval)) return;
+	throw new ApiCodeException(HttpStatus.CONFLICT, 'maintenance_rhythm_fixed');
 }
 
 /** What an entry has already: it may stay, even when it could not be chosen any more. */
@@ -165,7 +214,8 @@ export class MaintenanceService {
 	}
 
 	/**
-	 * Creates an entry with its first date, which starts the rhythm.
+	 * Creates an entry with its first date, which starts the rhythm. A weekly one has no dates: it is
+	 * checked from the week of that day on.
 	 *
 	 * @param actorId - Who creates it.
 	 * @param request - The entry.
@@ -173,7 +223,8 @@ export class MaintenanceService {
 	 * @throws {ApiCodeException} 409 `not_assignable`.
 	 */
 	public async create(actorId: string, request: CreateMaintenanceRequest): Promise<string> {
-		const { due } = request;
+		const { due, interval } = request;
+		const weekly = isWeekly(interval);
 		const now = this.clock.now();
 		return createMaintenanceRepository(this.db).transaction(async (repository, tx) => {
 			await requireAssignable(repository, tx, { after: request, before: NOTHING_CHOSEN });
@@ -181,23 +232,27 @@ export class MaintenanceService {
 				...columnsOf(request),
 				createdAt: now,
 				createdBy: actorId,
-				rhythmStart: due,
+				rhythmStart: weekly ? weekStartOf(due) : due,
 			});
 			await repository.replaceResponsible(entryId, request.responsibleIds);
-			await repository.addDates([{ due, entryId, originalDue: due, state: 'open' }]);
+			await (weekly
+				? createMaintenanceWeeksRepository(tx).openPeriod(entryId, weekStartOf(due))
+				: repository.addDates([{ due, entryId, originalDue: due, state: 'open' }]));
 			await repository.recordEvent({ actorId, entryId, kind: 'created', occurredAt: now });
 			return entryId;
 		});
 	}
 
 	/**
-	 * Replaces the fields of an entry. A new interval starts the rhythm anew at the open date.
+	 * Replaces the fields of an entry. A new interval starts the rhythm anew at the open date. An entry
+	 * stays weekly, or not: its log would not fit the other kind.
 	 *
 	 * @param actorId - Who changes it.
 	 * @param entryId - The entry.
 	 * @param request - Its new state and the revision it is based on.
 	 * @returns The entry after the change.
-	 * @throws {ApiCodeException} 404 `not_found`, 409 `maintenance_changed`, 409 `not_assignable`.
+	 * @throws {ApiCodeException} 404 `not_found`, 409 `maintenance_changed`, 409 `not_assignable`,
+	 *   409 `maintenance_rhythm_fixed`.
 	 */
 	public async update(
 		actorId: string,
@@ -206,11 +261,8 @@ export class MaintenanceService {
 	): Promise<MaintenanceDetail> {
 		const { revision, ...after } = request;
 		return changeEntry(this.db, { entryId, revision }, async ({ entry, repository, tx }) => {
-			const responsible = await repository.responsible([entryId]);
-			const before = fieldsOf(
-				entry,
-				responsible.map(({ person }: ResponsibleRecord) => person.id),
-			);
+			requireSameKind(entry, after);
+			const before = await storedFields(repository, entry);
 			await requireAssignable(repository, tx, { after, before });
 			const fields = changedFields(before, after);
 			const open = fields.includes('interval') ? await repository.openDate(entryId) : null;
@@ -234,8 +286,8 @@ export class MaintenanceService {
 
 	/**
 	 * Ends an entry. An open date whose original day has passed is logged as not done, also when it was
-	 * moved, with those skipped before today; any other is removed. An entry that has ended already
-	 * keeps its end.
+	 * moved, with those skipped before today; any other is removed. The weeks of a weekly entry end with
+	 * the one before the running one. An entry that has ended already keeps its end.
 	 *
 	 * @param actorId - Who ends it.
 	 * @param entryId - The entry.
@@ -248,7 +300,12 @@ export class MaintenanceService {
 			const { entry, repository, tx } = change;
 			if (entry.endedAt === null) {
 				const now = this.clock.now();
-				await this.endOpenDate(change, actorId, now);
+				if (isWeekly(intervalOf(entry))) {
+					const running = weekStartOf(berlinDate(now));
+					await createMaintenanceWeeksRepository(tx).closePeriod(entryId, running);
+				} else {
+					await this.endOpenDate(change, actorId, now);
+				}
 				await repository.update(entryId, { endedAt: now });
 				await repository.recordEvent({ actorId, entryId, kind: 'ended', occurredAt: now });
 			}
@@ -257,7 +314,8 @@ export class MaintenanceService {
 	}
 
 	/**
-	 * Takes an ended entry into use again. Its new date starts the rhythm anew.
+	 * Takes an ended entry into use again. Its new date starts the rhythm anew. A weekly one is checked
+	 * again from the week of that day, but never in a week it had already.
 	 *
 	 * @param actorId - Who resumes it.
 	 * @param entryId - The entry.
@@ -274,8 +332,14 @@ export class MaintenanceService {
 		const { due, revision } = request;
 		return changeEntry(this.db, { entryId, revision }, async ({ entry, repository, tx }) => {
 			if (entry.endedAt === null) throw changedMeanwhile();
-			await repository.update(entryId, { endedAt: null, rhythmStart: due });
-			await repository.addDates([{ due, entryId, originalDue: due, state: 'open' }]);
+			if (isWeekly(intervalOf(entry))) {
+				const from = await resumedWeek(tx, entryId, due);
+				await createMaintenanceWeeksRepository(tx).openPeriod(entryId, from);
+				await repository.update(entryId, { endedAt: null, rhythmStart: from });
+			} else {
+				await repository.update(entryId, { endedAt: null, rhythmStart: due });
+				await repository.addDates([{ due, entryId, originalDue: due, state: 'open' }]);
+			}
 			await repository.recordEvent({
 				actorId,
 				entryId,
@@ -292,11 +356,14 @@ export class MaintenanceService {
 	 * @param entryId - The entry.
 	 * @param revision - The revision the change is based on.
 	 * @throws {ApiCodeException} 404 `not_found`, 409 `maintenance_changed`, 409 `maintenance_logged`
-	 *   once it has a closed date: then it can only be ended.
+	 *   once it has a closed date or a marked week: then it can only be ended.
 	 */
 	public async remove(entryId: string, revision: number): Promise<void> {
-		await changeEntry(this.db, { entryId, revision }, async ({ repository }) => {
-			if (await repository.hasClosedDate(entryId)) {
+		await changeEntry(this.db, { entryId, revision }, async ({ repository, tx }) => {
+			const isLogged =
+				(await repository.hasClosedDate(entryId)) ||
+				(await createMaintenanceWeeksRepository(tx).hasMarks(entryId));
+			if (isLogged) {
 				throw new ApiCodeException(HttpStatus.CONFLICT, 'maintenance_logged');
 			}
 			await repository.remove(entryId);

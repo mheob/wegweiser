@@ -59,7 +59,8 @@ describe('maintenance input schema', () => {
 
 	it.each([
 		[{ unit: 'once' }, true],
-		[{ count: 1, unit: 'week' }, false],
+		[{ count: 1, unit: 'week' }, true],
+		[{ count: 0, unit: 'week' }, false],
 		[{ count: 2, unit: 'week' }, true],
 		[{ count: 1, unit: 'month' }, true],
 		[{ count: 60, unit: 'year' }, true],
@@ -69,7 +70,8 @@ describe('maintenance input schema', () => {
 		[{ count: 1, unit: 'once' }, false],
 		[{ unit: 'month' }, false],
 	])('takes the interval %j: %s', (interval, accepted) => {
-		expect(accepts({ interval })).toBe(accepted);
+		// A weekly entry expects no report and no outage.
+		expect(accepts({ announceDays: null, interval, reportExpected: false })).toBe(accepted);
 	});
 
 	it('names a provider exactly when one carries it out', () => {
@@ -232,6 +234,7 @@ const entry = {
 	responsible: [{ active: true, id: person, name: 'Alex Beispiel' }],
 	revision: 1,
 	rhythmStart: '2027-03-31',
+	weekly: null,
 };
 
 type Takes = (day: string) => boolean;
@@ -318,8 +321,25 @@ describe('maintenance responses', () => {
 		const detail = {
 			...entry,
 			announcementReset: true,
+			confirmationId: '4f6d3c52-6a0e-4a55-9d0c-2f7f8c1b7a01',
+			confirmations: [
+				{
+					createdAt: '2027-03-03T08:00:00.000Z',
+					createdBy: event.actor,
+					files: [],
+					id: '4f6d3c52-6a0e-4a55-9d0c-2f7f8c1b7a01',
+				},
+			],
 			filesEnabled: true,
 			history: [
+				{
+					...event,
+					date: null,
+					fields: [],
+					id: '15',
+					kind: 'weeks_confirmed',
+					weeks: ['2027-02-22'],
+				},
 				{ ...event, fields: [], file: null, id: '14', kind: 'file_removed' },
 				{ ...event, fields: [], file: 'Bericht.pdf', id: '13', kind: 'file_added' },
 				event,
@@ -344,6 +364,7 @@ describe('maintenance paths and error codes', () => {
 			expect.arrayContaining([
 				'maintenance_changed',
 				'maintenance_logged',
+				'maintenance_rhythm_fixed',
 				'maintenance_date_closed',
 				'maintenance_not_reversible',
 			]),

@@ -34,7 +34,14 @@
 @if (view().endedOn; as date) {
 	<div class="wg-banner wg-banner--info">
 		<wg-icon name="lock" />
-		<p>{{ 'maintenance.detail.endedOn' | t: { date } }}</p>
+		<p>
+			{{
+				(entry().weekly === null
+					? 'maintenance.detail.endedOn'
+					: 'maintenance.detail.endedOnWeekly'
+				) | t: { date }
+			}}
+		</p>
 	</div>
 }
 
@@ -57,25 +64,28 @@
 			<dt class="wg-small">{{ 'maintenance.detail.responsible' | t }}</dt>
 			<dd>{{ view().responsible || ('maintenance.detail.responsibleAll' | t) }}</dd>
 		</div>
-		<div>
-			<dt class="wg-small entry-fields__hinted">
-				{{ 'maintenance.detail.report' | t }}
-				@if (entry().reportExpected) {
-					<app-info-hint hint="reportSeen" />
-				}
-			</dt>
-			<dd>{{ view().report | t }}</dd>
-		</div>
-		<div>
-			<dt class="wg-small">{{ 'maintenance.detail.outage' | t }}</dt>
-			<dd>
-				@if (view().announceDays === null) {
-					{{ 'maintenance.detail.outageNone' | t }}
-				} @else {
-					{{ 'maintenance.detail.outageDays' | t: { count: view().announceDays ?? 0 } }}
-				}
-			</dd>
-		</div>
+		<!-- A weekly entry expects neither. -->
+		@if (entry().weekly === null) {
+			<div>
+				<dt class="wg-small entry-fields__hinted">
+					{{ 'maintenance.detail.report' | t }}
+					@if (entry().reportExpected) {
+						<app-info-hint hint="reportSeen" />
+					}
+				</dt>
+				<dd>{{ view().report | t }}</dd>
+			</div>
+			<div>
+				<dt class="wg-small">{{ 'maintenance.detail.outage' | t }}</dt>
+				<dd>
+					@if (view().announceDays === null) {
+						{{ 'maintenance.detail.outageNone' | t }}
+					} @else {
+						{{ 'maintenance.detail.outageDays' | t: { count: view().announceDays ?? 0 } }}
+					}
+				</dd>
+			</div>
+		}
 	</dl>
 	@if (entry().note; as note) {
 		<app-rich-text-view [value]="note" [headingOffset]="2" />

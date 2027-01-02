@@ -141,6 +141,27 @@
 			"when": 1798890736026,
 			"tag": "0019_maintenance_files",
 			"breakpoints": true
+		},
+		{
+			"idx": 20,
+			"version": "7",
+			"when": 1798910766026,
+			"tag": "0020_maintenance_weeks",
+			"breakpoints": true
+		},
+		{
+			"idx": 21,
+			"version": "7",
+			"when": 1798911747240,
+			"tag": "0021_maintenance_week_events",
+			"breakpoints": true
+		},
+		{
+			"idx": 22,
+			"version": "7",
+			"when": 1798914683702,
+			"tag": "0022_maintenance_reminders",
+			"breakpoints": true
 		}
 	]
 }

@@ -14,6 +14,7 @@ import { ProjectsApi } from '#/projects/projects-api';
 const TASK_ID = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
 const TASK: FileOwner = { id: TASK_ID, kind: 'task' };
 const DATE: FileOwner = { id: TASK_ID, kind: 'maintenance' };
+const CONFIRMATION: FileOwner = { id: TASK_ID, kind: 'confirmation' };
 const FILE_ID = 'eeeeeeee-0000-4000-8000-000000000001';
 const NO_CONTENT = { status: 204, statusText: 'No Content' };
 
@@ -132,6 +133,16 @@ describe(AttachmentsApi, () => {
 		await expect(result).resolves.toStrictEqual({ ok: true, value: ticket });
 	});
 
+	it('announces a photo at the confirmation of its weeks', async () => {
+		const ticket = { id: FILE_ID, upload: { headers: {}, url: '/api/uploads/t' } };
+		const result = api.announce(CONFIRMATION, { name: 'a.jpg', size: 3, type: '' });
+		http
+			.expectOne({ method: 'POST', url: `/api/maintenance/confirmations/${TASK_ID}/files` })
+			.flush(ticket);
+
+		await expect(result).resolves.toStrictEqual({ ok: true, value: ticket });
+	});
+
 	it.each([
 		{ method: 'POST', name: 'confirm' as const, url: `/api/maintenance/files/${FILE_ID}/confirm` },
 		{ method: 'DELETE', name: 'remove' as const, url: `/api/maintenance/files/${FILE_ID}` },
@@ -158,6 +169,7 @@ describe(AttachmentsApi, () => {
 	it.each([
 		{ address: `/api/attachments/${FILE_ID}/file`, owner: TASK },
 		{ address: `/api/maintenance/files/${FILE_ID}/file`, owner: DATE },
+		{ address: `/api/maintenance/files/${FILE_ID}/file`, owner: CONFIRMATION },
 	])('downloads a file of a $owner.kind from $address', ({ address, owner }) => {
 		expect(api.address(owner, FILE_ID)).toBe(address);
 	});

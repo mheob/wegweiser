@@ -1,0 +1,108 @@
+<section aria-labelledby="weeks-title">
+	<h2 id="weeks-title" tabindex="-1">{{ 'maintenance.weeks.title' | t }}</h2>
+	@if (year(); as shown) {
+		<div class="weekly__head">
+			<div class="wg-field">
+				<label class="wg-label" for="weeks-year">{{ 'maintenance.weeks.year' | t }}</label>
+				<select id="weeks-year" class="wg-select" (change)="chooseYear($event.target)">
+					@for (option of years(); track option) {
+						<option [value]="option" [selected]="option === shown">{{ option }}</option>
+					}
+				</select>
+			</div>
+			<p id="weeks-summary">{{ summary() }}</p>
+		</div>
+		<app-week-strip
+			[chosen]="chosen()"
+			[log]="log()"
+			[today]="today()"
+			[year]="shown"
+			(toggled)="toggle($event)"
+		/>
+		<p class="weekly__chosen"><output id="weeks-chosen">{{ chosenText() }}</output></p>
+		@if (choseElsewhere()) {
+			<p>
+				<button id="weeks-clear" type="button" class="wg-btn wg-btn--tertiary" (click)="clear()">
+					{{ 'maintenance.weeks.clear' | t }}
+				</button>
+			</p>
+		}
+		<div class="wg-btnrow">
+			<button
+				id="weeks-confirm"
+				type="button"
+				class="wg-btn wg-btn--primary"
+				[attr.aria-disabled]="busy()"
+				(click)="press('confirm')"
+			>
+				<wg-icon name="check" />
+				{{ 'maintenance.weeks.confirm' | t }}
+			</button>
+			<button
+				id="weeks-drop"
+				type="button"
+				class="wg-btn wg-btn--secondary"
+				[attr.aria-disabled]="busy()"
+				(click)="press('drop')"
+			>
+				{{ 'maintenance.weeks.drop' | t }}
+			</button>
+			<button
+				id="weeks-reset"
+				type="button"
+				class="wg-btn wg-btn--tertiary"
+				[attr.aria-disabled]="busy()"
+				(click)="press('reset')"
+			>
+				{{ 'maintenance.weeks.reset' | t }}
+			</button>
+		</div>
+
+		@if (confirmations().length > 0) {
+			<h3 id="weeks-confirmations">{{ 'maintenance.weeks.confirmations' | t }}</h3>
+			<ul class="weekly__list" aria-labelledby="weeks-confirmations">
+				<!-- By the confirmation, so a reload keeps the file list, its focus and its messages. -->
+				@for (confirmation of confirmations(); track confirmation.id) {
+					<li>
+						<article
+							class="wg-card wg-card--outlined"
+							[attr.aria-labelledby]="'confirmation-' + confirmation.id"
+						>
+							<h4 tabindex="-1" [id]="'confirmation-' + confirmation.id">
+								{{ confirmation.weeks }}
+							</h4>
+							<p class="wg-small">
+								{{
+									'maintenance.weeks.confirmedBy'
+										| t: { date: confirmation.date, name: confirmation.name }
+								}}
+							</p>
+							@for (note of confirmation.notes; track note.week) {
+								<p class="weekly__text">{{ note.text }}</p>
+							}
+							<app-file-list
+								[owner]="confirmation.owner"
+								[ownerName]="entry().name"
+								[files]="confirmation.files"
+								[refusal]="null"
+								[enabled]="entry().filesEnabled"
+								[within]="'confirmation-' + confirmation.id"
+								[headingLevel]="5"
+							/>
+						</article>
+					</li>
+				}
+			</ul>
+		}
+		@if (dropped().length > 0) {
+			<h3 id="weeks-dropped-title">{{ 'maintenance.weeks.droppedTitle' | t }}</h3>
+			<ul id="weeks-dropped" aria-labelledby="weeks-dropped-title">
+				@for (week of dropped(); track week.week) {
+					<li class="weekly__text">{{ week.text }}</li>
+				}
+			</ul>
+		}
+	} @else {
+		<p>{{ 'maintenance.weeks.none' | t }}</p>
+	}
+</section>

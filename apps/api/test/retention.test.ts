@@ -14,9 +14,11 @@ import {
 	invitations,
 	jobLeases,
 	jobRuns,
+	maintenanceConfirmations,
 	maintenanceDates,
 	maintenanceEntries,
 	maintenanceFiles,
+	maintenanceWeeks,
 	notificationDeliveries,
 	notificationDigests,
 	notifications,
@@ -419,8 +421,64 @@ async function addMaintenanceFile(
 }
 
 /**
+ * Adds a weekly entry with weeks confirmed in one step and their photo.
+ *
  * @param files - The app.
- * @returns The keys of the rows of executions, sorted.
+ * @param weeks - Their Mondays.
+ * @param times - Default: confirmed, two days old.
+ * @returns The id of the entry and the storage key.
+ */
+async function addWeeksFile(
+	files: Files,
+	weeks: readonly string[],
+	times: AttachmentTimes = {},
+): Promise<{ entryId: string; key: string }> {
+	const { confirmed = true, created = 2 } = times;
+	const [{ id: entryId }] = await files.db
+		.insert(maintenanceEntries)
+		.values({
+			createdBy: files.userId,
+			intervalCount: 1,
+			intervalUnit: 'week',
+			kind: 'own_check',
+			name: 'Sichtprüfung Treppenhaus',
+			performer: 'house_staff',
+			place: 'Treppenhaus',
+			reportExpected: false,
+			rhythmStart: weeks[0],
+		})
+		.returning({ id: maintenanceEntries.id });
+	const [{ id: confirmationId }] = await files.db
+		.insert(maintenanceConfirmations)
+		.values({ createdBy: files.userId, entryId })
+		.returning({ id: maintenanceConfirmations.id });
+	await files.db.insert(maintenanceWeeks).values(
+		weeks.map((week) => ({
+			confirmationId,
+			entryId,
+			markedBy: files.userId,
+			result: 'no_findings' as const,
+			state: 'confirmed' as const,
+			week,
+		})),
+	);
+	const key = await addFile(files, created);
+	await files.db.insert(maintenanceFiles).values({
+		confirmationId,
+		confirmedAt: confirmed ? daysAgo(created) : null,
+		contentType: 'image/jpeg',
+		createdAt: daysAgo(created),
+		name: 'Liste.jpg',
+		size: 8,
+		storageKey: key,
+		uploaderId: files.userId,
+	});
+	return { entryId, key };
+}
+
+/**
+ * @param files - The app.
+ * @returns The keys of the rows of executions and confirmed weeks, sorted.
  */
 async function maintenanceKeys(files: Files): Promise<string[]> {
 	const rows = await files.db.select({ key: maintenanceFiles.storageKey }).from(maintenanceFiles);
@@ -859,6 +917,64 @@ describe('retention of attachments', () => {
 			await expect(files.retention.run()).rejects.toThrow('abandonedUploads');
 			await expect(rowKeys(files)).resolves.toStrictEqual([ofTask]);
 			await expect(storedKeys(files)).resolves.toStrictEqual([ofTask, ofExecution].toSorted());
+		});
+
+		it('keeps the photo of confirmed weeks that is older than a day', async () => {
+			const files = await start();
+			const { key } = await addWeeksFile(files, ['2027-04-05'], { created: 30 });
+			await addFile(files);
+
+			await expect(files.retention.run()).resolves.toMatchObject({
+				abandonedUploads: 0,
+				maintenanceFiles: 0,
+				orphanedFiles: 1,
+			});
+			await expect(maintenanceKeys(files)).resolves.toStrictEqual([key]);
+			await expect(storedKeys(files)).resolves.toStrictEqual([key]);
+		});
+
+		// The run is on 1 June 2027. 28 May 2017 is a Sunday, as is 4 June.
+		it('deletes a photo ten years after the Sunday of its latest week, and keeps the weeks', async () => {
+			const files = await start();
+			const old = await addWeeksFile(files, ['2017-05-15', '2017-05-22']);
+			const unconfirmed = await addWeeksFile(files, ['2017-05-22'], {
+				confirmed: false,
+				created: 0.5,
+			});
+			const young = await addWeeksFile(files, ['2017-05-15', '2017-05-29']);
+			await addMaintenanceFile(files, '2017-05-31');
+
+			await expect(files.retention.run()).resolves.toMatchObject({
+				maintenanceFiles: 3,
+				orphanedFiles: 0,
+			});
+			await expect(maintenanceKeys(files)).resolves.toStrictEqual([young.key]);
+			await expect(storedKeys(files)).resolves.toStrictEqual([young.key]);
+			await expect(files.db.$count(maintenanceWeeks)).resolves.toBe(5);
+
+			const entries = await files.db
+				.select({ id: maintenanceEntries.id, revision: maintenanceEntries.revision })
+				.from(maintenanceEntries)
+				.where(eq(maintenanceEntries.intervalUnit, 'week'));
+
+			expect(new Map(entries.map(({ id, revision }) => [id, revision]))).toStrictEqual(
+				new Map([
+					[old.entryId, 2],
+					[unconfirmed.entryId, 2],
+					[young.entryId, 1],
+				]),
+			);
+		});
+
+		it.each([
+			// Sunday, 28 May 2017, is the cutoff itself, and the day before it.
+			['2027-05-28T03:00:00Z', 0],
+			['2027-05-29T03:00:00Z', 1],
+		])('counts the Sunday of a week to the day: %s', async (now, deleted) => {
+			const files = await start(new Date(now));
+			await addWeeksFile(files, ['2017-05-22']);
+
+			await expect(files.retention.run()).resolves.toMatchObject({ maintenanceFiles: deleted });
 		});
 	});
 });

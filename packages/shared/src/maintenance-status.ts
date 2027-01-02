@@ -113,4 +113,4 @@ function attentionOf(
 }
 
 export type { Attention, AttentionPoint };
-export { announceBy, attentionOf, outageStart };
+export { announceBy, attentionOf, needsAppointment, outageStart };

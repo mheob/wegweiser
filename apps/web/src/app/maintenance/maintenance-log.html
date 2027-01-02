@@ -3,16 +3,18 @@
 		<h2 id="log-title">{{ 'maintenance.log.title' | t }}</h2>
 		<app-info-hint hint="hvDone" />
 	</div>
-	<button
-		id="log-past"
-		type="button"
-		class="wg-btn wg-btn--secondary"
-		[attr.aria-disabled]="busy()"
-		(click)="add()"
-	>
-		<wg-icon name="plus" />
-		{{ 'maintenance.log.past' | t }}
-	</button>
+	@if (!closed()) {
+		<button
+			id="log-past"
+			type="button"
+			class="wg-btn wg-btn--secondary"
+			[attr.aria-disabled]="busy()"
+			(click)="add()"
+		>
+			<wg-icon name="plus" />
+			{{ 'maintenance.log.past' | t }}
+		</button>
+	}
 	@if (records().length === 0) {
 		<p>{{ 'maintenance.log.empty' | t }}</p>
 	} @else {
@@ -22,6 +24,7 @@
 				<li>
 					<app-log-record
 						[busy]="busy()"
+						[closed]="closed()"
 						[date]="date"
 						[entry]="entry()"
 						[reopenable]="entry().reopenableDateId === date.id"

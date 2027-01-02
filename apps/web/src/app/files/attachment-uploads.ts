@@ -27,7 +27,7 @@ import { type FileOwner, isSameOwner, OWNER_TEXTS } from '#/files/file-owner';
 import { fileProblemReason } from '#/files/file-problem-text';
 import { FileReloads } from '#/files/file-reloads';
 import { I18n } from '#/i18n/i18n';
-import { LostSaves } from '#/tasks/lost-saves';
+import { type LostSave, LostSaves } from '#/tasks/lost-saves';
 
 /** Why a file never went to the server. */
 type FileProblem = 'empty' | 'tooLarge' | 'type';
@@ -77,7 +77,7 @@ const GONE: ReadonlySet<ApiErrorCode> = new Set(['not_found', 'upload_failed']);
  * @param name - Its name as the API keeps it.
  * @returns Why the API would refuse it, or `null`.
  */
-function problemOf(file: File, name: string): FileProblem | null {
+function fileProblemOf(file: File, name: string): FileProblem | null {
 	if (attachmentType(name, file.type) === null) return 'type';
 	// Not `file.size`: the linter takes it for the size of a collection.
 	const { size: bytes } = file;
@@ -86,8 +86,8 @@ function problemOf(file: File, name: string): FileProblem | null {
 }
 
 /**
- * The files on their way to tasks and to executions of the maintenance. They live as long as the app,
- * so that closing a page does not stop them, and belong to the account and the owner they were chosen
+ * The files on their way to tasks and to executions and confirmations of the maintenance. They live
+ * as long as the app, so that closing a page does not stop them, and belong to the account and the owner they were chosen
  * for. A failure after the owner was closed goes to `LostSaves`. While anything is sending, leaving
  * the page asks first.
  */
@@ -150,7 +150,7 @@ class AttachmentUploads {
 		const entries = files.map((file): Entry => {
 			this.added += 1;
 			const name = cleanFileName(file.name);
-			const problem = refusal ?? problemOf(file, name);
+			const problem = refusal ?? fileProblemOf(file, name);
 			return {
 				account: this.account(),
 				confirming: null,
@@ -209,6 +209,16 @@ class AttachmentUploads {
 		this.shown.set(key, { name: owner.name, viewer });
 	}
 
+	/**
+	 * Notes the name of an owner that was just made, for a failure before anything shows it.
+	 *
+	 * @param owner - The owner with its name.
+	 */
+	public introduce(owner: FileOwner & { readonly name: string }): void {
+		const key = this.key(this.account(), owner);
+		if (!this.shown.has(key)) this.shown.set(key, { name: owner.name, viewer: null });
+	}
+
 	/** @param viewer - What showed an owner and is gone; the files refused here were seen in it. */
 	public close(viewer: object): void {
 		for (const [key, shown] of this.shown) {
@@ -241,6 +251,23 @@ class AttachmentUploads {
 				this.forget(entry.id);
 				if (entry.retryable) this.report(entry, 'not_found');
 			}
+		}
+	}
+
+	/**
+	 * Names files that were chosen by someone who is no longer signed in: none is sent.
+	 *
+	 * @param chosen - For what.
+	 * @param chosen.account - Who chose them.
+	 * @param chosen.name - The name of what they were for.
+	 * @param files - The files.
+	 */
+	public refuse(
+		{ account, name }: { readonly account: string; readonly name: string },
+		files: readonly File[],
+	): void {
+		for (const file of files) {
+			this.lose({ account, code: 'unauthenticated', name, text: cleanFileName(file.name) });
 		}
 	}
 
@@ -427,18 +454,17 @@ class AttachmentUploads {
 		unclear?: MessageKey,
 	): void {
 		const name = this.shown.get(this.key(account, owner))?.name ?? '';
+		this.lose({ account, code, name, text }, unclear);
+	}
+
+	private lose(
+		lost: Readonly<Pick<LostSave, 'account' | 'code' | 'name' | 'text'>>,
+		unclear?: MessageKey,
+	): void {
 		const field = this.i18n.translate('tasks.attachments.heading');
 		// A text given here is for a file that may be attached.
-		const reason = unclear ?? fileProblemReason(code);
-		this.lostSaves.add({
-			account,
-			code,
-			field,
-			name,
-			reason,
-			text,
-			unclear: unclear !== undefined,
-		});
+		const reason = unclear ?? fileProblemReason(lost.code);
+		this.lostSaves.add({ ...lost, field, reason, unclear: unclear !== undefined });
 	}
 
 	private isOwn(entry: Entry, owner = entry.owner): boolean {
@@ -456,5 +482,5 @@ class AttachmentUploads {
 	}
 }
 
-export type { Upload, UploadProblem };
-export { AttachmentUploads };
+export type { FileProblem, Upload, UploadProblem };
+export { AttachmentUploads, fileProblemOf };

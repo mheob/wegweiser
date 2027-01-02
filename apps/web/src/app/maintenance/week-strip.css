@@ -1,0 +1,61 @@
+:host {
+	display: block;
+}
+
+.weeks {
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.weeks legend {
+	margin-block-end: var(--space-2);
+	padding: 0;
+}
+
+/* Wide enough for the longest state, and two cells side by side on a narrow phone. */
+.weeks__list {
+	display: grid;
+	grid-template-columns: repeat(
+		auto-fill,
+		minmax(min(calc(var(--space-7) * 2 + var(--space-6) + var(--space-2)), 100%), 1fr)
+	);
+	gap: var(--space-2);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.week {
+	display: grid;
+	justify-items: start;
+	height: 100%;
+	padding: var(--space-1) var(--space-1) var(--space-2);
+	border: thin solid var(--line);
+	border-radius: var(--radius-m);
+	cursor: pointer;
+}
+
+/* A longer word, or larger text, wraps instead of leaving the cell. */
+.week .wg-chip {
+	max-width: 100%;
+	padding-inline-end: var(--space-2);
+	white-space: normal;
+}
+
+.week--chosen {
+	border-color: var(--brand);
+	background: var(--surface);
+}
+
+.week--off,
+.week--off .week__name,
+.week--off input {
+	cursor: default;
+}
+
+.week--off input {
+	border-color: var(--line);
+	background: var(--disabled-bg);
+}

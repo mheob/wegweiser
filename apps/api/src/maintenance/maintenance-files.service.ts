@@ -6,12 +6,15 @@ import { CLOCK, type Clock } from '#/common/clock';
 import { DB, type Db } from '#/db/client';
 import {
 	type MaintenanceFileRecord,
+	type NewMaintenanceFile,
 	createMaintenanceFilesRepository,
 } from '#/db/maintenance-files-repository';
+import type { DateRecord } from '#/db/maintenance-repository';
 import {
-	type DateChange,
+	type EntryChange,
 	notFound,
 	requireState,
+	withLockedConfirmation,
 	withLockedDate,
 } from '#/maintenance/maintenance-change';
 import { removeFiles } from '#/storage/attachment-files';
@@ -28,19 +31,22 @@ import {
 	uploadTicket,
 } from '#/storage/upload-protocol';
 
-/** A file that is about to change, with its date and entry under the lock. */
-interface FileChange extends DateChange {
+/** A file that is about to change, with its entry under the lock. */
+interface FileChange extends EntryChange {
+	/** The date it belongs to; null for a file of confirmed weeks. */
+	readonly date: DateRecord | null;
 	readonly file: MaintenanceFileRecord;
 }
 
 /**
- * The files of executions, by the protocol of the attachments (`upload-protocol.ts`). The routes
+ * The files of executions and of confirmed weeks, by the protocol of the attachments (`upload-protocol.ts`). The routes
  * check `maintenance.manage`. Every change locks the entry, as all changes of the maintenance do,
  * but neither needs nor raises its revision: an upload takes time, and the entry may change
  * meanwhile.
  *
- * Only a date that was done has files: they are added under the lock, and reopening the date removes
- * them. So no other date, and no entry that can be deleted, ever has any.
+ * Only a date that was done and a confirmation of weeks have files. They are added under the lock;
+ * reopening the date removes them, and so does taking back the last week of the confirmation. An entry
+ * with such a date or week cannot be deleted, so one that can be deleted never has any.
  */
 @Injectable()
 export class MaintenanceFilesService {
@@ -54,7 +60,7 @@ export class MaintenanceFilesService {
 	) {}
 
 	/**
-	 * Announces a file.
+	 * Announces a file of an execution.
 	 *
 	 * @param actorId - Who adds it.
 	 * @param dateId - The date that was done.
@@ -69,13 +75,34 @@ export class MaintenanceFilesService {
 		dateId: string,
 		request: Readonly<CreateAttachmentRequest>,
 	): Promise<UploadTicket> {
-		const file = { ...announcedFile(request), createdAt: this.clock.now(), uploaderId: actorId };
+		const file = this.announced(actorId, request);
 		const { id, storage } = await withLockedDate(this.db, dateId, async ({ date, tx }) => {
 			requireState(date, ['done']);
-			const configured = requireStorage(this.storage);
-			const created = await createMaintenanceFilesRepository(tx).create({ ...file, dateId });
-			return { id: created, storage: configured };
+			return this.store(tx, { ...file, confirmationId: null, dateId });
 		});
+		return uploadTicket(storage, { ...file, id });
+	}
+
+	/**
+	 * Announces a file of weeks that were confirmed in one step.
+	 *
+	 * @param actorId - Who adds it.
+	 * @param confirmationId - The confirmation.
+	 * @param request - The file's name, size and declared type.
+	 * @returns The new file's id, and where and how to send it.
+	 * @throws {ApiCodeException} 400 `invalid_request` for a type that is not allowed, 404 `not_found`,
+	 *   503 `storage_off` without a storage.
+	 */
+	// oxlint-disable-next-line max-params -- who, where and what
+	public async createOfWeeks(
+		actorId: string,
+		confirmationId: string,
+		request: Readonly<CreateAttachmentRequest>,
+	): Promise<UploadTicket> {
+		const file = this.announced(actorId, request);
+		const { id, storage } = await withLockedConfirmation(this.db, confirmationId, async ({ tx }) =>
+			this.store(tx, { ...file, confirmationId, dateId: null }),
+		);
 		return uploadTicket(storage, { ...file, id });
 	}
 
@@ -128,6 +155,33 @@ export class MaintenanceFilesService {
 	}
 
 	/**
+	 * @param actorId - Who adds a file.
+	 * @param request - The file's name, size and declared type.
+	 * @returns What is stored of it, besides what it belongs to.
+	 * @throws {ApiCodeException} 400 `invalid_request` for a type that is not allowed.
+	 */
+	private announced(
+		actorId: string,
+		request: Readonly<CreateAttachmentRequest>,
+	): Omit<NewMaintenanceFile, 'confirmationId' | 'dateId'> {
+		return { ...announcedFile(request), createdAt: this.clock.now(), uploaderId: actorId };
+	}
+
+	/**
+	 * @param tx - The transaction, with the entry locked.
+	 * @param file - The announced file.
+	 * @returns Its id and the storage it goes to.
+	 * @throws {ApiCodeException} 503 `storage_off` without a storage.
+	 */
+	private async store(
+		tx: Db,
+		file: NewMaintenanceFile,
+	): Promise<{ id: string; storage: FileStorage }> {
+		const storage = requireStorage(this.storage);
+		return { id: await createMaintenanceFilesRepository(tx).create(file), storage };
+	}
+
+	/**
 	 * @param fileId - The file.
 	 * @returns The file, confirmed or not.
 	 * @throws {ApiCodeException} 404 `not_found`.
@@ -145,13 +199,19 @@ export class MaintenanceFilesService {
 	 * @throws {ApiCodeException} 404 `not_found`.
 	 */
 	private async change<T>(fileId: string, fn: (change: FileChange) => Promise<T>): Promise<T> {
-		const { dateId } = await this.require(fileId);
-		return withLockedDate(this.db, dateId, async (change) => {
+		const { confirmationId, dateId } = await this.require(fileId);
+		const run = async (change: EntryChange, date: DateRecord | null): Promise<T> => {
 			// Again under the lock: it may have changed since, or be gone.
 			const file = await createMaintenanceFilesRepository(change.tx).findById(fileId);
 			if (file === null) throw notFound();
-			return fn({ ...change, file });
-		});
+			return fn({ ...change, date, file });
+		};
+		if (dateId !== null) {
+			return withLockedDate(this.db, dateId, async (change) => run(change, change.date));
+		}
+		// The table's check: a file without a date has a confirmation.
+		if (confirmationId === null) throw notFound();
+		return withLockedConfirmation(this.db, confirmationId, async (change) => run(change, null));
 	}
 
 	/**
@@ -190,8 +250,8 @@ export class MaintenanceFilesService {
 		const { date, entry, file, repository } = change;
 		await repository.recordEvent({
 			actorId,
-			data: { due: date.due, file: file.id },
-			dateId: date.id,
+			data: { due: date?.due, file: file.id },
+			dateId: date?.id,
 			entryId: entry.id,
 			kind,
 			occurredAt: this.clock.now(),

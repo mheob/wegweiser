@@ -1,7 +1,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- answers and rows are mutable types */
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -13,11 +13,11 @@ import {
 	maintenanceListResponseSchema,
 	uploadTicketSchema,
 } from '@wegweiser/shared';
-import { asc, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
-import { maintenanceEvents, maintenanceFiles } from '#/db/schema';
+import { maintenanceFiles } from '#/db/schema';
 import { FILE_STORAGE, type FileStorage, UPLOAD_VALIDITY_MS } from '#/storage/file-storage';
 import { asOwner } from '#test/db-roles';
 import { captureLogs } from '#test/logs';
@@ -33,6 +33,18 @@ import {
 	startMaintenance,
 } from '#test/maintenance';
 import { EXECUTION, createWithDate, dateOf, doneInOctober, kindsOf } from '#test/maintenance-dates';
+import {
+	type StoredFiles,
+	CONTENT,
+	FILE,
+	confirm,
+	download,
+	fileEvents,
+	remove,
+	rows,
+	stored,
+	upload,
+} from '#test/maintenance-files';
 import type { TestApp } from '#test/test-app';
 import { type Route, type SignedIn, answerOf, signedIn, write, writeRequest } from '#test/users';
 
@@ -46,13 +58,8 @@ const NOT_DONE = { body: { error: 'maintenance_date_closed' }, status: 409 };
 const UPLOAD_FAILED = { body: { error: 'upload_failed' }, status: 400 };
 const STORAGE_OFF = { body: { error: 'storage_off' }, status: 503 };
 
-const CONTENT = Buffer.from('%PDF-1.7 Beispiel');
-const FILE = { name: 'Bericht.pdf', size: CONTENT.length, type: 'application/pdf' };
-
 /** The app with a disk storage and an entry whose date of March 2027 was done. */
-interface FilesSetup extends Setup {
-	/** Where the files are; empty without a storage. */
-	readonly folder: string;
+interface FilesSetup extends Setup, StoredFiles {
 	readonly entryId: string;
 	/** The date that was done. */
 	readonly dateId: string;
@@ -118,30 +125,6 @@ async function ticketFor(
 }
 
 /**
- * Sends the bytes of an announced file.
- *
- * @param setup - The app.
- * @param ticket - Where to.
- */
-async function upload(setup: FilesSetup, ticket: UploadTicket): Promise<void> {
-	const res = await writeRequest(setup.app, 'put', ticket.upload.url)
-		.set('Cookie', setup.board.cookie)
-		.set(ticket.upload.headers)
-		.send(CONTENT);
-
-	expect(res.status).toBe(204);
-}
-
-/**
- * @param setup - The app.
- * @param fileId - The file.
- * @returns The answer.
- */
-async function confirm(setup: FilesSetup, fileId: string): Promise<request.Response> {
-	return send(setup, ['post', `/files/${fileId}/confirm`], {});
-}
-
-/**
  * Announces, sends and confirms a file.
  *
  * @param setup - The app.
@@ -164,24 +147,6 @@ async function attach(
 
 /**
  * @param setup - The app.
- * @param fileId - The file.
- * @returns The answer.
- */
-async function download(setup: FilesSetup, fileId: string): Promise<request.Response> {
-	return get(setup, `/files/${fileId}/file`);
-}
-
-/**
- * @param setup - The app.
- * @param fileId - The file.
- * @returns The answer.
- */
-async function remove(setup: FilesSetup, fileId: string): Promise<request.Response> {
-	return send(setup, ['delete', `/files/${fileId}`], {});
-}
-
-/**
- * @param setup - The app.
  * @param dateId - The date that was done.
  * @param revision - The revision the change is based on.
  * @returns The entry with that date open again.
@@ -192,40 +157,6 @@ async function reopen(
 	revision: number,
 ): Promise<MaintenanceDetail> {
 	return change(setup, ['post', `/dates/${dateId}/reopen`], { revision });
-}
-
-/**
- * @param setup - The app.
- * @returns How many rows there are.
- */
-async function rows(setup: FilesSetup): Promise<number> {
-	return setup.db.$count(maintenanceFiles);
-}
-
-/**
- * @param setup - The app.
- * @returns The names of the stored files.
- */
-async function stored(setup: FilesSetup): Promise<string[]> {
-	return readdir(path.join(setup.folder, 'attachments')).catch(() => []);
-}
-
-/**
- * @param setup - The app.
- * @returns What the history stores about files, oldest first.
- */
-async function fileEvents(
-	setup: FilesSetup,
-): Promise<{ data: unknown; dateId: string | null; kind: string }[]> {
-	const events = await setup.db
-		.select({
-			data: maintenanceEvents.data,
-			dateId: maintenanceEvents.dateId,
-			kind: maintenanceEvents.kind,
-		})
-		.from(maintenanceEvents)
-		.orderBy(asc(maintenanceEvents.id));
-	return events.filter(({ kind }) => kind.startsWith('file_'));
 }
 
 /**

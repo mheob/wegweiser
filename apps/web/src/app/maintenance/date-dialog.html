@@ -19,9 +19,16 @@
 			[readOnly]="busy()"
 			[value]="draft().day"
 			[attr.aria-invalid]="refused()"
-			[attr.aria-describedby]="refused() ? 'date-day-error' : null"
+			[attr.aria-describedby]="
+				refused() ? 'date-day-error' : asksForWeek() ? 'date-day-hint' : null
+			"
 			(input)="edit('day', $event.target)"
 		/>
+		@if (asksForWeek()) {
+			<p id="date-day-hint" class="wg-small entry-text">
+				{{ 'maintenance.form.firstWeekHint' | t }}
+			</p>
+		}
 		@if (refused()) {
 			<p id="date-day-error" class="wg-error entry-text">
 				<wg-icon name="x-circle" />

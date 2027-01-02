@@ -1,0 +1,110 @@
+<app-entry-dialog
+	[busy]="busy()"
+	[changed]="changed()"
+	[heading]="'maintenance.weeks.confirmTitle' | t"
+	[problem]="problem()"
+	[submitLabel]="'maintenance.weeks.confirm' | t"
+	(submitted)="submit()"
+	(dismissed)="dismissed.emit()"
+>
+	@for (row of rows(); track row.week) {
+		<fieldset class="confirm-week">
+			<legend class="wg-label">{{ row.name }}</legend>
+			@if (row.taken) {
+				<p class="wg-small entry-text">{{ 'maintenance.weeks.taken' | t }}</p>
+				@if (row.draft.defect && row.draft.note !== '') {
+					<p class="entry-text confirm-week__note">{{ row.draft.note }}</p>
+				}
+			} @else {
+				<label class="wg-check">
+					<input
+						type="checkbox"
+						[id]="'week-defect-' + row.week"
+						[checked]="row.draft.defect"
+						[disabled]="busy()"
+						(change)="markDefect(row.week, $event.target)"
+					/>
+					{{ 'maintenance.record.defect' | t }}
+				</label>
+				@if (row.draft.defect) {
+					<div class="wg-field" [class.wg-field--error]="row.refused">
+						<label class="wg-label" [attr.for]="'week-note-' + row.week">{{
+							'maintenance.weeks.defectNote' | t
+						}}</label>
+						<textarea
+							class="wg-textarea"
+							aria-required="true"
+							[id]="'week-note-' + row.week"
+							[readOnly]="busy()"
+							[value]="row.draft.note"
+							[attr.aria-invalid]="row.refused"
+							[attr.aria-describedby]="row.refused ? 'week-note-error-' + row.week : null"
+							(input)="editNote(row.week, $event.target)"
+						></textarea>
+						@if (row.refused) {
+							<p class="wg-error entry-text" [id]="'week-note-error-' + row.week">
+								<wg-icon name="x-circle" />
+								{{ 'maintenance.weeks.defectNoteError' | t: { max: maxNote } }}
+							</p>
+						}
+					</div>
+				}
+			}
+		</fieldset>
+	}
+
+	<section class="confirm-photo" aria-labelledby="weeks-photo-title">
+		<h3 id="weeks-photo-title" class="wg-label">{{ 'maintenance.weeks.photo' | t }}</h3>
+		@if (entry().filesEnabled) {
+			@if (fileProblem(); as text) {
+				<app-problem-alert [text]="text" />
+			}
+			@if (files().length > 0) {
+				<ul class="confirm-photo__files">
+					@for (file of files(); track file) {
+						<li>
+							<span [id]="'weeks-photo-' + $index">{{ file.name }}</span>
+							<button
+								type="button"
+								class="wg-btn wg-btn--tertiary wg-btn--sm"
+								[attr.aria-describedby]="'weeks-photo-' + $index"
+								[attr.aria-disabled]="busy()"
+								(click)="removeFile(file)"
+							>
+								{{ 'tasks.attachments.remove' | t }}
+							</button>
+						</li>
+					}
+				</ul>
+			}
+			<!-- For the browser's choice of files only: the button opens it. -->
+			<input
+				#chooser
+				hidden
+				multiple
+				type="file"
+				aria-labelledby="weeks-photo-title"
+				[disabled]="busy()"
+				(change)="chooseFiles(chooser)"
+			/>
+			<button
+				#add
+				id="weeks-photo-add"
+				type="button"
+				class="wg-btn wg-btn--secondary"
+				aria-describedby="weeks-photo-hint"
+				[attr.aria-disabled]="busy()"
+				(click)="chooser.click()"
+			>
+				<wg-icon name="upload" />
+				{{ 'maintenance.weeks.photoAdd' | t }}
+			</button>
+			<p id="weeks-photo-hint" class="wg-small entry-text">
+				{{ 'maintenance.weeks.photoFor' | t }}
+				{{ 'tasks.attachments.hint' | t: { max: maxSize() } }}
+			</p>
+		} @else {
+			<p class="wg-small entry-text">{{ 'tasks.attachments.off' | t }}</p>
+		}
+	</section>
+</app-entry-dialog>

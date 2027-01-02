@@ -1,0 +1,42 @@
+:host {
+	display: block;
+	min-width: 0;
+	margin-block-end: var(--space-5);
+	overflow-wrap: anywhere;
+}
+
+.weekly__head {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-3) var(--space-5);
+	align-items: end;
+	margin-block-end: var(--space-4);
+}
+
+.weekly__head p {
+	margin: 0;
+}
+
+.weekly__chosen {
+	min-height: var(--space-5);
+	margin-block: var(--space-3);
+}
+
+.weekly__list {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--space-4);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+/* Not smaller than the title of the files below it. */
+h4 {
+	margin: 0;
+	font-size: 1.25rem;
+}
+
+.weekly__text {
+	white-space: pre-line;
+}

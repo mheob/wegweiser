@@ -8,7 +8,12 @@ import {
 	type MaintenanceDate,
 	type MaintenanceKind,
 	type MaintenancePerformer,
+	missingFrom,
+	missingWeeks,
 	type Moment,
+	isoWeekOf,
+	type YearSummary,
+	yearSummary,
 } from '@wegweiser/shared';
 
 /** How far the list of what is ahead reaches. */
@@ -24,10 +29,25 @@ interface MaintenanceFilter {
 }
 
 /** One reason why a date needs someone. */
-interface ToDoLine {
+interface DateToDo {
 	readonly entry: ListedMaintenance;
 	readonly date: MaintenanceDate;
 	readonly point: AttentionPoint;
+}
+
+/** The missing weeks of a weekly entry. */
+interface WeeksToDo {
+	readonly entry: ListedMaintenance;
+	/** Their Mondays, oldest first. */
+	readonly weeks: readonly string[];
+}
+
+type ToDoLine = DateToDo | WeeksToDo;
+
+/** How a weekly entry stands in the running year. */
+interface WeeklyLine {
+	readonly entry: ListedMaintenance;
+	readonly summary: YearSummary;
 }
 
 /** An open date in the coming days. */
@@ -51,8 +71,9 @@ interface PlaceRow {
 interface MaintenanceGroups {
 	readonly toDo: readonly ToDoLine[];
 	readonly ahead: readonly AheadLine[];
+	readonly weekly: readonly WeeklyLine[];
 	readonly byPlace: readonly { readonly place: string; readonly rows: readonly PlaceRow[] }[];
-	/** How many entries the three lists show. */
+	/** How many entries the lists show. */
 	readonly count: number;
 }
 
@@ -71,15 +92,41 @@ function lastDone(entry: ListedMaintenance): MaintenanceDate | null {
 	return done[0] ?? null;
 }
 
+/**
+ * @param line - A line of the things to do.
+ * @returns The day it has to happen by; for missing weeks the day the oldest became missing.
+ */
+function dayOf(line: ToDoLine): string {
+	if ('point' in line) return line.point.on;
+	const [oldest = ''] = line.weeks;
+	return missingFrom(oldest);
+}
+
 function toDoOf(entries: readonly ListedMaintenance[], today: string): ToDoLine[] {
-	const lines = entries.flatMap((entry) =>
-		attentionOf(entry, entry.dates, today).flatMap((point) => {
+	const lines = entries.flatMap((entry): ToDoLine[] => {
+		const dated = attentionOf(entry, entry.dates, today).flatMap((point) => {
 			const date = entry.dates.find(({ id }) => id === point.dateId);
 			return date === undefined ? [] : [{ date, entry, point }];
-		}),
+		});
+		const weeks = entry.weekly === null ? [] : missingWeeks(entry.weekly, today);
+		return weeks.length === 0 ? dated : [...dated, { entry, weeks }];
+	});
+	// oxlint-disable-next-line unicorn/no-array-sort -- an array of its own; the web app targets ES2022, without `toSorted`
+	return lines.sort((a, b) => dayOf(a).localeCompare(dayOf(b)) || byName(a.entry, b.entry));
+}
+
+/**
+ * @param entries - The listed entries.
+ * @param today - The day in Berlin.
+ * @returns The weekly ones by name, with the weeks of the running year.
+ */
+function weeklyOf(entries: readonly ListedMaintenance[], today: string): WeeklyLine[] {
+	const { year } = isoWeekOf(today);
+	const lines = entries.flatMap((entry) =>
+		entry.weekly === null ? [] : [{ entry, summary: yearSummary(entry.weekly, year, today) }],
 	);
 	// oxlint-disable-next-line unicorn/no-array-sort -- an array of its own; the web app targets ES2022, without `toSorted`
-	return lines.sort((a, b) => a.point.on.localeCompare(b.point.on) || byName(a.entry, b.entry));
+	return lines.sort((a, b) => byName(a.entry, b.entry));
 }
 
 /**
@@ -138,8 +185,14 @@ function groupMaintenance(
 	const listed = chosen.filter((entry) => ended || entry.endedAt === null);
 	const toDo = toDoOf(chosen, today);
 	const shown = new Set([...listed, ...toDo.map(({ entry }) => entry)].map(({ id }) => id));
-	return { ahead: aheadOf(chosen, today), byPlace: placesOf(listed), count: shown.size, toDo };
+	return {
+		ahead: aheadOf(chosen, today),
+		byPlace: placesOf(listed),
+		count: shown.size,
+		toDo,
+		weekly: weeklyOf(listed, today),
+	};
 }
 
-export type { AheadLine, MaintenanceFilter, MaintenanceGroups, PlaceRow, ToDoLine };
+export type { AheadLine, MaintenanceFilter, MaintenanceGroups, PlaceRow, ToDoLine, WeeklyLine };
 export { groupMaintenance };

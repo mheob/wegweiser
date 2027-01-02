@@ -155,6 +155,7 @@ The app has two delivery paths with the same code: Vercel for production, and th
 - When the smoke tests fail, the deploy is red. `vercel rollback` (or Instant Rollback in the Vercel dashboard) restores the previous production deployment.
 - Once custom fields are in use, do not roll back past the release that brought them: fix forward. The older version cannot open a task whose history has a changed field, deletes amounts without an entry in the audit history, and answers 500 when someone deletes a company that a task names. The same answer comes from a version before the maintenance entries when someone deletes a company that one of them names.
 - Once an execution of the maintenance has a file, do not roll back past the release that brought those files: fix forward. The nightly `retention` job of an older version does not know them and deletes them from the storage.
+- Once any weekly entry exists, or a reminder of the maintenance waits to be sent, do not roll back past the release that brought the weekly checks and the reminders: fix forward. In the older version "End" leaves the period of the weeks open, so that a later "Resume" fails, and a waiting `maintenance.*` notification breaks the whole mail of that person. Once a week was confirmed or dropped, the older version also cannot open an entry whose history names weeks, knows neither the weeks nor their photos, and lets someone delete the entry with all of them.
 - Setup by the owner (Settings, Secrets and variables, Actions): the secrets `VERCEL_TOKEN` and `DATABASE_URL_UNPOOLED` (the direct connection string from the Neon console), and the variables `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `VERCEL_STORYBOOK_PROJECT_ID`, `APP_URL` (the production URL of `wegweiser`) and `STORYBOOK_URL`. The Neon integration of the Vercel project also sets `DATABASE_URL`, which the app does not read.
 - Variables of the app project `wegweiser` (Settings, Environment Variables), set by the owner (see [Environment variables](#environment-variables)):
   - Production: `APP_DATABASE_URL` (see [Database roles and connections](#database-roles-and-connections)), `BLOB_STORE_ID` (see [File storage](#file-storage)), a `CRON_SECRET` of its own, the three mail variables once the mail service is set up, `APP_ORIGIN=https://beirat.weg-ths.de`, an `AUTH_SECRET` of its own (`openssl rand -base64 32`, kept in the password manager), the two `WEG_*` variables with the real values, and the Google and Microsoft pairs. The Google OAuth client and the Microsoft Entra app list the redirect URIs `https://beirat.weg-ths.de/api/auth/callback/google` and `https://beirat.weg-ths.de/api/auth/callback/microsoft`.
@@ -204,7 +205,7 @@ The app sends mail through [Scaleway Transactional Email](https://www.scaleway.c
 
 - After an invitation, a reset or a reactivation, the people page always shows the link, the date it expires and a button to copy it. It also says whether the link went out by mail; when it did not, the admin forwards it by hand. The link is valid for 7 days and works once; a reset voids the person's older links.
 - Notifications go out at once, in the daily summary at 7 a.m. (Europe/Berlin) or not at all, as each person chooses. A mail that fails stays pending: the job `notifications-retry` tries an immediate one again, the job `notifications-digest` a summary. After 5 failed attempts the app gives a notification up.
-- Notifications that wait while mail is off are marked as skipped by the next job. They are not sent later, when mail is switched on.
+- Notifications that wait while mail is off are marked as skipped by the next job. They are not sent later, when mail is switched on. The reminders of the maintenance are the exception: while mail is off none is created, and the first morning with mail sends those that are due then.
 - Test the setup from your own machine, never in a GitHub workflow. Build shared and the API first, as for [the first admin](#the-first-admin):
 
   ```sh
@@ -220,7 +221,7 @@ The app sends mail through [Scaleway Transactional Email](https://www.scaleway.c
 | Job | Schedule | What it does |
 | --- | --- | --- |
 | `notifications-retry` | every 2 hours | Sends the mails again that failed or were too slow. |
-| `notifications-digest` | 05:00 and 06:00 | Reminds of the tasks that are due today, then sends the daily summary. It does both from 7 a.m. in Berlin on, in summer and in winter. |
+| `notifications-digest` | 05:00 and 06:00 | Reminds of the tasks that are due today and of what the maintenance needs, then sends the daily summary. When one kind of reminder fails, the rest still goes out and the run counts as failed. It does all of it from 7 a.m. in Berlin on, in summer and in winter. |
 | `retention` | 02:00 | Deletes what has passed its period (see [Retention](#retention)). |
 
 - **Vercel** calls `GET /api/jobs/<name>` with `Authorization: Bearer <CRON_SECRET>`; it sends the variable `CRON_SECRET` of the project by itself. The build output registers the jobs. After a deploy they are listed under Settings, Cron Jobs, where "Run" starts one by hand.
@@ -247,6 +248,7 @@ The job `retention` applies the rules in `apps/api/src/retention/retention-rules
 | Contacts, phone, e-mail, address and note of archived service providers | 3 years after the archive; company and trades stay. Bringing a provider back stops the period, and archiving it again starts a new one |
 | Files of tasks and sub-tasks | 10 years after the completion of the task; a sub-task counts from its own completion, else, if it was never ticked off, from its parent's (one reopened after the parent's completion keeps its files). A task that is not completed, or reopened, keeps its files |
 | Files of executions in the maintenance | 10 years after the day the execution was done |
+| Photos and other files of confirmed weeks in the maintenance | 10 years after the Sunday of the latest week they belong to; weeks, results and notes stay |
 | Names of those who took part in an execution of the maintenance | 10 years after the day it was done; day, result and note stay |
 | Uploads that were announced and never confirmed | 1 day |
 | Files in the storage that no row of `task_attachments` or `maintenance_files` points to | 1 day; at most 100 per run |

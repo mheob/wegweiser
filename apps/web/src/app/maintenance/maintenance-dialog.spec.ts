@@ -88,6 +88,53 @@ describe(MaintenanceDialogComponent, () => {
 		expect([...provider().options].map(({ value }) => value)).not.toContain(PROVIDER.id);
 	});
 
+	const units = (): string[] => {
+		const select = host.querySelector<HTMLSelectElement>('#maintenance-unit');
+		assert(select !== null);
+		return [...select.options].map(({ value }) => value);
+	};
+
+	async function chooseUnit(value: string): Promise<void> {
+		const select = host.querySelector<HTMLSelectElement>('#maintenance-unit');
+		assert(select !== null);
+		select.value = value;
+		select.dispatchEvent(new Event('change'));
+		await fixture.whenStable();
+	}
+
+	it('asks a new weekly entry for its first week, and for no report and outage', async () => {
+		await show({ entry: null });
+
+		expect(units()).toStrictEqual(['once', 'weekly', 'week', 'month', 'year']);
+
+		await chooseUnit('weekly');
+
+		expect(host.querySelector('label[for="maintenance-due"]')?.textContent).toContain(
+			'Erste Woche',
+		);
+		expect(
+			host.querySelector('#maintenance-count, #maintenance-report, #maintenance-outage'),
+		).toBeNull();
+
+		await chooseUnit('month');
+
+		expect(host.querySelector('#maintenance-report')).toHaveProperty('checked', true);
+	});
+
+	it.each([
+		{ interval: { count: 1, unit: 'week' }, offered: ['weekly'] },
+		{ interval: { count: 2, unit: 'week' }, offered: ['once', 'week', 'month', 'year'] },
+		{ interval: { unit: 'once' }, offered: ['once', 'week', 'month', 'year'] },
+	] as const)('offers $offered when $interval is edited, and says why', async (example) => {
+		await show({ entry: exampleEntry(1, { interval: example.interval }) });
+
+		expect(units()).toStrictEqual(example.offered);
+		expect(host.querySelector('#maintenance-unit')?.getAttribute('aria-describedby')).toBe(
+			'maintenance-rhythm',
+		);
+		expect(host.querySelector('#maintenance-rhythm')?.textContent).toContain('jede Woche');
+	});
+
 	it('keeps the choices when the lists could not be loaded', async () => {
 		await show({ entry: null, people: PEOPLE });
 		await tick(0);

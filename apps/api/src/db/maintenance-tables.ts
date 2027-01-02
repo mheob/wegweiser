@@ -5,8 +5,9 @@ import {
 	MAINTENANCE_KINDS,
 	MAINTENANCE_PERFORMERS,
 	type MaintenanceInterval,
+	type WeekMark,
 } from '@wegweiser/shared';
-import { sql } from 'drizzle-orm';
+import { type SQL, sql } from 'drizzle-orm';
 import {
 	type AnyPgColumn,
 	bigint,
@@ -37,6 +38,23 @@ const INTERVAL_UNITS = [
 	'month',
 	'year',
 ] as const satisfies readonly MaintenanceInterval['unit'][];
+
+const MARK_STATES = ['confirmed', 'dropped'] as const satisfies readonly WeekMark['state'][];
+
+/** What the board is reminded of. */
+export const MAINTENANCE_REMINDER_KINDS = [
+	'appointment',
+	'announce',
+	'overdue',
+	'report',
+	'weeks',
+] as const;
+
+/**
+ * @param column - A column with a day.
+ * @returns The condition that it is a Monday, which names a week.
+ */
+const isMonday = (column: AnyPgColumn): SQL => sql`extract(isodow from ${column}) = 1`;
 
 export const maintenanceEntries = pgTable(
 	'maintenance_entries',
@@ -202,14 +220,99 @@ export const maintenanceEvents = pgTable(
 	],
 );
 
-/** The files of executions: only a date that was done has any. Columns as `task_attachments`. */
+/** The weeks in which a weekly entry is checked. They never overlap: the routes see to it. */
+export const maintenanceWeekPeriods = pgTable(
+	'maintenance_week_periods',
+	{
+		entryId: uuid('entry_id')
+			.notNull()
+			.references(() => maintenanceEntries.id, { onDelete: 'cascade' }),
+		// Weeks are named by their Monday.
+		fromWeek: date('from_week', { mode: 'string' }).notNull(),
+		// The last week that counts; null while the entry is in use.
+		toWeek: date('to_week', { mode: 'string' }),
+	},
+	(table) => [
+		primaryKey({ columns: [table.entryId, table.fromWeek] }),
+		uniqueIndex('maintenance_week_periods_open_idx')
+			.on(table.entryId)
+			.where(sql`${table.toWeek} is null`),
+		check('maintenance_week_periods_from_week_check', isMonday(table.fromWeek)),
+		check(
+			'maintenance_week_periods_to_week_check',
+			sql`${isMonday(table.toWeek)} and ${table.toWeek} >= ${table.fromWeek}`,
+		),
+	],
+);
+
+/** The weeks confirmed in one step, which share their files. */
+export const maintenanceConfirmations = pgTable(
+	'maintenance_confirmations',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		entryId: uuid('entry_id')
+			.notNull()
+			.references(() => maintenanceEntries.id, { onDelete: 'cascade' }),
+		createdBy: uuid('created_by')
+			.notNull()
+			.references(() => users.id),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+	},
+	(table) => [index('maintenance_confirmations_entry_id_idx').on(table.entryId)],
+);
+
+/** One confirmed or dropped week of a weekly entry. */
+export const maintenanceWeeks = pgTable(
+	'maintenance_weeks',
+	{
+		entryId: uuid('entry_id')
+			.notNull()
+			.references(() => maintenanceEntries.id, { onDelete: 'cascade' }),
+		week: date('week', { mode: 'string' }).notNull(),
+		state: text('state', { enum: MARK_STATES }).notNull(),
+		result: text('result', { enum: EXECUTION_RESULTS }),
+		note: text('note'),
+		reason: text('reason'),
+		// Set exactly for a confirmed week. No cascade: weeks go before their confirmation.
+		confirmationId: uuid('confirmation_id').references(() => maintenanceConfirmations.id),
+		markedBy: uuid('marked_by')
+			.notNull()
+			.references(() => users.id),
+		markedAt: timestamp('marked_at', { withTimezone: true }).notNull().defaultNow(),
+	},
+	(table) => [
+		primaryKey({ columns: [table.entryId, table.week] }),
+		index('maintenance_weeks_confirmation_id_idx').on(table.confirmationId),
+		check('maintenance_weeks_week_check', isMonday(table.week)),
+		check(
+			'maintenance_weeks_state_check',
+			sql`${table.state} in (${sqlList(MARK_STATES)}) and case when ${table.state} = 'confirmed'
+				then num_nonnulls(${table.result}, ${table.confirmationId}) = 2 and ${table.reason} is null
+				else num_nonnulls(${table.result}, ${table.note}, ${table.confirmationId}) = 0 and ${table.reason} is not null end`,
+		),
+		check(
+			'maintenance_weeks_result_check',
+			sql`${table.result} in (${sqlList(EXECUTION_RESULTS)})`,
+		),
+		check(
+			'maintenance_weeks_defect_check',
+			sql`${table.result} <> 'defect' or ${table.note} is not null`,
+		),
+	],
+);
+
+/**
+ * The files of executions: of a date that was done, or of weeks confirmed in one step. Columns as
+ * `task_attachments`.
+ */
 export const maintenanceFiles = pgTable(
 	'maintenance_files',
 	{
 		id: uuid('id').primaryKey().defaultRandom(),
-		dateId: uuid('date_id')
-			.notNull()
-			.references(() => maintenanceDates.id, { onDelete: 'cascade' }),
+		dateId: uuid('date_id').references(() => maintenanceDates.id, { onDelete: 'cascade' }),
+		confirmationId: uuid('confirmation_id').references(() => maintenanceConfirmations.id, {
+			onDelete: 'cascade',
+		}),
 		uploaderId: uuid('uploader_id')
 			.notNull()
 			.references(() => users.id),
@@ -223,5 +326,36 @@ export const maintenanceFiles = pgTable(
 		// Null until the upload is checked: such a file is neither shown nor served.
 		confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
 	},
-	(table) => [index('maintenance_files_date_id_idx').on(table.dateId, table.createdAt)],
+	(table) => [
+		index('maintenance_files_date_id_idx').on(table.dateId, table.createdAt),
+		index('maintenance_files_confirmation_id_idx').on(table.confirmationId, table.createdAt),
+		check(
+			'maintenance_files_owner_check',
+			sql`num_nonnulls(${table.dateId}, ${table.confirmationId}) = 1`,
+		),
+	],
+);
+
+/**
+ * Which reminders were created: one per entry and date, or month. Notifications are deleted after
+ * a while, so they cannot tell.
+ */
+export const maintenanceReminders = pgTable(
+	'maintenance_reminders',
+	{
+		entryId: uuid('entry_id')
+			.notNull()
+			.references(() => maintenanceEntries.id, { onDelete: 'cascade' }),
+		kind: text('kind', { enum: MAINTENANCE_REMINDER_KINDS }).notNull(),
+		// The date and the day it is about, or the month of missing weeks.
+		key: text('key').notNull(),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+	},
+	(table) => [
+		primaryKey({ columns: [table.entryId, table.kind, table.key] }),
+		check(
+			'maintenance_reminders_kind_check',
+			sql`${table.kind} in (${sqlList(MAINTENANCE_REMINDER_KINDS)})`,
+		),
+	],
 );

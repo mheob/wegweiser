@@ -54,7 +54,7 @@
 			[headingLevel]="4"
 		/>
 	}
-	@if (view().done || reopenable()) {
+	@if (!closed() && (view().done || reopenable())) {
 		<div class="wg-btnrow">
 			@if (view().unseen) {
 				<button

@@ -13,7 +13,7 @@ import { TPipe } from '#/i18n/t-pipe';
 import { ProjectsApi } from '#/projects/projects-api';
 
 /**
- * A load of projects or tasks that failed, with a way to try again. It goes away with a success, and
+ * A load that failed, of projects or tasks unless told otherwise, with a way to try again. It goes away with a success, and
  * its button with it: the heading `returnTo` takes the focus then.
  */
 @Component({
@@ -27,6 +27,8 @@ export class LoadProblemComponent {
 	public readonly text = input.required<string>();
 	/** The id of a focusable heading. */
 	public readonly returnTo = input.required<string>();
+	/** What to load again instead. */
+	public readonly reload = input<() => void>();
 
 	private readonly api = inject(ProjectsApi);
 	private pressed = false;
@@ -50,6 +52,8 @@ export class LoadProblemComponent {
 
 	protected retry(): void {
 		this.pressed = true;
-		this.api.reload();
+		const reload = this.reload();
+		if (reload === undefined) this.api.reload();
+		else reload();
 	}
 }

@@ -59,7 +59,7 @@ function daysBefore(now: Readonly<Date>, days: number): Date {
 
 /**
  * @param now - The time.
- * @returns The day in Berlin from which on executions of the maintenance keep everything.
+ * @returns The day in Berlin from which on executions and weeks of the maintenance keep everything.
  */
 function maintenanceCutoff(now: Readonly<Date>): string {
 	// A day without a time is its midnight in UTC, where `addYears` counts.

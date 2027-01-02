@@ -22,6 +22,7 @@ import {
 	type Outage,
 	outageStart,
 	registerMaintenanceTexts,
+	type Translator,
 } from '@wegweiser/shared';
 import { map } from 'rxjs';
 
@@ -30,12 +31,17 @@ import { isMissing } from '#/api/last-loaded';
 import { ProblemAlertComponent } from '#/auth/problem-alert';
 import { SessionStore } from '#/auth/session-store';
 import { AttachmentUploads } from '#/files/attachment-uploads';
+import type { FileOwner } from '#/files/file-owner';
 import { I18n } from '#/i18n/i18n';
 import { TPipe } from '#/i18n/t-pipe';
 import { CloseDialogComponent } from '#/maintenance/close-dialog';
 import type { CloseBody, CloseMode } from '#/maintenance/close-draft';
+import {
+	ConfirmWeeksDialogComponent,
+	type ConfirmWeeksBody,
+} from '#/maintenance/confirm-weeks-dialog';
 import { DateDialogComponent, type DateMode, type DatePlan } from '#/maintenance/date-dialog';
-import { DoneDates } from '#/maintenance/done-dates';
+import { DropWeeksDialogComponent, type DropWeeksBody } from '#/maintenance/drop-weeks-dialog';
 import {
 	announceChange,
 	closeChange,
@@ -55,18 +61,31 @@ import { MaintenanceLogComponent, type RecordRequest } from '#/maintenance/maint
 import { actionProblem, loadProblem, pageProblem } from '#/maintenance/maintenance-problem-text';
 import { type OpenDateAction, OpenDateComponent } from '#/maintenance/open-date';
 import { OutageFormComponent } from '#/maintenance/outage-form';
+import { ShownOwners } from '#/maintenance/shown-owners';
+import { WeeklySectionComponent, type WeeksRequest } from '#/maintenance/weekly-section';
+import {
+	confirmWeeksChange,
+	dropWeeksChange,
+	resetWeeksChange,
+	weeksProblem,
+} from '#/maintenance/weeks-changes';
+import { weeksText } from '#/maintenance/weeks-text';
 import { NotFoundPage } from '#/pages/not-found-page';
 import { ConfirmDialogComponent } from '#/projects/confirm-dialog';
 import { catchLostFocus } from '#/providers/lost-focus';
 import { LostSavesComponent } from '#/tasks/lost-saves-list';
 import { IconComponent } from '#/ui/icon';
 
-/** The form that is open, with what it was opened for. */
-type Form = (
+/** What a form is for. */
+type FormKind =
 	| { readonly kind: 'close'; readonly mode: CloseMode }
 	| { readonly kind: 'date'; readonly mode: DateMode }
 	| { readonly kind: 'outage' }
-) & {
+	| { readonly kind: 'confirmWeeks'; readonly weeks: readonly string[] }
+	| { readonly kind: 'dropWeeks'; readonly weeks: readonly string[] };
+
+/** The form that is open, with what it was opened for. */
+type Form = FormKind & {
 	readonly date: MaintenanceDate | null;
 	/** The entry as the form opened, for when it is gone by now. */
 	readonly entry: MaintenanceDetail;
@@ -79,7 +98,8 @@ type Form = (
 type Question =
 	| { readonly kind: 'delete' }
 	| { readonly kind: 'end' }
-	| { readonly kind: 'reopen'; readonly dateId: string };
+	| { readonly kind: 'reopen'; readonly dateId: string }
+	| { readonly kind: 'reset'; readonly weeks: readonly string[] };
 
 /**
  * @param form - The open form.
@@ -87,13 +107,14 @@ type Question =
  */
 function stateNeeded(form: Form): 'done' | 'open' | null {
 	if (form.kind === 'outage') return 'open';
+	if (form.kind === 'confirmWeeks' || form.kind === 'dropWeeks') return null;
 	if (form.kind === 'date') return form.mode === 'resume' ? null : 'open';
 	if (form.mode === 'past') return null;
 	return form.mode === 'correct' ? 'done' : 'open';
 }
 
 /**
- * One maintenance entry: its fields, the open date, the log and the history, and what can be done
+ * One maintenance entry: its fields, the open date or the weeks, the log and the history, and what can be done
  * with them. As the overview, it keeps nothing after a failed load. The forms stand beside the
  * details and hold their own values, so they stay when those change or go away.
  */
@@ -102,7 +123,9 @@ function stateNeeded(form: Form): 'done' | 'open' | null {
 	imports: [
 		CloseDialogComponent,
 		ConfirmDialogComponent,
+		ConfirmWeeksDialogComponent,
 		DateDialogComponent,
+		DropWeeksDialogComponent,
 		EntryEditComponent,
 		EntryHeadComponent,
 		IconComponent,
@@ -115,6 +138,7 @@ function stateNeeded(form: Form): 'done' | 'open' | null {
 		ProblemAlertComponent,
 		RouterLink,
 		TPipe,
+		WeeklySectionComponent,
 	],
 	selector: 'app-maintenance-entry-page',
 	styleUrl: './maintenance-entry-page.css',
@@ -139,7 +163,8 @@ class MaintenanceEntryPage {
 	private readonly deleted = linkedSignal({ computation: () => false, source: this.key });
 	private readonly resource = this.api.entry(computed(() => (this.deleted() ? '' : this.id())));
 	private readonly runner = new EntryRunner(this.key);
-	private readonly done = new DoneDates();
+	private readonly owners = new ShownOwners();
+	private readonly translator: Translator = (key, params) => this.i18n.translate(key, params);
 
 	protected readonly busy = this.runner.busy;
 	protected readonly missing = computed(() => isMissing(this.resource.error()));
@@ -165,11 +190,21 @@ class MaintenanceEntryPage {
 			: 'maintenance.detail.announcementReset';
 	});
 	/** An entry with a log can only be ended. */
-	protected readonly deletable = computed(
-		() => this.entry()?.dates.every(({ state }) => state === 'open') === true,
-	);
-	/** A date that was done is not any more, by a change from elsewhere. */
-	protected readonly recordGone = this.perEntry(false);
+	protected readonly deletable = computed(() => {
+		const entry = this.entry();
+		return (
+			entry !== null &&
+			entry.dates.every(({ state }) => state === 'open') &&
+			(entry.weekly?.marks ?? []).length === 0
+		);
+	});
+	/** The dates of a weekly entry are its old log, if it has one. */
+	protected readonly logged = computed(() => {
+		const entry = this.entry();
+		return entry !== null && (entry.weekly === null || entry.dates.length > 0);
+	});
+	/** What is gone by a change from elsewhere: a date that was done, or a confirmation. */
+	protected readonly gone = this.perEntry<MessageKey | null>(null);
 	private readonly refusal = this.perEntry<ApiErrorCode | null>(null);
 	protected readonly refusalText = computed(() => {
 		const code = this.refusal();
@@ -194,6 +229,9 @@ class MaintenanceEntryPage {
 		const form = this.shownForm();
 		if (code === null || form === null) return null;
 		// Saved again, it would be refused: say so right away.
+		if (form.kind === 'confirmWeeks' || form.kind === 'dropWeeks') {
+			return weeksProblem(code, form.weeks, form.entry);
+		}
 		const needed = stateNeeded(form);
 		const closed =
 			needed !== null && form.entry.dates.find(({ id }) => id === form.date?.id)?.state !== needed;
@@ -220,11 +258,11 @@ class MaintenanceEntryPage {
 		registerMaintenanceTexts();
 		effect(() => {
 			const key = this.key();
-			// A failed load says nothing about the dates; an entry that is gone does.
+			// A failed load says nothing about the files; an entry that is gone does.
 			if (!this.resource.hasValue() && !this.missing()) return;
 			const entry = this.resource.hasValue() ? this.resource.value() : null;
 			untracked(() => {
-				this.handOn(this.done.update(key, entry));
+				this.handOn(this.owners.update(key, entry));
 			});
 		});
 	}
@@ -261,6 +299,14 @@ class MaintenanceEntryPage {
 		else await this.act(reportChange(this.api, date.id));
 	}
 
+	protected onWeeks({ action, weeks }: WeeksRequest): void {
+		this.clear();
+		if (action === 'reset') this.question.set({ kind: 'reset', weeks });
+		else if (action === 'confirm') {
+			this.openForm({ kind: 'confirmWeeks', weeks }, null, 'weeks-confirm');
+		} else this.openForm({ kind: 'dropWeeks', weeks }, null, 'weeks-drop');
+	}
+
 	protected addPast(): void {
 		this.clear();
 		this.openForm({ kind: 'close', mode: 'past' }, null, 'log-past');
@@ -274,7 +320,43 @@ class MaintenanceEntryPage {
 	protected async confirm(question: Question): Promise<void> {
 		if (question.kind === 'delete') await this.remove();
 		else if (question.kind === 'end') await this.act(endChange(this.api, this.id()));
-		else await this.act(reopenChange(this.api, question.dateId), question.dateId);
+		else if (question.kind === 'reset') {
+			await this.act(resetWeeksChange(this.api, this.id(), question.weeks, this.translator));
+		} else await this.act(reopenChange(this.api, question.dateId));
+	}
+
+	/**
+	 * @param weeks - The Mondays of weeks that are taken back.
+	 * @returns What goes with them.
+	 */
+	protected resetText(weeks: readonly string[]): string {
+		return this.i18n.translate('maintenance.weeks.resetText', {
+			count: weeks.length,
+			weeks: weeksText(weeks, this.translator),
+		});
+	}
+
+	protected async submitConfirm(body: ConfirmWeeksBody): Promise<void> {
+		const entry = this.target()?.entry;
+		if (entry === undefined) return;
+		const account = this.session.me()?.id;
+		const attach = (id: string, files: readonly File[]): void => {
+			// Uploads belong to the one who is signed in: the one who chose the files learns of it.
+			if (account !== this.session.me()?.id) {
+				if (account !== undefined) this.uploads.refuse({ account, name: entry.name }, files);
+				return;
+			}
+			const owner = { id, kind: 'confirmation' as const };
+			this.uploads.introduce({ ...owner, name: entry.name });
+			this.uploads.add(owner, files);
+		};
+		await this.submit(confirmWeeksChange(this.api, entry.id, body, { attach, t: this.translator }));
+	}
+
+	protected async submitDrop(body: DropWeeksBody): Promise<void> {
+		const entry = this.target()?.entry;
+		if (entry === undefined) return;
+		await this.submit(dropWeeksChange(this.api, entry.id, body, this.translator));
 	}
 
 	protected async submitClose(body: CloseBody): Promise<void> {
@@ -334,17 +416,10 @@ class MaintenanceEntryPage {
 		this.refusal.set(null);
 		this.status.set(null);
 		this.announcementReset.set(false);
-		this.recordGone.set(false);
+		this.gone.set(null);
 	}
 
-	private openForm(
-		what:
-			| { readonly kind: 'close'; readonly mode: CloseMode }
-			| { readonly kind: 'date'; readonly mode: DateMode }
-			| { readonly kind: 'outage' },
-		date: MaintenanceDate | null,
-		opener: string,
-	): void {
+	private openForm(what: FormKind, date: MaintenanceDate | null, opener: string): void {
 		const entry = this.entry();
 		if (entry === null || this.busy()) return;
 		this.formRefusal.set(null);
@@ -386,27 +461,17 @@ class MaintenanceEntryPage {
 	 * Sends what needs no form.
 	 *
 	 * @param change - The change.
-	 * @param reopened - The date it takes back, if it does.
 	 */
-	private async act(change: EntryChange, reopened?: string): Promise<void> {
+	private async act(change: EntryChange): Promise<void> {
 		const entry = this.entry();
 		if (entry === null || this.busy()) return;
 		this.clear();
 		const result = await this.send(change, entry.revision, entry.name);
 		if (result?.ok === false) this.refusal.set(result.error);
 		if (result?.ok !== true) return;
-		if (reopened !== undefined) this.discard(reopened);
+		// What it took away is wanted: the failed uploads there are of no use any more.
+		for (const owner of this.owners.takenBack(entry, result.value)) this.uploads.discard(owner);
 		this.show(result.value, change);
-	}
-
-	/**
-	 * Takes a date back here: its failed uploads are of no use any more.
-	 *
-	 * @param dateId - The date.
-	 */
-	private discard(dateId: string): void {
-		this.done.forget(dateId);
-		this.uploads.discard({ id: dateId, kind: 'maintenance' });
 	}
 
 	/**
@@ -450,16 +515,27 @@ class MaintenanceEntryPage {
 		const selector = change.focus(entry);
 		afterNextRender(
 			() => {
-				this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus();
+				const { nativeElement: page } = this.host;
+				// A confirmation may hold no week of the shown year.
+				const target =
+					page.querySelector<HTMLElement>(selector) ??
+					page.querySelector<HTMLElement>('#weeks-title');
+				target?.focus();
 			},
 			{ injector: this.injector },
 		);
 	}
 
-	/** @param dates - Dates that are no longer done: nothing else would show their failed uploads. */
-	private handOn(dates: readonly string[]): void {
-		for (const id of dates) this.uploads.giveUp({ id, kind: 'maintenance' });
-		if (dates.length > 0) this.recordGone.set(true);
+	/** @param owners - What is gone with its files: nothing else would show its failed uploads. */
+	private handOn(owners: readonly FileOwner[]): void {
+		for (const owner of owners) this.uploads.giveUp(owner);
+		const first = owners.at(0);
+		if (first === undefined) return;
+		this.gone.set(
+			first.kind === 'confirmation'
+				? 'maintenance.weeks.confirmationGone'
+				: 'maintenance.detail.recordGone',
+		);
 	}
 }
 

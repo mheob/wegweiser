@@ -65,12 +65,15 @@ type Change = (entry: MaintenanceDetail) => MaintenanceDetail;
 
 const CHANGES = [
 	'addPast',
+	'confirmWeeks',
 	'correct',
 	'done',
 	'drop',
+	'dropWeeks',
 	'end',
 	'moveDue',
 	'reopen',
+	'resetWeeks',
 	'resume',
 	'setAnnounced',
 	'setAppointment',

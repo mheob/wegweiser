@@ -230,7 +230,10 @@ class NotificationDispatcher {
 			(isWanted ? due : unwanted).push(delivery);
 		}
 		const checked = due.filter((delivery) => isSentNow(delivery));
-		const irrelevant = await within(irrelevantDeliveries(this.db, checked), signal);
+		const irrelevant = await within(
+			irrelevantDeliveries(this.db, checked, this.clock.now()),
+			signal,
+		);
 		const skipped = [...idsOf(unwanted), ...irrelevant];
 		await markSkipped(this.db, skipped);
 		return { due: due.filter(({ id }) => !irrelevant.has(id)), skipped: skipped.length };

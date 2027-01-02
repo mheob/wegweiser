@@ -8,6 +8,15 @@ import { type NotificationMailInput, notificationMail } from '#/notifications/no
 const NOW = new Date('2027-01-15T10:00:00Z');
 const ROLES_CHANGED = { data: { roles: ['admin', 'board'] }, kind: 'roles.changed' } as const;
 
+const ENTRY = { entryId: '00000000-0000-4000-8000-000000000000', key: 'x', name: 'a' };
+const REMINDERS = [
+	'maintenance.announce',
+	'maintenance.appointment',
+	'maintenance.overdue',
+	'maintenance.report',
+	'maintenance.weeks',
+] as const;
+
 const TASK = { name: 'a', taskId: '00000000-0000-4000-8000-000000000000' };
 
 /**
@@ -110,6 +119,15 @@ describe(notificationMail, () => {
 		expect(english.text).toContain('There is a new comment on the task “a”.');
 	});
 
+	it.each<Locale>(['de', 'en'])('each reminder of the maintenance differs (%s)', async (locale) => {
+		const items = REMINDERS.map((kind) => ({ data: { ...ENTRY, date: '2027-03-31' }, kind }));
+		const { text } = await notificationMail(input({ items, locale }));
+		const blocks = text.split('\n\n').filter((block) => block.includes('/wartung/'));
+
+		expect(new Set(blocks).size).toBe(REMINDERS.length);
+		expect(blocks.filter((block) => /\d{2}\.|2027/u.test(block))).toStrictEqual([]);
+	});
+
 	// Scaleway refuses shorter subjects.
 	it.each<Locale>(['de', 'en'])('every subject has at least 10 characters (%s)', async (locale) => {
 		const t = await getTranslator(locale);
@@ -121,6 +139,7 @@ describe(notificationMail, () => {
 			NOTIFICATION_KINDS['task.assigned'].render(TASK, { locale, t }).subject,
 			NOTIFICATION_KINDS['task.due'].render({ ...TASK, due: '2027-01-15' }, { locale, t }).subject,
 			NOTIFICATION_KINDS['task.commented'].render(TASK, { locale, t }).subject,
+			...REMINDERS.map((kind) => NOTIFICATION_KINDS[kind].render(ENTRY, { locale, t }).subject),
 		];
 
 		expect(subjects).toHaveLength(Object.keys(NOTIFICATION_KINDS).length + 2);

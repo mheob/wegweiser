@@ -9,6 +9,9 @@ export const helpArea = {
 	'help.glossary.board.term': 'Beirat',
 	'help.glossary.board.text':
 		'Der Verwaltungsbeirat. Er unterstützt und kontrolliert die Hausverwaltung und vertritt die Eigentümer gegenüber der Verwaltung.',
+	'help.glossary.calendarWeek.term': 'Kalenderwoche (KW)',
+	'help.glossary.calendarWeek.text':
+		'Eine Woche von Montag bis Sonntag mit ihrer Nummer im Jahr. KW 1 ist die Woche, in der der 4. Januar liegt. Ein Jahr hat 52 oder 53 Kalenderwochen.',
 	'help.glossary.customField.term': 'Eigenes Feld',
 	'help.glossary.customField.text':
 		'Eine Angabe, die ein Projekt zusätzlich in seinen Aufgaben festhält, zum Beispiel die Kosten oder die beauftragte Firma. Jedes Projekt hat seine eigenen Felder.',
@@ -109,16 +112,18 @@ export const helpArea = {
 	'help.guide.maintenanceEntries.step2.text':
 		'Wähle »Eintrag anlegen« und gib einen Namen und die Anlage oder den Ort ein. Zwei Aufzüge sind zwei Einträge, und Wartung und Prüfung eines Aufzugs ebenfalls. Dann wählst du die »Art« und unter »Durchgeführt von«, wer die Arbeit macht. Bei »Dienstleister« wählst du eine Firma aus der gemeinsamen Liste.',
 	'help.guide.maintenanceEntries.step3.text':
-		'Unter »Wiederholung« wählst du Wochen, Monate, Jahre oder »einmalig«. Alle zwei Wochen ist das Kürzeste, wöchentliche Prüfungen folgen. Bei »Nächster Termin (fällig bis)« trägst du einen bestimmten Tag ein.',
+		'Unter »Wiederholung« wählst du Wochen, Monate, Jahre oder »einmalig«. Für etwas, das jede Woche geprüft wird, gibt es »jede Woche«. Wie das geht, steht in der Anleitung »Wöchentliche Kontrollen bestätigen«. Bei »Nächster Termin (fällig bis)« trägst du einen bestimmten Tag ein, bei »jede Woche« stattdessen unter »Erste Woche« einen Tag der Woche, ab der gezählt wird.',
 	'help.guide.maintenanceEntries.step4.text':
-		'Unter »Verantwortlich« wählst du Personen mit der Rolle Beirat. Ohne Auswahl zählt der ganze Beirat. Lege fest, ob ein Bericht erwartet wird. Fällt bei der Arbeit etwas aus, setze den Haken bei »Es fällt etwas aus« und trage ein, wie viele Tage vorher ihr das ankündigt. Schreib in die Notiz keine privaten Angaben über Personen. Speichere mit »Anlegen«.',
+		'Unter »Verantwortlich« wählst du Personen mit der Rolle Beirat. Ohne Auswahl zählt der ganze Beirat. Lege fest, ob ein Bericht erwartet wird. Fällt bei der Arbeit etwas aus, setze den Haken bei »Es fällt etwas aus« und trage ein, wie viele Tage vorher ihr das ankündigt. Bei »jede Woche« gibt es weder Bericht noch Ausfall. Schreib in die Notiz keine privaten Angaben über Personen. Speichere mit »Anlegen«.',
 	'help.guide.maintenanceEntries.step5.text':
-		'Unter »Zu tun« steht, was jemanden braucht: ein überfälliger Termin, ein Ausfall, den ihr ankündigen müsst, ein fehlender Termin mit Firma oder Hausverwaltung oder ein fehlender Bericht. Darunter folgen die nächsten 90 Tage und alle Einträge nach Anlage oder Ort.',
+		'Unter »Zu tun« steht, was jemanden braucht: ein überfälliger Termin, ein Ausfall, den ihr ankündigen müsst, ein fehlender Termin mit Firma oder Hausverwaltung, ein fehlender Bericht oder fehlende Wochen. Darunter folgen die nächsten 90 Tage, die wöchentlichen Kontrollen und alle Einträge nach Anlage oder Ort.',
 	'help.guide.maintenanceEntries.step6.text':
-		'Mit »Art« und »Durchgeführt von« grenzt du die Listen ein. »Beendete anzeigen« zeigt auch Einträge, die ihr nicht mehr braucht.',
+		'Die ersten fünf Punkte aus »Zu tun« zeigt dir auch die Karte »Wartung« auf der »Übersicht«. Außerdem erinnert WEGweiser morgens per E-Mail an das, was fehlt oder überfällig ist, jeweils nur einmal. Die Erinnerung geht an die Verantwortlichen, ohne Auswahl an den ganzen Beirat. Ob und wie oft du E-Mails bekommst, bestimmst du in den »Einstellungen«.',
 	'help.guide.maintenanceEntries.step7.text':
-		'Wähle den Namen eines Eintrags, um ihn zu öffnen. Mit »Bearbeiten« änderst du die Angaben. Änderst du die Wiederholung, zählt sie vom offenen Termin an.',
+		'Mit »Art« und »Durchgeführt von« grenzt du die Listen ein. »Beendete anzeigen« zeigt auch Einträge, die ihr nicht mehr braucht.',
 	'help.guide.maintenanceEntries.step8.text':
+		'Wähle den Namen eines Eintrags, um ihn zu öffnen. Mit »Bearbeiten« änderst du die Angaben. Änderst du die Wiederholung, zählt sie vom offenen Termin an.',
+	'help.guide.maintenanceEntries.step9.text':
 		'Braucht ihr einen Eintrag nicht mehr, wähle »Beenden«. Es gibt dann keine neuen Termine. Ein überfälliger offener Termin steht danach als »Nicht erledigt« im Protokoll, ebenso alle Termine, die seither vergangen sind. Sonst wird der offene Termin entfernt. Das Protokoll bleibt, und mit »Fortsetzen« nehmt ihr ihn wieder in Gebrauch. »Löschen« steht ganz unten und geht nur, solange nichts protokolliert ist, zum Beispiel bei einem versehentlich angelegten Eintrag.',
 	'help.guide.maintenanceEntries.title': 'Wartungen anlegen',
 	'help.guide.maintenanceLog.lead':
@@ -146,6 +151,29 @@ export const helpArea = {
 	'help.guide.maintenanceLog.step10.text':
 		'Zehn Jahre nach dem Tag der Durchführung löscht WEGweiser automatisch die Dateien und die Namen der Teilnehmer. Daten, Ergebnisse und Notizen bleiben. Wer wann was geändert hat, steht unter »Verlauf«.',
 	'help.guide.maintenanceLog.title': 'Durchführungen protokollieren',
+	'help.guide.maintenanceWeeks.lead':
+		'Was jede Woche geprüft wird, bestätigst du je Kalenderwoche, auch mehrere Wochen auf einmal.',
+	'help.guide.maintenanceWeeks.step1.text':
+		'Wähle auf der Seite »Wartung« »Eintrag anlegen« und bei »Wiederholung« die Angabe »jede Woche«. Bei »Erste Woche« gibst du einen beliebigen Tag der Woche an, ab der gezählt wird. Diese Woche darf auch schon vorbei sein.',
+	'help.guide.maintenanceWeeks.step2.text':
+		'Führt ihr vor Ort eine Papierliste, lasst jede Kontrolle dort mit Datum und Kürzel abzeichnen, nicht mit vollem Namen. Dann steht auch auf einem Foto der Liste kein Name. In WEGweiser trägst du nicht ein, wer geprüft hat.',
+	'help.guide.maintenanceWeeks.step3.alt':
+		'Die Seite eines wöchentlichen Eintrags mit der Auswahl der Wochen.',
+	'help.guide.maintenanceWeeks.step3.text':
+		'Öffne den Eintrag. Unter »Wochen« stehen alle Kalenderwochen (KW) eines Jahres, zuerst das Jahr der ältesten fehlenden Woche. Mit »Jahr« wechselst du das Jahr. Setze den Haken bei den Wochen, die du eintragen willst. Deine Auswahl bleibt, auch wenn du das Jahr wechselst. Die laufende Woche geht schon, spätere noch nicht.',
+	'help.guide.maintenanceWeeks.step4.text':
+		'Wähle »Bestätigen«. Gab es einen Mangel, setze bei dieser Woche den Haken bei »Mangel festgestellt« und beschreibe ihn. Mit »Foto auswählen« kannst du ein Foto der unterschriebenen Liste anhängen. Es gehört zu allen Wochen, die du gerade bestätigst.',
+	'help.guide.maintenanceWeeks.step5.text':
+		'Musste in einer Woche niemand prüfen, wähle »Entfällt« und schreib den Grund dazu. Die Woche fehlt dann nicht.',
+	'help.guide.maintenanceWeeks.step6.text':
+		'Hast du dich vertan, setze den Haken bei der Woche und wähle »Zurücknehmen«. Wenn die Woche noch zählt, ist sie dann wieder offen. Die Notiz oder der Grund dazu wird gelöscht. Das Foto wird gelöscht, sobald du die letzte Woche zurücknimmst, zu der es gehört.',
+	'help.guide.maintenanceWeeks.step7.text':
+		'Eine Woche ohne Eintrag ist zuerst »noch offen«. Ab dem 10. des nächsten Monats steht dort »fehlt«. Es zählt der Monat, in dem der Sonntag der Woche liegt. Fehlende Wochen stehen auf der Seite »Wartung« unter »Zu tun«. Die Karte »Wartung« auf der »Übersicht« zeigt nur die ersten fünf Punkte daraus. Fehlende Wochen kannst du jederzeit nachtragen.',
+	'help.guide.maintenanceWeeks.step8.text':
+		'Braucht ihr die Kontrolle nicht mehr, wähle »Beenden«. Die laufende Woche und alle späteren zählen dann nicht mehr. Soll statt jeder Woche ein anderer Abstand gelten, beende den Eintrag und lege einen neuen an.',
+	'help.guide.maintenanceWeeks.step9.text':
+		'Zehn Jahre nach der letzten Woche, zu der ein Foto gehört, löscht WEGweiser es automatisch. Wochen, Ergebnisse und Notizen bleiben.',
+	'help.guide.maintenanceWeeks.title': 'Wöchentliche Kontrollen bestätigen',
 	'help.guide.projectsComments.lead': 'Unter einer Aufgabe besprichst du alles, was zu ihr gehört.',
 	'help.guide.projectsComments.step1.text':
 		'Öffne eine Aufgabe. Unter »Kommentare« stehen alle Kommentare, der älteste zuerst, mit Name, Datum und Uhrzeit. In der Liste und auf der Karte zeigt eine Zahl, wie viele es sind. Schreiben darfst du mit dem Recht »Kommentieren« oder höher. In einem archivierten Projekt kannst du nur lesen.',
@@ -324,7 +352,7 @@ export const helpArea = {
 	'help.guide.settingsNotifications.step1.text':
 		'Öffne »Einstellungen« und gehe zu »Benachrichtigungen per E-Mail«.',
 	'help.guide.settingsNotifications.step2.text':
-		'WEGweiser schreibt dir, wenn dich jemand für eine Aufgabe verantwortlich macht und wenn eine deiner offenen Aufgaben heute fällig ist. Das gilt auch, wenn eine deiner Rollen verantwortlich ist. Du erfährst auch von neuen Kommentaren zu Aufgaben, für die du verantwortlich bist, an denen du beteiligt bist oder die du selbst kommentiert hast. Außerdem erfährst du, wenn jemand deine Rollen ändert.',
+		'WEGweiser schreibt dir, wenn dich jemand für eine Aufgabe verantwortlich macht und wenn eine deiner offenen Aufgaben heute fällig ist. Das gilt auch, wenn eine deiner Rollen verantwortlich ist. Du erfährst auch von neuen Kommentaren zu Aufgaben, für die du verantwortlich bist, an denen du beteiligt bist oder die du selbst kommentiert hast. Außerdem erfährst du, wenn jemand deine Rollen ändert. Gehörst du zum Beirat, erinnert dich WEGweiser auch an die Wartung: an einen überfälligen oder fehlenden Termin, an einen Ausfall, den ihr ankündigen müsst, an einen fehlenden Bericht und an fehlende Wochen. Das gilt für Einträge, für die du verantwortlich bist oder für die niemand ausgewählt ist.',
 	'help.guide.settingsNotifications.step3.text':
 		'Wähle »Sofort«, »Einmal täglich um 7 Uhr« oder »Aus«. Die Zusammenfassung kommt nur, wenn es etwas Neues gibt.',
 	'help.guide.settingsNotifications.step4.text':

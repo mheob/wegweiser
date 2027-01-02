@@ -1,4 +1,5 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- DOM types are mutable */
+/* oxlint-disable max-statements -- `answer` plays the whole server */
 /* oxlint-disable import/max-dependencies -- the pages a task is opened from, and what their server has */
 import { provideHttpClient } from '@angular/common/http';
 import {
@@ -37,6 +38,13 @@ const ROUNDS = 3;
 
 const PROJECT_URL = `${API_PATHS.projects}/${EXAMPLE_PROJECT.id}`;
 const PROVIDER_URL = `${API_PATHS.providers}/${EXAMPLE_PROVIDER.id}`;
+
+/**
+ * The start page loads its maintenance card deferred: its requests must come before the last round.
+ *
+ * @returns The loaded code of the card.
+ */
+const loadDeferred = async (): Promise<unknown> => import('#/maintenance/maintenance-card');
 
 /**
  * The start page, "my tasks", the page of a provider and the task route with the real API classes; the
@@ -116,6 +124,7 @@ class MyPages {
 
 	/** Answers every read that waits. */
 	public async answer(): Promise<void> {
+		await loadDeferred();
 		const details = new Map([
 			[TASKS.gutter, exampleDetail()],
 			[
@@ -135,6 +144,7 @@ class MyPages {
 			for (const request of this.lists()) request.flush({ tasks: this.tasks });
 			this.answerProvider();
 			this.flush(API_PATHS.projects, this.projects);
+			this.answerMaintenance();
 			this.flush(PROJECT_URL, this.project);
 			this.flush(`${PROJECT_URL}/people`, { people: [ERIKA] });
 			for (const [id, detail] of details) this.flush(`${API_PATHS.tasks}/${id}`, detail);
@@ -170,6 +180,11 @@ class MyPages {
 		target.focus();
 		target.click();
 		await this.turn();
+	}
+
+	private answerMaintenance(): void {
+		this.flush(API_PATHS.maintenance, { entries: [] });
+		this.flush(`${API_PATHS.maintenance}/people`, { people: [] });
 	}
 
 	private answerProvider(): void {

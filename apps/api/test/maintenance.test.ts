@@ -187,6 +187,7 @@ describe('the maintenance api', () => {
 
 			expect(entry).toStrictEqual({
 				announceDays: 7,
+				confirmations: [],
 				dates: [
 					{
 						announcedOn: null,
@@ -233,6 +234,7 @@ describe('the maintenance api', () => {
 				],
 				revision: 1,
 				rhythmStart: '2027-02-28',
+				weekly: null,
 			});
 		});
 
@@ -899,7 +901,8 @@ describe('the maintenance api', () => {
 			const id = await create(setup);
 			const invalid = [
 				{ name: '  ' },
-				{ interval: { count: 1, unit: 'week' } },
+				// A weekly entry expects no report and no outage.
+				{ interval: { count: 1, unit: 'week' }, reportExpected: true },
 				{ interval: { count: 3, unit: 'once' } },
 				{ performer: 'provider' },
 				{ providerId: randomUUID() },

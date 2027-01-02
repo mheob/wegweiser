@@ -118,6 +118,16 @@ describe(AttachmentUploads, () => {
 		).toStrictEqual([['a.pdf', 'upload_failed', 'failed']]);
 	});
 
+	it('names an owner that nothing has shown yet when its file fails', async () => {
+		const { uploads } = create({ refuse: { send: 'upload_failed' } });
+
+		uploads.introduce({ id: 'new', kind: 'confirmation', name: 'Kontrolle Aufzug 1' });
+		uploads.add({ id: 'new', kind: 'confirmation' }, [exampleFile('Liste.jpg')]);
+		await settled();
+
+		expect(lost()).toStrictEqual(['Kontrolle Aufzug 1: Liste.jpg (upload_failed)']);
+	});
+
 	it.each([
 		{ file: exampleFile('Virus.exe'), problem: 'type' },
 		{ file: exampleFile('ohne-endung'), problem: 'type' },

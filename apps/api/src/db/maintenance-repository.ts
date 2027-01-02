@@ -55,6 +55,8 @@ interface MaintenanceEventData {
 	readonly rhythmStart?: string;
 	/** The id of the file of a `file_…` event. */
 	readonly file?: string;
+	/** The Mondays of the weeks of a `weeks_…` event, oldest first. */
+	readonly weeks?: readonly string[];
 }
 
 interface NewMaintenanceEvent {
@@ -93,8 +95,8 @@ interface MaintenanceRepository {
 	readonly transaction: <T>(
 		fn: (repository: MaintenanceRepository, tx: Db) => Promise<T>,
 	) => Promise<T>;
-	/** @returns Every entry, ended ones too, unsorted. */
-	readonly entries: () => Promise<EntryRecord[]>;
+	/** @returns Every entry, or those of `entryIds` that exist, ended ones too, unsorted. */
+	readonly entries: (entryIds?: readonly string[]) => Promise<EntryRecord[]>;
 	/** @returns The entry, or `null`. */
 	readonly findEntry: (entryId: string) => Promise<EntryRecord | null>;
 	/**
@@ -109,7 +111,7 @@ interface MaintenanceRepository {
 	/** Changes at least one column. */
 	readonly update: (entryId: string, changes: EntryChanges) => Promise<void>;
 	readonly raiseRevision: (entryId: string) => Promise<void>;
-	/** Its dates, responsible people and events go with it. */
+	/** Its dates, weeks, responsible people and events go with it. */
 	readonly remove: (entryId: string) => Promise<void>;
 	/** @returns The active people who can be made responsible, unsorted. */
 	readonly people: () => Promise<PersonRef[]>;
@@ -126,10 +128,10 @@ interface MaintenanceRepository {
 	/** @returns All dates of the entry, newest first. */
 	readonly dates: (entryId: string) => Promise<DateRecord[]>;
 	/**
-	 * @returns Of every entry the open date, those done whose expected report nobody has seen, and the
-	 *   last one done, newest first.
+	 * @returns Of every entry, or of those of `entryIds`, the open date, those done whose expected
+	 *   report nobody has seen, and the last one done, newest first.
 	 */
-	readonly listedDates: () => Promise<DateRecord[]>;
+	readonly listedDates: (entryIds?: readonly string[]) => Promise<DateRecord[]>;
 	/** @returns The open date of the entry, or `null` once it has ended. */
 	readonly openDate: (entryId: string) => Promise<DateRecord | null>;
 	/** @returns The date, or `null`. */
@@ -192,9 +194,10 @@ async function listResponsible(db: Db, entryIds: readonly string[]): Promise<Res
 
 /**
  * @param db - The database.
+ * @param entryIds - Only these entries. Default: all.
  * @returns The dates the list needs, as `listedDates`.
  */
-async function listListedDates(db: Db): Promise<DateRecord[]> {
+async function listListedDates(db: Db, entryIds?: readonly string[]): Promise<DateRecord[]> {
 	const other = alias(maintenanceDates, 'other');
 	const lastDone = db
 		.select({ id: other.id })
@@ -206,6 +209,7 @@ async function listListedDates(db: Db): Promise<DateRecord[]> {
 		.select({ id: maintenanceEntries.id })
 		.from(maintenanceEntries)
 		.where(eq(maintenanceEntries.reportExpected, true));
+	const isLastDone = inArray(maintenanceDates.id, lastDone);
 	const isOpen = eq(maintenanceDates.state, 'open');
 	const isReportMissing = and(
 		eq(maintenanceDates.state, 'done'),
@@ -215,7 +219,12 @@ async function listListedDates(db: Db): Promise<DateRecord[]> {
 	return db
 		.select()
 		.from(maintenanceDates)
-		.where(or(isOpen, isReportMissing, inArray(maintenanceDates.id, lastDone)))
+		.where(
+			and(
+				entryIds && inArray(maintenanceDates.entryId, [...entryIds]),
+				or(isOpen, isReportMissing, isLastDone),
+			),
+		)
 		.orderBy(...NEWEST_FIRST);
 }
 
@@ -294,8 +303,11 @@ function createMaintenanceRepository(db: Db): MaintenanceRepository {
 				.orderBy(...NEWEST_FIRST);
 		},
 
-		async entries() {
-			return db.select().from(maintenanceEntries);
+		async entries(entryIds) {
+			return db
+				.select()
+				.from(maintenanceEntries)
+				.where(entryIds && inArray(maintenanceEntries.id, [...entryIds]));
 		},
 
 		async events(entryId) {
@@ -324,8 +336,8 @@ function createMaintenanceRepository(db: Db): MaintenanceRepository {
 			return rows.length > 0;
 		},
 
-		async listedDates() {
-			return listListedDates(db);
+		async listedDates(entryIds) {
+			return listListedDates(db, entryIds);
 		},
 
 		async lock(entryId) {

@@ -25,7 +25,7 @@ import type { Principal } from '#/auth/principal';
 import { MaintenanceFilesService } from '#/maintenance/maintenance-files.service';
 import { fileAnswer } from '#/storage/file-answer';
 
-/** The files of executions: only for Beirat, as `MaintenanceController`. */
+/** The files of executions and of confirmed weeks: only for Beirat, as `MaintenanceController`. */
 @RequireAppPermission('maintenance.manage')
 // The global prefix `api` (configure-app.ts) adds the first segment of the shared path.
 @Controller(API_PATHS.maintenance.replace(/^\/api\//u, ''))
@@ -43,6 +43,15 @@ export class MaintenanceFilesController {
 		@Body({ schema: createAttachmentSchema }) body: Readonly<CreateAttachmentRequest>,
 	): Promise<UploadTicket> {
 		return this.files.create(principal.userId, params.id, body);
+	}
+
+	@Post('confirmations/:id/files')
+	public async createOfWeeks(
+		@CurrentPrincipal() principal: Principal,
+		@Param({ schema: idParamSchema }) params: IdParam,
+		@Body({ schema: createAttachmentSchema }) body: Readonly<CreateAttachmentRequest>,
+	): Promise<UploadTicket> {
+		return this.files.createOfWeeks(principal.userId, params.id, body);
 	}
 
 	@Post('files/:id/confirm')

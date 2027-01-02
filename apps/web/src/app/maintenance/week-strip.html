@@ -1,0 +1,27 @@
+<fieldset class="weeks">
+	<legend class="wg-label">
+		{{ 'maintenance.weeks.legend' | t: { year: year().toString() } }}
+	</legend>
+	<ul class="weeks__list">
+		@for (cell of cells(); track cell.week) {
+			<li>
+				<label class="week" [class.week--chosen]="cell.checked" [class.week--off]="!cell.usable">
+					<span class="wg-check week__name">
+						<input
+							type="checkbox"
+							[id]="'week-' + cell.week"
+							[checked]="cell.checked"
+							[disabled]="!cell.usable"
+							(change)="toggled.emit(cell.week)"
+						/>
+						{{ cell.name }}
+					</span>
+					<span [class]="'wg-chip wg-chip--' + cell.meta.variant">
+						<wg-icon [name]="cell.meta.icon" />
+						{{ cell.meta.labelKey | t }}
+					</span>
+				</label>
+			</li>
+		}
+	</ul>
+</fieldset>

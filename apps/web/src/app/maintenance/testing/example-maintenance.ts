@@ -4,6 +4,8 @@ import {
 	type ListedMaintenance,
 	type MaintenanceDate,
 	type MaintenanceDetail,
+	type WeekMark,
+	weeksOfYear,
 } from '@wegweiser/shared';
 
 import { todayInBerlin } from '#/tasks/due-date';
@@ -41,7 +43,11 @@ const ENTRY: ListedMaintenance = {
 	responsible: [],
 	revision: 1,
 	rhythmStart: '2026-01-01',
+	weekly: null,
 };
+
+/** What the ids begin with. */
+const ID_HEADS = { confirmation: '44444444', date: '22222222', entry: '33333333' } as const;
 
 /** The width of the last group of an id. */
 const ID_TAIL = 12;
@@ -60,10 +66,10 @@ const DAYS = {
 /**
  * @param kind - What the id is for.
  * @param n - A number.
- * @returns An id that ends in `n`, for entries and dates of specs and stories.
+ * @returns An id that ends in `n`, for entries, dates and confirmations of specs and stories.
  */
-const idOf = (kind: 'date' | 'entry', n: number): string =>
-	`${kind === 'entry' ? '33333333' : '22222222'}-0000-4000-8000-${String(n).padStart(ID_TAIL, '0')}`;
+const idOf = (kind: keyof typeof ID_HEADS, n: number): string =>
+	`${ID_HEADS[kind]}-0000-4000-8000-${String(n).padStart(ID_TAIL, '0')}`;
 
 /**
  * @param n - A number that tells the date apart.
@@ -169,6 +175,7 @@ function exampleMaintenance(today: string = todayInBerlin(new Date())): ListedMa
 function exampleDetail(changes: Partial<MaintenanceDetail> = {}): MaintenanceDetail {
 	return {
 		...exampleEntry(1, { name: 'Wartung Aufzug 1', place: 'Aufzug 1' }),
+		confirmations: [],
 		filesEnabled: true,
 		history: [],
 		reopenableDateId: null,
@@ -221,4 +228,78 @@ function exampleLogged(today: string = todayInBerlin(new Date())): MaintenanceDe
 	});
 }
 
-export { doneDate, exampleDate, exampleDetail, exampleEntry, exampleLogged, exampleMaintenance };
+/** The calendar weeks of the example: confirmed in two steps, one dropped and one forgotten. */
+const WEEKS = { defect: 3, dropped: 4, firstStep: 8, forgotten: 9, last: 12 } as const;
+
+/**
+ * @param year - A year of calendar weeks.
+ * @returns An invented entry that is checked every week of it since the first one. The weeks 1 to 12
+ *   are confirmed in two steps, but for week 4, which is dropped, and week 9, which is forgotten.
+ */
+function exampleWeekly(year: number): MaintenanceDetail {
+	const [first = ''] = weeksOfYear(year);
+	const marks = weeksOfYear(year)
+		.slice(0, WEEKS.last)
+		.flatMap((week, index): WeekMark[] => {
+			const number = index + 1;
+			const base = { confirmationId: null, note: null, reason: null, result: null, week };
+			if (number === WEEKS.forgotten) return [];
+			if (number === WEEKS.dropped) {
+				return [{ ...base, reason: 'Die Anlage war außer Betrieb.', state: 'dropped' }];
+			}
+			const defect = number === WEEKS.defect;
+			return [
+				{
+					...base,
+					confirmationId: idOf('confirmation', number <= WEEKS.firstStep ? 1 : 2),
+					note: defect ? 'Das Licht im Aufzug flackert.' : null,
+					result: defect ? 'defect' : 'no_findings',
+					state: 'confirmed',
+				},
+			];
+		});
+	const actor = {
+		active: true,
+		id: '0b1f6c1e-3f3a-4f43-9a58-6f2f1d0a1a11',
+		name: 'Erika Beispiel',
+	};
+	return exampleDetail({
+		confirmations: [1, 2].map((n) => ({
+			createdAt: `${String(year)}-0${String(n + 1)}-28T10:00:00.000Z`,
+			createdBy: actor,
+			files: [],
+			id: idOf('confirmation', n),
+		})),
+		dates: [],
+		history: [
+			{
+				actor,
+				date: null,
+				fields: [],
+				id: '1',
+				kind: 'weeks_confirmed',
+				occurredAt: `${String(year)}-02-28T10:00:00.000Z`,
+				weeks: marks
+					.filter(({ confirmationId }) => confirmationId === idOf('confirmation', 1))
+					.map(({ week }) => week),
+			},
+		],
+		interval: { count: 1, unit: 'week' },
+		kind: 'own_check',
+		name: 'Kontrolle Aufzug 1',
+		performer: 'house_staff',
+		reportExpected: false,
+		rhythmStart: first,
+		weekly: { marks, periods: [{ from: first, to: null }] },
+	});
+}
+
+export {
+	doneDate,
+	exampleDate,
+	exampleDetail,
+	exampleEntry,
+	exampleLogged,
+	exampleMaintenance,
+	exampleWeekly,
+};

@@ -8,6 +8,7 @@ import type {
 	Translator,
 } from '@wegweiser/shared';
 
+import { weeksList } from '#/maintenance/weeks-text';
 import { formatDue } from '#/tasks/due-date';
 
 const KIND_KEYS: Readonly<
@@ -27,6 +28,9 @@ const KIND_KEYS: Readonly<
 	report: 'maintenance.history.report',
 	resumed: 'maintenance.history.resumed',
 	updated: 'maintenance.history.updated',
+	weeks_confirmed: 'maintenance.history.weeksConfirmed',
+	weeks_dropped: 'maintenance.history.weeksDropped',
+	weeks_reset: 'maintenance.history.weeksReset',
 };
 
 /** The names of the changed fields, as the forms call them. */
@@ -57,13 +61,17 @@ function fileText({ file, kind }: MaintenanceEvent, t: Translator): string {
 }
 
 function whatText(event: MaintenanceEvent, t: Translator): string {
-	const { fields, kind } = event;
+	const { fields, kind, weeks = [] } = event;
 	if (kind === 'file_added' || kind === 'file_removed') return fileText(event, t);
 	const names = fields.map((field) => {
 		const key = FIELD_KEYS[field];
 		return key === undefined ? field : t(key);
 	});
-	return t(KIND_KEYS[kind], { fields: names.join(', ') });
+	return t(KIND_KEYS[kind], {
+		count: weeks.length,
+		fields: names.join(', '),
+		weeks: weeksList(weeks, t),
+	});
 }
 
 /**

@@ -6,6 +6,7 @@ const FORM_KEYS: Readonly<Partial<Record<ApiErrorCode, MessageKey>>> = {
 	forbidden: 'maintenance.form.forbidden',
 	invalid_request: 'maintenance.form.invalid',
 	maintenance_changed: 'maintenance.form.changed',
+	maintenance_rhythm_fixed: 'maintenance.form.rhythmFixed',
 	not_assignable: 'maintenance.form.notAssignable',
 	not_found: 'maintenance.form.gone',
 };

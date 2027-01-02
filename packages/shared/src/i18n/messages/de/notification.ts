@@ -13,6 +13,18 @@ export const notification = {
 	'notification.mail.several.subject':
 		'WEGweiser: {count, plural, one {# Neuigkeit} other {# Neuigkeiten}}',
 	'notification.mail.signature': 'WEGweiser',
+	'notification.maintenance.announce.subject': 'Ankündigung fehlt: {name}',
+	'notification.maintenance.announce.text': 'Zu „{name}“ ist ein Ausfall noch nicht angekündigt.',
+	'notification.maintenance.appointment.subject': 'Termin fehlt: {name}',
+	'notification.maintenance.appointment.text': 'Für „{name}“ ist noch kein Termin eingetragen.',
+	'notification.maintenance.overdue.subject': 'Überfällig: {name}',
+	'notification.maintenance.overdue.text': '„{name}“ ist überfällig.',
+	'notification.maintenance.report.subject': 'Bericht fehlt: {name}',
+	'notification.maintenance.report.text':
+		'Der Bericht zu „{name}“ ist noch nicht als gesehen eingetragen.',
+	'notification.maintenance.weeks.subject': 'Wochen fehlen: {name}',
+	'notification.maintenance.weeks.text':
+		'Bei „{name}“ sind Wochen des letzten Monats noch nicht bestätigt.',
 	'notification.roles.changed.subject': 'Deine Rollen in WEGweiser wurden geändert',
 	'notification.roles.changed.text': 'Deine Rollen sind jetzt: {labels}.',
 	'notification.task.assigned.subject': 'Du bist verantwortlich: {name}',

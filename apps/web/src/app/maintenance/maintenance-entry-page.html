@@ -31,8 +31,8 @@
 	@if (refusalText(); as key) {
 		<app-problem-alert [text]="key | t" [takesFocus]="true" />
 	}
-	@if (recordGone()) {
-		<app-problem-alert [text]="'maintenance.detail.recordGone' | t" />
+	@if (gone(); as key) {
+		<app-problem-alert [text]="key | t" />
 	}
 	@if (loading()) {
 		<p role="status">{{ 'maintenance.detail.loading' | t }}</p>
@@ -49,12 +49,17 @@
 				(announce)="announce($event)"
 			/>
 		}
-		<app-maintenance-log
-			[busy]="busy()"
-			[entry]="shown"
-			(past)="addPast()"
-			(action)="onRecord($event)"
-		/>
+		@if (shown.weekly !== null) {
+			<app-weekly-section [busy]="busy()" [entry]="shown" (action)="onWeeks($event)" />
+		}
+		@if (logged()) {
+			<app-maintenance-log
+				[busy]="busy()"
+				[entry]="shown"
+				(past)="addPast()"
+				(action)="onRecord($event)"
+			/>
+		}
 		<app-maintenance-history [events]="shown.history" />
 		<!-- Apart from the actions of the head: it cannot be undone. -->
 		@if (deletable()) {
@@ -85,8 +90,22 @@
 				@case ('end') {
 					<app-confirm-dialog
 						[heading]="'maintenance.detail.endTitle' | t: { name: shown.name }"
-						[text]="'maintenance.detail.endText' | t"
+						[text]="
+							(shown.weekly === null
+								? 'maintenance.detail.endText'
+								: 'maintenance.detail.endTextWeekly'
+							) | t
+						"
 						[action]="'maintenance.detail.end' | t"
+						(confirmed)="confirm(asked)"
+						(dismissed)="question.set(null)"
+					/>
+				}
+				@case ('reset') {
+					<app-confirm-dialog
+						[heading]="'maintenance.weeks.resetTitle' | t"
+						[text]="resetText(asked.weeks)"
+						[action]="'maintenance.weeks.reset' | t"
 						(confirmed)="confirm(asked)"
 						(dismissed)="question.set(null)"
 					/>
@@ -128,7 +147,28 @@
 				[date]="shown.date"
 				[mode]="shown.mode"
 				[problem]="formProblem()"
+				[weekly]="shown.entry.weekly !== null"
 				(submitted)="submitDate($event)"
+				(dismissed)="closeForm()"
+			/>
+		}
+		@case ('confirmWeeks') {
+			<app-confirm-weeks-dialog
+				[busy]="busy()"
+				[entry]="shown.entry"
+				[problem]="formProblem()"
+				[weeks]="shown.weeks"
+				(submitted)="submitConfirm($event)"
+				(dismissed)="closeForm()"
+			/>
+		}
+		@case ('dropWeeks') {
+			<app-drop-weeks-dialog
+				[busy]="busy()"
+				[entry]="shown.entry"
+				[problem]="formProblem()"
+				[weeks]="shown.weeks"
+				(submitted)="submitDrop($event)"
 				(dismissed)="closeForm()"
 			/>
 		}

@@ -109,6 +109,31 @@ describe('the draft of an entry', () => {
 		expect(problemsOf(changes)).toStrictEqual({ count: key });
 	});
 
+	it('sends every week without report and outage, whatever was chosen before', () => {
+		const draft = { ...FILLED, outage: true, reportExpected: true, unit: 'weekly' } as const;
+
+		for (const isNew of [true, false]) {
+			expect(checkDraft({ ...draft, announceDays: 'x', count: '' }, isNew).input).toMatchObject({
+				announceDays: null,
+				interval: { count: 1, unit: 'week' },
+				reportExpected: false,
+			});
+		}
+	});
+
+	it('opens a weekly entry as such', () => {
+		const entry = exampleEntry(1, { interval: { count: 1, unit: 'week' } });
+
+		expect(draftOf(entry).unit).toBe('weekly');
+		expect(draftOf({ ...entry, interval: { count: 2, unit: 'week' } }).unit).toBe('week');
+	});
+
+	it('says that another rhythm cannot become weekly', () => {
+		const { problems } = checkDraft({ ...FILLED, count: '1', unit: 'week' }, false);
+
+		expect(problems.get('count')?.key).toBe('maintenance.form.rhythmFixed');
+	});
+
 	it('takes every two weeks', () => {
 		expect(problemsOf({ count: '2', unit: 'week' })).toStrictEqual({});
 	});

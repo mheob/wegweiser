@@ -114,7 +114,7 @@ function planChange(api: MaintenanceApi, { dateId, entry }: Target, plan: DatePl
 		return {
 			done: 'maintenance.detail.resumed',
 			field: 'maintenance.dialog.resumeTitle',
-			focus: () => '#open-date-title',
+			focus: ({ weekly }) => (weekly === null ? '#open-date-title' : '#weeks-title'),
 			send: async (revision) => api.resume(entry.id, { due: plan.due, revision }),
 			text: plan.due,
 		};

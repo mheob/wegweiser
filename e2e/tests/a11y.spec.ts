@@ -65,6 +65,7 @@ test('no axe violations on the help pages in light and dark', async ({ page }) =
 		{ heading: 'Dienstleister pflegen', path: '/hilfe/projects-providers' },
 		{ heading: 'Wartungen anlegen', path: '/hilfe/maintenance-entries' },
 		{ heading: 'Durchführungen protokollieren', path: '/hilfe/maintenance-log' },
+		{ heading: 'Wöchentliche Kontrollen bestätigen', path: '/hilfe/maintenance-weeks' },
 		{ heading: 'Begriffe', path: '/hilfe/begriffe' },
 	]);
 });

@@ -134,6 +134,19 @@ describe(OverviewPage, () => {
 		});
 	});
 
+	it('shows the maintenance only to who may manage it, and else asks nothing', async () => {
+		pages.session.set(ADMIN_ME);
+		await pages.visit('/');
+
+		expect(pages.host.querySelector('app-maintenance-card')).toBeNull();
+		expect(pages.http.match(({ url }) => url.startsWith(API_PATHS.maintenance))).toStrictEqual([]);
+
+		pages.session.set(BOARD_ME);
+		await pages.answer();
+
+		expect(pages.host.querySelector('app-maintenance-card')).not.toBeNull();
+	});
+
 	it('says that both cards load', async () => {
 		await pages.visit('/');
 
