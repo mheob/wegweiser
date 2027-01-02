@@ -111,6 +111,21 @@ describe('the weeks of weekly entries', () => {
 		return setup;
 	}
 
+	it('confirms, drops and takes back a first week whose Monday is in 1999', async () => {
+		const setup = await start();
+		const id = await createWeekly(setup, { due: '2000-01-01' });
+		const first = '1999-12-27';
+
+		await confirmWeeks(setup, id, [first]);
+
+		expect(marksOf(await read(setup, id))).toStrictEqual([[first, 'confirmed']]);
+
+		const open = await reset(setup, id, [first], 2);
+
+		expect(marksOf(open)).toStrictEqual([]);
+		expect(marksOf(await drop(setup, id, [first], 3))).toStrictEqual([[first, 'dropped']]);
+	});
+
 	describe('their protection', () => {
 		it('refuses every route without a session and from a foreign origin', async () => {
 			const setup = await start();

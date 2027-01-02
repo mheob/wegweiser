@@ -438,6 +438,8 @@ export {
 	enteredDaySchema,
 	executionNoteSchema,
 	executionSchema,
+	FIRST_DAY,
+	LAST_DAY,
 	MAINTENANCE_EVENT_KINDS,
 	MAINTENANCE_KINDS,
 	MAINTENANCE_PERFORMERS,

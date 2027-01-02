@@ -218,6 +218,18 @@ describe('the request to confirm weeks', () => {
 		expect(takes(weeks)).toBe(false);
 	});
 
+	// A first week is entered as any day from 2000 on, and its Monday can be in the year before.
+	it.each([
+		['1999-12-20', false],
+		[weekStartOf('2000-01-01'), true],
+		[weekStartOf('2000-01-02'), true],
+		['2000-01-03', true],
+		[weekStartOf('2099-12-31'), true],
+		['2100-01-04', false],
+	])('takes the Mondays of all first weeks that can be entered: %s is %s', (day, accepted) => {
+		expect(takes([confirmedWeek(day)])).toBe(accepted);
+	});
+
 	it('needs the revision', () => {
 		expect(confirmWeeksSchema.safeParse({ weeks: [week] }).success).toBe(false);
 	});

@@ -12,13 +12,14 @@ import {
 
 import {
 	dropReasonSchema,
-	enteredDaySchema,
+	FIRST_DAY,
+	LAST_DAY,
 	executionNoteSchema,
 	EXECUTION_RESULTS,
 	revisionSchema,
 } from '#/maintenance';
 import { weekStartOf } from '#/maintenance-weeks';
-import { areDistinct } from '#/schema-parts';
+import { areDistinct, chosenDateSchema } from '#/schema-parts';
 
 /** Two years of weeks. */
 const MAX_WEEKS_AT_ONCE = 106;
@@ -28,7 +29,12 @@ const isMonday = refine<string>(
 	(day: string) => new Date(day).getUTCDay() === 1 && weekStartOf(day) === day,
 	'a week is named by its Monday',
 );
-const weekSchema = enteredDaySchema.check(isMonday);
+/** The Monday of the week of every day that can be entered: the first one is still in 1999. */
+const withinWeeks = refine<string>(
+	(day: string) => day >= weekStartOf(FIRST_DAY) && day <= LAST_DAY,
+	'year out of range',
+);
+const weekSchema = chosenDateSchema.check(isMonday, withinWeeks);
 
 const weekListSchema = array(weekSchema).check(
 	minLength(1),
