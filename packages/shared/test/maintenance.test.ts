@@ -318,7 +318,12 @@ describe('maintenance responses', () => {
 		const detail = {
 			...entry,
 			announcementReset: true,
-			history: [event],
+			filesEnabled: true,
+			history: [
+				{ ...event, fields: [], file: null, id: '14', kind: 'file_removed' },
+				{ ...event, fields: [], file: 'Bericht.pdf', id: '13', kind: 'file_added' },
+				event,
+			],
 			reopenableDateId: null,
 		};
 

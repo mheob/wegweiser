@@ -113,7 +113,7 @@ const uploadTicketSchema = object({
 });
 type UploadTicket = Infer<typeof uploadTicketSchema>;
 
-/** A file of a task or sub-task. */
+/** A file of a task or sub-task, or of an execution in the maintenance. */
 const attachmentSchema = object({
 	createdAt: iso.datetime(),
 	id: uuid(),

@@ -50,6 +50,8 @@ const MAX_OUTAGE_TEXT = 500;
 const MAX_EXECUTION_NOTE = 2000;
 const MAX_PARTICIPANTS = 500;
 const MAX_DROP_REASON = 500;
+/** How long the files and the participants of an execution are kept, counted from its day. */
+const MAINTENANCE_RETENTION_YEARS = 10;
 const FIRST_DAY = '2000-01-01';
 const LAST_DAY = '2099-12-31';
 
@@ -86,6 +88,8 @@ const MAINTENANCE_EVENT_KINDS = [
 	'report',
 	'reopened',
 	'past',
+	'file_added',
+	'file_removed',
 ] as const;
 type MaintenanceEventKind = (typeof MAINTENANCE_EVENT_KINDS)[number];
 
@@ -278,6 +282,7 @@ const maintenanceDateSchema = object({
 	dropReason: nullable(string()),
 	/** As it was last moved. */
 	due: dateSchema,
+	/** Oldest first. Only a date that was done has any; the list of entries leaves them out. */
 	files: array(attachmentSchema),
 	id: uuid(),
 	note: nullable(string()),
@@ -320,13 +325,18 @@ type ListedMaintenance = Infer<typeof listedMaintenanceSchema>;
 const maintenanceListResponseSchema = object({ entries: array(listedMaintenanceSchema) });
 type MaintenanceListResponse = Infer<typeof maintenanceListResponseSchema>;
 
-/** Who changed what and when, never any text a person wrote. */
+/** The name of a file while it exists. */
+const eventFileSchema = nullable(string());
+
+/** Who changed what and when, without any text a person wrote but the name of a file. */
 const maintenanceEventSchema = object({
 	actor: personRefSchema,
 	/** The due date of the date it is about, after the change; null for one of the entry. */
 	date: nullable(dateSchema),
 	/** The names of the changed fields. */
 	fields: array(string()),
+	/** The file of a `file_…` event, null once it no longer exists. */
+	file: optional(eventFileSchema),
 	id: string(),
 	kind: zodEnum(MAINTENANCE_EVENT_KINDS),
 	occurredAt: timestampSchema,
@@ -337,6 +347,8 @@ type MaintenanceEvent = Infer<typeof maintenanceEventSchema>;
 const maintenanceDetailSchema = extend(listedMaintenanceSchema, {
 	/** Set when the change moved the start of an announced outage and removed the tick. */
 	announcementReset: optional(literal(true)),
+	/** Whether files can be added: false without a configured storage. */
+	filesEnabled: boolean(),
 	history: array(maintenanceEventSchema),
 	/** The date whose closing can be taken back right now, by the rule of the route `reopen`. */
 	reopenableDateId: nullable(uuid()),
@@ -390,6 +402,7 @@ export {
 	MAINTENANCE_EVENT_KINDS,
 	MAINTENANCE_KINDS,
 	MAINTENANCE_PERFORMERS,
+	MAINTENANCE_RETENTION_YEARS,
 	maintenanceAnnouncedSchema,
 	maintenanceAppointmentSchema,
 	maintenanceDateSchema,

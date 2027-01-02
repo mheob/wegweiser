@@ -29,8 +29,8 @@ import {
 	changeEntry,
 	changedMeanwhile,
 	closeDate,
-	requireDetail,
 } from '#/maintenance/maintenance-change';
+import { MaintenanceDetails } from '#/maintenance/maintenance-details';
 import { intervalOf, listMaintenance, noteOf } from '#/maintenance/maintenance-views';
 import { berlinDate } from '#/notifications/berlin-time';
 
@@ -133,9 +133,11 @@ async function requireAssignable(
  */
 @Injectable()
 export class MaintenanceService {
+	// oxlint-disable-next-line max-params -- Nest injects them, nobody calls it
 	public constructor(
 		@Inject(DB) private readonly db: Db,
 		@Inject(CLOCK) private readonly clock: Clock,
+		@Inject(MaintenanceDetails) private readonly details: MaintenanceDetails,
 	) {}
 
 	/** @returns Every entry, ended ones too, as `listMaintenance`. */
@@ -159,7 +161,7 @@ export class MaintenanceService {
 	 * @throws {ApiCodeException} 404 `not_found`.
 	 */
 	public async detail(entryId: string): Promise<MaintenanceDetail> {
-		return requireDetail(this.db, entryId);
+		return this.details.require(this.db, entryId);
 	}
 
 	/**
@@ -226,7 +228,7 @@ export class MaintenanceService {
 					occurredAt: this.clock.now(),
 				});
 			}
-			return requireDetail(tx, entryId);
+			return this.details.require(tx, entryId);
 		});
 	}
 
@@ -250,7 +252,7 @@ export class MaintenanceService {
 				await repository.update(entryId, { endedAt: now });
 				await repository.recordEvent({ actorId, entryId, kind: 'ended', occurredAt: now });
 			}
-			return requireDetail(tx, entryId);
+			return this.details.require(tx, entryId);
 		});
 	}
 
@@ -280,7 +282,7 @@ export class MaintenanceService {
 				kind: 'resumed',
 				occurredAt: this.clock.now(),
 			});
-			return requireDetail(tx, entryId);
+			return this.details.require(tx, entryId);
 		});
 	}
 

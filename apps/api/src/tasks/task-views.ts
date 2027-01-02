@@ -10,6 +10,7 @@ import {
 	type TaskSummary,
 } from '@wegweiser/shared';
 
+import { toAttachment } from '#/common/attachment-view';
 import { byName } from '#/common/by-name';
 import { groupBy } from '#/common/group-by';
 import { createAttachmentsRepository, type ListedAttachment } from '#/db/attachments-repository';
@@ -253,13 +254,7 @@ async function commentsOf(db: Db, taskId: string): Promise<TaskDetail['comments'
  */
 async function attachmentsOf(db: Db, taskId: string): Promise<TaskDetail['attachments']> {
 	const files = await createAttachmentsRepository(db).ofTask(taskId);
-	return files.map(({ createdAt, id, name, size, uploader }: ListedAttachment) => ({
-		createdAt: createdAt.toISOString(),
-		id,
-		name,
-		size,
-		uploader,
-	}));
+	return files.map((file: ListedAttachment) => toAttachment(file));
 }
 
 /** Who looks at the detail of a task. */

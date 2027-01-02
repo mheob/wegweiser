@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 
-import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import {
 	type DoneMaintenanceRequest,
 	type DropMaintenanceRequest,
@@ -22,6 +22,7 @@ import {
 import { ApiCodeException } from '#/common/api-error';
 import { CLOCK, type Clock } from '#/common/clock';
 import { DB, type Db } from '#/db/client';
+import { createMaintenanceFilesRepository } from '#/db/maintenance-files-repository';
 import type { DateChanges, DateRecord } from '#/db/maintenance-repository';
 import {
 	type DateChange,
@@ -29,11 +30,14 @@ import {
 	changeDate,
 	changeEntry,
 	closeDate,
-	requireDetail,
+	requireState,
 } from '#/maintenance/maintenance-change';
+import { MaintenanceDetails } from '#/maintenance/maintenance-details';
 import { reversibleClosing } from '#/maintenance/maintenance-reversal';
 import { toDate } from '#/maintenance/maintenance-views';
 import { berlinDate } from '#/notifications/berlin-time';
+import { removeFiles } from '#/storage/attachment-files';
+import { FILE_STORAGE, type FileStorage } from '#/storage/file-storage';
 
 type State = DateRecord['state'];
 
@@ -57,17 +61,6 @@ type DoneRecord = Readonly<Pick<MaintenanceDate, 'reportSeenAt' | (typeof RECORD
 /** @returns The refusal of a day that fits neither the date nor the clock. */
 function invalidRequest(): ApiCodeException {
 	return new ApiCodeException(HttpStatus.BAD_REQUEST, 'invalid_request');
-}
-
-/**
- * @param date - A date.
- * @param states - The states the action is made for.
- * @throws {ApiCodeException} 409 `maintenance_date_closed` for a date in another state.
- */
-function requireState(date: DateRecord, states: readonly State[]): void {
-	if (!states.includes(date.state)) {
-		throw new ApiCodeException(HttpStatus.CONFLICT, 'maintenance_date_closed');
-	}
 }
 
 /**
@@ -172,6 +165,25 @@ function withTick(
 	return { changes: isReset ? { ...requested, announcedOn: null } : requested, isReset };
 }
 
+/**
+ * @param change - The change that takes the closing of a date back.
+ * @param change.date - The date.
+ * @param change.entry - Its entry.
+ * @param change.repository - The repository of the transaction.
+ * @returns The start of the rhythm with this date open again.
+ * @throws {ApiCodeException} 409 `maintenance_date_closed` for a date that is neither done nor
+ *   dropped, 409 `maintenance_not_reversible` as `reversibleClosing`.
+ */
+async function requireReversible({ date, entry, repository }: DateChange): Promise<string> {
+	requireState(date, ['done', 'dropped']);
+	const dates = await repository.dates(entry.id);
+	const closing = reversibleClosing(entry, dates, await repository.events(entry.id));
+	if (closing?.dateId !== date.id) {
+		throw new ApiCodeException(HttpStatus.CONFLICT, 'maintenance_not_reversible');
+	}
+	return closing.rhythmStart;
+}
+
 /** Which date is changed, by whom, and the revision the change is based on. */
 interface Target {
 	readonly actorId: string;
@@ -206,9 +218,14 @@ interface Closing {
  */
 @Injectable()
 export class MaintenanceDatesService {
+	private readonly logger = new Logger(MaintenanceDatesService.name);
+
+	// oxlint-disable-next-line max-params -- Nest injects them, nobody calls it
 	public constructor(
 		@Inject(DB) private readonly db: Db,
 		@Inject(CLOCK) private readonly clock: Clock,
+		@Inject(MaintenanceDetails) private readonly details: MaintenanceDetails,
+		@Inject(FILE_STORAGE) private readonly storage: FileStorage | null,
 	) {}
 
 	/**
@@ -418,8 +435,8 @@ export class MaintenanceDatesService {
 	}
 
 	/**
-	 * Takes the latest closing back: the date is open again as it was planned, and the dates the
-	 * closing created are gone.
+	 * Takes the latest closing back: the date is open again as it was planned. Its files are gone, and
+	 * so are the dates the closing created.
 	 *
 	 * @param actorId - Who takes it back.
 	 * @param dateId - The date.
@@ -432,27 +449,12 @@ export class MaintenanceDatesService {
 		dateId: string,
 		revision: number,
 	): Promise<MaintenanceDetail> {
-		return changeDate(this.db, { dateId, revision }, async ({ date, entry, repository, tx }) => {
-			requireState(date, ['done', 'dropped']);
-			const dates = await repository.dates(entry.id);
-			const closing = reversibleClosing(entry, dates, await repository.events(entry.id));
-			if (closing?.dateId !== dateId) {
-				throw new ApiCodeException(HttpStatus.CONFLICT, 'maintenance_not_reversible');
-			}
-			// First: the database takes only one open date.
-			await repository.removeCreatedDates(dateId);
-			await repository.updateDate(dateId, { ...NOTHING_RECORDED, state: 'open' });
-			await repository.update(entry.id, { endedAt: null, rhythmStart: closing.rhythmStart });
-			await repository.recordEvent({
-				actorId,
-				data: { due: date.due },
-				dateId,
-				entryId: entry.id,
-				kind: 'reopened',
-				occurredAt: this.clock.now(),
-			});
-			return requireDetail(tx, entry.id);
+		const { detail, fileKeys } = await changeDate(this.db, { dateId, revision }, async (change) => {
+			const keys = await this.takeBack(change, actorId);
+			return { detail: await this.details.require(change.tx, change.entry.id), fileKeys: keys };
 		});
+		await removeFiles(this.storage, fileKeys, this.logger);
+		return detail;
 	}
 
 	/**
@@ -485,8 +487,32 @@ export class MaintenanceDatesService {
 				kind: 'past',
 				occurredAt: now,
 			});
-			return requireDetail(tx, entryId);
+			return this.details.require(tx, entryId);
 		});
+	}
+
+	/**
+	 * @param change - The change of the date that was done or dropped.
+	 * @param actorId - Who takes its closing back.
+	 * @returns The storage keys of its files, whose rows are gone.
+	 */
+	private async takeBack(change: DateChange, actorId: string): Promise<string[]> {
+		const { date, entry, repository, tx } = change;
+		const rhythmStart = await requireReversible(change);
+		// First: the database takes only one open date.
+		await repository.removeCreatedDates(date.id);
+		const fileKeys = await createMaintenanceFilesRepository(tx).removeOfDate(date.id);
+		await repository.updateDate(date.id, { ...NOTHING_RECORDED, state: 'open' });
+		await repository.update(entry.id, { endedAt: null, rhythmStart });
+		await repository.recordEvent({
+			actorId,
+			data: { due: date.due },
+			dateId: date.id,
+			entryId: entry.id,
+			kind: 'reopened',
+			occurredAt: this.clock.now(),
+		});
+		return fileKeys;
 	}
 
 	/**
@@ -515,7 +541,7 @@ export class MaintenanceDatesService {
 					occurredAt: this.clock.now(),
 				});
 			}
-			const detail = await requireDetail(tx, entry.id);
+			const detail = await this.details.require(tx, entry.id);
 			return isReset ? { ...detail, announcementReset: true } : detail;
 		});
 	}
@@ -558,7 +584,7 @@ export class MaintenanceDatesService {
 				kind: outcome.state,
 				occurredAt: now,
 			});
-			return requireDetail(tx, entry.id);
+			return this.details.require(tx, entry.id);
 		});
 	}
 }

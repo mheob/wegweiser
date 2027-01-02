@@ -1,10 +1,6 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- Drizzle's transaction is a class */
-import type { Readable } from 'node:stream';
-
-import { randomUUID } from 'node:crypto';
-
 import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
-import { attachmentType, type CreateAttachmentRequest, type UploadTicket } from '@wegweiser/shared';
+import type { CreateAttachmentRequest, UploadTicket } from '@wegweiser/shared';
 
 import type { Principal } from '#/auth/principal';
 import { ApiCodeException } from '#/common/api-error';
@@ -14,37 +10,25 @@ import { DB, type Db } from '#/db/client';
 import { createProjectsRepository } from '#/db/projects-repository';
 import { createTasksRepository, type TaskRecord } from '#/db/tasks-repository';
 import { ProjectAccess } from '#/projects/project-access';
-import { FILE_STORAGE, type FileStorage, UPLOAD_VALIDITY_MS } from '#/storage/file-storage';
-import { removeFiles } from '#/tasks/attachment-files';
+import { removeFiles } from '#/storage/attachment-files';
+import { FILE_STORAGE, type FileStorage } from '#/storage/file-storage';
+import {
+	type Download,
+	type StoredSize,
+	announcedFile,
+	hasArrived,
+	openFile,
+	requireStorage,
+	requireUploader,
+	uploadFailed,
+	uploadTicket,
+} from '#/storage/upload-protocol';
 
 /**
  * @returns The answer for what does not exist, and for what the person must not learn of.
  */
 function notFound(): ApiCodeException {
 	return new ApiCodeException(HttpStatus.NOT_FOUND, 'not_found');
-}
-
-/** What the storage says about a file, or null without one. */
-type StoredSize = Awaited<ReturnType<FileStorage['stat']>>;
-
-/**
- * @param principal - The signed-in person.
- * @param attachment - An attachment.
- * @throws {ApiCodeException} 403 `forbidden` when someone else announced it.
- */
-function requireUploader(principal: Principal, attachment: AttachmentRecord): void {
-	if (attachment.uploaderId !== principal.userId) {
-		throw new ApiCodeException(HttpStatus.FORBIDDEN, 'forbidden');
-	}
-}
-
-/** A file as it is sent to someone. */
-interface Download {
-	readonly name: string;
-	readonly contentType: string;
-	/** In bytes. */
-	readonly size: number;
-	readonly stream: Readable;
 }
 
 /** An attachment that is about to change, with its task. */
@@ -110,35 +94,22 @@ export class AttachmentsService {
 		taskId: string,
 		file: Readonly<CreateAttachmentRequest>,
 	): Promise<UploadTicket> {
-		const type = attachmentType(file.name, file.type);
-		if (type === null) throw new ApiCodeException(HttpStatus.BAD_REQUEST, 'invalid_request');
-		const key = `attachments/${randomUUID()}.${type.extension}`;
-		const now = this.clock.now();
+		const announced = {
+			...announcedFile(file),
+			createdAt: this.clock.now(),
+			uploaderId: principal.userId,
+		};
 		const { id, storage } = await this.db.transaction(async (tx) => {
 			const task = await this.lockedTask(tx, principal, taskId);
 			// After the rights: who may not write does not learn how the app is set up.
-			const configured = this.requireStorage();
+			const configured = requireStorage(this.storage);
 			const created = await createAttachmentsRepository(tx).create({
-				contentType: type.contentType,
-				createdAt: now,
-				name: file.name,
-				size: file.size,
-				storageKey: key,
+				...announced,
 				taskId: task.id,
-				uploaderId: principal.userId,
 			});
 			return { id: created, storage: configured };
 		});
-		// Outside the transaction: a storage may ask its service. A row without a file is removed by
-		// the daily job.
-		const upload = await storage.uploadTarget({
-			contentType: type.contentType,
-			key,
-			size: file.size,
-			userId: principal.userId,
-			validUntil: new Date(now.getTime() + UPLOAD_VALIDITY_MS),
-		});
-		return { id, upload };
+		return uploadTicket(storage, { ...announced, id });
 	}
 
 	/**
@@ -156,18 +127,18 @@ export class AttachmentsService {
 	public async confirm(principal: Principal, attachmentId: string): Promise<void> {
 		const announced = await this.uploadedBy(principal, attachmentId);
 		if (announced.confirmedAt !== null) return;
-		const stored = await this.requireStorage().stat(announced.storageKey);
+		const stored = await requireStorage(this.storage).stat(announced.storageKey);
 		const refused = await this.db.transaction(async (tx) => {
 			// Again, after the lock: all of it may have changed while the storage answered.
 			const found = await this.lockedAttachment(tx, principal, attachmentId);
-			requireUploader(principal, found.attachment);
+			requireUploader(principal.userId, found.attachment);
 			if (found.attachment.confirmedAt !== null) return null;
 			return this.apply(tx, found, stored);
 		});
 		if (refused === null) return;
 		// Thrown after the commit, which would otherwise keep the row.
 		await removeFiles(this.storage, [refused], this.logger);
-		throw new ApiCodeException(HttpStatus.BAD_REQUEST, 'upload_failed');
+		throw uploadFailed();
 	}
 
 	/**
@@ -185,7 +156,7 @@ export class AttachmentsService {
 		const task = await createTasksRepository(this.db).findById(attachment.taskId);
 		if (task === null) throw notFound();
 		await this.access.require(principal, task.projectId, 'write', { write: true });
-		requireUploader(principal, attachment);
+		requireUploader(principal.userId, attachment);
 		return attachment;
 	}
 
@@ -200,7 +171,7 @@ export class AttachmentsService {
 	private async apply(tx: Db, found: Found, stored: StoredSize): Promise<string | null> {
 		const { attachment } = found;
 		const repository = createAttachmentsRepository(tx);
-		if (stored?.size !== attachment.size) {
+		if (!hasArrived(attachment, stored)) {
 			await repository.remove(attachment.id);
 			return attachment.storageKey;
 		}
@@ -224,11 +195,7 @@ export class AttachmentsService {
 		const task = await createTasksRepository(this.db).findById(attachment.taskId);
 		if (task === null) throw notFound();
 		await this.access.require(principal, task.projectId, 'read');
-		if (attachment.confirmedAt === null) throw notFound();
-		const stream = (await this.storage?.read(attachment.storageKey)) ?? null;
-		if (stream === null) throw notFound();
-		const { contentType, name, size } = attachment;
-		return { contentType, name, size, stream };
+		return openFile(this.storage, attachment);
 	}
 
 	/**
@@ -248,17 +215,6 @@ export class AttachmentsService {
 			return found.attachment.storageKey;
 		});
 		await removeFiles(this.storage, [key], this.logger);
-	}
-
-	/**
-	 * @returns The storage.
-	 * @throws {ApiCodeException} 503 `storage_off` without one.
-	 */
-	private requireStorage(): FileStorage {
-		if (this.storage === null) {
-			throw new ApiCodeException(HttpStatus.SERVICE_UNAVAILABLE, 'storage_off');
-		}
-		return this.storage;
 	}
 
 	/**

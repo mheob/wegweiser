@@ -28,8 +28,8 @@ import {
 import { recordAmountsRemoved } from '#/fields/amount-changes';
 import { NotificationDispatcher } from '#/notifications/notification-dispatcher';
 import { ProjectAccess } from '#/projects/project-access';
+import { removeFiles } from '#/storage/attachment-files';
 import { FILE_STORAGE, type FileStorage } from '#/storage/file-storage';
-import { removeFiles } from '#/tasks/attachment-files';
 import { duplicateTask } from '#/tasks/task-duplicate';
 import { notifyAssigned, notifyCopies, responsiblePeople } from '#/tasks/task-notifications';
 import { assignablePeople } from '#/tasks/task-people';

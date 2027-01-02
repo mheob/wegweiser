@@ -2,14 +2,16 @@ import { and, eq, gt, inArray, isNotNull, isNull, lt, notExists, or, sql } from 
 import { alias } from 'drizzle-orm/pg-core';
 
 import type { Db } from '#/db/client';
-import { taskAttachments, taskEvents, tasks } from '#/db/schema';
+import { maintenanceFiles, taskAttachments, taskEvents, tasks } from '#/db/schema';
 
-// What the retention rules delete of attachments: rows only. The files are removed afterwards.
+// What the retention rules delete of attachments: rows only. The files are removed afterwards. What
+// counts for every stored file covers the files of the maintenance too.
 
-/** A row that is gone, by the key of its file. */
-type Deleted = Readonly<{ key: string }>;
+/** A row, by the key of its file. */
+type KeyRow = Readonly<{ key: string }>;
 
-const DELETED = { key: taskAttachments.storageKey };
+const TASK_KEY = { key: taskAttachments.storageKey };
+const MAINTENANCE_KEY = { key: maintenanceFiles.storageKey };
 
 /**
  * Deletes the files of long completed tasks, unconfirmed ones included. A sub-task counts from its
@@ -43,34 +45,43 @@ async function deleteExpiredAttachments(db: Db, before: Readonly<Date>): Promise
 	const rows = await db
 		.delete(taskAttachments)
 		.where(inArray(taskAttachments.taskId, expired))
-		.returning(DELETED);
-	return rows.map((row: Deleted) => row.key);
+		.returning(TASK_KEY);
+	return rows.map((row: KeyRow) => row.key);
 }
 
 /**
- * One statement, so an upload that is confirmed at the same time keeps its row: the database checks
- * the condition again on a row that changed meanwhile.
+ * Deletes the abandoned uploads of tasks and of the maintenance. One statement per table, so an
+ * upload that is confirmed at the same time keeps its row: the database checks the condition again
+ * on a row that changed meanwhile.
  *
  * @param db - The database.
  * @param before - Only uploads announced before this time and never confirmed.
  * @returns The storage keys of the deleted rows.
  */
 async function deleteAbandonedUploads(db: Db, before: Readonly<Date>): Promise<string[]> {
-	const isOld = lt(taskAttachments.createdAt, new Date(before));
-	const rows = await db
+	const time = new Date(before);
+	const ofTasks = await db
 		.delete(taskAttachments)
-		.where(and(isNull(taskAttachments.confirmedAt), isOld))
-		.returning(DELETED);
-	return rows.map((row: Deleted) => row.key);
+		.where(and(isNull(taskAttachments.confirmedAt), lt(taskAttachments.createdAt, time)))
+		.returning(TASK_KEY);
+	const ofMaintenance = await db
+		.delete(maintenanceFiles)
+		.where(and(isNull(maintenanceFiles.confirmedAt), lt(maintenanceFiles.createdAt, time)))
+		.returning(MAINTENANCE_KEY);
+	return [...ofTasks, ...ofMaintenance].map((row: KeyRow) => row.key);
 }
 
 /**
+ * The cleanup of the storage removes every file that is missing here, so each table with files
+ * belongs in it.
+ *
  * @param db - The database.
- * @returns The storage keys of all rows, unconfirmed ones included.
+ * @returns The storage keys of all rows of every table with files, unconfirmed ones included.
  */
-async function attachmentKeys(db: Db): Promise<Set<string>> {
-	const rows = await db.select(DELETED).from(taskAttachments);
-	return new Set(rows.map((row: Deleted) => row.key));
+async function storedFileKeys(db: Db): Promise<Set<string>> {
+	const ofTasks = await db.select(TASK_KEY).from(taskAttachments);
+	const ofMaintenance = await db.select(MAINTENANCE_KEY).from(maintenanceFiles);
+	return new Set([...ofTasks, ...ofMaintenance].map((row: KeyRow) => row.key));
 }
 
-export { attachmentKeys, deleteAbandonedUploads, deleteExpiredAttachments };
+export { deleteAbandonedUploads, deleteExpiredAttachments, storedFileKeys };

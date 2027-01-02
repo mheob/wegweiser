@@ -201,3 +201,27 @@ export const maintenanceEvents = pgTable(
 		),
 	],
 );
+
+/** The files of executions: only a date that was done has any. Columns as `task_attachments`. */
+export const maintenanceFiles = pgTable(
+	'maintenance_files',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		dateId: uuid('date_id')
+			.notNull()
+			.references(() => maintenanceDates.id, { onDelete: 'cascade' }),
+		uploaderId: uuid('uploader_id')
+			.notNull()
+			.references(() => users.id),
+		// As `createAttachmentSchema` cleaned it. Never part of a path or a storage key.
+		name: text('name').notNull(),
+		contentType: text('content_type').notNull(),
+		// In bytes.
+		size: integer('size').notNull(),
+		storageKey: text('storage_key').notNull().unique(),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+		// Null until the upload is checked: such a file is neither shown nor served.
+		confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
+	},
+	(table) => [index('maintenance_files_date_id_idx').on(table.dateId, table.createdAt)],
+);

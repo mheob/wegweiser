@@ -1,10 +1,5 @@
 import { HttpStatus } from '@nestjs/common';
-import {
-	type Continuation,
-	type MaintenanceDetail,
-	continueRhythm,
-	countedDue,
-} from '@wegweiser/shared';
+import { type Continuation, continueRhythm, countedDue } from '@wegweiser/shared';
 
 import { ApiCodeException } from '#/common/api-error';
 import type { Db } from '#/db/client';
@@ -14,7 +9,7 @@ import {
 	type MaintenanceRepository,
 	createMaintenanceRepository,
 } from '#/db/maintenance-repository';
-import { intervalOf, maintenanceDetail } from '#/maintenance/maintenance-views';
+import { intervalOf } from '#/maintenance/maintenance-views';
 
 // What every change of an entry, or of one of its dates, goes through.
 
@@ -45,12 +40,48 @@ function changedMeanwhile(): ApiCodeException {
 }
 
 /**
- * Runs a change in a transaction that locks the entry first, and raises its revision.
+ * Runs something in a transaction that locks the entry first.
  *
- * A change may then lock one provider (`lockForChoice`). The two cannot wait for each other: the
- * routes of the providers lock providers only, and read the entries without a lock. Deleting a
- * provider locks the entries that name it through the foreign key, but it gets there only when none
- * does, and none can be added while it holds the provider.
+ * It may then lock one provider (`lockForChoice`). The two cannot wait for each other: the routes of
+ * the providers lock providers only, and read the entries without a lock. Deleting a provider locks
+ * the entries that name it through the foreign key, but it gets there only when none does, and none
+ * can be added while it holds the provider.
+ *
+ * @param db - The database.
+ * @param entryId - The entry.
+ * @param fn - What to do.
+ * @returns What `fn` returns, after the commit.
+ * @throws {ApiCodeException} 404 `not_found`.
+ */
+// oxlint-disable-next-line max-params -- where, which entry and what
+async function withLockedEntry<T>(
+	db: Db,
+	entryId: string,
+	fn: (change: EntryChange) => Promise<T>,
+): Promise<T> {
+	return createMaintenanceRepository(db).transaction(async (repository, tx) => {
+		const entry = await repository.lock(entryId);
+		if (entry === null) throw notFound();
+		return fn({ entry, repository, tx });
+	});
+}
+
+/**
+ * Checks the revision a change is based on, and raises it.
+ *
+ * @param change - The change, with the entry locked.
+ * @param change.entry - The entry.
+ * @param change.repository - The repository of the transaction.
+ * @param revision - The revision the person saw.
+ * @throws {ApiCodeException} 409 `maintenance_changed` for another one.
+ */
+async function claimRevision({ entry, repository }: EntryChange, revision: number): Promise<void> {
+	if (entry.revision !== revision) throw changedMeanwhile();
+	await repository.raiseRevision(entry.id);
+}
+
+/**
+ * Runs a change of an entry, as `withLockedEntry`, and raises its revision.
  *
  * @param db - The database.
  * @param base - The entry and the revision the change is based on.
@@ -63,23 +94,45 @@ async function changeEntry<T>(
 	base: ChangeBase,
 	fn: (change: EntryChange) => Promise<T>,
 ): Promise<T> {
-	return createMaintenanceRepository(db).transaction(async (repository, tx) => {
-		const entry = await repository.lock(base.entryId);
-		if (entry === null) throw notFound();
-		if (entry.revision !== base.revision) throw changedMeanwhile();
-		await repository.raiseRevision(entry.id);
-		return fn({ entry, repository, tx });
+	return withLockedEntry(db, base.entryId, async (change) => {
+		await claimRevision(change, base.revision);
+		return fn(change);
 	});
 }
 
 /** What a change of one date works with. */
 interface DateChange extends EntryChange {
-	/** The date, as it was before the change. */
+	/** The date under the lock, as it was before the change. */
 	readonly date: DateRecord;
 }
 
 /**
- * Runs a change of one date, as `changeEntry`.
+ * Runs something with one date, as `withLockedEntry` with its entry.
+ *
+ * @param db - The database.
+ * @param dateId - The date.
+ * @param fn - What to do.
+ * @returns What `fn` returns, after the commit.
+ * @throws {ApiCodeException} 404 `not_found`.
+ */
+// oxlint-disable-next-line max-params -- where, which date and what
+async function withLockedDate<T>(
+	db: Db,
+	dateId: string,
+	fn: (change: DateChange) => Promise<T>,
+): Promise<T> {
+	const found = await createMaintenanceRepository(db).findDate(dateId);
+	if (found === null) throw notFound();
+	return withLockedEntry(db, found.entryId, async (change) => {
+		// Again under the lock: it may have changed since, or be gone.
+		const date = await change.repository.findDate(dateId);
+		if (date === null) throw notFound();
+		return fn({ ...change, date });
+	});
+}
+
+/**
+ * Runs a change of one date, as `withLockedDate`, and raises the revision of its entry.
  *
  * @param db - The database.
  * @param base - The date and the revision of its entry the change is based on.
@@ -94,26 +147,21 @@ async function changeDate<T>(
 	{ dateId, revision }: { readonly dateId: string; readonly revision: number },
 	fn: (change: DateChange) => Promise<T>,
 ): Promise<T> {
-	const found = await createMaintenanceRepository(db).findDate(dateId);
-	if (found === null) throw notFound();
-	return changeEntry(db, { entryId: found.entryId, revision }, async (change) => {
-		// Again under the lock: it may have changed since, or be gone.
-		const date = await change.repository.findDate(dateId);
-		if (date === null) throw notFound();
-		return fn({ ...change, date });
+	return withLockedDate(db, dateId, async (change) => {
+		await claimRevision(change, revision);
+		return fn(change);
 	});
 }
 
 /**
- * @param db - The database, or the transaction of a change.
- * @param entryId - The entry.
- * @returns It as the api answers it.
- * @throws {ApiCodeException} 404 `not_found`.
+ * @param date - A date.
+ * @param states - The states the action is made for.
+ * @throws {ApiCodeException} 409 `maintenance_date_closed` for a date in another state.
  */
-async function requireDetail(db: Db, entryId: string): Promise<MaintenanceDetail> {
-	const detail = await maintenanceDetail(db, entryId);
-	if (detail === null) throw notFound();
-	return detail;
+function requireState(date: DateRecord, states: readonly DateRecord['state'][]): void {
+	if (!states.includes(date.state)) {
+		throw new ApiCodeException(HttpStatus.CONFLICT, 'maintenance_date_closed');
+	}
 }
 
 /** How a date ends. */
@@ -169,4 +217,12 @@ async function closeDate(change: EntryChange, closing: Closing): Promise<Continu
 }
 
 export type { DateChange, EntryChange, Outcome };
-export { changedMeanwhile, changeDate, changeEntry, closeDate, requireDetail };
+export {
+	changedMeanwhile,
+	changeDate,
+	changeEntry,
+	closeDate,
+	notFound,
+	requireState,
+	withLockedDate,
+};

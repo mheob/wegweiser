@@ -1,8 +1,9 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the context holds a database and a storage */
-import { AUTO_ANONYMIZE_REASON, addYears } from '@wegweiser/shared';
+import { AUTO_ANONYMIZE_REASON, MAINTENANCE_RETENTION_YEARS, addYears } from '@wegweiser/shared';
 
 import { deleteAbandonedUploads, deleteExpiredAttachments } from '#/db/attachment-retention';
 import type { Db } from '#/db/client';
+import { deleteExpiredMaintenanceFiles, deleteParticipants } from '#/db/maintenance-retention';
 import { deleteProviderDetails } from '#/db/provider-retention';
 import {
 	deleteDigestClaims,
@@ -12,6 +13,7 @@ import {
 	deleteNotifications,
 	peopleToAnonymize,
 } from '#/db/retention';
+import { berlinDate } from '#/notifications/berlin-time';
 import { removeOrphanedFiles } from '#/retention/orphaned-files';
 import type { FileStorage } from '#/storage/file-storage';
 import type { UsersService } from '#/users/users.service';
@@ -35,7 +37,7 @@ interface RetentionContext {
 	readonly db: Db;
 	readonly now: Readonly<Date>;
 	readonly users: Pick<UsersService, 'anonymize'>;
-	/** Null without a storage: then the rules of attachments do nothing. */
+	/** Null without a storage: then the rules of files do nothing. */
 	readonly storage: FileStorage | null;
 }
 
@@ -53,6 +55,16 @@ interface RetentionRule {
  */
 function daysBefore(now: Readonly<Date>, days: number): Date {
 	return new Date(now.getTime() - days * DAY_MS);
+}
+
+/**
+ * @param now - The time.
+ * @returns The day in Berlin from which on executions of the maintenance keep everything.
+ */
+function maintenanceCutoff(now: Readonly<Date>): string {
+	// A day without a time is its midnight in UTC, where `addYears` counts.
+	const day = addYears(new Date(berlinDate(now)), -MAINTENANCE_RETENTION_YEARS);
+	return day.toISOString().slice(0, 'yyyy-MM-dd'.length);
 }
 
 /**
@@ -110,6 +122,10 @@ const RETENTION_RULES: readonly RetentionRule[] = [
 		name: 'archivedProviders',
 		run: async ({ db, now }) => deleteProviderDetails(db, now),
 	},
+	{
+		name: 'maintenanceParticipants',
+		run: async ({ db, now }) => deleteParticipants(db, maintenanceCutoff(now)),
+	},
 	// Rows first, then files: a file without a row is removed later, a row without its file never.
 	{
 		name: 'attachments',
@@ -117,6 +133,14 @@ const RETENTION_RULES: readonly RetentionRule[] = [
 			if (storage === null) return 0;
 			const before = addYears(now, -ATTACHMENT_RETENTION_YEARS);
 			return removeDeleted(storage, await deleteExpiredAttachments(db, before));
+		},
+	},
+	{
+		name: 'maintenanceFiles',
+		async run({ db, now, storage }) {
+			if (storage === null) return 0;
+			const keys = await deleteExpiredMaintenanceFiles(db, maintenanceCutoff(now));
+			return removeDeleted(storage, keys);
 		},
 	},
 	{

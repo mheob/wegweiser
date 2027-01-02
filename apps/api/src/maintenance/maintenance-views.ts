@@ -1,5 +1,6 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the note of an entry is a document of mutable arrays */
 import type {
+	Attachment,
 	ListedMaintenance,
 	MaintenanceDate,
 	MaintenanceDetail,
@@ -12,9 +13,14 @@ import type {
 	RichText,
 } from '@wegweiser/shared';
 
+import { toAttachment } from '#/common/attachment-view';
 import { BY_NAME, byName } from '#/common/by-name';
 import { groupBy } from '#/common/group-by';
 import type { Db } from '#/db/client';
+import {
+	type ListedMaintenanceFile,
+	createMaintenanceFilesRepository,
+} from '#/db/maintenance-files-repository';
 import {
 	type DateRecord,
 	type EntryRecord,
@@ -72,17 +78,17 @@ function outageOf(record: DateRecord): Outage | null {
 
 /**
  * @param record - A date, as stored.
+ * @param files - Its files; only the detail of an entry answers them.
  * @returns It as the api answers it.
  */
-function toDate(record: DateRecord): MaintenanceDate {
+function toDate(record: DateRecord, files: readonly Attachment[] = []): MaintenanceDate {
 	return {
 		announcedOn: record.announcedOn,
 		appointment: momentOf(record.appointmentDate, record.appointmentTime),
 		doneOn: record.doneOn,
 		dropReason: record.dropReason,
 		due: record.due,
-		// Files come with their own table.
-		files: [],
+		files: [...files],
 		id: record.id,
 		note: record.note,
 		originalDue: record.originalDue,
@@ -96,14 +102,22 @@ function toDate(record: DateRecord): MaintenanceDate {
 
 /**
  * @param record - An event, as stored.
+ * @param files - The files of the entry: a file is named only while it exists.
  * @returns It as the history shows it.
  */
-function toEvent(record: MaintenanceEventRecord): MaintenanceEvent {
+function toEvent(
+	record: MaintenanceEventRecord,
+	files: readonly ListedMaintenanceFile[],
+): MaintenanceEvent {
 	const { actor, data, id, kind, occurredAt } = record;
 	return {
 		actor,
 		date: data.due ?? null,
 		fields: [...(data.fields ?? [])],
+		file:
+			data.file === undefined
+				? undefined
+				: (files.find((file) => file.id === data.file)?.name ?? null),
 		id,
 		kind,
 		occurredAt: occurredAt.toISOString(),
@@ -172,9 +186,13 @@ async function listMaintenance(db: Db): Promise<ListedMaintenance[]> {
 /**
  * @param db - The database, or the transaction of a change.
  * @param entryId - The entry.
- * @returns It with all its dates and its history, both newest first, or `null` when there is none.
+ * @returns It with all its dates and their files, and its history, or `null` when there is none.
+ *   Whether files can be added is for `MaintenanceDetails` to say.
  */
-async function maintenanceDetail(db: Db, entryId: string): Promise<MaintenanceDetail | null> {
+async function maintenanceDetail(
+	db: Db,
+	entryId: string,
+): Promise<Omit<MaintenanceDetail, 'filesEnabled'> | null> {
 	const repository = createMaintenanceRepository(db);
 	// The entry first: when a change comes in between, the answer holds an old revision with new
 	// dates, and a change based on it is refused.
@@ -183,10 +201,14 @@ async function maintenanceDetail(db: Db, entryId: string): Promise<MaintenanceDe
 	const [entry] = await toEntries(db, [record]);
 	const dates = await repository.dates(entryId);
 	const events = await repository.events(entryId);
+	const files = await createMaintenanceFilesRepository(db).ofEntry(entryId);
+	const byDate = groupBy(files, ({ dateId }: ListedMaintenanceFile) => dateId);
+	const filesOf = (dateId: string): Attachment[] =>
+		(byDate.get(dateId) ?? []).map((file) => toAttachment(file));
 	return {
 		...entry,
-		dates: dates.map((date) => toDate(date)),
-		history: events.map((event) => toEvent(event)),
+		dates: dates.map((date) => toDate(date, filesOf(date.id))),
+		history: events.map((event) => toEvent(event, files)),
 		reopenableDateId: reversibleClosing(record, dates, events)?.dateId ?? null,
 	};
 }

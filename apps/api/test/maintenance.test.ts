@@ -206,6 +206,7 @@ describe('the maintenance api', () => {
 					},
 				],
 				endedAt: null,
+				filesEnabled: false,
 				history: [
 					{
 						actor: { active: true, id: setup.board.id, name: 'Erika Beispiel' },

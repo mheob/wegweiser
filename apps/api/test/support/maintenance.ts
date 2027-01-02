@@ -11,6 +11,7 @@ import { and, eq } from 'drizzle-orm';
 import request from 'supertest';
 import { expect } from 'vite-plus/test';
 
+import type { AppConfig } from '#/config';
 import { DB, type Db } from '#/db/client';
 import { maintenanceDates } from '#/db/schema';
 import { createTestApp, type TestApp } from '#test/test-app';
@@ -49,10 +50,13 @@ interface Setup {
 
 type Changes = Readonly<Partial<CreateMaintenanceRequest>>;
 
-/** @returns The app at `NOW`, with a board member. The caller closes it. */
-async function startMaintenance(): Promise<Setup> {
+/**
+ * @param config - What differs from the configuration of the tests, which has no file storage.
+ * @returns The app at `NOW`, with a board member. The caller closes it.
+ */
+async function startMaintenance(config: Partial<AppConfig> = {}): Promise<Setup> {
 	let time = NOW;
-	const app = await createTestApp({ clock: { now: () => new Date(time) } });
+	const app = await createTestApp({ clock: { now: () => new Date(time) }, config });
 	const board = await signedIn(app, { name: 'Erika Beispiel', roles: ['board'] });
 	return {
 		app,

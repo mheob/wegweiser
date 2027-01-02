@@ -16,6 +16,9 @@ import {
 /** The roles of those who can be responsible: the same people who may see the area. */
 const RESPONSIBLE_ROLES = [...APP_PERMISSION_ROLES['maintenance.manage']];
 
+/** The revision after a change, counted by the database. */
+const NEXT_ENTRY_REVISION = sql`${maintenanceEntries.revision} + 1`;
+
 /** An entry, as stored. */
 interface EntryRecord extends Readonly<
 	Omit<typeof maintenanceEntries.$inferSelect, 'createdAt' | 'endedAt'>
@@ -50,6 +53,8 @@ interface MaintenanceEventData {
 	readonly fields?: readonly string[];
 	/** When a date is closed: the start of the rhythm before, which reopening the date restores. */
 	readonly rhythmStart?: string;
+	/** The id of the file of a `file_…` event. */
+	readonly file?: string;
 }
 
 interface NewMaintenanceEvent {
@@ -358,7 +363,7 @@ function createMaintenanceRepository(db: Db): MaintenanceRepository {
 		async raiseRevision(entryId) {
 			await db
 				.update(maintenanceEntries)
-				.set({ revision: sql`${maintenanceEntries.revision} + 1` })
+				.set({ revision: NEXT_ENTRY_REVISION })
 				.where(eq(maintenanceEntries.id, entryId));
 		},
 
@@ -420,4 +425,4 @@ export type {
 	MaintenanceRepository,
 	ResponsibleRecord,
 };
-export { createMaintenanceRepository };
+export { createMaintenanceRepository, NEXT_ENTRY_REVISION };
