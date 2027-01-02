@@ -2,7 +2,8 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { addDays, API_PATHS, type ListedMaintenance } from '@wegweiser/shared';
 import { afterEach, assert, beforeEach, describe, expect, it } from 'vite-plus/test';
@@ -11,6 +12,7 @@ import { SessionStore } from '#/auth/session-store';
 import { ADMIN_ME, BOARD_ME } from '#/auth/testing/example-people';
 import { FakeSession } from '#/auth/testing/fake-session-store';
 import { MaintenanceApi } from '#/maintenance/maintenance-api';
+import { MaintenanceDialogComponent } from '#/maintenance/maintenance-dialog';
 import { MaintenancePage } from '#/maintenance/maintenance-page';
 import {
 	exampleDate,
@@ -18,11 +20,18 @@ import {
 	exampleMaintenance,
 } from '#/maintenance/testing/example-maintenance';
 import { formatDue, todayInBerlin } from '#/tasks/due-date';
+import { LostSaves } from '#/tasks/lost-saves';
+import { settled } from '#/tasks/testing/settled';
 
 const textOf = (element: Element | null): string =>
 	element?.textContent.replaceAll(/\s+/gu, ' ').trim() ?? '';
 
 const german = (day: string): string => formatDue(day, 'de');
+
+/* The test DOM has no modal dialogs. */
+function showModal(this: HTMLDialogElement): void {
+	this.open = true;
+}
 
 async function settle(): Promise<void> {
 	await TestBed.inject(ApplicationRef).whenStable();
@@ -32,6 +41,7 @@ describe(MaintenancePage, () => {
 	let session: FakeSession;
 	let http: HttpTestingController;
 	let host: HTMLElement;
+	let fixture: ComponentFixture<MaintenancePage>;
 
 	beforeEach(() => {
 		session = new FakeSession(BOARD_ME);
@@ -44,7 +54,7 @@ describe(MaintenancePage, () => {
 			],
 		});
 		http = TestBed.inject(HttpTestingController);
-		const fixture = TestBed.createComponent(MaintenancePage);
+		fixture = TestBed.createComponent(MaintenancePage);
 		const root: unknown = fixture.nativeElement;
 		assert(root instanceof HTMLElement);
 		host = root;
@@ -167,6 +177,75 @@ describe(MaintenancePage, () => {
 
 		expect(textOf(host)).not.toContain('Aufzug');
 		expect(textOf(host.querySelector('[role="alert"]'))).toContain('Dafür fehlt dir das Recht.');
+	});
+
+	it('shows what was not saved, and still focuses its own alert after a 403', async () => {
+		TestBed.inject(LostSaves).add({
+			account: BOARD_ME.id,
+			code: 'request_failed',
+			field: 'Termin entfällt',
+			name: 'Wartung Aufzug 1',
+			text: 'Umbau',
+		});
+		await answer();
+
+		expect(textOf(host.querySelector('app-lost-saves'))).toContain('Umbau');
+
+		const forbidden = { status: 403, statusText: 'Forbidden' };
+		TestBed.inject(MaintenanceApi).reload();
+		TestBed.tick();
+		http.expectOne(API_PATHS.maintenance).flush({ error: 'forbidden' }, forbidden);
+		http.expectOne(`${API_PATHS.maintenance}/people`).flush({ error: 'forbidden' }, forbidden);
+		await settle();
+
+		const alert = document.activeElement;
+
+		expect(textOf(alert)).toContain('Dafür fehlt dir das Recht.');
+		expect(alert?.closest('app-lost-saves')).toBeNull();
+	});
+
+	it('keeps a refused new entry for later when the page was left', async () => {
+		HTMLDialogElement.prototype.showModal = showModal;
+		await answer();
+		host.querySelector<HTMLElement>('#maintenance-create')?.click();
+		await settle();
+		const dialog: unknown = fixture.debugElement.query(
+			By.directive(MaintenanceDialogComponent),
+		).componentInstance;
+		assert(dialog instanceof MaintenanceDialogComponent);
+		const { announceDays, interval, kind, note, performer, reportExpected } = exampleEntry(1);
+		dialog.submitted.emit({
+			due: '2030-01-01',
+			input: {
+				announceDays,
+				interval,
+				kind,
+				name: 'Wartung Tor',
+				note,
+				performer,
+				place: 'Zufahrt',
+				providerId: null,
+				reportExpected,
+				responsibleIds: [],
+			},
+		});
+		const request = http.expectOne({ method: 'POST', url: API_PATHS.maintenance });
+
+		fixture.destroy();
+		request.flush({ error: 'request_failed' }, { status: 500, statusText: 'Server Error' });
+		// The lists are read again after it, so the app is not stable.
+		await settled();
+
+		expect(TestBed.inject(LostSaves).own()).toStrictEqual([
+			{
+				account: BOARD_ME.id,
+				code: 'request_failed',
+				field: 'Eintrag anlegen',
+				name: 'Wartung Tor',
+				reason: 'maintenance.lost.failed',
+				text: 'Wartung Tor · Zufahrt',
+			},
+		]);
 	});
 
 	it('is cleared after a 403', async () => {

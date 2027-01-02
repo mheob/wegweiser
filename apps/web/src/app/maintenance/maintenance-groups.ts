@@ -8,6 +8,7 @@ import {
 	type MaintenanceDate,
 	type MaintenanceKind,
 	type MaintenancePerformer,
+	type Moment,
 } from '@wegweiser/shared';
 
 /** How far the list of what is ahead reaches. */
@@ -33,7 +34,9 @@ interface ToDoLine {
 interface AheadLine {
 	readonly entry: ListedMaintenance;
 	readonly date: MaintenanceDate;
-	/** The appointment, else the due date. */
+	/** The appointment while it is still to come, else null. */
+	readonly appointment: Moment | null;
+	/** The day of that appointment, else the due date. */
 	readonly on: string;
 }
 
@@ -80,7 +83,8 @@ function toDoOf(entries: readonly ListedMaintenance[], today: string): ToDoLine[
 }
 
 /**
- * An appointment that is still to come counts before the due date, also for an overdue one.
+ * An appointment counts before the due date only while it is still to come. Either day puts a date
+ * in the window.
  *
  * @param entries - The chosen entries.
  * @param today - The day in Berlin.
@@ -88,13 +92,14 @@ function toDoOf(entries: readonly ListedMaintenance[], today: string): ToDoLine[
  */
 function aheadOf(entries: readonly ListedMaintenance[], today: string): AheadLine[] {
 	const until = addDays(today, AHEAD_DAYS);
+	const inWindow = (day: string): boolean => day >= today && day <= until;
 	const lines = entries.flatMap((entry) => {
 		const date = entry.endedAt === null ? openDate(entry) : null;
 		if (date === null) return [];
-		const appointment = date.appointment?.date;
-		const coming = date.due >= today || (appointment !== undefined && appointment >= today);
-		const on = appointment ?? date.due;
-		return coming && on <= until ? [{ date, entry, on }] : [];
+		const booked = date.appointment;
+		const appointment = booked !== null && booked.date >= today ? booked : null;
+		const on = appointment?.date ?? date.due;
+		return inWindow(on) || inWindow(date.due) ? [{ appointment, date, entry, on }] : [];
 	});
 	// oxlint-disable-next-line unicorn/no-array-sort -- an array of its own; the web app targets ES2022, without `toSorted`
 	return lines.sort((a, b) => a.on.localeCompare(b.on) || byName(a.entry, b.entry));

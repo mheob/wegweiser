@@ -67,6 +67,25 @@ describe(groupMaintenance, () => {
 		]);
 	});
 
+	it('takes an appointment only while it is to come, and either day of a date', () => {
+		const entries = [
+			// The appointment has passed, the due date is still ahead.
+			dated(1, '2027-03-20', '2027-02-20'),
+			// Due in the window, with an appointment after it.
+			dated(2, '2027-03-10', '2027-08-01'),
+			// Both passed, or neither in the window.
+			dated(3, '2027-02-01', '2027-02-20'),
+			dated(4, '2027-02-01', '2027-08-01'),
+		];
+
+		const { ahead } = groupMaintenance(entries, ALL, TODAY);
+
+		expect(ahead.map(({ appointment, entry, on }) => [entry.name, on, appointment])).toStrictEqual([
+			['Eintrag 1', '2027-03-20', null],
+			['Eintrag 2', '2027-08-01', { date: '2027-08-01', time: null }],
+		]);
+	});
+
 	it('groups all by place and sorts both with umlauts as German does', () => {
 		const entries = [
 			exampleEntry(1, { name: 'Zaun', place: 'Zufahrt' }),

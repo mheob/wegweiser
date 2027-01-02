@@ -11,16 +11,11 @@ import {
 	signal,
 	untracked,
 } from '@angular/core';
-import {
-	type ApiErrorCode,
-	type MaintenanceDetail,
-	type MaintenanceInput,
-	richTextToPlainText,
-} from '@wegweiser/shared';
+import type { ApiErrorCode, MaintenanceDetail, MaintenanceInput } from '@wegweiser/shared';
 
 import { SessionStore } from '#/auth/session-store';
 import { I18n } from '#/i18n/i18n';
-import { lostChange } from '#/maintenance/entry-runner';
+import { lostChange, typedText } from '#/maintenance/entry-runner';
 import { MaintenanceApi } from '#/maintenance/maintenance-api';
 import {
 	MaintenanceDialogComponent,
@@ -28,17 +23,6 @@ import {
 } from '#/maintenance/maintenance-dialog';
 import { ProvidersApi } from '#/providers/providers-api';
 import { LostSaves } from '#/tasks/lost-saves';
-
-/**
- * @param fields - What the form sends.
- * @param fields.name - The name.
- * @param fields.note - The note.
- * @param fields.place - The place.
- * @returns The texts a person typed into it.
- */
-function typedText({ name, note, place }: MaintenanceInput): string {
-	return [name, place, note === null ? '' : richTextToPlainText(note)].filter(Boolean).join(' · ');
-}
 
 /**
  * The form of an entry that exists: it brings the lists of the form, saves, and loads the state

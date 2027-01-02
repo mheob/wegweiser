@@ -17,6 +17,7 @@ import {
 	type ApiErrorCode,
 	type AttentionPoint,
 	type MaintenanceDate,
+	type MaintenanceInput,
 	MAINTENANCE_KINDS,
 	MAINTENANCE_PERFORMERS,
 	type MessageKey,
@@ -30,6 +31,7 @@ import { ProblemAlertComponent } from '#/auth/problem-alert';
 import { SessionStore } from '#/auth/session-store';
 import { I18n } from '#/i18n/i18n';
 import { TPipe } from '#/i18n/t-pipe';
+import { lostChange, typedText } from '#/maintenance/entry-runner';
 import {
 	intervalText,
 	KIND_KEYS,
@@ -55,6 +57,8 @@ import {
 import { catchLostFocus } from '#/providers/lost-focus';
 import { ProvidersApi } from '#/providers/providers-api';
 import { formatDue, todayInBerlin } from '#/tasks/due-date';
+import { LostSaves } from '#/tasks/lost-saves';
+import { LostSavesComponent } from '#/tasks/lost-saves-list';
 import { IconComponent } from '#/ui/icon';
 
 /** An entry as the list by place shows it. */
@@ -79,6 +83,7 @@ const NO_FILTER: MaintenanceFilter = { ended: false, kind: '', performer: '' };
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	imports: [
 		IconComponent,
+		LostSavesComponent,
 		MaintenanceDialogComponent,
 		MaintenanceStatusChipComponent,
 		ProblemAlertComponent,
@@ -95,6 +100,7 @@ class MaintenancePage {
 	private readonly i18n = inject(I18n);
 	private readonly destroyRef = inject(DestroyRef);
 	private readonly injector = inject(Injector);
+	private readonly lostSaves = inject(LostSaves);
 	private readonly session = inject(SessionStore);
 	private readonly translator: Translator = (key, params) => this.i18n.translate(key, params);
 
@@ -155,13 +161,13 @@ class MaintenancePage {
 		})),
 	);
 	protected readonly ahead = computed(() =>
-		this.groups().ahead.map(({ date, entry }) => ({
-			detail: this.plannedText(date),
+		this.groups().ahead.map(({ appointment, date, entry }) => ({
+			detail: this.plannedText({ appointment, due: date.due }),
 			entryId: entry.id,
 			id: date.id,
 			name: entry.name,
 			performer: performerText(entry, this.translator),
-			status: dateStatus(entry, date),
+			status: dateStatus(entry, { ...date, appointment }),
 		})),
 	);
 	protected readonly places = computed(() =>
@@ -227,9 +233,31 @@ class MaintenancePage {
 		const result = await this.api.create({ ...input, due });
 		this.busy.set(false);
 		// The person may be on another page by now, or be another one.
+		if (this.destroyRef.destroyed && !result.ok) this.keepRefused(result.error, account, input);
 		if (this.destroyRef.destroyed || account !== this.account()) return;
 		if (result.ok) this.showCreated(input.name);
 		else this.formProblem.set(result.error);
+	}
+
+	/**
+	 * The form is gone with the page, so what was typed waits for its owner.
+	 *
+	 * @param code - Why it was refused.
+	 * @param account - Who sent it.
+	 * @param input - What the form sent.
+	 */
+	private keepRefused(
+		code: ApiErrorCode,
+		account: string | undefined,
+		input: MaintenanceInput,
+	): void {
+		if (account === undefined || account !== this.account()) return;
+		const told = {
+			field: this.i18n.translate('maintenance.form.createTitle'),
+			name: input.name,
+			text: typedText(input),
+		};
+		this.lostSaves.add(lostChange(code, account, told));
 	}
 
 	private showCreated(name: string): void {
@@ -283,11 +311,12 @@ class MaintenancePage {
 
 	/**
 	 * @param date - An open date.
+	 * @param date.appointment - Its appointment, if it counts.
+	 * @param date.due - Its due date.
 	 * @returns Its appointment, else its due date.
 	 */
-	private plannedText(date: MaintenanceDate): string {
-		const { appointment } = date;
-		return appointment === null ? this.day('maintenance.due', date.due) : this.at(appointment);
+	private plannedText({ appointment, due }: Pick<MaintenanceDate, 'appointment' | 'due'>): string {
+		return appointment === null ? this.day('maintenance.due', due) : this.at(appointment);
 	}
 
 	private at({ date, time }: Moment): string {

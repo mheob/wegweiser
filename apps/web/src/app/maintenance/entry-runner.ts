@@ -1,6 +1,6 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the shared types are mutable */
 import { DestroyRef, inject, signal, type Signal } from '@angular/core';
-import type { ApiErrorCode } from '@wegweiser/shared';
+import { type ApiErrorCode, type MaintenanceInput, richTextToPlainText } from '@wegweiser/shared';
 
 import type { ApiResult } from '#/api/api-result';
 import { SessionStore } from '#/auth/session-store';
@@ -26,6 +26,17 @@ interface Told {
 function lostChange(code: ApiErrorCode, account: string, told: Told): LostSave {
 	const reason = OUTDATED.has(code) ? 'maintenance.lost.changed' : 'maintenance.lost.failed';
 	return { account, code, reason, ...told };
+}
+
+/**
+ * @param fields - What the form sends.
+ * @param fields.name - The name.
+ * @param fields.note - The note.
+ * @param fields.place - The place.
+ * @returns The texts a person typed into it.
+ */
+function typedText({ name, note, place }: MaintenanceInput): string {
+	return [name, place, note === null ? '' : richTextToPlainText(note)].filter(Boolean).join(' · ');
 }
 
 /**
@@ -77,4 +88,4 @@ class EntryRunner {
 }
 
 export type { Told };
-export { EntryRunner, lostChange };
+export { EntryRunner, lostChange, typedText };
