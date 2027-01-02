@@ -234,6 +234,7 @@ const entry = {
 	responsible: [{ active: true, id: person, name: 'Alex Beispiel' }],
 	revision: 1,
 	rhythmStart: '2027-03-31',
+	weekly: null,
 };
 
 type Takes = (day: string) => boolean;
@@ -346,6 +347,7 @@ describe('maintenance paths and error codes', () => {
 			expect.arrayContaining([
 				'maintenance_changed',
 				'maintenance_logged',
+				'maintenance_rhythm_fixed',
 				'maintenance_date_closed',
 				'maintenance_not_reversible',
 			]),

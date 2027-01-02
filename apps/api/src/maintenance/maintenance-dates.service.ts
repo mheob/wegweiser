@@ -16,6 +16,7 @@ import {
 	type PastMaintenanceRequest,
 	type RecordMaintenanceRequest,
 	countedDue,
+	isWeekly,
 	outageStart,
 } from '@wegweiser/shared';
 
@@ -34,7 +35,7 @@ import {
 } from '#/maintenance/maintenance-change';
 import { MaintenanceDetails } from '#/maintenance/maintenance-details';
 import { reversibleClosing } from '#/maintenance/maintenance-reversal';
-import { toDate } from '#/maintenance/maintenance-views';
+import { intervalOf, toDate } from '#/maintenance/maintenance-views';
 import { berlinDate } from '#/notifications/berlin-time';
 import { removeFiles } from '#/storage/attachment-files';
 import { FILE_STORAGE, type FileStorage } from '#/storage/file-storage';
@@ -458,13 +459,13 @@ export class MaintenanceDatesService {
 	}
 
 	/**
-	 * Logs an execution from before. The open date and the rhythm stay.
+	 * Logs an execution from before. The open date and the rhythm stay. A weekly entry has none.
 	 *
 	 * @param actorId - Who logs it.
 	 * @param entryId - The entry, which may have ended.
 	 * @param request - The execution, its due date and the revision.
 	 * @returns The entry after the change.
-	 * @throws {ApiCodeException} 400 `invalid_request` for a day in the future.
+	 * @throws {ApiCodeException} 400 `invalid_request` for a day in the future, and for a weekly entry.
 	 */
 	public async addPast(
 		actorId: string,
@@ -474,7 +475,9 @@ export class MaintenanceDatesService {
 		const { due = request.doneOn, revision } = request;
 		const now = this.clock.now();
 		const record = recordOf(request, { actorId, now });
-		return changeEntry(this.db, { entryId, revision }, async ({ repository, tx }) => {
+		return changeEntry(this.db, { entryId, revision }, async ({ entry, repository, tx }) => {
+			// A weekly entry is logged by its weeks and never gets a date.
+			if (isWeekly(intervalOf(entry))) throw invalidRequest();
 			const closed = { closedAt: now, closedBy: actorId, state: 'done' } as const;
 			const [dateId] = await repository.addDates([
 				{ ...record, ...closed, due, entryId, originalDue: due },

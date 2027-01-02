@@ -141,6 +141,13 @@
 			"when": 1798890736026,
 			"tag": "0019_maintenance_files",
 			"breakpoints": true
+		},
+		{
+			"idx": 20,
+			"version": "7",
+			"when": 1798910766026,
+			"tag": "0020_maintenance_weeks",
+			"breakpoints": true
 		}
 	]
 }

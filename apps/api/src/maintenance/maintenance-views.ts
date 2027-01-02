@@ -1,16 +1,18 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the note of an entry is a document of mutable arrays */
-import type {
-	Attachment,
-	ListedMaintenance,
-	MaintenanceDate,
-	MaintenanceDetail,
-	MaintenanceEntry,
-	MaintenanceEvent,
-	MaintenanceInterval,
-	Moment,
-	Outage,
-	PersonRef,
-	RichText,
+import {
+	type Attachment,
+	type ListedMaintenance,
+	type MaintenanceDate,
+	type MaintenanceDetail,
+	type MaintenanceEntry,
+	type MaintenanceEvent,
+	type MaintenanceInterval,
+	type Moment,
+	type Outage,
+	type PersonRef,
+	type RichText,
+	type WeeklyLog,
+	isWeekly,
 } from '@wegweiser/shared';
 
 import { toAttachment } from '#/common/attachment-view';
@@ -28,6 +30,7 @@ import {
 	type ResponsibleRecord,
 	createMaintenanceRepository,
 } from '#/db/maintenance-repository';
+import { createMaintenanceWeeksRepository } from '#/db/maintenance-weeks-repository';
 import { createProvidersRepository } from '#/db/providers-repository';
 import { reversibleClosing } from '#/maintenance/maintenance-reversal';
 
@@ -163,6 +166,20 @@ async function toEntries(db: Db, records: readonly EntryRecord[]): Promise<Maint
 }
 
 /**
+ * @param db - The database, or a transaction.
+ * @param entries - Entries as the api answers them.
+ * @returns The weeks of each: null unless it is checked every week.
+ */
+async function weeklyOf(
+	db: Db,
+	entries: readonly Readonly<Pick<MaintenanceEntry, 'id' | 'interval'>>[],
+): Promise<(entryId: string) => WeeklyLog | null> {
+	const weekly = entries.filter(({ interval }) => isWeekly(interval));
+	const logs = await createMaintenanceWeeksRepository(db).logsOf(weekly.map(({ id }) => id));
+	return (entryId) => logs.get(entryId) ?? null;
+}
+
+/**
  * @param db - The database.
  * @returns Every entry, ended ones too, by place and name in German order, each with the dates its
  *   status and its last execution need.
@@ -173,8 +190,9 @@ async function listMaintenance(db: Db): Promise<ListedMaintenance[]> {
 	const dates = groupBy(await repository.listedDates(), ({ entryId }: DateRecord) => entryId);
 	const datesOf = (entryId: string): MaintenanceDate[] =>
 		(dates.get(entryId) ?? []).map((record) => toDate(record));
+	const logOf = await weeklyOf(db, entries);
 	return entries
-		.map((entry) => Object.assign(entry, { dates: datesOf(entry.id) }))
+		.map((entry) => Object.assign(entry, { dates: datesOf(entry.id), weekly: logOf(entry.id) }))
 		.toSorted(
 			(
 				a: Readonly<Pick<MaintenanceEntry, 'name' | 'place'>>,
@@ -210,6 +228,7 @@ async function maintenanceDetail(
 		dates: dates.map((date) => toDate(date, filesOf(date.id))),
 		history: events.map((event) => toEvent(event, files)),
 		reopenableDateId: reversibleClosing(record, dates, events)?.dateId ?? null,
+		weekly: (await weeklyOf(db, [entry]))(entry.id),
 	};
 }
 

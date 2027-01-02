@@ -41,6 +41,7 @@ const ENTRY: ListedMaintenance = {
 	responsible: [],
 	revision: 1,
 	rhythmStart: '2026-01-01',
+	weekly: null,
 };
 
 /** The width of the last group of an id. */

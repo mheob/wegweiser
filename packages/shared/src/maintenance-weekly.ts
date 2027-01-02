@@ -6,11 +6,9 @@ import {
 	iso,
 	maxLength,
 	minLength,
-	nullable,
 	object,
 	refine,
 	strictObject,
-	string,
 	uuid,
 	type infer as Infer,
 } from 'zod/mini';
@@ -29,8 +27,6 @@ import { areDistinct } from '#/schema-parts';
 
 /** Two years of weeks. */
 const MAX_WEEKS_AT_ONCE = 106;
-
-const MARK_STATES = ['confirmed', 'dropped'] as const;
 
 // A day that does not parse has no weekday, so it never reaches `weekStartOf`, which would throw.
 const isMonday = refine<string>(
@@ -79,26 +75,6 @@ type DropWeeksRequest = Infer<typeof dropWeeksSchema>;
 const resetWeeksSchema = strictObject({ revision: revisionSchema, weeks: weekListSchema });
 type ResetWeeksRequest = Infer<typeof resetWeeksSchema>;
 
-const dateSchema = iso.date();
-
-/** The weeks in which an entry is checked; `to` is the last one that counts. */
-const weekPeriodSchema = object({ from: dateSchema, to: nullable(dateSchema) });
-type WeekPeriod = Infer<typeof weekPeriodSchema>;
-
-/** One confirmed or dropped week. */
-const weekMarkSchema = object({
-	confirmationId: nullable(uuid()),
-	note: nullable(string()),
-	reason: nullable(string()),
-	result: nullable(zodEnum(EXECUTION_RESULTS)),
-	state: zodEnum(MARK_STATES),
-	week: dateSchema,
-});
-type WeekMark = Infer<typeof weekMarkSchema>;
-
-const weeklyLogSchema = object({ marks: array(weekMarkSchema), periods: array(weekPeriodSchema) });
-type WeeklyLog = Infer<typeof weeklyLogSchema>;
-
 /** The weeks confirmed in one step, which share their files. */
 const maintenanceConfirmationSchema = object({
 	createdAt: iso.datetime(),
@@ -108,20 +84,17 @@ const maintenanceConfirmationSchema = object({
 });
 type MaintenanceConfirmation = Infer<typeof maintenanceConfirmationSchema>;
 
-export type {
-	ConfirmWeeksRequest,
-	DropWeeksRequest,
-	MaintenanceConfirmation,
-	ResetWeeksRequest,
-	WeeklyLog,
-	WeekMark,
-	WeekPeriod,
-};
+export type { ConfirmWeeksRequest, DropWeeksRequest, MaintenanceConfirmation, ResetWeeksRequest };
 export {
 	confirmWeeksSchema,
 	dropWeeksSchema,
 	maintenanceConfirmationSchema,
 	MAX_WEEKS_AT_ONCE,
 	resetWeeksSchema,
-	weeklyLogSchema,
 };
+export {
+	type WeeklyLog,
+	type WeekMark,
+	type WeekPeriod,
+	weeklyLogSchema,
+} from '#/maintenance-week-log';

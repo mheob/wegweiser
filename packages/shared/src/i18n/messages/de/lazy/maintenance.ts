@@ -187,6 +187,8 @@ export const maintenanceArea = {
 	'maintenance.form.report': 'Ein Bericht wird erwartet',
 	'maintenance.form.responsible': 'Verantwortlich',
 	'maintenance.form.responsibleNone': 'Ohne Auswahl zählt der ganze Beirat.',
+	'maintenance.form.rhythmFixed':
+		'Von „jede Woche“ lässt sich nicht zu einem anderen Rhythmus wechseln und umgekehrt. Beende oder lösche den Eintrag und lege einen neuen an.',
 	'maintenance.form.save': 'Speichern',
 	'maintenance.form.tooLong': 'Bitte höchstens {max} Zeichen eingeben.',
 	'maintenance.form.unit': 'Wiederholung',

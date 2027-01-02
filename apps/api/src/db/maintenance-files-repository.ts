@@ -77,7 +77,8 @@ function createMaintenanceFilesRepository(db: Db): MaintenanceFilesRepository {
 					...PERSON_COLUMNS,
 					attachmentId: maintenanceFiles.id,
 					createdAt: maintenanceFiles.createdAt,
-					dateId: maintenanceFiles.dateId,
+					// Of the joined date: the column of the file is null for one of confirmed weeks.
+					dateId: maintenanceDates.id,
 					fileName: maintenanceFiles.name,
 					size: maintenanceFiles.size,
 				})

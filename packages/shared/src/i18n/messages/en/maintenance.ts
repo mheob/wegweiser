@@ -184,6 +184,8 @@ export const maintenance = {
 	'maintenance.form.report': 'A report is expected',
 	'maintenance.form.responsible': 'Responsible',
 	'maintenance.form.responsibleNone': 'Without a choice the whole board counts.',
+	'maintenance.form.rhythmFixed':
+		'“Every week” cannot be changed into another rhythm, nor the other way round. End or delete the entry and create a new one.',
 	'maintenance.form.save': 'Save',
 	'maintenance.form.tooLong': 'Please enter at most {max} characters.',
 	'maintenance.form.unit': 'Repeats',

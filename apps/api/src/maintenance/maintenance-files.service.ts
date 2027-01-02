@@ -73,7 +73,11 @@ export class MaintenanceFilesService {
 		const { id, storage } = await withLockedDate(this.db, dateId, async ({ date, tx }) => {
 			requireState(date, ['done']);
 			const configured = requireStorage(this.storage);
-			const created = await createMaintenanceFilesRepository(tx).create({ ...file, dateId });
+			const created = await createMaintenanceFilesRepository(tx).create({
+				...file,
+				confirmationId: null,
+				dateId,
+			});
 			return { id: created, storage: configured };
 		});
 		return uploadTicket(storage, { ...file, id });
@@ -146,6 +150,8 @@ export class MaintenanceFilesService {
 	 */
 	private async change<T>(fileId: string, fn: (change: FileChange) => Promise<T>): Promise<T> {
 		const { dateId } = await this.require(fileId);
+		// A file of confirmed weeks has no date.
+		if (dateId === null) throw notFound();
 		return withLockedDate(this.db, dateId, async (change) => {
 			// Again under the lock: it may have changed since, or be gone.
 			const file = await createMaintenanceFilesRepository(change.tx).findById(fileId);

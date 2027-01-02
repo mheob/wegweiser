@@ -67,6 +67,8 @@ export const API_ERROR_CODES = [
 	'maintenance_changed',
 	// An entry with a log is ended, not deleted.
 	'maintenance_logged',
+	// "Every week" and other rhythms cannot be switched into each other.
+	'maintenance_rhythm_fixed',
 	// The action does not fit the state of the date.
 	'maintenance_date_closed',
 	// The closing cannot be taken back: a later one exists, or the open date holds something already.

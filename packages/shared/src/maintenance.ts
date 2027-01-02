@@ -28,6 +28,8 @@ import {
 
 import { attachmentSchema } from '#/attachments';
 import { shownProviderSchema } from '#/fields';
+import { EXECUTION_RESULTS } from '#/maintenance-results';
+import { weeklyLogSchema } from '#/maintenance-week-log';
 import { isWeekly } from '#/maintenance-weeks';
 import { personRefSchema } from '#/person-ref';
 import { richTextSchema, richTextShapeSchema } from '#/rich-text';
@@ -65,9 +67,6 @@ const MAINTENANCE_PERFORMERS = [
 	'board',
 ] as const;
 type MaintenancePerformer = (typeof MAINTENANCE_PERFORMERS)[number];
-
-const EXECUTION_RESULTS = ['no_findings', 'defect'] as const;
-type ExecutionResult = (typeof EXECUTION_RESULTS)[number];
 
 const DATE_STATES = ['open', 'done', 'dropped', 'not_done'] as const;
 type DateState = (typeof DATE_STATES)[number];
@@ -341,9 +340,14 @@ const maintenanceEntrySchema = object({
 });
 type MaintenanceEntry = Infer<typeof maintenanceEntrySchema>;
 
-/** In the list: the open date and the closed ones that the status and the last execution need. */
+/**
+ * In the list: the open date and the closed ones that the status and the last execution need, or the
+ * weeks of a weekly entry.
+ */
 const listedMaintenanceSchema = extend(maintenanceEntrySchema, {
 	dates: array(maintenanceDateSchema),
+	/** Null for every other interval than every week. */
+	weekly: nullable(weeklyLogSchema),
 });
 type ListedMaintenance = Infer<typeof listedMaintenanceSchema>;
 
@@ -391,7 +395,6 @@ export type {
 	DoneMaintenanceRequest,
 	DropMaintenanceRequest,
 	Execution,
-	ExecutionResult,
 	ListedMaintenance,
 	MaintenanceAnnouncedRequest,
 	MaintenanceAppointmentRequest,
@@ -425,7 +428,6 @@ export {
 	dropReasonSchema,
 	enteredDaySchema,
 	executionNoteSchema,
-	EXECUTION_RESULTS,
 	executionSchema,
 	MAINTENANCE_EVENT_KINDS,
 	MAINTENANCE_KINDS,
@@ -457,3 +459,4 @@ export {
 	revisionSchema,
 	updateMaintenanceSchema,
 };
+export { EXECUTION_RESULTS, type ExecutionResult } from '#/maintenance-results';

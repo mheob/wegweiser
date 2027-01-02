@@ -233,6 +233,7 @@ describe('the maintenance api', () => {
 				],
 				revision: 1,
 				rhythmStart: '2027-02-28',
+				weekly: null,
 			});
 		});
 
