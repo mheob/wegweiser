@@ -83,6 +83,7 @@ describe(MaintenanceEntryPage, () => {
 	});
 
 	afterEach(() => {
+		vi.useRealTimers();
 		document.body.replaceChildren();
 	});
 
@@ -781,6 +782,79 @@ describe(MaintenanceEntryPage, () => {
 
 		expect(textOf(find('app-log-record'))).toContain('Die Namen werden nach dem 02.11.2036');
 		expect(textOf(find('app-log-record'))).toContain('pünktlich');
+	});
+
+	it('shows the period of an outage in the log and when it was announced', async () => {
+		const outage = {
+			from: { date: '2026-03-02', time: '08:00' },
+			text: 'Aufzug 2',
+			until: { date: '2026-03-03', time: null },
+		};
+		await open({ ...DETAIL, dates: [OPEN, { ...DONE, announcedOn: '2026-02-20', outage }] });
+
+		const record = textOf(find('app-log-record'));
+
+		expect(record).toContain('Ausfall: 02.03.2026, 08:00 Uhr bis am 03.03.2026');
+		expect(record).toContain('Aufzug 2');
+		expect(record).toContain('Angekündigt am 20.02.2026');
+	});
+
+	it('keeps the day and the time of a lost appointment', async () => {
+		await open();
+		await click('#open-appointment');
+		await type('#date-day', '2030-05-14');
+		await type('#date-time', '09:00');
+		await click('#entry-dialog-submit');
+		const request = sent(dateUrl(OPEN.id, 'appointment'));
+		await TestBed.inject(Router).navigateByUrl('/wartung');
+		await turn();
+		request.flush({ error: 'maintenance_changed' }, CONFLICT);
+		await turn();
+
+		expect(TestBed.inject(LostSaves).own()[0]?.text).toBe('2030-05-14 · 09:00');
+	});
+
+	it('marks the day of the announcement before it takes the focus', async () => {
+		await open({ ...DETAIL, dates: [{ ...OPEN, outage: OUTAGE }, DONE] });
+		await type('#open-announced-on', '');
+		const marked: (string | null)[] = [];
+		const field = find('#open-announced-on');
+		field?.addEventListener('focus', () => {
+			marked.push(field.getAttribute('aria-invalid'), field.getAttribute('aria-describedby'));
+		});
+
+		await click('#open-announced');
+
+		expect(marked).toStrictEqual(['true', 'open-announced-on-error']);
+	});
+
+	/** @returns The entry, opened on the first of March; the next day has begun by now. */
+	async function openOvernight(): Promise<MaintenanceDetail> {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		vi.setSystemTime(new Date('2030-03-01T12:00:00Z'));
+		const detail = { ...DETAIL, dates: [{ ...OPEN, outage: OUTAGE }, DONE] };
+		await open(detail);
+
+		expect(valueOf('#open-announced-on')).toBe('2030-03-01');
+
+		vi.setSystemTime(new Date('2030-03-02T12:00:00Z'));
+		return detail;
+	}
+
+	it('proposes the new day at the tick when left open overnight', async () => {
+		await openOvernight();
+		await click('#open-announced');
+
+		expect(sent(dateUrl(OPEN.id, 'announced')).request.body).toMatchObject({ on: '2030-03-02' });
+	});
+
+	it('proposes the new day after a reload when left open overnight', async () => {
+		const detail = await openOvernight();
+		TestBed.inject(MaintenanceApi).reload();
+		await answer({ ...detail, revision: 5 });
+
+		expect(valueOf('#open-announced-on')).toBe('2030-03-02');
+		expect(find('#open-announced-on')?.getAttribute('max')).toBe('2030-03-02');
 	});
 
 	it('shows nothing of an entry that is gone', async () => {

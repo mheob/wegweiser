@@ -128,7 +128,7 @@ function planChange(api: MaintenanceApi, { dateId, entry }: Target, plan: DatePl
 		field: 'maintenance.dialog.appointmentTitle',
 		focus: () => '#open-appointment',
 		send: async (revision) => api.setAppointment(dateId, { appointment, revision }),
-		text: appointment?.date ?? '',
+		text: typed(appointment?.date, appointment?.time),
 	};
 }
 

@@ -1,10 +1,12 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- DOM types and the shared types are mutable */
 import {
+	afterNextRender,
 	ChangeDetectionStrategy,
 	Component,
 	computed,
 	type ElementRef,
 	inject,
+	Injector,
 	input,
 	linkedSignal,
 	output,
@@ -23,6 +25,7 @@ import {
 import { I18n } from '#/i18n/i18n';
 import { TPipe } from '#/i18n/t-pipe';
 import { dateStatus, MaintenanceStatusChipComponent } from '#/maintenance/maintenance-status-chip';
+import { outagePeriod } from '#/maintenance/record-texts';
 import { formatDue, todayInBerlin } from '#/tasks/due-date';
 import { IconComponent } from '#/ui/icon';
 
@@ -46,12 +49,19 @@ class OpenDateComponent {
 	public readonly announce = output<string | null>();
 
 	private readonly i18n = inject(I18n);
+	private readonly injector = inject(Injector);
 
-	protected readonly today = todayInBerlin(new Date());
-	protected readonly announcedDay = linkedSignal({
-		computation: () => this.today,
+	/** A page may stay open overnight: read again with each load, and when the tick is used. */
+	protected readonly today = linkedSignal({
+		computation: () => todayInBerlin(new Date()),
+		source: () => [this.date(), this.entry()],
+	});
+	/** The day a person entered, or null while they left the proposed one. */
+	private readonly enteredDay = linkedSignal<string, string | null>({
+		computation: () => null,
 		source: () => this.date().id,
 	});
+	protected readonly announcedDay = computed(() => this.enteredDay() ?? this.today());
 	private readonly attempted = linkedSignal({
 		computation: () => false,
 		source: () => this.date().id,
@@ -73,9 +83,17 @@ class OpenDateComponent {
 			appointment: appointment === null ? null : this.moment(appointment),
 			due: this.day(due),
 			original: due === originalDue ? null : this.day(originalDue),
-			outage: outage === null ? null : { period: this.period(outage), text: outage.text },
+			outage:
+				outage === null
+					? null
+					: {
+							period: outagePeriod(outage, this.i18n.locale(), (key, values) =>
+								this.i18n.translate(key, values),
+							),
+							text: outage.text,
+						},
 			// As the overview: a date that has passed says so before anything else.
-			status: due < this.today ? ('overdue' as const) : dateStatus(this.entry(), date),
+			status: due < this.today() ? ('overdue' as const) : dateStatus(this.entry(), date),
 			// Only what can be announced has a tick: an outage, or an appointment for an expected one.
 			tick:
 				announcedOn !== null ||
@@ -83,6 +101,10 @@ class OpenDateComponent {
 				(announceDays !== null && outageStart(date) !== null),
 		};
 	});
+
+	protected readToday(): void {
+		this.today.set(todayInBerlin(new Date()));
+	}
 
 	protected press(action: OpenDateAction): void {
 		if (!this.busy()) this.action.emit(action);
@@ -96,16 +118,23 @@ class OpenDateComponent {
 	protected tick(event: Event): void {
 		event.preventDefault();
 		if (this.busy()) return;
+		this.readToday();
 		if (this.date().announcedOn !== null) this.announce.emit(null);
 		else if (this.isAnnounceDay(this.announcedDay())) this.announce.emit(this.announcedDay());
 		else {
 			this.attempted.set(true);
-			this.dayField()?.nativeElement.focus();
+			// To the field once it is marked.
+			afterNextRender(
+				() => {
+					this.dayField()?.nativeElement.focus();
+				},
+				{ injector: this.injector },
+			);
 		}
 	}
 
 	protected editDay(target: EventTarget | null): void {
-		if (target instanceof HTMLInputElement) this.announcedDay.set(target.value);
+		if (target instanceof HTMLInputElement) this.enteredDay.set(target.value);
 	}
 
 	/**
@@ -114,7 +143,7 @@ class OpenDateComponent {
 	 */
 	private isAnnounceDay(day: string): boolean {
 		return (
-			maintenanceAnnouncedSchema.safeParse({ on: day, revision: 1 }).success && day <= this.today
+			maintenanceAnnouncedSchema.safeParse({ on: day, revision: 1 }).success && day <= this.today()
 		);
 	}
 
@@ -126,15 +155,6 @@ class OpenDateComponent {
 		const values = { date: this.day(date), time: time ?? '' };
 		const key: MessageKey = time === null ? 'maintenance.on' : 'maintenance.at';
 		return this.i18n.translate(key, values);
-	}
-
-	private period({ from, until }: NonNullable<MaintenanceDate['outage']>): string {
-		return until === null
-			? this.moment(from)
-			: this.i18n.translate('maintenance.open.period', {
-					from: this.moment(from),
-					until: this.moment(until),
-				});
 	}
 }
 

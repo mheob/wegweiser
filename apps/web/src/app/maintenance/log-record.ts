@@ -13,7 +13,7 @@ import { FileList } from '#/files/file-list';
 import { I18n } from '#/i18n/i18n';
 import { TPipe } from '#/i18n/t-pipe';
 import { dateStatus, MaintenanceStatusChipComponent } from '#/maintenance/maintenance-status-chip';
-import { RESULT_KEYS } from '#/maintenance/record-texts';
+import { outagePeriod, RESULT_KEYS } from '#/maintenance/record-texts';
 import { formatDue } from '#/tasks/due-date';
 import { IconComponent } from '#/ui/icon';
 
@@ -50,14 +50,24 @@ class LogRecordComponent {
 
 	protected readonly view = computed(() => {
 		const date = this.date();
-		const { doneOn, originalDue, participants, result, state } = date;
+		const { announcedOn, doneOn, originalDue, outage, participants, result, state } = date;
 		const { reportExpected } = this.entry();
 		return {
+			announcedOn: announcedOn === null ? null : this.day(announcedOn),
 			done: state === 'done',
 			doneOn: doneOn === null ? null : this.day(doneOn),
 			due: this.day(originalDue),
 			// The names go with the files, when the period is over.
 			namesUntil: participants === null || doneOn === null ? null : this.until(doneOn),
+			outage:
+				outage === null
+					? null
+					: {
+							period: outagePeriod(outage, this.i18n.locale(), (key, values) =>
+								this.i18n.translate(key, values),
+							),
+							text: outage.text,
+						},
 			owner: { id: date.id, kind: 'maintenance' as const },
 			punctual: punctuality(doneOn, originalDue),
 			result: result === null ? null : RESULT_KEYS[result],

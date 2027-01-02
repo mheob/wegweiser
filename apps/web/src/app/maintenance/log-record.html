@@ -26,8 +26,12 @@
 	@if (date().note; as note) {
 		<p class="log-record__text">{{ note }}</p>
 	}
-	@if (date().outage; as outage) {
-		<p class="log-record__text">{{ 'maintenance.open.outage' | t }}: {{ outage.text }}</p>
+	@if (view().outage; as outage) {
+		<p>{{ 'maintenance.open.outage' | t }}: {{ outage.period }}</p>
+		<p class="log-record__text">{{ outage.text }}</p>
+	}
+	@if (view().announcedOn; as day) {
+		<p>{{ 'maintenance.open.announcedSince' | t: { date: day } }}</p>
 	}
 	@if (date().participants; as participants) {
 		<p class="log-record__text">

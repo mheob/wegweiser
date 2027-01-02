@@ -73,7 +73,7 @@
 	</dl>
 
 	@if (view().tick) {
-		<div class="open-date__announce">
+		<div class="open-date__announce" (focusin)="readToday()">
 			<label class="wg-check">
 				<input
 					id="open-announced"
@@ -96,7 +96,7 @@
 						id="open-announced-on"
 						class="wg-input"
 						type="date"
-						[max]="today"
+						[max]="today()"
 						[value]="announcedDay()"
 						[attr.aria-invalid]="dayRefused()"
 						[attr.aria-describedby]="dayRefused() ? 'open-announced-on-error' : null"
