@@ -3,15 +3,18 @@ import {
 	ChangeDetectionStrategy,
 	Component,
 	computed,
+	type ElementRef,
 	inject,
 	input,
 	linkedSignal,
 	output,
+	viewChild,
 } from '@angular/core';
 import {
 	announceBy,
 	type MaintenanceDate,
 	type MaintenanceDetail,
+	maintenanceAnnouncedSchema,
 	type MessageKey,
 	type Moment,
 	outageStart,
@@ -30,7 +33,7 @@ type OpenDateAction = 'appointment' | 'done' | 'drop' | 'due' | 'outage';
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	imports: [IconComponent, MaintenanceStatusChipComponent, TPipe],
 	selector: 'app-open-date',
-	styleUrl: './open-date.css',
+	styleUrls: ['./entry-field.css', './open-date.css'],
 	templateUrl: './open-date.html',
 })
 class OpenDateComponent {
@@ -49,6 +52,15 @@ class OpenDateComponent {
 		computation: () => this.today,
 		source: () => this.date().id,
 	});
+	private readonly attempted = linkedSignal({
+		computation: () => false,
+		source: () => this.date().id,
+	});
+	/** A tick was refused: the problem shows until the day is right. */
+	protected readonly dayRefused = computed(
+		() => this.attempted() && !this.isAnnounceDay(this.announcedDay()),
+	);
+	private readonly dayField = viewChild<ElementRef<HTMLInputElement>>('day');
 
 	protected readonly view = computed(() => {
 		const date = this.date();
@@ -62,7 +74,8 @@ class OpenDateComponent {
 			due: this.day(due),
 			original: due === originalDue ? null : this.day(originalDue),
 			outage: outage === null ? null : { period: this.period(outage), text: outage.text },
-			status: dateStatus(this.entry(), date),
+			// As the overview: a date that has passed says so before anything else.
+			status: due < this.today ? ('overdue' as const) : dateStatus(this.entry(), date),
 			// Only what can be announced has a tick: an outage, or an appointment for an expected one.
 			tick:
 				announcedOn !== null ||
@@ -84,13 +97,25 @@ class OpenDateComponent {
 		event.preventDefault();
 		if (this.busy()) return;
 		if (this.date().announcedOn !== null) this.announce.emit(null);
-		else if (this.announcedDay() !== '' && this.announcedDay() <= this.today) {
-			this.announce.emit(this.announcedDay());
+		else if (this.isAnnounceDay(this.announcedDay())) this.announce.emit(this.announcedDay());
+		else {
+			this.attempted.set(true);
+			this.dayField()?.nativeElement.focus();
 		}
 	}
 
 	protected editDay(target: EventTarget | null): void {
 		if (target instanceof HTMLInputElement) this.announcedDay.set(target.value);
+	}
+
+	/**
+	 * @param day - What was entered.
+	 * @returns Whether the outage can have been announced on that day.
+	 */
+	private isAnnounceDay(day: string): boolean {
+		return (
+			maintenanceAnnouncedSchema.safeParse({ on: day, revision: 1 }).success && day <= this.today
+		);
 	}
 
 	private day(value: string): string {

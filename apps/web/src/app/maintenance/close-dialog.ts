@@ -8,7 +8,6 @@ import {
 	linkedSignal,
 	output,
 	signal,
-	untracked,
 	viewChild,
 } from '@angular/core';
 import {
@@ -33,6 +32,7 @@ import {
 } from '#/maintenance/close-draft';
 import { EntryDialogComponent } from '#/maintenance/entry-dialog';
 import { RESULT_KEYS } from '#/maintenance/record-texts';
+import { TypedDraft } from '#/maintenance/typed-draft';
 import { formatDue, todayInBerlin } from '#/tasks/due-date';
 import { IconComponent } from '#/ui/icon';
 
@@ -76,12 +76,20 @@ class CloseDialogComponent {
 		value,
 	}));
 
-	/** The form as it opened: later loads of the entry leave the typed values alone. */
-	private readonly base = linkedSignal<CloseMode, CloseDraft>({
-		computation: (mode) => closeDraftOf(mode, untracked(this.date), this.today),
-		source: this.mode,
+	/** What the form shows where the person changed nothing. */
+	private readonly stored = linkedSignal<
+		{ mode: CloseMode; date: MaintenanceDate | null },
+		CloseDraft
+	>({
+		// A record that was taken back meanwhile is empty: the form keeps the last one.
+		computation: ({ date, mode }, previous) =>
+			previous !== undefined && mode === 'correct' && date?.state !== 'done'
+				? previous.value
+				: closeDraftOf(mode, date, this.today),
+		source: () => ({ date: this.date(), mode: this.mode() }),
 	});
-	protected readonly draft = linkedSignal(() => this.base());
+	private readonly typed = new TypedDraft(this.stored);
+	protected readonly draft = this.typed.value;
 	/** A save was refused: the problems show until the fields are right. */
 	private readonly refused = signal(false);
 
@@ -101,9 +109,7 @@ class CloseDialogComponent {
 			]),
 		);
 	});
-	protected readonly changed = computed(
-		() => JSON.stringify(this.draft()) !== JSON.stringify(this.base()),
-	);
+	protected readonly changed = this.typed.changed;
 
 	protected readonly heading = computed(() => this.i18n.translate(HEADINGS[this.mode()]));
 	protected readonly submitLabel = computed(() =>
@@ -148,18 +154,16 @@ class CloseDialogComponent {
 
 	protected edit(field: TextField, target: EventTarget | null): void {
 		if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
-			this.draft.update((draft) => ({ ...draft, [field]: target.value }));
+			this.typed.set(field, target.value);
 		}
 	}
 
 	protected chooseResult(value: CloseDraft['result']): void {
-		this.draft.update((draft) => ({ ...draft, result: value }));
+		this.typed.set('result', value);
 	}
 
 	protected seeReport(target: EventTarget | null): void {
-		if (!(target instanceof HTMLInputElement)) return;
-		const { checked } = target;
-		this.draft.update((draft) => ({ ...draft, reportSeen: checked }));
+		if (target instanceof HTMLInputElement) this.typed.set('reportSeen', target.checked);
 	}
 
 	protected submit(): void {

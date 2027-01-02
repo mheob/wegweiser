@@ -15,6 +15,8 @@ export const maintenance = {
 	'maintenance.created': '“{name}” has been added.',
 	'maintenance.detail.all': 'All maintenance',
 	'maintenance.detail.announced': 'Recorded as announced.',
+	'maintenance.detail.announcementRemoved':
+		'No outage is entered any more. The tick at “Announced” is removed.',
 	'maintenance.detail.announcementReset':
 		'The outage now begins on another day. Please announce it again: the tick at “Announced” is removed.',
 	'maintenance.detail.appointmentRemoved': 'The appointment is removed.',
@@ -72,9 +74,9 @@ export const maintenance = {
 	'maintenance.dialog.appointmentTitle': 'Set the appointment',
 	'maintenance.dialog.cancel': 'Cancel',
 	'maintenance.dialog.changed':
-		'This entry was changed in the meantime. What you typed is still here. Check the current state and save again.',
+		'This entry was changed in the meantime. What you typed is still here. What you did not change now shows the current state. Check it and save again.',
 	'maintenance.dialog.closed':
-		'This date was closed or changed in the meantime. What you typed is still here but can no longer be saved.',
+		'This date was closed or reopened in the meantime. What you typed is still here but can no longer be saved.',
 	'maintenance.dialog.correct': 'Correct the execution',
 	'maintenance.dialog.dateError': 'Please enter a date between 2000 and 2099.',
 	'maintenance.dialog.day': 'Done on',

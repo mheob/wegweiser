@@ -4,7 +4,8 @@ import type { ApiErrorCode } from '@wegweiser/shared';
 
 import type { ApiResult } from '#/api/api-result';
 import { SessionStore } from '#/auth/session-store';
-import { LostSaves } from '#/tasks/lost-saves';
+import { OUTDATED } from '#/maintenance/maintenance-api';
+import { type LostSave, LostSaves } from '#/tasks/lost-saves';
 
 /** What a change is called when it is refused after the person left. */
 interface Told {
@@ -16,13 +17,16 @@ interface Told {
 	readonly text: string;
 }
 
-const OUTDATED: ReadonlySet<ApiErrorCode> = new Set<ApiErrorCode>([
-	'maintenance_changed',
-	'maintenance_date_closed',
-	'maintenance_logged',
-	'maintenance_not_reversible',
-	'not_found',
-]);
+/**
+ * @param code - Why a change was refused.
+ * @param account - Who made it.
+ * @param told - What they did.
+ * @returns What is kept of it for them.
+ */
+function lostChange(code: ApiErrorCode, account: string, told: Told): LostSave {
+	const reason = OUTDATED.has(code) ? 'maintenance.lost.changed' : 'maintenance.lost.failed';
+	return { account, code, reason, ...told };
+}
 
 /**
  * Runs one change of the page at a time. A refusal that comes after the person left waits in the
@@ -68,10 +72,9 @@ class EntryRunner {
 	 */
 	private keep(code: ApiErrorCode, account: string | undefined, told: Told): void {
 		if (account === undefined || account !== this.session.me()?.id) return;
-		const reason = OUTDATED.has(code) ? 'maintenance.lost.changed' : 'maintenance.lost.failed';
-		this.lostSaves.add({ account, code, reason, ...told });
+		this.lostSaves.add(lostChange(code, account, told));
 	}
 }
 
 export type { Told };
-export { EntryRunner };
+export { EntryRunner, lostChange };

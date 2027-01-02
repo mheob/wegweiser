@@ -14,6 +14,7 @@ import { SessionStore } from '#/auth/session-store';
 import { BOARD_ME } from '#/auth/testing/example-people';
 import { FakeSession } from '#/auth/testing/fake-session-store';
 import { AttachmentUploads } from '#/files/attachment-uploads';
+import { MaintenanceApi } from '#/maintenance/maintenance-api';
 import { MaintenanceEntryPage } from '#/maintenance/maintenance-entry-page';
 import { doneDate, exampleDate, exampleDetail } from '#/maintenance/testing/example-maintenance';
 import { todayInBerlin } from '#/tasks/due-date';
@@ -29,6 +30,9 @@ const dateUrl = (id: string, action: string): string =>
 	`${API_PATHS.maintenance}/dates/${id}/${action}`;
 const CONFLICT = { status: 409, statusText: 'Conflict' };
 const NOT_FOUND = { status: 404, statusText: 'Not Found' };
+const BAD_REQUEST = { status: 400, statusText: 'Bad Request' };
+const SERVER_ERROR = { status: 500, statusText: 'Internal Server Error' };
+const OUTAGE = { from: { date: '2030-04-14', time: null }, text: 'Aufzug 2', until: null };
 
 @Component({ selector: 'app-stub', template: '' })
 class Stub {}
@@ -511,6 +515,272 @@ describe(MaintenanceEntryPage, () => {
 				text: 'Umbau',
 			},
 		]);
+	});
+
+	it('lets untouched fields of a correction follow what someone else saved', async () => {
+		await open();
+		await click(`#record-correct-${DONE.id}`);
+		await type('#close-note', 'Nachtrag');
+		await click('#entry-dialog-submit');
+		sent(dateUrl(DONE.id, 'record')).flush({ error: 'maintenance_changed' }, CONFLICT);
+		const theirs = {
+			...DONE,
+			note: 'Von jemand anderem',
+			participants: 'Max Muster',
+			reportSeenAt: '2027-01-02T10:00:00.000Z',
+			result: 'defect' as const,
+		};
+		await answer({ ...DETAIL, dates: [OPEN, theirs], revision: 6 });
+
+		expect(valueOf('#close-participants')).toBe('Max Muster');
+		expect(valueOf('#close-note')).toBe('Nachtrag');
+
+		await click('#entry-dialog-submit');
+
+		expect(sent(dateUrl(DONE.id, 'record')).request.body).toMatchObject({
+			note: 'Nachtrag',
+			participants: 'Max Muster',
+			reportSeen: true,
+			result: 'defect',
+			revision: 6,
+		});
+	});
+
+	it('lets untouched fields of an outage follow what someone else saved', async () => {
+		await open({ ...DETAIL, dates: [{ ...OPEN, outage: OUTAGE }, DONE] });
+		await click('#open-outage');
+		await type('#outage-text', 'Aufzug 3');
+		await click('#entry-dialog-submit');
+		sent(dateUrl(OPEN.id, 'outage')).flush({ error: 'maintenance_changed' }, CONFLICT);
+		const theirs = { ...OUTAGE, from: { date: '2030-04-20', time: null } };
+		await answer({ ...DETAIL, dates: [{ ...OPEN, outage: theirs }, DONE], revision: 6 });
+		await click('#entry-dialog-submit');
+
+		expect(sent(dateUrl(OPEN.id, 'outage')).request.body).toStrictEqual({
+			outage: { ...theirs, text: 'Aufzug 3' },
+			revision: 6,
+		});
+	});
+
+	it('lets the untouched day of an appointment follow what someone else saved', async () => {
+		const planned = { ...OPEN, appointment: { date: '2030-05-14', time: null } };
+		await open({ ...DETAIL, dates: [planned, DONE] });
+		await click('#open-appointment');
+		await type('#date-time', '09:00');
+		await click('#entry-dialog-submit');
+		sent(dateUrl(OPEN.id, 'appointment')).flush({ error: 'maintenance_changed' }, CONFLICT);
+		const theirs = { ...OPEN, appointment: { date: '2030-05-20', time: null } };
+		await answer({ ...DETAIL, dates: [theirs, DONE], revision: 6 });
+		await click('#entry-dialog-submit');
+
+		expect(sent(dateUrl(OPEN.id, 'appointment')).request.body).toStrictEqual({
+			appointment: { date: '2030-05-20', time: '09:00' },
+			revision: 6,
+		});
+	});
+
+	it.each([
+		{ code: 'request_failed', status: SERVER_ERROR },
+		{ code: 'invalid_request', status: BAD_REQUEST },
+	])('keeps the revision of the form after $code', async ({ code, status: failure }) => {
+		await open();
+		await click(`#record-correct-${DONE.id}`);
+		await type('#close-note', 'Nachtrag');
+		await click('#entry-dialog-submit');
+		sent(dateUrl(DONE.id, 'record')).flush({ error: code }, failure);
+		await turn();
+		TestBed.inject(MaintenanceApi).reload();
+		await answer({ ...DETAIL, revision: 6 });
+		await click('#entry-dialog-submit');
+
+		expect(sent(dateUrl(DONE.id, 'record')).request.body).toMatchObject({ revision: 4 });
+	});
+
+	it.each([
+		{ day: '', name: 'no day' },
+		{ day: addDays(TODAY, 1), name: 'a day to come' },
+		{ day: '1999-12-31', name: 'a day before 2000' },
+	])('refuses to tick off the announcement with $name, and says why', async ({ day }) => {
+		await open({ ...DETAIL, dates: [{ ...OPEN, outage: OUTAGE }, DONE] });
+		await type('#open-announced-on', day);
+		await click('#open-announced');
+
+		http.expectNone(({ method }) => method !== 'GET');
+
+		expect(textOf(find('#open-announced-on-error'))).toBe(
+			'Bitte ein Datum zwischen 2000 und heute eingeben.',
+		);
+		expect(find('#open-announced-on-error wg-icon')).not.toBeNull();
+		expect(find('#open-announced-on')?.getAttribute('aria-invalid')).toBe('true');
+		expect(document.activeElement?.id).toBe('open-announced-on');
+
+		await type('#open-announced-on', TODAY);
+
+		expect(find('#open-announced-on-error')).toBeNull();
+
+		await click('#open-announced');
+
+		expect(sent(dateUrl(OPEN.id, 'announced')).request.body).toMatchObject({ on: TODAY });
+	});
+
+	it('takes the error of a day away once the day is right', async () => {
+		await open();
+		await click('#open-due');
+		await type('#date-day', '');
+		await click('#entry-dialog-submit');
+
+		expect(find('#date-day-error')).not.toBeNull();
+
+		await type('#date-day', '2030-05-01');
+
+		expect(find('#date-day-error')).toBeNull();
+		expect(find('#date-day')?.getAttribute('aria-invalid')).toBe('false');
+	});
+
+	it.each([
+		{
+			after: [{ ...DONE, doneOn: null, state: 'open' as const }],
+			field: '#close-note',
+			name: 'a correction of a date that was reopened',
+			opener: `#record-correct-${DONE.id}`,
+			url: dateUrl(DONE.id, 'record'),
+		},
+		{
+			after: [DONE],
+			field: '#date-time',
+			name: 'an appointment for a date that was closed',
+			opener: '#open-appointment',
+			url: dateUrl(OPEN.id, 'appointment'),
+		},
+		{
+			after: [DONE],
+			field: '#outage-text',
+			name: 'an outage for a date that was closed',
+			opener: '#open-outage',
+			url: dateUrl(OPEN.id, 'outage'),
+		},
+	])('does not offer to save again $name', async ({ after, field, opener, url }) => {
+		const planned = {
+			...OPEN,
+			appointment: { date: '2030-05-14', time: null },
+			outage: OUTAGE,
+		};
+		await open({ ...DETAIL, dates: [planned, DONE] });
+		await click(opener);
+		await type(field, '10:00');
+		await click('#entry-dialog-submit');
+		sent(url).flush({ error: 'maintenance_date_closed' }, CONFLICT);
+		await answer({ ...DETAIL, dates: after, revision: 6 });
+
+		expect(textOf(dialog())).toContain('lassen sich aber nicht mehr speichern');
+		expect(textOf(dialog())).not.toContain('speichere dann noch einmal');
+	});
+
+	it('keeps a refused edit for later when the page was left', async () => {
+		await open();
+		await click('#entry-edit');
+		await answer();
+		await type('#maintenance-name', 'Aufzug neu');
+		find('#maintenance-form form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+		await turn();
+		const request = sent(URL);
+		await TestBed.inject(Router).navigateByUrl('/wartung');
+		await turn();
+		request.flush({ error: 'maintenance_changed' }, CONFLICT);
+		await turn();
+
+		expect(TestBed.inject(LostSaves).own()).toMatchObject([
+			{
+				account: BOARD_ME.id,
+				code: 'maintenance_changed',
+				name: 'Wartung Aufzug 1',
+				reason: 'maintenance.lost.changed',
+			},
+		]);
+		expect(TestBed.inject(LostSaves).own()[0]?.text).toContain('Aufzug neu');
+	});
+
+	it.each([
+		{
+			expected: 'Seil prüfen. · Erika Beispiel',
+			fields: [
+				['#close-note', 'Seil prüfen.'],
+				['#close-participants', 'Erika Beispiel'],
+			],
+			opener: `#record-correct-${DONE.id}`,
+			url: dateUrl(DONE.id, 'record'),
+		},
+		{
+			expected: 'Aufzug 2 · 14.04.2030 08:00 · 15.04.2030',
+			fields: [
+				['#outage-from', '2030-04-14'],
+				['#outage-from-time', '08:00'],
+				['#outage-until', '2030-04-15'],
+				['#outage-text', 'Aufzug 2'],
+			],
+			opener: '#open-outage',
+			url: dateUrl(OPEN.id, 'outage'),
+		},
+	])('keeps all that was typed: $expected', async ({ expected, fields, opener, url }) => {
+		await open();
+		await click(opener);
+		// In the order a person fills the form.
+		// oxlint-disable-next-line no-await-in-loop -- one field after the other
+		for (const [selector = '', value = ''] of fields) await type(selector, value);
+		await click('#entry-dialog-submit');
+		const request = sent(url);
+		await TestBed.inject(Router).navigateByUrl('/wartung');
+		await turn();
+		request.flush({ error: 'maintenance_changed' }, CONFLICT);
+		await turn();
+
+		expect(TestBed.inject(LostSaves).own()[0]?.text).toBe(expected);
+	});
+
+	it('does not speak of another day when the outage was removed', async () => {
+		const planned = { ...OPEN, announcedOn: TODAY, outage: OUTAGE };
+		await open({ ...DETAIL, announceDays: 7, dates: [planned, DONE] });
+		await click('#open-outage');
+		await click('#entry-dialog-remove');
+		sent(dateUrl(OPEN.id, 'outage')).flush({
+			...DETAIL,
+			announceDays: 7,
+			announcementReset: true,
+			revision: 5,
+		});
+		await turn();
+
+		expect(textOf(find('#entry-notice'))).toContain('Das Häkchen bei „Angekündigt“ ist entfernt.');
+		expect(textOf(find('#entry-notice'))).not.toContain('an einem anderen Tag');
+	});
+
+	it('has at most two actions in the head and still offers deleting', async () => {
+		await open(exampleDetail({ dates: [OPEN], revision: 4 }));
+
+		expect(host.querySelectorAll('.wg-pagehead__actions button')).toHaveLength(2);
+		expect(find('#entry-delete')).not.toBeNull();
+		expect(find('.wg-pagehead__actions #entry-delete')).toBeNull();
+	});
+
+	it('records that the report was seen with the closing', async () => {
+		await open({ ...DETAIL, reportExpected: true });
+		await click('#open-done');
+		await click('#close-result-no_findings');
+		await click('#close-seen');
+		await click('#entry-dialog-submit');
+
+		expect(sent(dateUrl(OPEN.id, 'done')).request.body).toMatchObject({ reportSeen: true });
+	});
+
+	it('says when the names are deleted and that it was on time', async () => {
+		const record = doneDate(3, '2026-11-02', {
+			originalDue: '2026-11-30',
+			participants: 'Erika Beispiel',
+		});
+		await open({ ...DETAIL, dates: [OPEN, record] });
+
+		expect(textOf(find('app-log-record'))).toContain('Die Namen werden nach dem 02.11.2036');
+		expect(textOf(find('app-log-record'))).toContain('pünktlich');
 	});
 
 	it('shows nothing of an entry that is gone', async () => {

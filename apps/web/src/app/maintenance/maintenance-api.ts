@@ -35,7 +35,7 @@ import { FileReloads } from '#/files/file-reloads';
 import { ProvidersApi } from '#/providers/providers-api';
 
 /** The refusals after which what is shown is older than what is stored. */
-const OUTDATED: ReadonlySet<ApiErrorCode> = new Set<ApiErrorCode>([
+export const OUTDATED: ReadonlySet<ApiErrorCode> = new Set<ApiErrorCode>([
 	'maintenance_changed',
 	'maintenance_date_closed',
 	'maintenance_logged',

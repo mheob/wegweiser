@@ -5,10 +5,8 @@ import {
 	computed,
 	inject,
 	input,
-	linkedSignal,
 	output,
 	signal,
-	untracked,
 	viewChild,
 } from '@angular/core';
 import {
@@ -22,6 +20,7 @@ import {
 import { I18n } from '#/i18n/i18n';
 import { TPipe } from '#/i18n/t-pipe';
 import { EntryDialogComponent } from '#/maintenance/entry-dialog';
+import { TypedDraft } from '#/maintenance/typed-draft';
 import { IconComponent } from '#/ui/icon';
 
 /** Which day is asked for: a new due date, the appointment, or the first date of a resumed entry. */
@@ -65,34 +64,32 @@ class DateDialogComponent {
 	private readonly i18n = inject(I18n);
 	private readonly frame = viewChild.required(EntryDialogComponent);
 
-	/** The form as it opened. */
-	private readonly base = linkedSignal<DateMode, { day: string; time: string }>({
-		computation: (mode) => {
-			const date = untracked(this.date);
-			if (mode === 'due') return { day: date?.due ?? '', time: '' };
-			if (mode === 'resume') return { day: '', time: '' };
-			return { day: date?.appointment?.date ?? '', time: date?.appointment?.time ?? '' };
-		},
-		source: this.mode,
+	/** What the form shows where the person changed nothing. */
+	private readonly stored = computed(() => {
+		const mode = this.mode();
+		const date = this.date();
+		if (mode === 'due') return { day: date?.due ?? '', time: '' };
+		if (mode === 'resume') return { day: '', time: '' };
+		return { day: date?.appointment?.date ?? '', time: date?.appointment?.time ?? '' };
 	});
-	protected readonly draft = linkedSignal(() => this.base());
-	protected readonly refused = signal(false);
+	private readonly typed = new TypedDraft(this.stored);
+	protected readonly draft = this.typed.value;
+	private readonly attempted = signal(false);
+	/** A save was refused: the problem shows until the day is right. */
+	protected readonly refused = computed(() => this.attempted() && this.planOf() === null);
 
 	protected readonly heading = computed(() => this.i18n.translate(HEADINGS[this.mode()]));
 	protected readonly label = computed(() => LABELS[this.mode()]);
 	protected readonly removeLabel = computed(() =>
-		this.mode() === 'appointment' && untracked(this.date)?.appointment
+		this.mode() === 'appointment' && this.date()?.appointment
 			? this.i18n.translate('maintenance.dialog.appointmentRemove')
 			: null,
 	);
-	protected readonly changed = computed(() => {
-		const { day, time } = this.draft();
-		return day !== this.base().day || time !== this.base().time;
-	});
+	protected readonly changed = this.typed.changed;
 
 	protected edit(field: 'day' | 'time', target: EventTarget | null): void {
 		if (target instanceof HTMLInputElement) {
-			this.draft.update((draft) => ({ ...draft, [field]: target.value }));
+			this.typed.set(field, target.value);
 		}
 	}
 
@@ -102,7 +99,7 @@ class DateDialogComponent {
 
 	protected submit(): void {
 		const plan = this.planOf();
-		this.refused.set(plan === null);
+		this.attempted.set(true);
 		if (plan === null) this.frame().focusInvalid();
 		else this.submitted.emit(plan);
 	}

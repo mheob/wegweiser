@@ -8,7 +8,7 @@ import { intervalText, KIND_KEYS, performerText } from '#/maintenance/interval-t
 import { RichTextViewComponent } from '#/rich-text/rich-text-view';
 import { IconComponent } from '#/ui/icon';
 
-type HeadAction = 'delete' | 'edit' | 'end' | 'resume';
+type HeadAction = 'edit' | 'end' | 'resume';
 
 /** The top of the page of an entry: its name, what can be done with it, its fields and note. */
 @Component({
@@ -44,11 +44,6 @@ class EntryHeadComponent {
 				.join(', '),
 		};
 	});
-	/** An entry with a log can only be ended. */
-	protected readonly deletable = computed(() =>
-		this.entry().dates.every(({ state }) => state === 'open'),
-	);
-
 	protected press(action: HeadAction): void {
 		if (!this.busy()) this.action.emit(action);
 	}

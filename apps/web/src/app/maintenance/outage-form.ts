@@ -5,10 +5,8 @@ import {
 	computed,
 	inject,
 	input,
-	linkedSignal,
 	output,
 	signal,
-	untracked,
 	viewChild,
 } from '@angular/core';
 import type { MessageKey, Outage } from '@wegweiser/shared';
@@ -22,6 +20,7 @@ import {
 	outageDraftOf,
 	type OutageField,
 } from '#/maintenance/plan-draft';
+import { TypedDraft } from '#/maintenance/typed-draft';
 import { IconComponent } from '#/ui/icon';
 
 /** From when to when something is out of service, and what. */
@@ -44,12 +43,10 @@ class OutageFormComponent {
 	private readonly i18n = inject(I18n);
 	private readonly frame = viewChild.required(EntryDialogComponent);
 
-	/** Whether there was an outage as the form opened. */
-	private readonly base = linkedSignal<boolean, OutageDraft>({
-		computation: () => outageDraftOf(untracked(this.outage)),
-		source: () => true,
-	});
-	protected readonly draft = linkedSignal(() => this.base());
+	/** What the form shows where the person changed nothing. */
+	private readonly stored = computed(() => outageDraftOf(this.outage()));
+	private readonly typed = new TypedDraft<OutageDraft>(this.stored);
+	protected readonly draft = this.typed.value;
 	private readonly refused = signal(false);
 
 	protected readonly problems = computed<ReadonlyMap<OutageField, string>>(() => {
@@ -61,16 +58,14 @@ class OutageFormComponent {
 			]),
 		);
 	});
-	protected readonly changed = computed(
-		() => JSON.stringify(this.draft()) !== JSON.stringify(this.base()),
-	);
+	protected readonly changed = this.typed.changed;
 	protected readonly removeLabel = computed(() =>
-		this.base().from === '' ? null : this.i18n.translate('maintenance.dialog.outageRemove'),
+		this.stored().from === '' ? null : this.i18n.translate('maintenance.dialog.outageRemove'),
 	);
 
 	protected edit(field: keyof OutageDraft, target: EventTarget | null): void {
 		if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
-			this.draft.update((draft) => ({ ...draft, [field]: target.value }));
+			this.typed.set(field, target.value);
 		}
 	}
 

@@ -1,11 +1,12 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the shared types are mutable */
 // What each action of the page of an entry sends, and what the page says and focuses after it.
-import type { MaintenanceDetail, MessageKey, Outage } from '@wegweiser/shared';
+import type { Locale, MaintenanceDetail, MessageKey, Moment, Outage } from '@wegweiser/shared';
 
 import type { ApiResult } from '#/api/api-result';
 import type { CloseBody } from '#/maintenance/close-draft';
 import type { DatePlan } from '#/maintenance/date-dialog';
 import type { MaintenanceApi } from '#/maintenance/maintenance-api';
+import { formatDue } from '#/tasks/due-date';
 
 interface EntryChange {
 	/**
@@ -32,6 +33,13 @@ interface Target {
 	readonly dateId: string;
 }
 
+/**
+ * @param parts - What a person entered.
+ * @returns All of it in one line.
+ */
+const typed = (...parts: readonly (string | null | undefined)[]): string =>
+	parts.filter(Boolean).join(' · ');
+
 const record = (dateId: string): string => `#record-${dateId}`;
 
 /**
@@ -50,7 +58,7 @@ function closeChange(api: MaintenanceApi, { dateId, entry }: Target, body: Close
 			done: 'maintenance.detail.doneSaved',
 			field: 'maintenance.dialog.done',
 			send: async (revision) => api.done(dateId, { ...body.input, revision }),
-			text: body.input.note ?? '',
+			text: typed(body.input.note, body.input.participants),
 		};
 	}
 	if (body.mode === 'drop') {
@@ -68,7 +76,7 @@ function closeChange(api: MaintenanceApi, { dateId, entry }: Target, body: Close
 			done: 'maintenance.detail.corrected',
 			field: 'maintenance.dialog.correct',
 			send: async (revision) => api.correct(dateId, { ...body.input, revision }),
-			text: body.input.note ?? '',
+			text: typed(body.input.note, body.input.participants),
 		};
 	}
 	const known = new Set(entry.dates.map(({ id }) => id));
@@ -80,7 +88,7 @@ function closeChange(api: MaintenanceApi, { dateId, entry }: Target, body: Close
 			return added === undefined ? '#log-past' : record(added.id);
 		},
 		send: async (revision) => api.addPast(entry.id, { ...body.input, revision }),
-		text: body.input.note ?? '',
+		text: typed(body.input.note, body.input.participants),
 	};
 }
 
@@ -124,13 +132,19 @@ function planChange(api: MaintenanceApi, { dateId, entry }: Target, plan: DatePl
 	};
 }
 
-function outageChange(api: MaintenanceApi, dateId: string, outage: Outage | null): EntryChange {
+function outageChange(
+	api: MaintenanceApi,
+	{ dateId, locale }: { readonly dateId: string; readonly locale: Locale },
+	outage: Outage | null,
+): EntryChange {
+	const moment = (value: Moment | null): string =>
+		value === null ? '' : [formatDue(value.date, locale), value.time].filter(Boolean).join(' ');
 	return {
 		done: outage === null ? 'maintenance.detail.outageRemoved' : 'maintenance.detail.outageSaved',
 		field: 'maintenance.dialog.outageTitle',
 		focus: () => '#open-outage',
 		send: async (revision) => api.setOutage(dateId, { outage, revision }),
-		text: outage?.text ?? '',
+		text: outage === null ? '' : typed(outage.text, moment(outage.from), moment(outage.until)),
 	};
 }
 

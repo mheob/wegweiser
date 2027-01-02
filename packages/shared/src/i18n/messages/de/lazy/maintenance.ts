@@ -17,6 +17,8 @@ export const maintenanceArea = {
 	'maintenance.created': '„{name}“ ist angelegt.',
 	'maintenance.detail.all': 'Alle Wartungen',
 	'maintenance.detail.announced': 'Als angekündigt eingetragen.',
+	'maintenance.detail.announcementRemoved':
+		'Es ist kein Ausfall mehr eingetragen. Das Häkchen bei „Angekündigt“ ist entfernt.',
 	'maintenance.detail.announcementReset':
 		'Der Ausfall beginnt jetzt an einem anderen Tag. Bitte kündigt ihn neu an: Das Häkchen bei „Angekündigt“ ist entfernt.',
 	'maintenance.detail.appointmentRemoved': 'Der Termin ist entfernt.',
@@ -76,9 +78,9 @@ export const maintenanceArea = {
 	'maintenance.dialog.appointmentTitle': 'Termin eintragen',
 	'maintenance.dialog.cancel': 'Abbrechen',
 	'maintenance.dialog.changed':
-		'Dieser Eintrag wurde inzwischen geändert. Deine Eingaben stehen noch hier. Sieh dir den aktuellen Stand an und speichere dann noch einmal.',
+		'Dieser Eintrag wurde inzwischen geändert. Deine Eingaben stehen noch hier. Was du nicht geändert hast, zeigt jetzt den aktuellen Stand. Sieh ihn dir an und speichere dann noch einmal.',
 	'maintenance.dialog.closed':
-		'Dieser Termin wurde inzwischen abgeschlossen oder geändert. Deine Eingaben stehen noch hier, lassen sich aber nicht mehr speichern.',
+		'Dieser Termin wurde inzwischen abgeschlossen oder wieder geöffnet. Deine Eingaben stehen noch hier, lassen sich aber nicht mehr speichern.',
 	'maintenance.dialog.correct': 'Durchführung korrigieren',
 	'maintenance.dialog.dateError': 'Bitte ein Datum zwischen 2000 und 2099 eingeben.',
 	'maintenance.dialog.day': 'Erledigt am',

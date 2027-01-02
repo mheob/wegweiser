@@ -20,7 +20,7 @@
 		@if (announcementReset()) {
 			<div class="wg-banner wg-banner--warning">
 				<wg-icon name="warning" />
-				<p>{{ 'maintenance.detail.announcementReset' | t }}</p>
+				<p>{{ announcementText() | t }}</p>
 			</div>
 		}
 	</div>
@@ -56,6 +56,20 @@
 			(action)="onRecord($event)"
 		/>
 		<app-maintenance-history [events]="shown.history" />
+		<!-- Apart from the actions of the head: it cannot be undone. -->
+		@if (deletable()) {
+			<div class="wg-btnrow">
+				<button
+					id="entry-delete"
+					type="button"
+					class="wg-btn wg-btn--danger"
+					[attr.aria-disabled]="busy()"
+					(click)="askToDelete()"
+				>
+					{{ 'maintenance.detail.delete' | t }}
+				</button>
+			</div>
+		}
 
 		@if (question(); as asked) {
 			@switch (asked.kind) {

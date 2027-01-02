@@ -28,11 +28,9 @@ const meta = preview.meta({
 	title: 'Maintenance/Entry head',
 });
 
-export const WithoutLog = meta.story({
+export const InUse = meta.story({
 	async play({ canvas }) {
-		await expect(
-			canvas.getByRole('button', { name: t('maintenance.detail.delete') }),
-		).toBeVisible();
+		await expect(canvas.getByRole('button', { name: t('maintenance.detail.end') })).toBeVisible();
 		await expect(canvas.getByText('Schlüssel beim Hauspersonal.')).toBeVisible();
 	},
 });

@@ -20,6 +20,7 @@ import {
 	type MaintenanceDetail,
 	type MessageKey,
 	type Outage,
+	outageStart,
 	registerMaintenanceTexts,
 } from '@wegweiser/shared';
 import { map } from 'rxjs';
@@ -48,7 +49,7 @@ import {
 import { EntryEditComponent } from '#/maintenance/entry-edit';
 import { EntryHeadComponent, type HeadAction } from '#/maintenance/entry-head';
 import { EntryRunner } from '#/maintenance/entry-runner';
-import { MaintenanceApi } from '#/maintenance/maintenance-api';
+import { MaintenanceApi, OUTDATED } from '#/maintenance/maintenance-api';
 import { MaintenanceHistoryComponent } from '#/maintenance/maintenance-history';
 import { MaintenanceLogComponent, type RecordRequest } from '#/maintenance/maintenance-log';
 import { actionProblem, loadProblem, pageProblem } from '#/maintenance/maintenance-problem-text';
@@ -79,6 +80,17 @@ type Question =
 	| { readonly kind: 'delete' }
 	| { readonly kind: 'end' }
 	| { readonly kind: 'reopen'; readonly dateId: string };
+
+/**
+ * @param form - The open form.
+ * @returns The state its date must have for a save to be accepted; null where it needs no date.
+ */
+function stateNeeded(form: Form): 'done' | 'open' | null {
+	if (form.kind === 'outage') return 'open';
+	if (form.kind === 'date') return form.mode === 'resume' ? null : 'open';
+	if (form.mode === 'past') return null;
+	return form.mode === 'correct' ? 'done' : 'open';
+}
 
 /**
  * One maintenance entry: its fields, the open date, the log and the history, and what can be done
@@ -145,6 +157,17 @@ class MaintenanceEntryPage {
 	protected readonly status = this.perEntry<MessageKey | null>(null);
 	/** A change moved the outage and removed the tick. */
 	protected readonly announcementReset = this.perEntry(false);
+	/** What the page says of the removed tick: the outage may have moved, or be gone. */
+	protected readonly announcementText = computed<MessageKey>(() => {
+		const date = this.open();
+		return date !== null && outageStart(date) === null
+			? 'maintenance.detail.announcementRemoved'
+			: 'maintenance.detail.announcementReset';
+	});
+	/** An entry with a log can only be ended. */
+	protected readonly deletable = computed(
+		() => this.entry()?.dates.every(({ state }) => state === 'open') === true,
+	);
 	/** A date that was done is not any more, by a change from elsewhere. */
 	protected readonly recordGone = this.perEntry(false);
 	private readonly refusal = this.perEntry<ApiErrorCode | null>(null);
@@ -171,13 +194,11 @@ class MaintenanceEntryPage {
 		const form = this.shownForm();
 		if (code === null || form === null) return null;
 		// Saved again, it would be refused: say so right away.
+		const needed = stateNeeded(form);
 		const closed =
-			form.kind === 'close' &&
-			(form.mode === 'done' || form.mode === 'drop') &&
-			form.entry.dates.find(({ id }) => id === form.date?.id)?.state !== 'open';
-		return code === 'maintenance_changed' && closed
-			? 'maintenance.dialog.closed'
-			: actionProblem(code);
+			needed !== null && form.entry.dates.find(({ id }) => id === form.date?.id)?.state !== needed;
+		const outdated = code === 'maintenance_changed' || code === 'maintenance_date_closed';
+		return outdated && closed ? 'maintenance.dialog.closed' : actionProblem(code);
 	});
 
 	/** The entry was here, so its controls may have had the focus. */
@@ -214,6 +235,12 @@ class MaintenanceEntryPage {
 		else if (action === 'resume')
 			this.openForm({ kind: 'date', mode: 'resume' }, null, 'entry-end');
 		else this.question.set({ kind: action });
+	}
+
+	protected askToDelete(): void {
+		if (this.busy()) return;
+		this.clear();
+		this.question.set({ kind: 'delete' });
 	}
 
 	protected onOpenDate(action: OpenDateAction): void {
@@ -262,7 +289,9 @@ class MaintenanceEntryPage {
 
 	protected async submitOutage(outage: Outage | null): Promise<void> {
 		const target = this.target();
-		if (target !== null) await this.submit(outageChange(this.api, target.dateId, outage));
+		if (target === null) return;
+		const where = { dateId: target.dateId, locale: this.i18n.locale() };
+		await this.submit(outageChange(this.api, where, outage));
 	}
 
 	protected closeForm(): void {
@@ -344,10 +373,12 @@ class MaintenanceEntryPage {
 	/**
 	 * Keeps the form open with why it was refused.
 	 *
-	 * @param code - Why. The next attempt is based on what is shown by then.
+	 * @param code - Why. After an outdated state the next attempt is based on what is shown by then.
 	 */
 	private refuseForm(code: ApiErrorCode): void {
 		this.formRefusal.set(code);
+		// Only after one of these is the person shown a newer state.
+		if (!OUTDATED.has(code)) return;
 		this.form.update((open) => (open === null ? null : { ...open, revision: null }));
 	}
 

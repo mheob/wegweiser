@@ -172,6 +172,7 @@ export const WithOutage = meta.story({
 export const Overdue = meta.story({
 	decorators: [applicationConfig(setup(OVERDUE))],
 	async play({ canvas }) {
+		await expect(canvas.getByText(t('maintenance.status.overdue'))).toBeVisible();
 		await userEvent.click(canvas.getByRole('button', { name: t('maintenance.open.drop') }));
 		const form = within(await canvas.findByRole('dialog'));
 		await userEvent.type(form.getByLabelText(t('maintenance.dialog.reason')), 'Umbau');

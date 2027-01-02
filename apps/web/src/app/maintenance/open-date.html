@@ -87,18 +87,27 @@
 			@if (view().announcedOn; as date) {
 				<span>{{ 'maintenance.open.announcedSince' | t: { date } }}</span>
 			} @else {
-				<div class="wg-field">
+				<div class="wg-field" [class.wg-field--error]="dayRefused()">
 					<label class="wg-label" for="open-announced-on">{{
 						'maintenance.open.announcedOn' | t
 					}}</label>
 					<input
+						#day
 						id="open-announced-on"
 						class="wg-input"
 						type="date"
 						[max]="today"
 						[value]="announcedDay()"
+						[attr.aria-invalid]="dayRefused()"
+						[attr.aria-describedby]="dayRefused() ? 'open-announced-on-error' : null"
 						(input)="editDay($event.target)"
 					/>
+					@if (dayRefused()) {
+						<p id="open-announced-on-error" class="wg-error entry-text">
+							<wg-icon name="x-circle" />
+							{{ 'maintenance.dialog.dayError' | t }}
+						</p>
+					}
 				</div>
 			}
 		</div>

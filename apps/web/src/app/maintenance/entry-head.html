@@ -28,17 +28,6 @@
 				{{ 'maintenance.detail.resume' | t }}
 			}
 		</button>
-		@if (deletable()) {
-			<button
-				id="entry-delete"
-				type="button"
-				class="wg-btn wg-btn--danger"
-				[attr.aria-disabled]="busy()"
-				(click)="press('delete')"
-			>
-				{{ 'maintenance.detail.delete' | t }}
-			</button>
-		}
 	</div>
 </div>
 
