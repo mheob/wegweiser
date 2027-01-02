@@ -91,13 +91,25 @@ describe(hasAppPermission, () => {
 
 describe(appPermissionsOf, () => {
 	it('gives service providers to the board and the property management only', () => {
-		expect(appPermissionsOf(['board'])).toStrictEqual(['amounts.read', 'providers.manage']);
+		expect(appPermissionsOf(['board'])).toStrictEqual([
+			'amounts.read',
+			'providers.manage',
+			'maintenance.manage',
+		]);
 		expect(appPermissionsOf(['property_management'])).toStrictEqual([
 			'amounts.read',
 			'providers.manage',
 		]);
 		expect(appPermissionsOf(['admin'])).toStrictEqual(['users.manage', 'projects.create']);
 		expect(appPermissionsOf(['owner', 'resident', 'house_staff'])).toStrictEqual([]);
+	});
+});
+
+describe('maintenance.manage', () => {
+	it('belongs to the board alone', () => {
+		expect(appPermissionsOf(['board'])).toContain('maintenance.manage');
+		expect(appPermissionsOf(['admin'])).not.toContain('maintenance.manage');
+		expect(appPermissionsOf(['property_management'])).not.toContain('maintenance.manage');
 	});
 });
 

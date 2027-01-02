@@ -238,6 +238,7 @@ export {
 	projectFieldsResponseSchema,
 	providerNamesResponseSchema,
 	setFieldValueSchema,
+	shownProviderSchema,
 	taskFieldParamSchema,
 	taskFieldSchema,
 	updateFieldSchema,

@@ -60,11 +60,13 @@ export const APP_PERMISSIONS = [
 	'projects.create',
 	'amounts.read',
 	'providers.manage',
+	'maintenance.manage',
 ] as const;
 export type AppPermission = (typeof APP_PERMISSIONS)[number];
 
 export const APP_PERMISSION_ROLES: Readonly<Record<AppPermission, readonly Role[]>> = {
 	'amounts.read': ['board', 'property_management'],
+	'maintenance.manage': ['board'],
 	'projects.create': ['admin'],
 	'providers.manage': ['board', 'property_management'],
 	'users.manage': ['admin'],

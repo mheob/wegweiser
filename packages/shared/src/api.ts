@@ -63,6 +63,14 @@ export const API_ERROR_CODES = [
 	'usage_changed',
 	// A task names the service provider, so it cannot be deleted.
 	'provider_in_use',
+	// The maintenance entry was changed since the person opened it.
+	'maintenance_changed',
+	// An entry with a log is ended, not deleted.
+	'maintenance_logged',
+	// The action does not fit the state of the date.
+	'maintenance_date_closed',
+	// The closing cannot be taken back: a later one exists, or the open date holds something already.
+	'maintenance_not_reversible',
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 
@@ -82,6 +90,7 @@ export const API_PATHS = {
 	health: '/api/health',
 	identity: '/api/identity',
 	jobs: '/api/jobs',
+	maintenance: '/api/maintenance',
 	me: '/api/me',
 	meIntroduction: '/api/me/introduction',
 	meLocale: '/api/me/locale',
