@@ -84,7 +84,7 @@ export const maintenanceEntries = pgTable(
 		),
 		check(
 			'maintenance_entries_interval_count_check',
-			sql`(${table.intervalUnit} = 'once') = (${table.intervalCount} is null)`,
+			sql`(${table.intervalUnit} = 'once') = (${table.intervalCount} is null) and (${table.intervalCount} is null or ${table.intervalCount} > 0)`,
 		),
 	],
 );
@@ -162,8 +162,15 @@ export const maintenanceDates = pgTable(
 			sql`(${table.state} = 'dropped') = (${table.dropReason} is not null)`,
 		),
 		check(
+			'maintenance_dates_appointment_check',
+			sql`${table.appointmentTime} is null or ${table.appointmentDate} is not null`,
+		),
+		// A start always comes with a text; without one there is nothing of an outage.
+		check(
 			'maintenance_dates_outage_check',
-			sql`num_nonnulls(${table.outageFromDate}, ${table.outageText}) in (0, 2)`,
+			sql`case when ${table.outageFromDate} is null
+				then num_nonnulls(${table.outageFromTime}, ${table.outageUntilDate}, ${table.outageUntilTime}, ${table.outageText}) = 0
+				else ${table.outageText} is not null and (${table.outageUntilTime} is null or ${table.outageUntilDate} is not null) end`,
 		),
 	],
 );

@@ -1,6 +1,6 @@
 import { APP_PERMISSION_ROLES, type MaintenanceEventKind, type PersonRef } from '@wegweiser/shared';
-import { and, desc, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
-import { alias } from 'drizzle-orm/pg-core';
+import { type SQL, and, desc, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
+import { type PgColumn, alias } from 'drizzle-orm/pg-core';
 
 import type { Db } from '#/db/client';
 import { PERSON_COLUMNS, type PersonRow, personRef } from '#/db/projects-repository';
@@ -109,7 +109,10 @@ interface MaintenanceRepository {
 	 *   since. A deactivated person who still has it is among them.
 	 */
 	readonly responsible: (entryIds: readonly string[]) => Promise<ResponsibleRecord[]>;
-	/** Only inside `transaction`. */
+	/**
+	 * Replaces those whom `responsible` answers. Someone who has lost the role stays, and is back with
+	 * it. Only inside `transaction`.
+	 */
 	readonly replaceResponsible: (entryId: string, userIds: readonly string[]) => Promise<void>;
 	/** @returns All dates of the entry, newest first. */
 	readonly dates: (entryId: string) => Promise<DateRecord[]>;
@@ -141,21 +144,29 @@ const NEWEST_FIRST = [
 
 /**
  * @param db - The database, or a transaction.
- * @param entryIds - The entries.
- * @returns Who is responsible for them and has the role.
+ * @param person - A column with the id of a person.
+ * @returns The condition that the person has the role.
  */
-async function listResponsible(db: Db, entryIds: readonly string[]): Promise<ResponsibleRecord[]> {
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Drizzle's column, a class
+function hasRole(db: Db, person: PgColumn): SQL {
 	const withRole = db
 		.select({ userId: userRoles.userId })
 		.from(userRoles)
 		.where(inArray(userRoles.role, RESPONSIBLE_ROLES));
+	return inArray(person, withRole);
+}
+
+/**
+ * @param db - The database, or a transaction.
+ * @param entryIds - The entries.
+ * @returns Who is responsible for them and has the role.
+ */
+async function listResponsible(db: Db, entryIds: readonly string[]): Promise<ResponsibleRecord[]> {
 	const rows = await db
 		.select({ ...PERSON_COLUMNS, entryId: maintenanceResponsible.entryId })
 		.from(maintenanceResponsible)
 		.innerJoin(users, eq(users.id, maintenanceResponsible.userId))
-		.where(
-			and(inArray(maintenanceResponsible.entryId, [...entryIds]), inArray(users.id, withRole)),
-		);
+		.where(and(inArray(maintenanceResponsible.entryId, [...entryIds]), hasRole(db, users.id)));
 	return rows.map((row: PersonRow & { readonly entryId: string }) => ({
 		entryId: row.entryId,
 		person: personRef(row),
@@ -339,9 +350,18 @@ function createMaintenanceRepository(db: Db): MaintenanceRepository {
 		},
 
 		async replaceResponsible(entryId, userIds) {
-			await db.delete(maintenanceResponsible).where(eq(maintenanceResponsible.entryId, entryId));
+			await db
+				.delete(maintenanceResponsible)
+				.where(
+					and(
+						eq(maintenanceResponsible.entryId, entryId),
+						hasRole(db, maintenanceResponsible.userId),
+					),
+				);
 			const rows = userIds.map((userId) => ({ entryId, userId }));
-			if (rows.length > 0) await db.insert(maintenanceResponsible).values(rows);
+			if (rows.length === 0) return;
+			// Someone who stays may have lost the role at this moment, and so still has a row.
+			await db.insert(maintenanceResponsible).values(rows).onConflictDoNothing();
 		},
 
 		async responsible(entryIds) {

@@ -101,7 +101,9 @@ async function closeDate(change: EntryChange, closing: Closing): Promise<Continu
 	const closed = { closedAt: now, closedBy: actorId };
 	const continuation = continueRhythm({
 		closedOn,
-		due: date.originalDue,
+		// A new interval starts at the date as it was moved. Its original day, when later, would hide the
+		// dates of the new rhythm up to then.
+		due: entry.rhythmStart === date.due ? date.due : date.originalDue,
 		interval: intervalOf(entry),
 		start: entry.rhythmStart,
 	});

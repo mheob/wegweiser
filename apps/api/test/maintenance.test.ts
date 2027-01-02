@@ -27,6 +27,7 @@ import {
 	userRoles,
 	users,
 } from '#/db/schema';
+import { changeEntry, closeDate } from '#/maintenance/maintenance-change';
 import { countQueries } from '#test/count-queries';
 import { asOwner, failureOf } from '#test/db-roles';
 import { captureLogs } from '#test/logs';
@@ -588,6 +589,32 @@ describe('the maintenance api', () => {
 		});
 	});
 
+	describe('the checks of the database', () => {
+		it.each<[string, Partial<NewDate>]>([
+			['appointment', { appointmentTime: '09:30' }],
+			['outage', { outageFromTime: '09:30' }],
+			['outage', { outageUntilDate: '2027-03-21' }],
+			['outage', { outageUntilTime: '09:30' }],
+			['outage', { outageText: 'Aufzug 1 steht still' }],
+		])('refuse an %s without its day: %o', async (name, columns) => {
+			const setup = await start();
+			const id = await create(setup);
+
+			await expect(failureOf(async () => setOpenDate(setup, id, columns))).resolves.toContain(
+				`maintenance_dates_${name}_check`,
+			);
+		});
+
+		it('refuse an interval of nothing', async () => {
+			const setup = await start();
+			await create(setup);
+
+			await expect(
+				failureOf(async () => setup.db.update(maintenanceEntries).set({ intervalCount: 0 })),
+			).resolves.toContain('maintenance_entries_interval_count_check');
+		});
+	});
+
 	describe('ending and resuming', () => {
 		it.each([
 			['before the due date', '2027-03-30T09:00:00.000Z'],
@@ -614,7 +641,7 @@ describe('the maintenance api', () => {
 			expect(datesOf(entry)).toStrictEqual([['not_done', '2027-03-31']]);
 		});
 
-		it('logs an overdue date and those skipped up to today as not done', async () => {
+		it('logs an overdue date and those skipped before today as not done', async () => {
 			const setup = await start();
 			const id = await create(setup);
 			setup.setTime('2027-09-30T09:00:00.000Z');
@@ -622,12 +649,11 @@ describe('the maintenance api', () => {
 			const entry = await change(setup, ['post', `/${id}/end`], { revision: 1 });
 
 			expect(datesOf(entry)).toStrictEqual([
-				['not_done', '2027-09-30'],
 				['not_done', '2027-06-30'],
 				['not_done', '2027-03-31'],
 			]);
 
-			const first = entry.dates[2].id;
+			const first = entry.dates[1].id;
 			const rows = await setup.db
 				.select({
 					closedAt: maintenanceDates.closedAt,
@@ -641,24 +667,23 @@ describe('the maintenance api', () => {
 			expect(rows).toStrictEqual([
 				{ ...closed, createdBy: null },
 				{ ...closed, createdBy: first },
-				{ ...closed, createdBy: first },
 			]);
 		});
 
-		it('goes by the moved date, and skips from the original one', async () => {
+		it('goes by the original date, so that moving one hides nothing', async () => {
 			const setup = await start();
-			const id = await create(setup);
-			await setOpenDate(setup, id, { due: '2027-07-15' });
-			const other = await create(setup);
-			await setOpenDate(setup, other, { due: '2027-07-15' });
+			const later = await create(setup);
+			await setOpenDate(setup, later, { due: '2027-07-15' });
+			const earlier = await create(setup);
+			await setOpenDate(setup, earlier, { due: '2027-03-01' });
 
+			setup.setTime('2027-03-10T09:00:00.000Z');
+			const notYet = await change(setup, ['post', `/${earlier}/end`], { revision: 1 });
 			setup.setTime('2027-07-01T09:00:00.000Z');
-			const early = await change(setup, ['post', `/${id}/end`], { revision: 1 });
-			setup.setTime('2027-07-20T09:00:00.000Z');
-			const late = await change(setup, ['post', `/${other}/end`], { revision: 1 });
+			const passed = await change(setup, ['post', `/${later}/end`], { revision: 1 });
 
-			expect(early.dates).toStrictEqual([]);
-			expect(late.dates).toMatchObject([
+			expect(notYet.dates).toStrictEqual([]);
+			expect(passed.dates).toMatchObject([
 				{ due: '2027-07-15', originalDue: '2027-03-31', state: 'not_done' },
 				{ due: '2027-06-30', originalDue: '2027-06-30', state: 'not_done' },
 			]);
@@ -705,6 +730,47 @@ describe('the maintenance api', () => {
 			expect(answerOf(res)).toStrictEqual(CHANGED);
 			await expect(read(setup, id)).resolves.toStrictEqual(before);
 		});
+	});
+
+	describe('closing a date', () => {
+		it.each([
+			{ closedOn: '2027-03-02', next: '2027-03-15', skipped: [] },
+			{
+				closedOn: '2027-04-20',
+				next: '2027-04-26',
+				skipped: ['2027-03-15', '2027-03-29', '2027-04-12'],
+			},
+		])(
+			'continues a rhythm that starts at the date moved earlier, closed on $closedOn',
+			async ({ closedOn, next, skipped }) => {
+				const setup = await start();
+				const id = await create(setup);
+				await setOpenDate(setup, id, { due: '2027-03-01' });
+				await change(setup, ['put', `/${id}`], {
+					...fieldsOf({ interval: { count: 2, unit: 'week' } }),
+					revision: 1,
+				});
+
+				const continuation = await changeEntry(
+					setup.db,
+					{ entryId: id, revision: 2 },
+					async (entryChange) => {
+						const [date] = await entryChange.repository.dates(id);
+						return closeDate(entryChange, {
+							actorId: setup.board.id,
+							closedOn,
+							date,
+							now: NOW,
+							outcome: { dropReason: 'Beispiel', state: 'dropped' },
+						});
+					},
+				);
+				const { dates } = await read(setup, id);
+
+				expect(continuation).toStrictEqual({ next, skipped });
+				expect(dates.map(({ due }) => due).toSorted()).toStrictEqual(['2027-03-01', ...skipped]);
+			},
+		);
 	});
 
 	describe('deleting', () => {
@@ -847,8 +913,12 @@ describe('the maintenance api', () => {
 
 			const saved = await change(setup, ['put', `/${id}`], { ...fieldsOf(), revision: 1 });
 
-			// Nobody on the page took the person away.
 			expect(saved.history.map(({ kind }) => kind)).toStrictEqual(['created']);
+
+			// Nobody on the page took the person away, so they are back with the role.
+			await setup.db.insert(userRoles).values({ role: 'board', userId: paula.id });
+
+			await expect(read(setup, id)).resolves.toMatchObject({ responsible: [{ id: paula.id }] });
 		});
 
 		it('keeps someone who was deactivated later, and shows it', async () => {

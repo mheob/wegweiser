@@ -1,5 +1,5 @@
 {
-	"id": "cee3a468-cbe3-42ef-911e-8eceef526c02",
+	"id": "c590bca4-c259-48d5-970b-cd764ea0f443",
 	"prevId": "64626f43-ee1e-47f2-9376-d8c048928303",
 	"version": "7",
 	"dialect": "postgresql",
@@ -1671,9 +1671,13 @@
 					"name": "maintenance_dates_dropped_check",
 					"value": "(\"maintenance_dates\".\"state\" = 'dropped') = (\"maintenance_dates\".\"drop_reason\" is not null)"
 				},
+				"maintenance_dates_appointment_check": {
+					"name": "maintenance_dates_appointment_check",
+					"value": "\"maintenance_dates\".\"appointment_time\" is null or \"maintenance_dates\".\"appointment_date\" is not null"
+				},
 				"maintenance_dates_outage_check": {
 					"name": "maintenance_dates_outage_check",
-					"value": "num_nonnulls(\"maintenance_dates\".\"outage_from_date\", \"maintenance_dates\".\"outage_text\") in (0, 2)"
+					"value": "case when \"maintenance_dates\".\"outage_from_date\" is null\n\t\t\t\tthen num_nonnulls(\"maintenance_dates\".\"outage_from_time\", \"maintenance_dates\".\"outage_until_date\", \"maintenance_dates\".\"outage_until_time\", \"maintenance_dates\".\"outage_text\") = 0\n\t\t\t\telse \"maintenance_dates\".\"outage_text\" is not null and (\"maintenance_dates\".\"outage_until_time\" is null or \"maintenance_dates\".\"outage_until_date\" is not null) end"
 				}
 			},
 			"isRLSEnabled": false
@@ -1841,7 +1845,7 @@
 				},
 				"maintenance_entries_interval_count_check": {
 					"name": "maintenance_entries_interval_count_check",
-					"value": "(\"maintenance_entries\".\"interval_unit\" = 'once') = (\"maintenance_entries\".\"interval_count\" is null)"
+					"value": "(\"maintenance_entries\".\"interval_unit\" = 'once') = (\"maintenance_entries\".\"interval_count\" is null) and (\"maintenance_entries\".\"interval_count\" is null or \"maintenance_entries\".\"interval_count\" > 0)"
 				}
 			},
 			"isRLSEnabled": false

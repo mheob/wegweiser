@@ -27,7 +27,10 @@ CREATE TABLE "maintenance_dates" (
 	CONSTRAINT "maintenance_dates_closed_check" CHECK (("maintenance_dates"."state" = 'open') = ("maintenance_dates"."closed_at" is null)),
 	CONSTRAINT "maintenance_dates_done_check" CHECK (num_nonnulls("maintenance_dates"."done_on", "maintenance_dates"."result") = case when "maintenance_dates"."state" = 'done' then 2 else 0 end),
 	CONSTRAINT "maintenance_dates_dropped_check" CHECK (("maintenance_dates"."state" = 'dropped') = ("maintenance_dates"."drop_reason" is not null)),
-	CONSTRAINT "maintenance_dates_outage_check" CHECK (num_nonnulls("maintenance_dates"."outage_from_date", "maintenance_dates"."outage_text") in (0, 2))
+	CONSTRAINT "maintenance_dates_appointment_check" CHECK ("maintenance_dates"."appointment_time" is null or "maintenance_dates"."appointment_date" is not null),
+	CONSTRAINT "maintenance_dates_outage_check" CHECK (case when "maintenance_dates"."outage_from_date" is null
+				then num_nonnulls("maintenance_dates"."outage_from_time", "maintenance_dates"."outage_until_date", "maintenance_dates"."outage_until_time", "maintenance_dates"."outage_text") = 0
+				else "maintenance_dates"."outage_text" is not null and ("maintenance_dates"."outage_until_time" is null or "maintenance_dates"."outage_until_date" is not null) end)
 );
 --> statement-breakpoint
 CREATE TABLE "maintenance_entries" (
@@ -51,7 +54,7 @@ CREATE TABLE "maintenance_entries" (
 	CONSTRAINT "maintenance_entries_performer_check" CHECK ("maintenance_entries"."performer" in ('provider', 'property_management', 'house_staff', 'lift_attendants', 'board')),
 	CONSTRAINT "maintenance_entries_provider_check" CHECK (("maintenance_entries"."performer" = 'provider') = ("maintenance_entries"."provider_id" is not null)),
 	CONSTRAINT "maintenance_entries_interval_unit_check" CHECK ("maintenance_entries"."interval_unit" in ('once', 'week', 'month', 'year')),
-	CONSTRAINT "maintenance_entries_interval_count_check" CHECK (("maintenance_entries"."interval_unit" = 'once') = ("maintenance_entries"."interval_count" is null))
+	CONSTRAINT "maintenance_entries_interval_count_check" CHECK (("maintenance_entries"."interval_unit" = 'once') = ("maintenance_entries"."interval_count" is null) and ("maintenance_entries"."interval_count" is null or "maintenance_entries"."interval_count" > 0))
 );
 --> statement-breakpoint
 CREATE TABLE "maintenance_events" (

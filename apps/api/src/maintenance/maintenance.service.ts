@@ -2,14 +2,15 @@
 import { isDeepStrictEqual } from 'node:util';
 
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import type {
-	CreateMaintenanceRequest,
-	ListedMaintenance,
-	MaintenanceDetail,
-	MaintenanceInput,
-	MaintenancePeopleResponse,
-	ResumeMaintenanceRequest,
-	UpdateMaintenanceRequest,
+import {
+	type CreateMaintenanceRequest,
+	type ListedMaintenance,
+	type MaintenanceDetail,
+	type MaintenanceInput,
+	type MaintenancePeopleResponse,
+	type ResumeMaintenanceRequest,
+	type UpdateMaintenanceRequest,
+	addDays,
 } from '@wegweiser/shared';
 
 import { ApiCodeException } from '#/common/api-error';
@@ -37,6 +38,9 @@ import {
 	noteOf,
 } from '#/maintenance/maintenance-views';
 import { berlinDate } from '#/notifications/berlin-time';
+
+/** In days from today. */
+const YESTERDAY = -1;
 
 type Fields = Readonly<MaintenanceInput>;
 
@@ -232,8 +236,9 @@ export class MaintenanceService {
 	}
 
 	/**
-	 * Ends an entry. An open date that is not overdue is removed; an overdue one is logged as not
-	 * done, with those skipped since. One that has ended already keeps its end.
+	 * Ends an entry. An open date whose original day has passed is logged as not done, also when it was
+	 * moved, with those skipped before today; any other is removed. An entry that has ended already
+	 * keeps its end.
 	 *
 	 * @param actorId - Who ends it.
 	 * @param entryId - The entry.
@@ -315,12 +320,13 @@ export class MaintenanceService {
 		const date = await repository.openDate(entry.id);
 		if (date === null) return;
 		const today = berlinDate(now);
-		if (date.due >= today) {
+		if (date.originalDue >= today) {
 			await repository.removeDate(date.id);
 			return;
 		}
 		const outcome = { state: 'not_done' } as const;
-		await closeDate(change, { actorId, closedOn: today, date, now, outcome });
+		// A date that falls on today is not overdue yet.
+		await closeDate(change, { actorId, closedOn: addDays(today, YESTERDAY), date, now, outcome });
 	}
 
 	/**
