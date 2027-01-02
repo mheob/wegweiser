@@ -1,5 +1,5 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- a storage, and files with their dates */
-import { attachmentKeys } from '#/db/attachment-retention';
+import { storedFileKeys } from '#/db/attachment-retention';
 import type { Db } from '#/db/client';
 import type { FileStorage, StoredFile } from '#/storage/file-storage';
 
@@ -34,7 +34,7 @@ async function listAll(storage: Pick<FileStorage, 'list'>): Promise<StoredFile[]
  * @param storage - The storage.
  * @param before - Only files stored before this time.
  * @returns The number of removed files.
- * @throws {OrphanSafetyStopError} When files are unknown and the table is empty, or more than half
+ * @throws {OrphanSafetyStopError} When files are unknown and no table has a row, or more than half
  *   and more than 20 of them are unknown.
  */
 // oxlint-disable-next-line max-params -- what is known, what is stored and how old
@@ -45,7 +45,7 @@ async function removeOrphanedFiles(
 ): Promise<number> {
 	const files = await listAll(storage);
 	// Read after the list: a row is there before its file, so a new file is never unknown.
-	const known = await attachmentKeys(db);
+	const known = await storedFileKeys(db);
 	const unknown = files.filter((file: Readonly<StoredFile>) => !known.has(file.key));
 	if (unknown.length === 0) return 0;
 	const mostlyUnknown = unknown.length > MOST_UNKNOWN && unknown.length * 2 > files.length;

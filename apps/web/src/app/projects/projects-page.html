@@ -3,16 +3,26 @@
 		<p class="wg-overline">{{ 'projects.overline' | t }}</p>
 		<h1 id="projects-title" class="wg-title">{{ 'projects.heading' | t }}</h1>
 	</div>
-	@if (canCreate() || canSeeProviders()) {
+	@if (canCreate() || canSeeProviders() || canSeeMaintenance()) {
 		<div class="wg-pagehead__actions">
 			@if (canSeeProviders()) {
 				<a
-					class="wg-btn wg-btn--secondary projects-providers"
+					class="wg-btn wg-btn--secondary projects-nav-link"
 					data-tour="providers"
 					routerLink="/dienstleister"
 				>
 					<wg-icon name="building" />
 					{{ 'shell.nav.providers' | t }}
+				</a>
+			}
+			@if (canSeeMaintenance()) {
+				<a
+					class="wg-btn wg-btn--secondary projects-nav-link"
+					data-tour="maintenance"
+					routerLink="/wartung"
+				>
+					<wg-icon name="wrench" />
+					{{ 'shell.nav.maintenance' | t }}
 				</a>
 			}
 			@if (canCreate()) {

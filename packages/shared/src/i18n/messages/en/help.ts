@@ -24,8 +24,20 @@ export const help = {
 	'help.glossary.history.term': 'Rights history',
 	'help.glossary.history.text':
 		'A list of all invitations and changes to roles and access. It shows who changed what and when, and nobody can change it afterwards.',
+	'help.glossary.inspection.term': 'Inspection by an approved body',
+	'help.glossary.inspection.text':
+		'An examination by an approved body, for example the main inspection of a lift.',
+	'help.glossary.interval.term': 'Repetition',
+	'help.glossary.interval.text':
+		'How often something comes back, for example every 3 months or every year. From it WEGweiser suggests the next date.',
 	'help.glossary.involved.term': 'Involved',
 	'help.glossary.involved.text': 'People who help with a task without being responsible for it.',
+	'help.glossary.maintenance.term': 'Maintenance',
+	'help.glossary.maintenance.text':
+		'Regular work on an installation so that it runs safely, for example on a lift or the heating.',
+	'help.glossary.ownCheck.term': 'Own check',
+	'help.glossary.ownCheck.text':
+		'A check that you or the house do yourselves, for example a look at the emergency lighting.',
 	'help.glossary.passkey.term': 'Passkey',
 	'help.glossary.passkey.text':
 		'A way to sign in without a password. You confirm on your device with your fingerprint, your face or the PIN of the device.',
@@ -91,6 +103,52 @@ export const help = {
 	'help.guide.adminResetAccess.step3.text':
 		'Give the person the new link, as with an invitation only to them. It is valid for 7 days and works only once.',
 	'help.guide.adminResetAccess.title': 'Reset an access',
+	'help.guide.maintenanceEntries.lead':
+		'The advisory board keeps one lasting entry for each maintenance, inspection and own check.',
+	'help.guide.maintenanceEntries.step1.alt':
+		'The page "Maintenance" with the lists "To do" and "Next 90 days".',
+	'help.guide.maintenanceEntries.step1.text':
+		'Open "Maintenance" in the navigation. On a phone, open "Projects" and choose "Maintenance" there. The page is the control list of the board. The property management keeps the official proof.',
+	'help.guide.maintenanceEntries.step2.text':
+		'Choose "Add entry" and enter a name and the installation or place. Two lifts are two entries, and so are the maintenance and the inspection of one lift. Then choose the "Kind" and under "Carried out by" who does the work. For "Provider" choose a company from the shared list.',
+	'help.guide.maintenanceEntries.step3.text':
+		'Under "Repeats" choose weeks, months, years or "once". Every two weeks is the shortest; weekly checks will follow. Under "Next date (due by)" enter one particular day.',
+	'help.guide.maintenanceEntries.step4.text':
+		'Under "Responsible" choose people with the role of the advisory board. Without a choice the whole board counts. Say whether a report is expected. If something is out of service during the work, tick "Something is out of service" and enter how many days ahead you announce it. Do not write private details about people in the note. Save with "Add".',
+	'help.guide.maintenanceEntries.step5.text':
+		'"To do" lists what needs someone: an overdue date, an outage you have to announce, a missing appointment with the company or property management or a missing report. Below are the next 90 days and all entries by installation or place.',
+	'help.guide.maintenanceEntries.step6.text':
+		'Narrow the lists with "Kind" and "Carried out by". "Show ended entries" also shows entries you no longer need.',
+	'help.guide.maintenanceEntries.step7.text':
+		'Choose the name of an entry to open it. With "Edit" you change its details. A new repetition counts from the open date.',
+	'help.guide.maintenanceEntries.step8.text':
+		'When you no longer need an entry, choose "End". There are no new dates then. An overdue open date is logged as "Not done", and so are all dates that have passed since then. Otherwise the open date is removed. The log stays, and "Resume" brings the entry back. "Delete" is at the very bottom and works only while nothing is logged, for example for an entry added by mistake.',
+	'help.guide.maintenanceEntries.title': 'Add maintenance entries',
+	'help.guide.maintenanceLog.lead':
+		'On the page of an entry you plan the next date and record what happened.',
+	'help.guide.maintenanceLog.step1.alt':
+		'The page of an entry with its details and the card "Next date".',
+	'help.guide.maintenanceLog.step1.text':
+		'Open an entry on the page "Maintenance". "Next date" shows the open date. Each entry has only one at a time.',
+	'help.guide.maintenanceLog.step2.text':
+		'With "Set appointment" you record the day you agreed on, with a time if you like. The due date stays. With "Move" you change the due date. The original one stays visible and counts.',
+	'help.guide.maintenanceLog.step3.text':
+		'If something will be out of service, choose "Record outage": when it begins, optionally when it ends and the times, and what is out of service. If "Something is out of service" is ticked on the entry, WEGweiser tells you by when you have to announce it; while no outage is recorded, the appointment counts for that. Otherwise you can tick it with "Edit".',
+	'help.guide.maintenanceLog.step4.text':
+		'Once you have announced the outage, enter the day under "Announced on" and tick "Announced". If the outage moves to start on another day, WEGweiser removes the tick and you announce it again.',
+	'help.guide.maintenanceLog.step5.text':
+		'When the work is done, choose "Record as done": the day, the result and, if you like, a note and the participants. WEGweiser suggests the next date and you can change it. If further dates have passed meanwhile, the form shows which of them count as not done.',
+	'help.guide.maintenanceLog.step6.text':
+		'If a date is not needed, choose "Drop" and write down why.',
+	'help.guide.maintenanceLog.step7.text':
+		'Everything closed is listed under "Log". Where a report is expected, it says "Done according to the management" until someone from the board chooses "Report seen". With "Add file" you can store the report. You do not have to; the original stays with the property management.',
+	'help.guide.maintenanceLog.step8.text':
+		'With "Correct" you change a done execution. If you ticked off the wrong entry, choose "Take back". That works only for the latest closing and only while nothing is planned for the next date. Result, note, participants or reason and the files are deleted then. The dates created by closing it are removed as well, including those logged as "Not done".',
+	'help.guide.maintenanceLog.step9.text':
+		'With "Record an earlier execution" you add what happened before WEGweiser. That way the log does not start empty.',
+	'help.guide.maintenanceLog.step10.text':
+		'Ten years after the day of an execution, WEGweiser automatically deletes its files and the names of the participants. Dates, results and notes stay. "History" shows who changed what and when.',
+	'help.guide.maintenanceLog.title': 'Log executions',
 	'help.guide.projectsComments.lead': 'Under a task you discuss everything that belongs to it.',
 	'help.guide.projectsComments.step1.text':
 		'Open a task. "Comments" lists all of them, the oldest first, with name, date and time. In the list and on the card a number shows how many there are. You can write with the right "Comment" or higher. In an archived project you can only read.',
@@ -207,7 +265,7 @@ export const help = {
 	'help.guide.projectsProviders.step8.text':
 		'After archiving, WEGweiser keeps contacts, phone, e-mail address, address and note for another three years and then deletes them automatically. Company and trades stay. The page of the company shows the date. If you bring it back before then, nothing is deleted. You can still edit an archived company, for example to remove a contact earlier; details you enter after the period are deleted the next night.',
 	'help.guide.projectsProviders.step9.text':
-		'"Delete" removes a company at once with all details and contacts, for example when it is in the list twice. This cannot be undone. A company that is still chosen in a task cannot be deleted. That can also be a task you do not see. Archive the company in this case.',
+		'"Delete" removes a company at once with all details and contacts, for example when it is in the list twice. This cannot be undone. A company that is still chosen in a task or a maintenance entry cannot be deleted. That can also be something you do not see. Archive the company in this case.',
 	'help.guide.projectsProviders.title': 'Keep the service providers up to date',
 	'help.guide.projectsRights.lead':
 		'Admins create projects. Whoever may manage a project decides who can see and change it.',
@@ -332,6 +390,9 @@ export const help = {
 	'help.hint.history.label': 'Why can entries not be changed?',
 	'help.hint.history.text':
 		'The history should still show later on who changed what. That is why nobody can change or delete it, not even an admin.',
+	'help.hint.hvDone.label': 'What does “Done according to the management” mean?',
+	'help.hint.hvDone.text':
+		'The execution is recorded, but nobody from the advisory board has seen the report yet. "Report seen" confirms it. Where no report is expected, it simply says "Done".',
 	'help.hint.notifications.label': 'What does WEGweiser notify me about?',
 	'help.hint.notifications.text':
 		'You get a notification when someone makes you responsible for a task, also through one of your roles, when an open task you are responsible for is due today, when there is a new comment on a task you are responsible for, involved in or have commented on, and when someone changes your roles.',
@@ -344,6 +405,9 @@ export const help = {
 	'help.hint.projectRights.label': 'What do the rights mean?',
 	'help.hint.projectRights.text':
 		'"Read" means looking, "Comment" also writing comments, "Edit" adding and changing tasks, "Delete" also deleting tasks and managing sections, "Manage" also name, custom fields, rights and archive. With several roles, the highest right counts.',
+	'help.hint.reportSeen.label': 'What does “Report seen” mean?',
+	'help.hint.reportSeen.text':
+		'Someone from the advisory board has seen the report of an execution. You do not have to upload it for that; the original stays with the property management.',
 	'help.hint.securityAccess.label': 'Why do I need a second way in?',
 	'help.hint.securityAccess.text':
 		'With a second way to sign in you still get in when you lose a device. For example, set up another passkey or an authenticator app.',
@@ -365,6 +429,7 @@ export const help = {
 	'help.title.guide': 'Guide – WEGweiser',
 	'help.title.overview': 'Help – WEGweiser',
 	'help.topic.admin': 'Administration',
+	'help.topic.maintenance': 'Maintenance',
 	'help.topic.projects': 'Projects and tasks',
 	'help.topic.settings': 'Settings',
 	'help.topic.signIn': 'Signing in',

@@ -78,6 +78,17 @@ describe(ProjectsPage, () => {
 		expect(admin.querySelector('a[href="/dienstleister"]')).toBeNull();
 	});
 
+	it('links to the maintenance only with its permission', async () => {
+		const board = await render(BOARD_ME, EXAMPLE_PROJECTS);
+
+		expect(textOf(board.querySelector('a[href="/wartung"]'))).toBe('Wartung');
+
+		TestBed.resetTestingModule();
+		const admin = await render(ADMIN_ME, EXAMPLE_PROJECTS);
+
+		expect(admin.querySelector('a[href="/wartung"]')).toBeNull();
+	});
+
 	it('loads the list again each time it opens, so counts and rights are current', async () => {
 		const fakes: FakeProjectsApi[] = [];
 		await render(BOARD_ME, EXAMPLE_PROJECTS, (fake) => {

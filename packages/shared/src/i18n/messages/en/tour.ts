@@ -12,6 +12,9 @@ export const tour = {
 	'tour.step.help.text':
 		'“Help” opens step-by-step guides and gives the address to write to when you get stuck.',
 	'tour.step.help.title': 'Help and contact',
+	'tour.step.maintenance.text':
+		'“Maintenance” holds the maintenance, inspections and own checks: what needs doing and what is done. On a phone, open the page through “Projects”.',
+	'tour.step.maintenance.title': 'Maintenance',
 	'tour.step.navigation.text':
 		'Here you reach the pages. On a phone, the bar is at the bottom; there you open “My tasks” from the overview.',
 	'tour.step.navigation.title': 'Finding your way around',

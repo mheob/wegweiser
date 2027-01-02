@@ -1,0 +1,8 @@
+<section aria-labelledby="history-title">
+	<h2 id="history-title">{{ 'maintenance.history.title' | t }}</h2>
+	<ul class="history" aria-labelledby="history-title">
+		@for (line of lines(); track line.id) {
+			<li class="wg-small">{{ line.text }}</li>
+		}
+	</ul>
+</section>

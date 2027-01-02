@@ -69,7 +69,7 @@ function notFound(): ApiCodeException {
 	return new ApiCodeException(HttpStatus.NOT_FOUND, 'not_found');
 }
 
-/** @returns The refusal to delete a provider that a task names. It does not say which task. */
+/** @returns The refusal to delete a provider that is in use. It does not say where. */
 function stillInUse(): ApiCodeException {
 	return new ApiCodeException(HttpStatus.CONFLICT, 'provider_in_use');
 }
@@ -198,8 +198,8 @@ export class ProvidersService {
 	 * Deletes a provider with its trades and contacts.
 	 *
 	 * @param providerId - The provider.
-	 * @throws {ApiCodeException} 404 `not_found`, 409 `provider_in_use` while any task names it, also
-	 *   one the person cannot see.
+	 * @throws {ApiCodeException} 404 `not_found`, 409 `provider_in_use` while any task or maintenance
+	 *   entry names it, also one the person cannot see.
 	 */
 	public async remove(providerId: string): Promise<void> {
 		try {

@@ -5,16 +5,16 @@ import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
 
 import { BOARD_ME } from '#/auth/testing/example-people';
 import { provideFakeSession } from '#/auth/testing/fake-session-store';
+import {
+	type AttachmentAnswers,
+	exampleFile,
+	provideAttachments,
+} from '#/files/testing/fake-attachments-api';
 import { provideProjects } from '#/projects/testing/fake-projects-api';
 import { TaskAttachments } from '#/tasks/task-attachments';
 import { TaskRouteState } from '#/tasks/task-route-state';
 import { TaskSaves } from '#/tasks/task-saves';
 import { exampleAttachment, exampleDetail } from '#/tasks/testing/example-task';
-import {
-	type AttachmentAnswers,
-	exampleFile,
-	provideAttachments,
-} from '#/tasks/testing/fake-attachments-api';
 import preview from '#storybook/preview';
 import { t } from '#storybook/translate';
 

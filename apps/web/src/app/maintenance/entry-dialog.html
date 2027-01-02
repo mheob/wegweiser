@@ -1,0 +1,63 @@
+<dialog
+	#dialog
+	id="entry-dialog"
+	class="wg-dialog"
+	aria-labelledby="entry-dialog-title"
+	(close)="closed()"
+	(cancel)="closeRequest($event)"
+>
+	<form class="provider-form" novalidate (submit)="submit($event)">
+		<div class="provider-form__body">
+			<div class="provider-form__head">
+				<h2 id="entry-dialog-title">{{ heading() }}</h2>
+				@if (problem(); as key) {
+					<app-problem-alert [text]="key | t" [takesFocus]="true" />
+				}
+			</div>
+			<ng-content />
+			@if (removeLabel(); as label) {
+				<button
+					id="entry-dialog-remove"
+					type="button"
+					class="wg-btn wg-btn--tertiary provider-form__latest"
+					[attr.aria-disabled]="busy()"
+					(click)="remove()"
+				>
+					{{ label }}
+				</button>
+			}
+		</div>
+
+		<div class="wg-dialog__actions provider-form__actions">
+			<button
+				id="entry-dialog-cancel"
+				type="button"
+				class="wg-btn wg-btn--secondary"
+				[attr.aria-disabled]="busy()"
+				(click)="cancel()"
+			>
+				{{ 'maintenance.dialog.cancel' | t }}
+			</button>
+			<button
+				id="entry-dialog-submit"
+				type="submit"
+				class="wg-btn wg-btn--primary"
+				[attr.aria-disabled]="busy()"
+			>
+				{{ submitLabel() }}
+			</button>
+		</div>
+	</form>
+</dialog>
+
+<!-- Beside the form, not inside it: its Escape key and its close event stay its own. -->
+@if (asking()) {
+	<app-confirm-dialog
+		[heading]="'maintenance.dialog.discardTitle' | t"
+		[text]="'maintenance.dialog.discardText' | t"
+		[action]="'maintenance.dialog.discard' | t"
+		[keep]="'maintenance.dialog.keep' | t"
+		(confirmed)="agree()"
+		(dismissed)="answered()"
+	/>
+}

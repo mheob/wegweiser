@@ -1,0 +1,19 @@
+/* What the small forms of an entry add to their frame. */
+:host {
+	display: contents;
+}
+
+.entry-text {
+	margin: 0;
+}
+
+fieldset {
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+legend {
+	padding: 0;
+}

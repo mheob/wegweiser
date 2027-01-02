@@ -1,0 +1,24 @@
+:host {
+	display: block;
+	overflow-wrap: anywhere;
+}
+
+.entry-back {
+	margin: 0 0 var(--space-2);
+}
+
+.entry-link {
+	display: inline-flex;
+	align-items: center;
+	min-height: var(--touch-min);
+}
+
+.wg-banner {
+	margin-block-end: var(--space-4);
+}
+
+app-problem-alert,
+app-lost-saves:not(:empty) {
+	display: block;
+	margin-block-end: var(--space-4);
+}

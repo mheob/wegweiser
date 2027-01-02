@@ -121,7 +121,7 @@ test('a new person sees the tour once, skips it and is not asked again', async (
 	const first = person.getByRole('dialog', FIRST);
 
 	await expect(first).toBeVisible();
-	await expect(first.getByText('Schritt 1 von 6')).toBeVisible();
+	await expect(first.getByText('Schritt 1 von 7')).toBeVisible();
 	await expect(first.getByRole('heading')).toBeFocused();
 
 	for (const scheme of schemes) await expectTourAccessible(first, person, scheme);
@@ -130,7 +130,7 @@ test('a new person sees the tour once, skips it and is not asked again', async (
 
 	const navigation = person.getByRole('dialog', NAVIGATION);
 
-	await expect(navigation.getByText('Schritt 2 von 6')).toBeVisible();
+	await expect(navigation.getByText('Schritt 2 von 7')).toBeVisible();
 	await expect(navigation.getByRole('heading')).toBeFocused();
 
 	await expectRingOn(person, 'navigation');
@@ -194,19 +194,32 @@ test('Escape ends the tour and records it like skipping', async ({
 	await context.close();
 });
 
-test('an admin is shown the people, a board member the service providers', async ({
+test('an admin is shown the people, a board member the providers and the maintenance', async ({
 	baseURL,
 	browser,
 	request,
 }, testInfo) => {
 	const people = [
-		{ anchor: 'people', name: 'Anna Admin', roles: ['admin'], tag: 'tour-admin' },
-		{ anchor: 'providers', name: 'Bert Beirat', roles: ['board'], tag: 'tour-board' },
+		{
+			last: [{ anchor: 'people', heading: 'Personen einladen' }],
+			name: 'Anna Admin',
+			roles: ['admin'],
+			steps: 6,
+			tag: 'tour-admin',
+		},
+		{
+			last: [
+				{ anchor: 'providers', heading: 'Dienstleister' },
+				{ anchor: 'maintenance', heading: 'Wartung' },
+			],
+			name: 'Bert Beirat',
+			roles: ['board'],
+			steps: 7,
+			tag: 'tour-board',
+		},
 	] as const;
 
-	const steps = 6;
-
-	for (const { anchor, name, roles, tag } of people) {
+	for (const { last, name, roles, steps, tag } of people) {
 		const link = await invitePerson(request, baseURL, {
 			email: exampleEmail(testInfo, 'person.probe', tag),
 			name,
@@ -217,15 +230,18 @@ test('an admin is shown the people, a board member the service providers', async
 
 		await expect(dialog.getByText(`Schritt 1 von ${steps}`)).toBeVisible();
 
-		for (let step = 1; step < steps; step += 1)
+		for (let step = 1; step <= steps - last.length; step += 1)
 			await dialog.getByRole('button', { name: 'Weiter' }).click();
 
-		// The last step. On a phone the service providers are on the projects page, which opens then.
-		const heading = anchor === 'people' ? 'Personen einladen' : 'Dienstleister';
+		// The last steps. On a phone the providers and the maintenance are linked from the projects
+		// page, which opens then.
+		for (const [index, { anchor, heading }] of last.entries()) {
+			if (index > 0) await dialog.getByRole('button', { name: 'Weiter' }).click();
 
-		await expect(dialog.getByRole('heading', { name: heading })).toBeVisible();
+			await expect(dialog.getByRole('heading', { exact: true, name: heading })).toBeVisible();
 
-		await expectRingOn(page, anchor);
+			await expectRingOn(page, anchor);
+		}
 
 		await dialog.getByRole('button', { name: 'Fertig' }).click();
 

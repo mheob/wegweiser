@@ -11,10 +11,12 @@ export const HINT_IDS = [
 	'amountField',
 	'authenticatorCode',
 	'history',
+	'hvDone',
 	'notifications',
 	'passkey',
 	'peopleInvite',
 	'projectRights',
+	'reportSeen',
 	'securityAccess',
 ] as const;
 export type HintId = (typeof HINT_IDS)[number];
@@ -33,10 +35,12 @@ export const HINTS: readonly Hint[] = [
 	{ guide: 'projects-fields', id: 'amountField' },
 	{ guide: 'sign-in-authenticator', id: 'authenticatorCode' },
 	{ guide: 'admin-history', id: 'history' },
+	{ guide: 'maintenance-log', id: 'hvDone' },
 	{ guide: 'settings-notifications', id: 'notifications' },
 	{ guide: 'sign-in-passkey', id: 'passkey' },
 	{ guide: 'admin-invite', id: 'peopleInvite' },
 	{ guide: 'projects-rights', id: 'projectRights' },
+	{ guide: 'maintenance-log', id: 'reportSeen' },
 	{ guide: 'settings-security', id: 'securityAccess' },
 ];
 

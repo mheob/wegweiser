@@ -1,0 +1,188 @@
+<app-entry-dialog
+	[busy]="busy()"
+	[changed]="changed()"
+	[heading]="heading()"
+	[problem]="problem()"
+	[submitLabel]="submitLabel()"
+	(submitted)="submit()"
+	(dismissed)="dismissed.emit()"
+>
+	@if (isExecution()) {
+		<div class="wg-field" [class.wg-field--error]="problems().has('doneOn')">
+			<label class="wg-label" for="close-day">{{ 'maintenance.dialog.day' | t }}</label>
+			<input
+				id="close-day"
+				class="wg-input"
+				type="date"
+				aria-required="true"
+				[max]="today"
+				[readOnly]="busy()"
+				[value]="draft().doneOn"
+				[attr.aria-invalid]="problems().has('doneOn')"
+				[attr.aria-describedby]="problems().has('doneOn') ? 'close-day-error' : null"
+				(input)="edit('doneOn', $event.target)"
+			/>
+			@if (problems().get('doneOn'); as text) {
+				<p id="close-day-error" class="wg-error entry-text">
+					<wg-icon name="x-circle" />
+					{{ text }}
+				</p>
+			}
+		</div>
+		<div role="status">
+			@if (expired()) {
+				<div class="wg-banner wg-banner--warning">
+					<wg-icon name="warning" />
+					<p>{{ 'maintenance.dialog.old' | t }}</p>
+				</div>
+			}
+		</div>
+		@if (mode() === 'past') {
+			<div class="wg-field" [class.wg-field--error]="problems().has('due')">
+				<label class="wg-label" for="close-due">{{ 'maintenance.dialog.due' | t }}</label>
+				<input
+					id="close-due"
+					class="wg-input"
+					type="date"
+					[readOnly]="busy()"
+					[value]="draft().due"
+					[attr.aria-invalid]="problems().has('due')"
+					[attr.aria-describedby]="problems().has('due') ? 'close-due-error' : null"
+					(input)="edit('due', $event.target)"
+				/>
+				@if (problems().get('due'); as text) {
+					<p id="close-due-error" class="wg-error entry-text">
+						<wg-icon name="x-circle" />
+						{{ text }}
+					</p>
+				}
+			</div>
+		}
+		<fieldset
+			class="wg-field"
+			[class.wg-field--error]="problems().has('result')"
+			[attr.aria-describedby]="problems().has('result') ? 'close-result-error' : null"
+		>
+			<legend class="wg-label">{{ 'maintenance.dialog.result' | t }}</legend>
+			@for (option of results; track option.value) {
+				<label class="wg-check">
+					<input
+						[id]="'close-result-' + option.value"
+						type="radio"
+						name="close-result"
+						[checked]="draft().result === option.value"
+						[disabled]="busy()"
+						[attr.aria-invalid]="problems().has('result')"
+						(change)="chooseResult(option.value)"
+					/>
+					{{ option.key | t }}
+				</label>
+			}
+			@if (problems().get('result'); as text) {
+				<p id="close-result-error" class="wg-error entry-text">
+					<wg-icon name="x-circle" />
+					{{ text }}
+				</p>
+			}
+		</fieldset>
+		<div class="wg-field" [class.wg-field--error]="problems().has('note')">
+			<label class="wg-label" for="close-note">{{ 'maintenance.dialog.note' | t }}</label>
+			<textarea
+				id="close-note"
+				class="wg-textarea"
+				[readOnly]="busy()"
+				[value]="draft().note"
+				[attr.aria-invalid]="problems().has('note')"
+				[attr.aria-describedby]="problems().has('note') ? 'close-note-error' : null"
+				(input)="edit('note', $event.target)"
+			></textarea>
+			@if (problems().get('note'); as text) {
+				<p id="close-note-error" class="wg-error entry-text">
+					<wg-icon name="x-circle" />
+					{{ text }}
+				</p>
+			}
+		</div>
+		<div class="wg-field" [class.wg-field--error]="problems().has('participants')">
+			<label class="wg-label" for="close-participants">{{
+				'maintenance.dialog.participants' | t
+			}}</label>
+			<input
+				id="close-participants"
+				class="wg-input"
+				type="text"
+				autocomplete="off"
+				[readOnly]="busy()"
+				[value]="draft().participants"
+				[attr.aria-invalid]="problems().has('participants')"
+				[attr.aria-describedby]="problems().has('participants') ? 'close-participants-error' : null"
+				(input)="edit('participants', $event.target)"
+			/>
+			@if (problems().get('participants'); as text) {
+				<p id="close-participants-error" class="wg-error entry-text">
+					<wg-icon name="x-circle" />
+					{{ text }}
+				</p>
+			}
+		</div>
+		@if (entry().reportExpected) {
+			<label class="wg-check">
+				<input
+					id="close-seen"
+					type="checkbox"
+					[checked]="draft().reportSeen"
+					[disabled]="busy()"
+					(change)="seeReport($event.target)"
+				/>
+				{{ 'maintenance.dialog.reportSeen' | t }}
+			</label>
+		}
+	} @else {
+		<div class="wg-field" [class.wg-field--error]="problems().has('reason')">
+			<label class="wg-label" for="close-reason">{{ 'maintenance.dialog.reason' | t }}</label>
+			<textarea
+				id="close-reason"
+				class="wg-textarea"
+				aria-required="true"
+				[readOnly]="busy()"
+				[value]="draft().reason"
+				[attr.aria-invalid]="problems().has('reason')"
+				[attr.aria-describedby]="problems().has('reason') ? 'close-reason-error' : null"
+				(input)="edit('reason', $event.target)"
+			></textarea>
+			@if (problems().get('reason'); as text) {
+				<p id="close-reason-error" class="wg-error entry-text">
+					<wg-icon name="x-circle" />
+					{{ text }}
+				</p>
+			}
+		</div>
+	}
+	@if (repeats()) {
+		<div class="wg-field" [class.wg-field--error]="problems().has('next')">
+			<label class="wg-label" for="close-next">{{ 'maintenance.dialog.next' | t }}</label>
+			<input
+				id="close-next"
+				class="wg-input"
+				type="date"
+				aria-required="true"
+				[readOnly]="busy()"
+				[value]="next()"
+				[attr.aria-invalid]="problems().has('next')"
+				[attr.aria-describedby]="problems().has('next') ? 'close-next-error' : null"
+				(input)="edit('next', $event.target)"
+			/>
+			@if (problems().get('next'); as text) {
+				<p id="close-next-error" class="wg-error entry-text">
+					<wg-icon name="x-circle" />
+					{{ text }}
+				</p>
+			}
+		</div>
+	}
+	<div role="status">
+		@if (skipped(); as dates) {
+			<p class="entry-text">{{ 'maintenance.dialog.skipped' | t: { dates } }}</p>
+		}
+	</div>
+</app-entry-dialog>

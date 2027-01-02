@@ -1,0 +1,137 @@
+<section class="wg-card wg-card--outlined" aria-labelledby="open-date-title">
+	<div class="open-date__head">
+		<h2 id="open-date-title" class="wg-card__title" tabindex="-1">
+			{{ 'maintenance.open.title' | t }}
+		</h2>
+		<app-maintenance-status-chip [status]="view().status" />
+	</div>
+	<dl class="open-date__facts">
+		<div>
+			<dt class="wg-small">{{ 'maintenance.column.next' | t }}</dt>
+			<dd>
+				<span>{{ 'maintenance.due' | t: { date: view().due } }}</span>
+				@if (view().original; as date) {
+					<span class="wg-small">{{ 'maintenance.open.originally' | t: { date } }}</span>
+				}
+				<button
+					id="open-due"
+					type="button"
+					class="wg-btn wg-btn--secondary wg-btn--sm"
+					[attr.aria-disabled]="busy()"
+					(click)="press('due')"
+				>
+					{{ 'maintenance.open.move' | t }}
+				</button>
+			</dd>
+		</div>
+		<div>
+			<dt class="wg-small">{{ 'maintenance.open.appointment' | t }}</dt>
+			<dd>
+				<span>{{ view().appointment ?? ('maintenance.open.appointmentNone' | t) }}</span>
+				<button
+					id="open-appointment"
+					type="button"
+					class="wg-btn wg-btn--secondary wg-btn--sm"
+					[attr.aria-disabled]="busy()"
+					(click)="press('appointment')"
+				>
+					@if (view().appointment === null) {
+						{{ 'maintenance.open.appointmentSet' | t }}
+					} @else {
+						{{ 'maintenance.open.appointmentChange' | t }}
+					}
+				</button>
+			</dd>
+		</div>
+		<div>
+			<dt class="wg-small">{{ 'maintenance.open.outage' | t }}</dt>
+			<dd>
+				@if (view().outage; as outage) {
+					<span>{{ outage.period }}</span>
+					<span class="open-date__text">{{ outage.text }}</span>
+				} @else {
+					<span>{{ 'maintenance.open.outageNone' | t }}</span>
+				}
+				@if (view().announceBy; as date) {
+					<span>{{ 'maintenance.open.announceBy' | t: { date } }}</span>
+				}
+				<button
+					id="open-outage"
+					type="button"
+					class="wg-btn wg-btn--secondary wg-btn--sm"
+					[attr.aria-disabled]="busy()"
+					(click)="press('outage')"
+				>
+					@if (view().outage === null) {
+						{{ 'maintenance.open.outageAdd' | t }}
+					} @else {
+						{{ 'maintenance.open.outageChange' | t }}
+					}
+				</button>
+			</dd>
+		</div>
+	</dl>
+
+	@if (view().tick) {
+		<div class="open-date__announce" (focusin)="readToday()">
+			<label class="wg-check">
+				<input
+					id="open-announced"
+					type="checkbox"
+					[checked]="view().announcedOn !== null"
+					[attr.aria-disabled]="busy()"
+					(click)="tick($event)"
+				/>
+				{{ 'maintenance.open.announced' | t }}
+			</label>
+			@if (view().announcedOn; as date) {
+				<span>{{ 'maintenance.open.announcedSince' | t: { date } }}</span>
+			} @else {
+				<div class="wg-field" [class.wg-field--error]="dayRefused()">
+					<label class="wg-label" for="open-announced-on">{{
+						'maintenance.open.announcedOn' | t
+					}}</label>
+					<input
+						#day
+						id="open-announced-on"
+						class="wg-input"
+						type="date"
+						[max]="today()"
+						[value]="announcedDay()"
+						[attr.aria-invalid]="dayRefused()"
+						[attr.aria-describedby]="dayRefused() ? 'open-announced-on-error' : null"
+						(input)="editDay($event.target)"
+					/>
+					@if (dayRefused()) {
+						<p id="open-announced-on-error" class="wg-error entry-text">
+							<wg-icon name="x-circle" />
+							{{ 'maintenance.dialog.dayError' | t }}
+						</p>
+					}
+				</div>
+			}
+		</div>
+	}
+
+	<div class="wg-btnrow">
+		<button
+			id="open-done"
+			type="button"
+			class="wg-btn wg-btn--primary"
+			[attr.aria-disabled]="busy()"
+			(click)="press('done')"
+		>
+			<wg-icon name="check" />
+			{{ 'maintenance.open.done' | t }}
+		</button>
+		<button
+			id="open-drop"
+			type="button"
+			class="wg-btn wg-btn--secondary"
+			[attr.aria-disabled]="busy()"
+			(click)="press('drop')"
+		>
+			{{ 'maintenance.open.drop' | t }}
+		</button>
+	</div>
+</section>

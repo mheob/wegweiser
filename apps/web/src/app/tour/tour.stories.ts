@@ -124,7 +124,7 @@ export const FirstStep = meta.story({
 		const dialog = await stepDialog('purpose');
 		await expect(dialog.matches(':modal')).toBe(false);
 		await expect(
-			within(dialog).getByText(t('tour.progress', { current: 1, total: 6 })),
+			within(dialog).getByText(t('tour.progress', { current: 1, total: 7 })),
 		).toBeVisible();
 		await expect(within(dialog).getByRole('heading')).toHaveFocus();
 		await expect(within(dialog).queryByRole('button', { name: t('tour.back') })).toBeNull();
@@ -144,7 +144,7 @@ export const NavigationStep = meta.story({
 		const nav = canvas.getByRole('navigation', { name: t('shell.navLabel') });
 		await expect(overlap(ring(), nav)).toBe(true);
 		await expect(
-			within(dialog).getByText(t('tour.progress', { current: 2, total: 6 })),
+			within(dialog).getByText(t('tour.progress', { current: 2, total: 7 })),
 		).toBeVisible();
 
 		await userEvent.click(button(dialog, 'tour.back'));

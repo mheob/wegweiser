@@ -4,6 +4,7 @@ import { intlTag } from '#/i18n/format';
 import { DEFAULT_LOCALE, type Locale } from '#/i18n/locales';
 import { de } from '#/i18n/messages/de/index';
 import type { helpArea } from '#/i18n/messages/de/lazy/help';
+import type { maintenanceArea } from '#/i18n/messages/de/lazy/maintenance';
 import type { projectSettingsArea } from '#/i18n/messages/de/lazy/project-settings';
 
 const formatters = new Map<string, IntlMessageFormat>();
@@ -43,11 +44,17 @@ function tryFormat(locale: Locale, text: string, params?: MessageParams): string
 // must name its loader here: the record is typed by `Locale`.
 const LOADERS: Readonly<Record<Locale, () => Messages | Promise<Messages>>> = {
 	de: async () => {
-		const [help, projectSettings] = await Promise.all([
+		const [help, maintenance, projectSettings] = await Promise.all([
 			import('#/i18n/messages/de/lazy/help'),
+			import('#/i18n/messages/de/lazy/maintenance'),
 			import('#/i18n/messages/de/lazy/project-settings'),
 		]);
-		return { ...de, ...help.helpArea, ...projectSettings.projectSettingsArea };
+		return {
+			...de,
+			...help.helpArea,
+			...maintenance.maintenanceArea,
+			...projectSettings.projectSettingsArea,
+		};
 	},
 	en: async () => {
 		const { en } = await import('#/i18n/messages/en/index');
@@ -63,7 +70,13 @@ const german: Record<string, string> = { ...de };
 
 /** Every key of the German catalog, each with its text. */
 export type Messages = Readonly<
-	Record<keyof typeof de | keyof typeof helpArea | keyof typeof projectSettingsArea, string>
+	Record<
+		| keyof typeof de
+		| keyof typeof helpArea
+		| keyof typeof maintenanceArea
+		| keyof typeof projectSettingsArea,
+		string
+	>
 >;
 export type MessageKey = keyof Messages;
 

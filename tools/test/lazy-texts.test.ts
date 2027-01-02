@@ -5,11 +5,13 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vite-plus/test';
 
 // oxlint-disable-next-line no-restricted-imports -- the catalog of another package, which `#/…` does not map
+import { maintenanceArea } from '../../packages/shared/src/i18n/messages/de/lazy/maintenance';
+// oxlint-disable-next-line no-restricted-imports -- as above
 import { projectSettingsArea } from '../../packages/shared/src/i18n/messages/de/lazy/project-settings';
 
 /*
- * The German texts of the project settings are known only after the settings page has registered
- * them. Anywhere else a person would read the key, and only until they have opened the settings once.
+ * The German texts of the project settings and of the maintenance are known only after their pages
+ * have registered them. Anywhere else a person would read the key, and only until they have opened the settings once.
  */
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -52,41 +54,57 @@ function isSettings(file: string): boolean {
 	return file.startsWith(PROJECTS) && SETTINGS.has(path.parse(file).name);
 }
 
-/** @returns The source of each app file outside the settings, by path. */
-async function sourcesOutside(): Promise<ReadonlyMap<string, string>> {
+/** The folder whose pages show the texts of the maintenance. */
+const MAINTENANCE = 'apps/web/src/app/maintenance/';
+
+/** The lazy areas: whether a file belongs to one, which then may use its texts. */
+type Inside = (file: string) => boolean;
+
+/**
+ * @param inside - Whether a file belongs to the area.
+ * @returns The source of each app file outside it, by path.
+ */
+async function sourcesOutside(inside: Inside = isSettings): Promise<ReadonlyMap<string, string>> {
 	const found = new Map<string, string>();
 	for await (const file of glob(SOURCES, { cwd: ROOT })) {
-		if (!TEST_ONLY.test(file) && !isSettings(file) && !file.startsWith(CATALOGS)) {
+		if (!TEST_ONLY.test(file) && !inside(file) && !file.startsWith(CATALOGS)) {
 			found.set(file, await readFile(path.join(ROOT, file), 'utf8'));
 		}
 	}
 	return found;
 }
 
-/** What each moved key starts with, such as `projects.fieldType.`. */
-const PREFIXES = new Set(
-	Object.keys(projectSettingsArea).map((key) => key.slice(0, key.lastIndexOf('.') + 1)),
-);
+/**
+ * @param keys - Moved keys.
+ * @returns What each of them starts with, such as `projects.fieldType.`.
+ */
+function prefixesOf(keys: readonly string[]): ReadonlySet<string> {
+	return new Set(keys.map((key) => key.slice(0, key.lastIndexOf('.') + 1)));
+}
+
+const PREFIXES = prefixesOf(Object.keys(projectSettingsArea));
 
 /**
  * Finds keys that are put together, such as `projects.fieldType.${type}` or the prefix in quotes with
  * something added to it.
  *
  * @param source - The source of a file.
+ * @param prefixes - What the moved keys start with.
  * @returns The prefixes of moved keys that something follows there.
  */
-function builtFrom(source: string): string[] {
-	return [...PREFIXES].filter((prefix) =>
+function builtFrom(source: string, prefixes: ReadonlySet<string> = PREFIXES): string[] {
+	return [...prefixes].filter((prefix) =>
 		QUOTES.some((quote) => ['${', quote].some((end) => source.includes(`${quote}${prefix}${end}`))),
 	);
 }
 
 /**
  * @param texts - Message keys or import paths.
+ * @param inside - Whether a file may use them; the settings without it.
  * @returns Each of them that stands in quotes outside the settings, with its file.
  */
-async function findings(texts: readonly string[]): Promise<string[]> {
-	return [...(await sourcesOutside())].flatMap(([file, source]) =>
+async function findings(texts: readonly string[], inside?: Inside): Promise<string[]> {
+	return [...(await sourcesOutside(inside))].flatMap(([file, source]) =>
 		texts
 			.filter((text) => QUOTES.some((quote) => source.includes(`${quote}${text}${quote}`)))
 			.map((text) => `${file}: ${text}`),
@@ -126,5 +144,28 @@ describe('the texts of the project settings', () => {
 		await expect(findings(parts)).resolves.toStrictEqual([
 			`${ROUTES}: #/projects/project-settings-page`,
 		]);
+	});
+});
+
+/**
+ * @param file - A path from the root of the repository.
+ * @returns Whether the file belongs to the maintenance.
+ */
+const isMaintenance: Inside = (file) => file.startsWith(MAINTENANCE);
+
+describe('the texts of the maintenance', () => {
+	it('are used by the maintenance only', async () => {
+		await expect(findings(Object.keys(maintenanceArea), isMaintenance)).resolves.toStrictEqual([]);
+	});
+
+	it('are not put together outside the maintenance', async () => {
+		const prefixes = prefixesOf(Object.keys(maintenanceArea));
+		const sources = [...(await sourcesOutside(isMaintenance))];
+
+		expect(
+			sources.flatMap(([file, source]) =>
+				builtFrom(source, prefixes).map((key) => `${file}: ${key}`),
+			),
+		).toStrictEqual([]);
 	});
 });

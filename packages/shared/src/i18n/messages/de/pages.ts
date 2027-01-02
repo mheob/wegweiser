@@ -11,6 +11,8 @@ export const pages = {
 	'pages.overview.showAllOf': 'Alle ansehen: {title}',
 	'pages.overview.text': 'Hier siehst du deine nächsten Aufgaben und deine Projekte.',
 	'pages.title.invitation': 'Einladung – WEGweiser',
+	'pages.title.maintenance': 'Wartung – WEGweiser',
+	'pages.title.maintenanceEntry': 'Wartungseintrag – WEGweiser',
 	'pages.title.myTasks': 'Meine Aufgaben – WEGweiser',
 	'pages.title.notFound': 'Seite nicht gefunden – WEGweiser',
 	'pages.title.overview': 'Übersicht – WEGweiser',

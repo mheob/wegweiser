@@ -14,6 +14,9 @@ import {
 	invitations,
 	jobLeases,
 	jobRuns,
+	maintenanceDates,
+	maintenanceEntries,
+	maintenanceFiles,
 	notificationDeliveries,
 	notificationDigests,
 	notifications,
@@ -47,6 +50,8 @@ const NOTHING = {
 	expiredSignInData: 0,
 	invitations: 0,
 	jobRuns: 0,
+	maintenanceFiles: 0,
+	maintenanceParticipants: 0,
 	notificationDigests: 0,
 	notifications: 0,
 	orphanedFiles: 0,
@@ -339,6 +344,90 @@ async function addAttachment(
 }
 
 /**
+ * Adds an entry of the maintenance with one execution.
+ *
+ * @param db - The database.
+ * @param userId - Who recorded it.
+ * @param doneOn - The day it was done.
+ * @returns The ids of the entry and the date.
+ */
+// oxlint-disable-next-line max-params -- where, who and when
+async function addExecution(
+	db: Db,
+	userId: string,
+	doneOn: string,
+): Promise<{ dateId: string; entryId: string }> {
+	const [{ id: entryId }] = await db
+		.insert(maintenanceEntries)
+		.values({
+			createdBy: userId,
+			intervalCount: 1,
+			intervalUnit: 'year',
+			kind: 'inspection',
+			name: 'Übung Räumung',
+			performer: 'board',
+			place: 'Gelände',
+			reportExpected: false,
+			rhythmStart: doneOn,
+		})
+		.returning({ id: maintenanceEntries.id });
+	const [{ id: dateId }] = await db
+		.insert(maintenanceDates)
+		.values({
+			closedAt: NOW,
+			closedBy: userId,
+			doneOn,
+			due: doneOn,
+			entryId,
+			note: 'Ohne Zwischenfall',
+			originalDue: doneOn,
+			participants: 'Max Muster',
+			result: 'no_findings',
+			state: 'done',
+		})
+		.returning({ id: maintenanceDates.id });
+	return { dateId, entryId };
+}
+
+/**
+ * Adds a row of an execution with its file.
+ *
+ * @param files - The app.
+ * @param doneOn - The day of the execution.
+ * @param times - Default: confirmed, two days old.
+ * @returns The storage key.
+ */
+async function addMaintenanceFile(
+	files: Files,
+	doneOn: string,
+	times: AttachmentTimes = {},
+): Promise<string> {
+	const { confirmed = true, created = 2 } = times;
+	const { dateId } = await addExecution(files.db, files.userId, doneOn);
+	const key = await addFile(files, created);
+	await files.db.insert(maintenanceFiles).values({
+		confirmedAt: confirmed ? daysAgo(created) : null,
+		contentType: 'application/pdf',
+		createdAt: daysAgo(created),
+		dateId,
+		name: 'Bericht.pdf',
+		size: 8,
+		storageKey: key,
+		uploaderId: files.userId,
+	});
+	return key;
+}
+
+/**
+ * @param files - The app.
+ * @returns The keys of the rows of executions, sorted.
+ */
+async function maintenanceKeys(files: Files): Promise<string[]> {
+	const rows = await files.db.select({ key: maintenanceFiles.storageKey }).from(maintenanceFiles);
+	return rows.map((row: Readonly<{ key: string }>) => row.key).toSorted();
+}
+
+/**
  * @param files - The app.
  * @returns The keys of the stored files, sorted.
  */
@@ -556,6 +645,23 @@ describe('retention of attachments', () => {
 		await expect(storedKeys(files)).resolves.toStrictEqual([known]);
 	});
 
+	it('keeps a file whose row is added while the storage is listed', async () => {
+		const files = await start();
+		const taskId = await addTask(files, null);
+		const known = await addAttachment(files, taskId);
+		const added: string[] = [];
+		const list = files.storage.list.bind(files.storage);
+		vi.spyOn(files.storage, 'list').mockImplementation(async (cursor) => {
+			added.push(await addAttachment(files, taskId));
+			return list(cursor);
+		});
+
+		await expect(files.retention.run()).resolves.toMatchObject({ orphanedFiles: 0 });
+
+		expect(added).toHaveLength(1);
+		await expect(storedKeys(files)).resolves.toStrictEqual([known, ...added].toSorted());
+	});
+
 	it('fails when the storage cannot be listed', async () => {
 		const files = await start();
 		captureLogs();
@@ -637,6 +743,185 @@ describe('retention of attachments', () => {
 		expect(left).toHaveLength(102);
 		expect(left).toContain(youngest);
 		await expect(files.retention.run()).resolves.toMatchObject({ orphanedFiles: 1 });
+	});
+
+	describe('of the maintenance', () => {
+		it('keeps a confirmed file that is older than a day, beside a file of a task', async () => {
+			const files = await start();
+			const ofTask = await addAttachment(files, await addTask(files, null), { created: 30 });
+			const ofExecution = await addMaintenanceFile(files, '2027-04-01', { created: 30 });
+
+			await expect(files.retention.run()).resolves.toMatchObject({
+				maintenanceFiles: 0,
+				orphanedFiles: 0,
+			});
+			await expect(storedKeys(files)).resolves.toStrictEqual([ofTask, ofExecution].toSorted());
+		});
+
+		it('keeps it when there is no file of a task, and still removes one without a row', async () => {
+			const files = await start();
+			const key = await addMaintenanceFile(files, '2027-04-01', { created: 30 });
+			await addFile(files);
+
+			await expect(files.retention.run()).resolves.toMatchObject({ orphanedFiles: 1 });
+			await expect(storedKeys(files)).resolves.toStrictEqual([key]);
+		});
+
+		it('judges by the files of tasks and executions together whether most are unknown', async () => {
+			const files = await start();
+			const known: string[] = [];
+			const taskId = await addTask(files, null);
+			for (let index = 0; index < 11; index += 1) {
+				// oxlint-disable-next-line no-await-in-loop -- one row after the other
+				const ofTask = await addAttachment(files, taskId);
+				// oxlint-disable-next-line no-await-in-loop -- one row after the other
+				known.push(ofTask, await addMaintenanceFile(files, '2027-04-01'));
+			}
+			// More than 20, and more than half without the files of either table.
+			await addOrphans(files, 21);
+
+			await expect(files.retention.run()).resolves.toMatchObject({ orphanedFiles: 21 });
+			await expect(storedKeys(files)).resolves.toStrictEqual(known.toSorted());
+		});
+
+		it('deletes rows and files more than ten years after the execution', async () => {
+			const files = await start();
+			const exact = await addMaintenanceFile(files, '2017-06-01');
+			const younger = await addMaintenanceFile(files, '2017-06-02');
+			await addMaintenanceFile(files, '2017-05-31');
+			await addMaintenanceFile(files, '2017-05-31', { confirmed: false, created: 0.5 });
+
+			await expect(files.retention.run()).resolves.toMatchObject({
+				maintenanceFiles: 2,
+				orphanedFiles: 0,
+			});
+			await expect(maintenanceKeys(files)).resolves.toStrictEqual([exact, younger].toSorted());
+			await expect(storedKeys(files)).resolves.toStrictEqual([exact, younger].toSorted());
+		});
+
+		it('deletes only what is due when a run comes years late', async () => {
+			const files = await start(new Date('2031-06-01T03:00:00Z'));
+			const younger = await addMaintenanceFile(files, '2021-06-02');
+			await addMaintenanceFile(files, '2018-01-15');
+			await addMaintenanceFile(files, '2021-05-31');
+
+			await expect(files.retention.run()).resolves.toMatchObject({ maintenanceFiles: 2 });
+			await expect(storedKeys(files)).resolves.toStrictEqual([younger]);
+		});
+
+		it.each([
+			// Already the next day in Berlin.
+			['2027-05-31T22:30:00Z', '2017-06-01', '2017-05-31'],
+			['2028-02-29T03:00:00Z', '2018-02-28', '2018-02-27'],
+			['2028-02-28T23:30:00Z', '2018-02-28', '2018-02-27'],
+		])('counts calendar days in Berlin: %s', async (now, kept, deleted) => {
+			const files = await start(new Date(now));
+			const key = await addMaintenanceFile(files, kept);
+			await addMaintenanceFile(files, deleted);
+
+			await expect(files.retention.run()).resolves.toMatchObject({ maintenanceFiles: 1 });
+			await expect(maintenanceKeys(files)).resolves.toStrictEqual([key]);
+		});
+
+		it('deletes unconfirmed uploads after 24 hours', async () => {
+			const files = await start();
+			const young = await addMaintenanceFile(files, '2027-04-01', {
+				confirmed: false,
+				created: 0.9,
+			});
+			const confirmed = await addMaintenanceFile(files, '2027-04-01', { created: 30 });
+			await addMaintenanceFile(files, '2027-04-01', { confirmed: false, created: 1.1 });
+			await addAttachment(files, await addTask(files, null), { confirmed: false, created: 1.1 });
+
+			await expect(files.retention.run()).resolves.toMatchObject({
+				abandonedUploads: 2,
+				orphanedFiles: 0,
+			});
+			await expect(maintenanceKeys(files)).resolves.toStrictEqual([young, confirmed].toSorted());
+			await expect(storedKeys(files)).resolves.toStrictEqual([young, confirmed].toSorted());
+		});
+
+		it('keeps the abandoned uploads of tasks when deleting those of executions fails', async () => {
+			const files = await start();
+			const old = { confirmed: false, created: 1.1 };
+			const ofTask = await addAttachment(files, await addTask(files, null), old);
+			const ofExecution = await addMaintenanceFile(files, '2027-04-01', old);
+			await asOwner(files.db, async () => {
+				await files.db.execute(
+					sql`create function refuse() returns trigger language plpgsql as 'begin raise exception ''refused''; end'`,
+				);
+				await files.db.execute(
+					sql`create trigger refuse before delete on maintenance_files for each row execute function refuse()`,
+				);
+			});
+			captureLogs();
+
+			await expect(files.retention.run()).rejects.toThrow('abandonedUploads');
+			await expect(rowKeys(files)).resolves.toStrictEqual([ofTask]);
+			await expect(storedKeys(files)).resolves.toStrictEqual([ofTask, ofExecution].toSorted());
+		});
+	});
+});
+
+describe('retention of the participants of the maintenance', () => {
+	let app: TestApp | undefined;
+
+	async function start(): Promise<{
+		app: TestApp;
+		db: Db;
+		retention: RetentionService;
+		userId: string;
+	}> {
+		app = await createTestApp({ clock: { now: () => NOW } });
+		const { id: userId } = await createUser(app, { methods: ['passkey'], roles: ['board'] });
+		return { app, db: app.get<Db>(DB), retention: app.get(RetentionService), userId };
+	}
+
+	afterEach(async () => {
+		await app?.close();
+		app = undefined;
+	});
+
+	it('deletes them more than ten years after the execution, without a storage too', async () => {
+		const { db, retention, userId } = await start();
+		const old = await addExecution(db, userId, '2017-05-31');
+		const exact = await addExecution(db, userId, '2017-06-01');
+
+		await expect(retention.run()).resolves.toStrictEqual({
+			...NOTHING,
+			maintenanceParticipants: 1,
+		});
+
+		const dates = await db.select().from(maintenanceDates).orderBy(maintenanceDates.doneOn);
+		const kept = { note: 'Ohne Zwischenfall', result: 'no_findings', state: 'done' };
+
+		expect(dates).toMatchObject([
+			{ ...kept, doneOn: '2017-05-31', id: old.dateId, participants: null },
+			{ ...kept, doneOn: '2017-06-01', id: exact.dateId, participants: 'Max Muster' },
+		]);
+		await expect(retention.run()).resolves.toStrictEqual(NOTHING);
+	});
+
+	it('refuses a correction based on the state before', async () => {
+		const { app: current, db, retention, userId } = await start();
+		const { dateId } = await addExecution(db, userId, '2017-05-31');
+		await retention.run();
+		// The run also deletes sessions, by the time of the test.
+		const cookie = await signInAs(current, userId);
+		const route = ['put', `${API_PATHS.maintenance}/dates/${dateId}/record`] as const;
+		const res = await write(current, cookie, route).send({
+			doneOn: '2017-05-31',
+			note: 'Ohne Zwischenfall',
+			participants: 'Max Muster',
+			reportSeen: false,
+			result: 'no_findings',
+			revision: 1,
+		});
+
+		expect(answerOf(res)).toStrictEqual({ body: { error: 'maintenance_changed' }, status: 409 });
+		await expect(
+			db.select({ participants: maintenanceDates.participants }).from(maintenanceDates),
+		).resolves.toStrictEqual([{ participants: null }]);
 	});
 });
 

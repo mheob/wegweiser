@@ -6,6 +6,12 @@ import { assert, beforeEach, describe, expect, it, onTestFinished, vi } from 'vi
 import { SessionStore } from '#/auth/session-store';
 import { ADMIN_ME, BOARD_ME } from '#/auth/testing/example-people';
 import { FakeSession, provideFakeSession } from '#/auth/testing/fake-session-store';
+import {
+	type AttachmentAnswers,
+	exampleFile,
+	type FakeAttachmentsApi,
+	provideAttachments,
+} from '#/files/testing/fake-attachments-api';
 import { TASKS } from '#/projects/testing/example-project';
 import { provideProjects } from '#/projects/testing/fake-projects-api';
 import { guardFileDrops } from '#/shell/file-drop-guard';
@@ -14,12 +20,6 @@ import { TaskAttachments } from '#/tasks/task-attachments';
 import { TaskRouteState } from '#/tasks/task-route-state';
 import { TaskSaves } from '#/tasks/task-saves';
 import { exampleAttachment, exampleDetail } from '#/tasks/testing/example-task';
-import {
-	type AttachmentAnswers,
-	exampleFile,
-	type FakeAttachmentsApi,
-	provideAttachments,
-} from '#/tasks/testing/fake-attachments-api';
 import { settled } from '#/tasks/testing/settled';
 
 const QUOTE = exampleAttachment('a1', 'Angebot.pdf', { size: 1_572_864 });
@@ -172,6 +172,14 @@ describe(TaskAttachments, () => {
 		expect(host.textContent).toContain('weder angehängt noch geöffnet');
 		expect(host.textContent).toContain('Angebot.pdf');
 		expect(host.querySelector('a, input:not([hidden]), #file-add')).toBeNull();
+	});
+
+	it('offers nothing in an archived project while files are switched off', async () => {
+		const { host } = await render({ archived: true, attachmentsEnabled: false });
+
+		expect(host.textContent).toContain('weder angehängt noch geöffnet');
+		expect(host.textContent).toContain('Angebot.pdf');
+		expect(host.querySelector('a, button, input:not([hidden])')).toBeNull();
 	});
 
 	it('does not tell a reader without files that they are switched off', async () => {

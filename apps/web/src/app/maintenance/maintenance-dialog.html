@@ -1,0 +1,365 @@
+<dialog
+	#dialog
+	id="maintenance-form"
+	class="wg-dialog"
+	aria-labelledby="maintenance-form-title"
+	(close)="closed()"
+	(cancel)="closeRequest($event)"
+>
+	<form class="provider-form" novalidate (submit)="submit($event)">
+		<div class="provider-form__body">
+			<div class="provider-form__head">
+				<h2 id="maintenance-form-title">
+					@if (entry() === null) {
+						{{ 'maintenance.form.createTitle' | t }}
+					} @else {
+						{{ 'maintenance.form.editTitle' | t }}
+					}
+				</h2>
+
+				@if (problemKey(); as key) {
+					<app-problem-alert [text]="key | t" [takesFocus]="true" />
+				}
+				@if (listsFailed()) {
+					<app-problem-alert [text]="'maintenance.form.listsFailed' | t" />
+				}
+				@if (outdated()) {
+					<button
+						id="maintenance-latest"
+						type="button"
+						class="wg-btn wg-btn--secondary provider-form__latest"
+						[attr.aria-disabled]="busy()"
+						(click)="askForLatest()"
+					>
+						{{ 'maintenance.form.latest' | t }}
+					</button>
+				}
+				<div role="status">
+					@if (loadingLatest()) {
+						<p class="provider-form__text">{{ 'maintenance.form.latestLoading' | t }}</p>
+					} @else if (refilled()) {
+						<p class="provider-form__text">{{ 'maintenance.form.latestLoaded' | t }}</p>
+					}
+				</div>
+			</div>
+
+			<div class="wg-field" [class.wg-field--error]="problems().has('name')">
+				<label class="wg-label" for="maintenance-name">{{ 'maintenance.form.name' | t }}</label>
+				<input
+					id="maintenance-name"
+					class="wg-input"
+					type="text"
+					autocomplete="off"
+					aria-required="true"
+					[readOnly]="busy()"
+					[value]="draft().name"
+					[attr.aria-invalid]="problems().has('name')"
+					[attr.aria-describedby]="problems().has('name') ? 'maintenance-name-error' : null"
+					(input)="edit('name', $event.target)"
+				/>
+				@if (problems().get('name'); as text) {
+					<p id="maintenance-name-error" class="wg-error provider-form__text">
+						<wg-icon name="x-circle" />
+						{{ text }}
+					</p>
+				}
+			</div>
+			<div class="wg-field" [class.wg-field--error]="problems().has('place')">
+				<label class="wg-label" for="maintenance-place">{{ 'maintenance.form.place' | t }}</label>
+				<input
+					id="maintenance-place"
+					class="wg-input"
+					type="text"
+					autocomplete="off"
+					aria-required="true"
+					list="maintenance-places"
+					[readOnly]="busy()"
+					[value]="draft().place"
+					[attr.aria-invalid]="problems().has('place')"
+					[attr.aria-describedby]="problems().has('place') ? 'maintenance-place-error' : null"
+					(input)="edit('place', $event.target)"
+				/>
+				@if (problems().get('place'); as text) {
+					<p id="maintenance-place-error" class="wg-error provider-form__text">
+						<wg-icon name="x-circle" />
+						{{ text }}
+					</p>
+				}
+			</div>
+			<datalist id="maintenance-places">
+				@for (place of places(); track place) {
+					<option [value]="place"></option>
+				}
+			</datalist>
+			<div class="wg-field">
+				<label class="wg-label" for="maintenance-kind">{{ 'maintenance.form.kind' | t }}</label>
+				<select
+					id="maintenance-kind"
+					class="wg-select"
+					[disabled]="busy()"
+					(change)="editKind($event.target)"
+				>
+					@for (option of kinds; track option.value) {
+						<option [value]="option.value" [selected]="draft().kind === option.value">
+							{{ option.key | t }}
+						</option>
+					}
+				</select>
+			</div>
+			<div class="wg-field">
+				<label class="wg-label" for="maintenance-performer">{{
+					'maintenance.form.performer' | t
+				}}</label>
+				<select
+					id="maintenance-performer"
+					class="wg-select"
+					[disabled]="busy()"
+					(change)="editPerformer($event.target)"
+				>
+					@for (option of performers; track option.value) {
+						<option [value]="option.value" [selected]="draft().performer === option.value">
+							{{ option.key | t }}
+						</option>
+					}
+				</select>
+			</div>
+			@if (draft().performer === 'provider') {
+				<div class="wg-field" [class.wg-field--error]="problems().has('providerId')">
+					<label class="wg-label" for="maintenance-provider">{{
+						'maintenance.form.provider' | t
+					}}</label>
+					<select
+						id="maintenance-provider"
+						class="wg-select"
+						[disabled]="busy()"
+						[attr.aria-invalid]="problems().has('providerId')"
+						[attr.aria-describedby]="
+							problems().has('providerId') ? 'maintenance-provider-error' : null
+						"
+						(change)="edit('providerId', $event.target)"
+					>
+						<option value="" [selected]="draft().providerId === ''">
+							{{ 'maintenance.form.providerChoose' | t }}
+						</option>
+						@for (option of providerOptions(); track option.id) {
+							<option [value]="option.id" [selected]="draft().providerId === option.id">
+								@if (option.archived) {
+									{{ 'maintenance.form.providerArchived' | t: { company: option.company } }}
+								} @else {
+									{{ option.company }}
+								}
+							</option>
+						}
+					</select>
+					@if (problems().get('providerId'); as text) {
+						<p id="maintenance-provider-error" class="wg-error provider-form__text">
+							<wg-icon name="x-circle" />
+							{{ text }}
+						</p>
+					}
+				</div>
+			}
+			<div class="wg-field">
+				<label class="wg-label" for="maintenance-unit">{{ 'maintenance.form.unit' | t }}</label>
+				<select
+					id="maintenance-unit"
+					class="wg-select"
+					[disabled]="busy()"
+					(change)="editUnit($event.target)"
+				>
+					@for (option of units; track option.value) {
+						<option [value]="option.value" [selected]="draft().unit === option.value">
+							{{ option.key | t }}
+						</option>
+					}
+				</select>
+			</div>
+			@if (draft().unit !== 'once') {
+				<div class="wg-field" [class.wg-field--error]="problems().has('count')">
+					<label class="wg-label" for="maintenance-count">{{ 'maintenance.form.count' | t }}</label>
+					<input
+						id="maintenance-count"
+						class="wg-input"
+						type="text"
+						autocomplete="off"
+						inputmode="numeric"
+						[readOnly]="busy()"
+						[value]="draft().count"
+						[attr.aria-invalid]="problems().has('count')"
+						[attr.aria-describedby]="
+							problems().has('count')
+								? 'maintenance-count-error'
+								: weekly()
+									? 'maintenance-weekly'
+									: null
+						"
+						(input)="edit('count', $event.target)"
+					/>
+					@if (problems().get('count'); as text) {
+						<p id="maintenance-count-error" class="wg-error provider-form__text">
+							<wg-icon name="x-circle" />
+							{{ text }}
+						</p>
+					}
+				</div>
+				<div role="status">
+					@if (weekly() && !problems().has('count')) {
+						<p id="maintenance-weekly" class="wg-hint provider-form__text">
+							{{ 'maintenance.form.weekly' | t }}
+						</p>
+					}
+				</div>
+			}
+			@if (entry() === null) {
+				<div class="wg-field" [class.wg-field--error]="problems().has('due')">
+					<label class="wg-label" for="maintenance-due">{{ 'maintenance.form.due' | t }}</label>
+					<input
+						id="maintenance-due"
+						class="wg-input"
+						type="date"
+						autocomplete="off"
+						aria-required="true"
+						[readOnly]="busy()"
+						[value]="draft().due"
+						[attr.aria-invalid]="problems().has('due')"
+						[attr.aria-describedby]="problems().has('due') ? 'maintenance-due-error' : null"
+						(input)="edit('due', $event.target)"
+					/>
+					@if (problems().get('due'); as text) {
+						<p id="maintenance-due-error" class="wg-error provider-form__text">
+							<wg-icon name="x-circle" />
+							{{ text }}
+						</p>
+					}
+				</div>
+			}
+
+			<fieldset class="maintenance-people">
+				<legend class="wg-label">{{ 'maintenance.form.responsible' | t }}</legend>
+				@for (person of personOptions(); track person.id) {
+					<label class="wg-check">
+						<input
+							type="checkbox"
+							[checked]="person.checked"
+							[disabled]="busy()"
+							(change)="editPerson(person.id, $event.target)"
+						/>
+						{{ person.name }}
+					</label>
+				}
+				<div role="status">
+					@if (draft().responsibleIds.length === 0) {
+						<p class="wg-hint provider-form__text">{{ 'maintenance.form.responsibleNone' | t }}</p>
+					}
+				</div>
+			</fieldset>
+
+			<label class="wg-check">
+				<input
+					id="maintenance-report"
+					type="checkbox"
+					[checked]="draft().reportExpected"
+					[disabled]="busy()"
+					(change)="editReport($event.target)"
+				/>
+				{{ 'maintenance.form.report' | t }}
+			</label>
+			<label class="wg-check">
+				<input
+					id="maintenance-outage"
+					type="checkbox"
+					[checked]="draft().outage"
+					[disabled]="busy()"
+					(change)="editOutage($event.target)"
+				/>
+				{{ 'maintenance.form.outage' | t }}
+			</label>
+			@if (draft().outage) {
+				<div class="wg-field" [class.wg-field--error]="problems().has('announceDays')">
+					<label class="wg-label" for="maintenance-announce">{{
+						'maintenance.form.announceDays' | t
+					}}</label>
+					<input
+						id="maintenance-announce"
+						class="wg-input"
+						type="text"
+						autocomplete="off"
+						inputmode="numeric"
+						[readOnly]="busy()"
+						[value]="draft().announceDays"
+						[attr.aria-invalid]="problems().has('announceDays')"
+						[attr.aria-describedby]="
+							problems().has('announceDays') ? 'maintenance-announce-error' : null
+						"
+						(input)="edit('announceDays', $event.target)"
+					/>
+					@if (problems().get('announceDays'); as text) {
+						<p id="maintenance-announce-error" class="wg-error provider-form__text">
+							<wg-icon name="x-circle" />
+							{{ text }}
+						</p>
+					}
+				</div>
+			}
+
+			<div class="wg-field" [class.wg-field--error]="problems().has('note')">
+				<span class="wg-label">{{ 'maintenance.form.note' | t }}</span>
+				@defer (on immediate) {
+					<app-rich-text-editor
+						id="maintenance-note"
+						[value]="draft().note"
+						[label]="'maintenance.form.note' | t"
+						[describedBy]="problems().has('note') ? 'maintenance-note-error' : null"
+						[invalid]="problems().has('note')"
+						(changed)="editNote($event)"
+					/>
+				} @error {
+					<app-problem-alert [text]="'maintenance.form.editorError' | t" />
+				}
+				@if (problems().get('note'); as text) {
+					<p id="maintenance-note-error" class="wg-error provider-form__text">
+						<wg-icon name="x-circle" />
+						{{ text }}
+					</p>
+				}
+			</div>
+		</div>
+
+		<div class="wg-dialog__actions provider-form__actions">
+			<button
+				id="maintenance-cancel"
+				type="button"
+				class="wg-btn wg-btn--secondary"
+				[attr.aria-disabled]="busy()"
+				(click)="cancel()"
+			>
+				{{ 'maintenance.form.cancel' | t }}
+			</button>
+			<button type="submit" class="wg-btn wg-btn--primary" [attr.aria-disabled]="busy()">
+				@if (entry() === null) {
+					{{ 'maintenance.form.create' | t }}
+				} @else {
+					{{ 'maintenance.form.save' | t }}
+				}
+			</button>
+		</div>
+	</form>
+</dialog>
+
+<!-- Beside the form, not inside it: its Escape key and its close event stay its own. -->
+@if (asking(); as question) {
+	<app-confirm-dialog
+		[heading]="
+			(question === 'latest' ? 'maintenance.form.latestTitle' : 'maintenance.form.discardTitle') | t
+		"
+		[text]="
+			(question === 'latest' ? 'maintenance.form.latestText' : 'maintenance.form.discardText') | t
+		"
+		[action]="
+			(question === 'latest' ? 'maintenance.form.latest' : 'maintenance.form.discardAction') | t
+		"
+		[keep]="'maintenance.form.keep' | t"
+		(confirmed)="agree()"
+		(dismissed)="answered()"
+	/>
+}

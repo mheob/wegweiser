@@ -5,6 +5,7 @@ import { common } from '#/i18n/messages/de/common';
 import { editor } from '#/i18n/messages/de/editor';
 import { help } from '#/i18n/messages/de/help';
 import { mail } from '#/i18n/messages/de/mail';
+import { maintenance } from '#/i18n/messages/de/maintenance';
 import { notification } from '#/i18n/messages/de/notification';
 import { pages } from '#/i18n/messages/de/pages';
 import { people } from '#/i18n/messages/de/people';
@@ -30,6 +31,7 @@ export const de = {
 	...editor,
 	...help,
 	...mail,
+	...maintenance,
 	...notification,
 	...pages,
 	...people,

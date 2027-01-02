@@ -7,13 +7,13 @@ import { assert, describe, expect, it, vi } from 'vite-plus/test';
 import { BOARD_ME } from '#/auth/testing/example-people';
 import { provideFakeSession } from '#/auth/testing/fake-session-store';
 import { provideFields } from '#/fields/testing/fake-fields-api';
+import { AttachmentUploads } from '#/files/attachment-uploads';
+import { exampleFile, provideAttachments } from '#/files/testing/fake-attachments-api';
 import { provideProjects } from '#/projects/testing/fake-projects-api';
-import { AttachmentUploads } from '#/tasks/attachment-uploads';
 import { CommentDrafts } from '#/tasks/comment-drafts';
 import { TaskPanelComponent } from '#/tasks/task-panel';
 import { TaskRouteState } from '#/tasks/task-route-state';
 import { CHILD_ID, exampleDetail } from '#/tasks/testing/example-task';
-import { exampleFile, provideAttachments } from '#/tasks/testing/fake-attachments-api';
 import { provideTasks } from '#/tasks/testing/fake-tasks-api';
 
 /* The test DOM has no modal dialogs. */
@@ -99,8 +99,10 @@ describe(TaskPanelComponent, () => {
 		drafts.set(drafts.key(exampleDetail().id), plainTextToRichText('Halb'));
 		drafts.set(drafts.key(CHILD_ID), plainTextToRichText('Auch halb'));
 		const uploads = TestBed.inject(AttachmentUploads);
-		uploads.add(exampleDetail().id, [exampleFile('a.pdf')]);
-		uploads.add(CHILD_ID, [exampleFile('b.pdf')]);
+		const own = { id: exampleDetail().id, kind: 'task' } as const;
+		const child = { id: CHILD_ID, kind: 'task' } as const;
+		uploads.add(own, [exampleFile('a.pdf')]);
+		uploads.add(child, [exampleFile('b.pdf')]);
 		const host: unknown = fixture.nativeElement;
 		assert(host instanceof HTMLElement);
 
@@ -110,7 +112,7 @@ describe(TaskPanelComponent, () => {
 			expect(drafts.any()).toBe(false);
 		});
 
-		expect(uploads.uploads(exampleDetail().id)()).toStrictEqual([]);
-		expect(uploads.uploads(CHILD_ID)()).toStrictEqual([]);
+		expect(uploads.uploads(own)()).toStrictEqual([]);
+		expect(uploads.uploads(child)()).toStrictEqual([]);
 	});
 });

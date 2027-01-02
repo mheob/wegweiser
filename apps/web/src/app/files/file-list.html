@@ -1,0 +1,161 @@
+<section
+	[attr.aria-labelledby]="label()"
+	(dragover)="dragOver($event)"
+	(dragleave)="dragLeave($event)"
+	(drop)="drop($event)"
+>
+	<h3 #heading [id]="ids().title" tabindex="-1" [attr.aria-level]="headingLevel()">
+		{{ 'tasks.attachments.heading' | t }}
+	</h3>
+	@if (deleteProblem(); as text) {
+		<app-problem-alert [text]="text" />
+	}
+	@if (off()) {
+		<p class="wg-small">{{ 'tasks.attachments.off' | t }}</p>
+	}
+
+	@if (rows().length > 0) {
+		<ul class="files">
+			@for (file of rows(); track file.id) {
+				<li class="file" [id]="'file-' + file.id">
+					<div class="file__text">
+						@if (enabled()) {
+							<a download class="file__name" [id]="'file-name-' + file.id" [href]="file.address">{{
+								file.name
+							}}</a>
+						} @else {
+							<span [id]="'file-name-' + file.id">{{ file.name }}</span>
+						}
+						<span class="wg-small file__meta">
+							<span>{{ file.size }}</span>
+							<span>{{ file.person }}</span>
+							<span>{{ file.date }}</span>
+						</span>
+					</div>
+					@if (canWrite()) {
+						<button
+							type="button"
+							class="wg-btn wg-btn--tertiary wg-btn--sm"
+							[attr.data-delete]="file.id"
+							[attr.aria-describedby]="'file-name-' + file.id"
+							(click)="askDelete(file)"
+						>
+							{{ 'tasks.panel.delete' | t }}
+						</button>
+					}
+				</li>
+			}
+		</ul>
+	} @else if (uploads().length === 0) {
+		<p class="wg-small">{{ 'tasks.attachments.none' | t }}</p>
+	}
+
+	@if (uploads().length > 0) {
+		<ul class="files">
+			@for (upload of uploads(); track upload.id) {
+				<li class="file upload" [id]="upload.id">
+					<div class="file__text">
+						@if (upload.problem === null) {
+							<span [id]="upload.id + '-name'">{{ upload.name }}</span>
+							<progress
+								class="upload__bar"
+								max="1"
+								[value]="upload.progress"
+								[attr.aria-labelledby]="upload.id + '-name'"
+							></progress>
+							<span class="wg-small">{{
+								'tasks.attachments.sending' | t: { percent: upload.percent }
+							}}</span>
+						} @else {
+							<p class="wg-error upload__problem" role="alert" [id]="upload.id + '-name'">
+								<wg-icon name="x-circle" />
+								{{ upload.problem }}
+							</p>
+						}
+					</div>
+					<div class="wg-btnrow">
+						@if (upload.problem !== null && upload.retryable) {
+							<button
+								type="button"
+								class="wg-btn wg-btn--secondary wg-btn--sm"
+								[attr.data-retry]="upload.id"
+								[attr.aria-describedby]="upload.id + '-name'"
+								(click)="retry(upload.id)"
+							>
+								{{ 'tasks.attachments.retry' | t }}
+							</button>
+						}
+						<button
+							type="button"
+							class="wg-btn wg-btn--tertiary wg-btn--sm"
+							[attr.data-cancel]="upload.id"
+							[attr.aria-describedby]="upload.id + '-name'"
+							(click)="cancel(upload.id)"
+						>
+							{{
+								(upload.problem === null ? 'tasks.panel.deleteCancel' : 'tasks.attachments.remove')
+									| t
+							}}
+						</button>
+					</div>
+				</li>
+			}
+		</ul>
+	}
+	<p class="wg-sr" role="status">{{ arrived() }}</p>
+
+	<!-- For the browser's choice of files only: the button opens it. Always there, because the choice
+	     may still be open when adding is switched off. -->
+	<input
+		#chooser
+		hidden
+		multiple
+		type="file"
+		[attr.aria-labelledby]="ids().title"
+		(change)="choose(chooser)"
+	/>
+	@if (canAdd()) {
+		<div class="drop" [class.drop--over]="over()">
+			<button
+				#add
+				[id]="ids().add"
+				type="button"
+				class="wg-btn wg-btn--secondary"
+				[attr.aria-describedby]="ids().hint"
+				(click)="chooser.click()"
+			>
+				<wg-icon name="upload" />
+				{{ 'tasks.attachments.add' | t }}
+			</button>
+			<span class="wg-small">{{ 'tasks.attachments.drop' | t }}</span>
+			<p [id]="ids().hint" class="wg-small drop__hint">
+				{{ 'tasks.attachments.hint' | t: { max: max() } }}
+			</p>
+		</div>
+	}
+
+	@if (confirming(); as file) {
+		<dialog
+			#dialog
+			class="wg-dialog"
+			[attr.aria-labelledby]="ids().deleteTitle"
+			(close)="confirming.set(null)"
+		>
+			<h2 [id]="ids().deleteTitle">{{ 'tasks.panel.deleteTitle' | t: { name: file.name } }}</h2>
+			<p>{{ 'tasks.panel.deleteSubtaskText' | t }}</p>
+			<div class="wg-dialog__actions">
+				<button type="button" class="wg-btn wg-btn--secondary" (click)="closeDialog()">
+					{{ 'tasks.panel.deleteCancel' | t }}
+				</button>
+				<button
+					[id]="ids().deleteConfirm"
+					type="button"
+					class="wg-btn wg-btn--danger"
+					(click)="confirmDelete()"
+				>
+					{{ 'tasks.panel.delete' | t }}
+				</button>
+			</div>
+		</dialog>
+	}
+</section>

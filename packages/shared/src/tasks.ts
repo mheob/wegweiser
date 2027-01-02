@@ -29,8 +29,10 @@ import { amountChangeSchema, taskFieldSchema } from '#/fields';
 import { personRefSchema } from '#/person-ref';
 import { richTextSchema, richTextShapeSchema } from '#/rich-text';
 import {
+	areDistinct,
 	chosenDateSchema,
 	countSchema,
+	distinctIds,
 	positionSchema,
 	somethingToChange,
 	withoutNull,
@@ -187,16 +189,11 @@ type CreateTaskRequest = Infer<typeof createTaskSchema>;
 const duplicateTaskSchema = strictObject({ sectionId: optional(bodyIdSchema) });
 type DuplicateTaskRequest = Infer<typeof duplicateTaskSchema>;
 
-function areDistinct(values: readonly string[]): boolean {
-	return new Set(values).size === values.length;
-}
-
 const distinctAssignees = refine<Assignee[]>(
 	(list: readonly Readonly<Assignee>[]) =>
 		areDistinct(list.map((entry) => (entry.kind === 'person' ? entry.id : entry.role))),
 	'responsible must not repeat',
 );
-const distinctIds = refine<string[]>(areDistinct, 'involved must not repeat');
 
 const responsibleChangeSchema = array(assigneeSchema).check(distinctAssignees);
 const involvedChangeSchema = array(personIdSchema).check(distinctIds);

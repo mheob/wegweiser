@@ -45,6 +45,28 @@ interface AttachmentsRepository {
 	readonly remove: (attachmentId: string) => Promise<void>;
 }
 
+/** A confirmed file as a query selects it, with who uploaded it. */
+interface ListedRow extends PersonRow {
+	readonly attachmentId: string;
+	readonly createdAt: Readonly<Date>;
+	readonly fileName: string;
+	readonly size: number;
+}
+
+/**
+ * @param row - A file with who uploaded it.
+ * @returns The file.
+ */
+function listedAttachment(row: ListedRow): ListedAttachment {
+	return {
+		createdAt: row.createdAt,
+		id: row.attachmentId,
+		name: row.fileName,
+		size: row.size,
+		uploader: personRef(row),
+	};
+}
+
 /**
  * @param db - The database, or a transaction.
  * @param taskId - The task.
@@ -63,22 +85,7 @@ async function listAttachments(db: Db, taskId: string): Promise<ListedAttachment
 		.innerJoin(users, eq(users.id, taskAttachments.uploaderId))
 		.where(and(eq(taskAttachments.taskId, taskId), isNotNull(taskAttachments.confirmedAt)))
 		.orderBy(asc(taskAttachments.createdAt), asc(taskAttachments.id));
-	return rows.map(
-		(
-			row: PersonRow & {
-				readonly attachmentId: string;
-				readonly createdAt: Readonly<Date>;
-				readonly fileName: string;
-				readonly size: number;
-			},
-		) => ({
-			createdAt: row.createdAt,
-			id: row.attachmentId,
-			name: row.fileName,
-			size: row.size,
-			uploader: personRef(row),
-		}),
-	);
+	return rows.map((row: ListedRow) => listedAttachment(row));
 }
 
 /**
@@ -161,5 +168,5 @@ function createAttachmentsRepository(db: Db): AttachmentsRepository {
 	};
 }
 
-export type { AttachmentRecord, AttachmentsRepository, ListedAttachment };
-export { createAttachmentsRepository };
+export type { AttachmentRecord, AttachmentsRepository, ListedAttachment, ListedRow };
+export { createAttachmentsRepository, listedAttachment };

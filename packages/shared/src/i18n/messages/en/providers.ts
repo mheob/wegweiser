@@ -108,9 +108,8 @@ export const providers = {
 	'providers.problem.forbidden': 'You do not have the right to do that.',
 	'providers.problem.gone': 'This service provider no longer exists.',
 	'providers.problem.inUse':
-		'This company is still used in tasks, so it cannot be deleted. You can archive it instead.',
-	'providers.problem.inUseArchived':
-		'This company is still used in tasks, so it cannot be deleted.',
+		'This company is still in use, so it cannot be deleted. You can archive it instead.',
+	'providers.problem.inUseArchived': 'This company is still in use, so it cannot be deleted.',
 	'providers.problem.load': 'The service providers could not be loaded.',
 	'providers.problem.loadOne': 'The service provider could not be loaded.',
 	'providers.problem.loadTasks': 'The tasks could not be loaded.',

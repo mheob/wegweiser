@@ -7,6 +7,7 @@ export const shell = {
 	'shell.group.admin': 'Verwaltung',
 	'shell.group.board': 'Beirat',
 	'shell.logoAlt': 'Logo der WEG {address}',
+	'shell.nav.maintenance': 'Wartung',
 	'shell.nav.myTasks': 'Meine Aufgaben',
 	'shell.nav.overview': 'Übersicht',
 	'shell.nav.people': 'Personen',

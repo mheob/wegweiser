@@ -1,7 +1,7 @@
 import { MAX_ATTACHMENT_BYTES } from '@wegweiser/shared';
 import { describe, expect, it } from 'vite-plus/test';
 
-import { formatFileSize } from '#/tasks/file-size';
+import { formatFileSize } from '#/files/file-size';
 
 describe(formatFileSize, () => {
 	it.each([

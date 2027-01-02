@@ -15,6 +15,7 @@ import { HealthController } from '#/health/health.controller';
 import { IdentityController } from '#/identity/identity.controller';
 import { JobsModule } from '#/jobs/jobs.module';
 import { MailModule } from '#/mail/mail.module';
+import { MaintenanceModule } from '#/maintenance/maintenance.module';
 import { NotificationsModule } from '#/notifications/notifications.module';
 import { ProjectsModule } from '#/projects/projects.module';
 import { ProvidersModule } from '#/providers/providers.module';
@@ -38,6 +39,7 @@ const NOT_FOUND: ApiError = { error: 'not_found' };
 		FieldsModule,
 		JobsModule,
 		MailModule,
+		MaintenanceModule,
 		NotificationsModule,
 		ProjectsModule,
 		ProvidersModule,

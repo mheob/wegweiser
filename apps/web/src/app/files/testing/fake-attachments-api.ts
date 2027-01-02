@@ -3,7 +3,8 @@ import type { Provider } from '@angular/core';
 import type { ApiErrorCode, UploadTicket } from '@wegweiser/shared';
 
 import type { ApiResult } from '#/api/api-result';
-import { AttachmentsApi, type SendOptions } from '#/tasks/attachments-api';
+import { AttachmentsApi, type SendOptions } from '#/files/attachments-api';
+import { type FileOwner, filePath } from '#/files/file-owner';
 import { deferred } from '#/tasks/testing/settled';
 
 type AttachmentMethod = 'announce' | 'confirm' | 'remove' | 'send';
@@ -12,6 +13,8 @@ type AttachmentMethod = 'announce' | 'confirm' | 'remove' | 'send';
 interface AttachmentCall {
 	readonly args: readonly unknown[];
 	readonly method: AttachmentMethod;
+	/** What the file belongs to; `null` for `send`, which is not told. */
+	readonly owner: FileOwner | null;
 	/** Answers a held call. */
 	readonly answer: (refusal?: ApiErrorCode) => void;
 	/** Tells how much of a file has been sent. */
@@ -44,10 +47,10 @@ class FakeAttachmentsApi {
 		return this.calls.filter((call) => call.method === method);
 	}
 
-	public async announce(...args: readonly unknown[]): Promise<ApiResult<UploadTicket>> {
+	public async announce(owner: FileOwner, file: unknown): Promise<ApiResult<UploadTicket>> {
 		this.announced += 1;
 		const id = `file-${this.announced}`;
-		const result = await this.call('announce', args);
+		const result = await this.call('announce', [owner.id, file], { owner });
 		if (!result.ok) return result;
 		return { ok: true, value: { id, upload: { headers: {}, url: `/api/uploads/${id}` } } };
 	}
@@ -57,7 +60,7 @@ class FakeAttachmentsApi {
 		file: File,
 		{ progress, signal }: SendOptions,
 	): Promise<ApiResult> {
-		const result = this.call('send', [target, file], progress);
+		const result = this.call('send', [target, file], { progress });
 		signal.addEventListener('abort', () => {
 			this.calls.find(({ args }) => args[0] === target)?.answer('upload_failed');
 		});
@@ -65,21 +68,28 @@ class FakeAttachmentsApi {
 		return result;
 	}
 
-	public async confirm(...args: readonly unknown[]): Promise<ApiResult> {
-		return this.call('confirm', args);
+	public async confirm(owner: FileOwner, id: string): Promise<ApiResult> {
+		return this.call('confirm', [id], { owner });
 	}
 
-	public async remove(...args: readonly unknown[]): Promise<ApiResult> {
-		return this.call('remove', args);
+	public async remove(owner: FileOwner, id: string): Promise<ApiResult> {
+		return this.call('remove', [id], { owner });
+	}
+
+	public address(owner: FileOwner, id: string): string {
+		return `${filePath(owner, id)}/file`;
 	}
 
 	private async call(
 		method: AttachmentMethod,
 		args: readonly unknown[],
-		progress: (share: number) => void = noProgress,
+		{
+			owner = null,
+			progress = noProgress,
+		}: Partial<Pick<AttachmentCall, 'owner' | 'progress'>> = {},
 	): Promise<ApiResult> {
 		const { promise, resolve } = deferred<ApiErrorCode | undefined>();
-		this.calls.push({ answer: resolve, args, method, progress });
+		this.calls.push({ answer: resolve, args, method, owner, progress });
 		if (this.answers.hold?.includes(method) !== true) resolve(this.answers.refuse?.[method]);
 		const refusal = await promise;
 		return refusal === undefined ? { ok: true, value: undefined } : { error: refusal, ok: false };

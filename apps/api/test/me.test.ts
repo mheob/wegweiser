@@ -44,7 +44,7 @@ describe('the signed-in person (GET /api/me)', () => {
 			locale: 'de',
 			methods: { passkeys: 1, password: false, sso: [], totp: false },
 			name: 'Erika Beispiel',
-			permissions: ['amounts.read', 'providers.manage'],
+			permissions: ['amounts.read', 'providers.manage', 'maintenance.manage'],
 			roles: ['board'],
 			setupComplete: true,
 		});
