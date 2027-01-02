@@ -31,6 +31,7 @@ import {
 	changeDate,
 	changeEntry,
 	closeDate,
+	invalidRequest,
 	requireState,
 } from '#/maintenance/maintenance-change';
 import { MaintenanceDetails } from '#/maintenance/maintenance-details';
@@ -58,11 +59,6 @@ const NOTHING_RECORDED = {
 /** The fields of a record that an answer holds as they were sent. */
 const RECORD_FIELDS = ['doneOn', 'note', 'participants', 'result'] as const;
 type DoneRecord = Readonly<Pick<MaintenanceDate, 'reportSeenAt' | (typeof RECORD_FIELDS)[number]>>;
-
-/** @returns The refusal of a day that fits neither the date nor the clock. */
-function invalidRequest(): ApiCodeException {
-	return new ApiCodeException(HttpStatus.BAD_REQUEST, 'invalid_request');
-}
 
 /**
  * @param change - The change that closes a date.

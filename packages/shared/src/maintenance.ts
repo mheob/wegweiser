@@ -29,7 +29,7 @@ import {
 import { attachmentSchema } from '#/attachments';
 import { shownProviderSchema } from '#/fields';
 import { EXECUTION_RESULTS } from '#/maintenance-results';
-import { weeklyLogSchema } from '#/maintenance-week-log';
+import { maintenanceConfirmationSchema, weeklyLogSchema } from '#/maintenance-week-log';
 import { isWeekly } from '#/maintenance-weeks';
 import { personRefSchema } from '#/person-ref';
 import { richTextSchema, richTextShapeSchema } from '#/rich-text';
@@ -88,6 +88,9 @@ const MAINTENANCE_EVENT_KINDS = [
 	'past',
 	'file_added',
 	'file_removed',
+	'weeks_confirmed',
+	'weeks_dropped',
+	'weeks_reset',
 ] as const;
 type MaintenanceEventKind = (typeof MAINTENANCE_EVENT_KINDS)[number];
 
@@ -369,6 +372,8 @@ const maintenanceEventSchema = object({
 	id: string(),
 	kind: zodEnum(MAINTENANCE_EVENT_KINDS),
 	occurredAt: timestampSchema,
+	/** The Mondays of the weeks of a `weeks_…` event, oldest first. */
+	weeks: optional(array(dateSchema)),
 });
 type MaintenanceEvent = Infer<typeof maintenanceEventSchema>;
 
@@ -376,6 +381,10 @@ type MaintenanceEvent = Infer<typeof maintenanceEventSchema>;
 const maintenanceDetailSchema = extend(listedMaintenanceSchema, {
 	/** Set when the change moved the start of an announced outage and removed the tick. */
 	announcementReset: optional(literal(true)),
+	/** Of the weeks that the change confirmed: where their files go. */
+	confirmationId: optional(uuid()),
+	/** Of a weekly entry, oldest first; the marks of its weeks name them. */
+	confirmations: array(maintenanceConfirmationSchema),
 	/** Whether files can be added: false without a configured storage. */
 	filesEnabled: boolean(),
 	history: array(maintenanceEventSchema),

@@ -216,6 +216,13 @@ export const maintenance = {
 	'maintenance.history.resumed': 'entry resumed',
 	'maintenance.history.title': 'History',
 	'maintenance.history.updated': 'entry changed ({fields})',
+	'maintenance.history.week': '{week}/{year}',
+	'maintenance.history.weeksConfirmed':
+		'{count, plural, one {week} other {weeks}} confirmed ({weeks})',
+	'maintenance.history.weeksDropped':
+		'{count, plural, one {week} other {weeks}} recorded as dropped ({weeks})',
+	'maintenance.history.weeksReset':
+		'{count, plural, one {week} other {weeks}} taken back ({weeks})',
 	'maintenance.interval.month': '{count, plural, one {every month} other {every # months}}',
 	'maintenance.interval.once': 'once',
 	'maintenance.interval.week': '{count, plural, one {every week} other {every # weeks}}',

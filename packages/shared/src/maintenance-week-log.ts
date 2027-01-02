@@ -1,4 +1,4 @@
-// The weeks of a weekly entry as they are answered. Apart from `#/maintenance-weekly`, which needs
+// The weeks of a weekly entry and their confirmations as they are answered. Apart from `#/maintenance-weekly`, which needs
 // `#/maintenance`, and which answers entries with their weeks.
 // zod/mini with named imports, as in `#/api`.
 import {
@@ -12,7 +12,9 @@ import {
 	type infer as Infer,
 } from 'zod/mini';
 
+import { attachmentSchema } from '#/attachments';
 import { EXECUTION_RESULTS } from '#/maintenance-results';
+import { personRefSchema } from '#/person-ref';
 
 const MARK_STATES = ['confirmed', 'dropped'] as const;
 
@@ -36,5 +38,14 @@ type WeekMark = Infer<typeof weekMarkSchema>;
 const weeklyLogSchema = object({ marks: array(weekMarkSchema), periods: array(weekPeriodSchema) });
 type WeeklyLog = Infer<typeof weeklyLogSchema>;
 
-export type { WeeklyLog, WeekMark, WeekPeriod };
-export { MARK_STATES, weeklyLogSchema };
+/** The weeks confirmed in one step, which share their files. */
+const maintenanceConfirmationSchema = object({
+	createdAt: iso.datetime(),
+	createdBy: personRefSchema,
+	files: array(attachmentSchema),
+	id: uuid(),
+});
+type MaintenanceConfirmation = Infer<typeof maintenanceConfirmationSchema>;
+
+export type { MaintenanceConfirmation, WeeklyLog, WeekMark, WeekPeriod };
+export { maintenanceConfirmationSchema, MARK_STATES, weeklyLogSchema };

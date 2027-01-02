@@ -55,6 +55,8 @@ interface MaintenanceEventData {
 	readonly rhythmStart?: string;
 	/** The id of the file of a `file_…` event. */
 	readonly file?: string;
+	/** The Mondays of the weeks of a `weeks_…` event, oldest first. */
+	readonly weeks?: readonly string[];
 }
 
 interface NewMaintenanceEvent {
@@ -109,7 +111,7 @@ interface MaintenanceRepository {
 	/** Changes at least one column. */
 	readonly update: (entryId: string, changes: EntryChanges) => Promise<void>;
 	readonly raiseRevision: (entryId: string) => Promise<void>;
-	/** Its dates, responsible people and events go with it. */
+	/** Its dates, weeks, responsible people and events go with it. */
 	readonly remove: (entryId: string) => Promise<void>;
 	/** @returns The active people who can be made responsible, unsorted. */
 	readonly people: () => Promise<PersonRef[]>;

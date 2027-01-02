@@ -187,6 +187,7 @@ describe('the maintenance api', () => {
 
 			expect(entry).toStrictEqual({
 				announceDays: 7,
+				confirmations: [],
 				dates: [
 					{
 						announcedOn: null,

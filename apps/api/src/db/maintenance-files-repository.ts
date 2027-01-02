@@ -1,4 +1,4 @@
-import { and, asc, eq, isNotNull } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, or } from 'drizzle-orm';
 
 import {
 	type ListedAttachment,
@@ -7,9 +7,9 @@ import {
 } from '#/db/attachments-repository';
 import type { Db } from '#/db/client';
 import { PERSON_COLUMNS } from '#/db/projects-repository';
-import { maintenanceDates, maintenanceFiles, users } from '#/db/schema';
+import { maintenanceConfirmations, maintenanceDates, maintenanceFiles, users } from '#/db/schema';
 
-/** A file of an execution, as stored. */
+/** A file of an execution or of confirmed weeks, as stored. */
 interface MaintenanceFileRecord extends Readonly<
 	Omit<typeof maintenanceFiles.$inferSelect, 'confirmedAt' | 'createdAt'>
 > {
@@ -18,9 +18,10 @@ interface MaintenanceFileRecord extends Readonly<
 	readonly confirmedAt: Readonly<Date> | null;
 }
 
-/** A confirmed file with its date and who uploaded it. */
+/** A confirmed file with what it belongs to and who uploaded it. */
 interface ListedMaintenanceFile extends ListedAttachment {
-	readonly dateId: string;
+	/** The id of its date or of its confirmation. */
+	readonly ownerId: string | null;
 }
 
 /** A file that is announced, not yet confirmed. */
@@ -30,7 +31,7 @@ type NewMaintenanceFile = Readonly<Omit<MaintenanceFileRecord, 'confirmedAt' | '
 interface MaintenanceFilesRepository {
 	/** @returns The file, confirmed or not, or `null`. */
 	readonly findById: (fileId: string) => Promise<MaintenanceFileRecord | null>;
-	/** @returns The confirmed files of all dates of the entry, oldest first. */
+	/** @returns The confirmed files of all dates and confirmations of the entry, oldest first. */
 	readonly ofEntry: (entryId: string) => Promise<ListedMaintenanceFile[]>;
 	/** @returns The new file's id. */
 	readonly create: (file: NewMaintenanceFile) => Promise<string>;
@@ -39,6 +40,8 @@ interface MaintenanceFilesRepository {
 	readonly remove: (fileId: string) => Promise<void>;
 	/** @returns The storage keys of the removed rows, unconfirmed ones included. */
 	readonly removeOfDate: (dateId: string) => Promise<string[]>;
+	/** @returns The storage keys of the removed rows, unconfirmed ones included. */
+	readonly removeOfConfirmations: (confirmationIds: readonly string[]) => Promise<string[]>;
 }
 
 /**
@@ -72,28 +75,49 @@ function createMaintenanceFilesRepository(db: Db): MaintenanceFilesRepository {
 		},
 
 		async ofEntry(entryId) {
+			const ofEntry = or(
+				eq(maintenanceDates.entryId, entryId),
+				eq(maintenanceConfirmations.entryId, entryId),
+			);
 			const rows = await db
 				.select({
 					...PERSON_COLUMNS,
 					attachmentId: maintenanceFiles.id,
+					confirmationId: maintenanceFiles.confirmationId,
 					createdAt: maintenanceFiles.createdAt,
-					// Of the joined date: the column of the file is null for one of confirmed weeks.
-					dateId: maintenanceDates.id,
+					dateId: maintenanceFiles.dateId,
 					fileName: maintenanceFiles.name,
 					size: maintenanceFiles.size,
 				})
 				.from(maintenanceFiles)
-				.innerJoin(maintenanceDates, eq(maintenanceDates.id, maintenanceFiles.dateId))
+				.leftJoin(maintenanceDates, eq(maintenanceDates.id, maintenanceFiles.dateId))
+				.leftJoin(
+					maintenanceConfirmations,
+					eq(maintenanceConfirmations.id, maintenanceFiles.confirmationId),
+				)
 				.innerJoin(users, eq(users.id, maintenanceFiles.uploaderId))
-				.where(and(eq(maintenanceDates.entryId, entryId), isNotNull(maintenanceFiles.confirmedAt)))
+				.where(and(ofEntry, isNotNull(maintenanceFiles.confirmedAt)))
 				.orderBy(asc(maintenanceFiles.createdAt), asc(maintenanceFiles.id));
-			return rows.map((row: ListedRow & { readonly dateId: string }) =>
-				Object.assign(listedAttachment(row), { dateId: row.dateId }),
+			return rows.map(
+				(
+					row: ListedRow & {
+						readonly confirmationId: string | null;
+						readonly dateId: string | null;
+					},
+				) => Object.assign(listedAttachment(row), { ownerId: row.dateId ?? row.confirmationId }),
 			);
 		},
 
 		async remove(fileId) {
 			await db.delete(maintenanceFiles).where(eq(maintenanceFiles.id, fileId));
+		},
+
+		async removeOfConfirmations(confirmationIds) {
+			const rows = await db
+				.delete(maintenanceFiles)
+				.where(inArray(maintenanceFiles.confirmationId, [...confirmationIds]))
+				.returning({ key: maintenanceFiles.storageKey });
+			return rows.map((row: Readonly<{ key: string }>) => row.key);
 		},
 
 		async removeOfDate(dateId) {
@@ -106,5 +130,5 @@ function createMaintenanceFilesRepository(db: Db): MaintenanceFilesRepository {
 	};
 }
 
-export type { ListedMaintenanceFile, MaintenanceFileRecord };
+export type { ListedMaintenanceFile, MaintenanceFileRecord, NewMaintenanceFile };
 export { createMaintenanceFilesRepository };

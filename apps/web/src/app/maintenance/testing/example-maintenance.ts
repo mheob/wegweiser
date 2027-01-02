@@ -170,6 +170,7 @@ function exampleMaintenance(today: string = todayInBerlin(new Date())): ListedMa
 function exampleDetail(changes: Partial<MaintenanceDetail> = {}): MaintenanceDetail {
 	return {
 		...exampleEntry(1, { name: 'Wartung Aufzug 1', place: 'Aufzug 1' }),
+		confirmations: [],
 		filesEnabled: true,
 		history: [],
 		reopenableDateId: null,

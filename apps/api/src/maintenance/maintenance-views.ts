@@ -124,6 +124,7 @@ function toEvent(
 		id,
 		kind,
 		occurredAt: occurredAt.toISOString(),
+		weeks: data.weeks === undefined ? undefined : [...data.weeks],
 	};
 }
 
@@ -202,9 +203,18 @@ async function listMaintenance(db: Db): Promise<ListedMaintenance[]> {
 }
 
 /**
+ * @param files - The files of an entry.
+ * @returns Those of one of its dates or confirmations, as the api answers them.
+ */
+function filesByOwner(files: readonly ListedMaintenanceFile[]): (ownerId: string) => Attachment[] {
+	const byOwner = groupBy(files, ({ ownerId }: ListedMaintenanceFile) => ownerId);
+	return (ownerId) => (byOwner.get(ownerId) ?? []).map((file) => toAttachment(file));
+}
+
+/**
  * @param db - The database, or the transaction of a change.
  * @param entryId - The entry.
- * @returns It with all its dates and their files, and its history, or `null` when there is none.
+ * @returns It with all its dates, confirmations and their files, and its history, or `null` when there is none.
  *   Whether files can be added is for `MaintenanceDetails` to say.
  */
 async function maintenanceDetail(
@@ -220,11 +230,16 @@ async function maintenanceDetail(
 	const dates = await repository.dates(entryId);
 	const events = await repository.events(entryId);
 	const files = await createMaintenanceFilesRepository(db).ofEntry(entryId);
-	const byDate = groupBy(files, ({ dateId }: ListedMaintenanceFile) => dateId);
-	const filesOf = (dateId: string): Attachment[] =>
-		(byDate.get(dateId) ?? []).map((file) => toAttachment(file));
+	const confirmations = await createMaintenanceWeeksRepository(db).confirmations(entryId);
+	const filesOf = filesByOwner(files);
 	return {
 		...entry,
+		confirmations: confirmations.map(({ createdAt, createdBy, id }) => ({
+			createdAt: createdAt.toISOString(),
+			createdBy,
+			files: filesOf(id),
+			id,
+		})),
 		dates: dates.map((date) => toDate(date, filesOf(date.id))),
 		history: events.map((event) => toEvent(event, files)),
 		reopenableDateId: reversibleClosing(record, dates, events)?.dateId ?? null,

@@ -219,6 +219,13 @@ export const maintenanceArea = {
 	'maintenance.history.resumed': 'Eintrag fortgesetzt',
 	'maintenance.history.title': 'Verlauf',
 	'maintenance.history.updated': 'Eintrag geändert ({fields})',
+	'maintenance.history.week': 'KW {week}/{year}',
+	'maintenance.history.weeksConfirmed':
+		'{count, plural, one {Woche} other {Wochen}} bestätigt ({weeks})',
+	'maintenance.history.weeksDropped':
+		'{count, plural, one {Woche} other {Wochen}} als entfallen eingetragen ({weeks})',
+	'maintenance.history.weeksReset':
+		'{count, plural, one {Woche} other {Wochen}} zurückgenommen ({weeks})',
 	'maintenance.interval.month': '{count, plural, one {jeden Monat} other {alle # Monate}}',
 	'maintenance.interval.once': 'einmalig',
 	'maintenance.interval.week': '{count, plural, one {jede Woche} other {alle # Wochen}}',

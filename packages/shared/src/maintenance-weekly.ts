@@ -3,17 +3,13 @@
 import {
 	array,
 	enum as zodEnum,
-	iso,
 	maxLength,
 	minLength,
-	object,
 	refine,
 	strictObject,
-	uuid,
 	type infer as Infer,
 } from 'zod/mini';
 
-import { attachmentSchema } from '#/attachments';
 import {
 	dropReasonSchema,
 	enteredDaySchema,
@@ -22,7 +18,6 @@ import {
 	revisionSchema,
 } from '#/maintenance';
 import { weekStartOf } from '#/maintenance-weeks';
-import { personRefSchema } from '#/person-ref';
 import { areDistinct } from '#/schema-parts';
 
 /** Two years of weeks. */
@@ -75,24 +70,11 @@ type DropWeeksRequest = Infer<typeof dropWeeksSchema>;
 const resetWeeksSchema = strictObject({ revision: revisionSchema, weeks: weekListSchema });
 type ResetWeeksRequest = Infer<typeof resetWeeksSchema>;
 
-/** The weeks confirmed in one step, which share their files. */
-const maintenanceConfirmationSchema = object({
-	createdAt: iso.datetime(),
-	createdBy: personRefSchema,
-	files: array(attachmentSchema),
-	id: uuid(),
-});
-type MaintenanceConfirmation = Infer<typeof maintenanceConfirmationSchema>;
-
-export type { ConfirmWeeksRequest, DropWeeksRequest, MaintenanceConfirmation, ResetWeeksRequest };
+export type { ConfirmWeeksRequest, DropWeeksRequest, ResetWeeksRequest };
+export { confirmWeeksSchema, dropWeeksSchema, MAX_WEEKS_AT_ONCE, resetWeeksSchema };
 export {
-	confirmWeeksSchema,
-	dropWeeksSchema,
+	type MaintenanceConfirmation,
 	maintenanceConfirmationSchema,
-	MAX_WEEKS_AT_ONCE,
-	resetWeeksSchema,
-};
-export {
 	type WeeklyLog,
 	type WeekMark,
 	type WeekPeriod,

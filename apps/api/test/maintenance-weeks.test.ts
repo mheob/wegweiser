@@ -28,6 +28,7 @@ import {
 	send,
 	startMaintenance,
 } from '#test/maintenance';
+import { WEEKLY, createWeekly } from '#test/maintenance-weeks';
 import type { TestApp } from '#test/test-app';
 import { answerOf } from '#test/users';
 
@@ -39,17 +40,6 @@ const LOGGED = { body: { error: 'maintenance_logged' }, status: 409 };
 const DONE = { body: {}, status: 204 };
 
 type NewWeek = typeof maintenanceWeeks.$inferInsert;
-
-const WEEKLY: Changes = {
-	due: '2026-11-04',
-	interval: { count: 1, unit: 'week' },
-	name: 'Sichtprüfung Treppenhaus',
-	performer: 'house_staff',
-};
-
-async function createWeekly(setup: Setup, changes: Changes = {}): Promise<string> {
-	return create(setup, { ...WEEKLY, ...changes });
-}
 
 async function periodsOf(setup: Setup, id: string): Promise<WeekPeriod[]> {
 	const entry = await read(setup, id);

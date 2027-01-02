@@ -1,0 +1,2 @@
+ALTER TABLE "maintenance_events" DROP CONSTRAINT "maintenance_events_kind_check";--> statement-breakpoint
+ALTER TABLE "maintenance_events" ADD CONSTRAINT "maintenance_events_kind_check" CHECK ("maintenance_events"."kind" in ('created', 'updated', 'ended', 'resumed', 'due', 'appointment', 'outage', 'announced', 'done', 'dropped', 'record', 'report', 'reopened', 'past', 'file_added', 'file_removed', 'weeks_confirmed', 'weeks_dropped', 'weeks_reset'));

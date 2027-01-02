@@ -321,8 +321,25 @@ describe('maintenance responses', () => {
 		const detail = {
 			...entry,
 			announcementReset: true,
+			confirmationId: '4f6d3c52-6a0e-4a55-9d0c-2f7f8c1b7a01',
+			confirmations: [
+				{
+					createdAt: '2027-03-03T08:00:00.000Z',
+					createdBy: event.actor,
+					files: [],
+					id: '4f6d3c52-6a0e-4a55-9d0c-2f7f8c1b7a01',
+				},
+			],
 			filesEnabled: true,
 			history: [
+				{
+					...event,
+					date: null,
+					fields: [],
+					id: '15',
+					kind: 'weeks_confirmed',
+					weeks: ['2027-02-22'],
+				},
 				{ ...event, fields: [], file: null, id: '14', kind: 'file_removed' },
 				{ ...event, fields: [], file: 'Bericht.pdf', id: '13', kind: 'file_added' },
 				event,

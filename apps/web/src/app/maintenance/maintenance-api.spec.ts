@@ -21,6 +21,7 @@ const URL = `${LIST_URL}/${ENTRY.id}`;
 const DATE = exampleDate(1).id;
 const DETAIL: MaintenanceDetail = {
 	...ENTRY,
+	confirmations: [],
 	filesEnabled: true,
 	history: [],
 	reopenableDateId: null,

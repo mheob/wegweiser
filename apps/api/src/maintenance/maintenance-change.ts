@@ -9,6 +9,7 @@ import {
 	type MaintenanceRepository,
 	createMaintenanceRepository,
 } from '#/db/maintenance-repository';
+import { createMaintenanceWeeksRepository } from '#/db/maintenance-weeks-repository';
 import { intervalOf } from '#/maintenance/maintenance-views';
 
 // What every change of an entry, or of one of its dates, goes through.
@@ -32,6 +33,16 @@ interface EntryChange {
 /** @returns The answer for an entry that does not exist. */
 function notFound(): ApiCodeException {
 	return new ApiCodeException(HttpStatus.NOT_FOUND, 'not_found');
+}
+
+/** @returns The refusal of what fits neither the entry nor the clock. */
+function invalidRequest(): ApiCodeException {
+	return new ApiCodeException(HttpStatus.BAD_REQUEST, 'invalid_request');
+}
+
+/** @returns The refusal of a change of something that is closed already, or not in the needed state. */
+function dateClosed(): ApiCodeException {
+	return new ApiCodeException(HttpStatus.CONFLICT, 'maintenance_date_closed');
 }
 
 /** @returns The refusal of a change that is based on an older state. */
@@ -132,6 +143,31 @@ async function withLockedDate<T>(
 }
 
 /**
+ * Runs something with the weeks confirmed in one step, as `withLockedEntry` with their entry.
+ *
+ * @param db - The database.
+ * @param confirmationId - The confirmation.
+ * @param fn - What to do.
+ * @returns What `fn` returns, after the commit.
+ * @throws {ApiCodeException} 404 `not_found`.
+ */
+// oxlint-disable-next-line max-params -- where, which confirmation and what
+async function withLockedConfirmation<T>(
+	db: Db,
+	confirmationId: string,
+	fn: (change: EntryChange) => Promise<T>,
+): Promise<T> {
+	const entryId = await createMaintenanceWeeksRepository(db).entryOfConfirmation(confirmationId);
+	if (entryId === null) throw notFound();
+	return withLockedEntry(db, entryId, async (change) => {
+		// Again under the lock: its last week may have been taken back since.
+		const weeks = createMaintenanceWeeksRepository(change.tx);
+		if ((await weeks.entryOfConfirmation(confirmationId)) === null) throw notFound();
+		return fn(change);
+	});
+}
+
+/**
  * Runs a change of one date, as `withLockedDate`, and raises the revision of its entry.
  *
  * @param db - The database.
@@ -159,9 +195,7 @@ async function changeDate<T>(
  * @throws {ApiCodeException} 409 `maintenance_date_closed` for a date in another state.
  */
 function requireState(date: DateRecord, states: readonly DateRecord['state'][]): void {
-	if (!states.includes(date.state)) {
-		throw new ApiCodeException(HttpStatus.CONFLICT, 'maintenance_date_closed');
-	}
+	if (!states.includes(date.state)) throw dateClosed();
 }
 
 /** How a date ends. */
@@ -222,7 +256,10 @@ export {
 	changeDate,
 	changeEntry,
 	closeDate,
+	dateClosed,
+	invalidRequest,
 	notFound,
 	requireState,
+	withLockedConfirmation,
 	withLockedDate,
 };
