@@ -16,7 +16,7 @@ const TURNING_KINDS = new Set<MaintenanceEventKind>([
 /** A closing that can be taken back. */
 interface ReversibleClosing {
 	readonly dateId: string;
-	/** The start of the rhythm before it. */
+	/** The start of the rhythm once it is taken back. */
 	readonly rhythmStart: string;
 }
 
@@ -31,6 +31,29 @@ function creatorOfUntouched(dates: readonly DateRecord[]): string | null {
 	const { appointmentDate, due, originalDue, outageFromDate } = open;
 	const isPlanned = appointmentDate !== null || outageFromDate !== null || due !== originalDue;
 	return isPlanned ? null : open.createdByDateId;
+}
+
+/**
+ * A new interval starts the rhythm at the open date. One that came after the closing would have
+ * started it at the closed date, had that been open.
+ *
+ * @param date - The date that was closed.
+ * @param events - The history of its entry, newest first.
+ * @returns The start of the rhythm with this date open again, or `null` when its closing is not in
+ *   the history.
+ */
+function startBefore(
+	date: Pick<DateRecord, 'due' | 'id'>,
+	events: readonly MaintenanceEventRecord[],
+): string | null {
+	const closing = events.find(
+		({ dateId, kind }) => dateId === date.id && CLOSING_KINDS.includes(kind),
+	);
+	if (closing === undefined) return null;
+	const hasNewInterval = events
+		.slice(0, events.indexOf(closing))
+		.some(({ data, kind }) => kind === 'updated' && data.fields?.includes('interval') === true);
+	return hasNewInterval ? date.due : (closing.data.rhythmStart ?? null);
 }
 
 /**
@@ -50,12 +73,10 @@ function reversibleClosing(
 			? creatorOfUntouched(dates)
 			: (events.find(({ kind }) => TURNING_KINDS.has(kind))?.dateId ?? null);
 	// An entry ended by hand ends with an event of its own, which names no date.
-	if (dateId === null) return null;
-	const closing = events.find(
-		(event) => event.dateId === dateId && CLOSING_KINDS.includes(event.kind),
-	);
-	const rhythmStart = closing?.data.rhythmStart;
-	return rhythmStart === undefined ? null : { dateId, rhythmStart };
+	const date = dates.find(({ id }) => id === dateId);
+	if (date === undefined) return null;
+	const rhythmStart = startBefore(date, events);
+	return rhythmStart === null ? null : { dateId: date.id, rhythmStart };
 }
 
 export { reversibleClosing };
