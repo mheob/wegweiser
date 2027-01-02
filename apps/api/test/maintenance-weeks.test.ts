@@ -5,6 +5,7 @@ import {
 	type MaintenanceDetail,
 	type WeekPeriod,
 } from '@wegweiser/shared';
+import { eq, sql } from 'drizzle-orm';
 import { afterEach, describe, expect, it } from 'vite-plus/test';
 
 import {
@@ -241,6 +242,30 @@ describe('weekly entries of the maintenance', () => {
 		});
 	});
 
+	describe('the history', () => {
+		it('records ending and resuming', async () => {
+			const setup = await start();
+			const id = await createWeekly(setup);
+			await end(setup, id, 1);
+
+			const entry = await resume(setup, id, '2027-01-10', 2);
+
+			expect(entry.history.map(({ kind }) => kind)).toStrictEqual(['resumed', 'ended', 'created']);
+		});
+
+		it('stays, as the weeks do, when an ended entry is ended again', async () => {
+			const setup = await start();
+			const id = await createWeekly(setup);
+			await end(setup, id, 1);
+			setup.setTime('2027-01-20T09:00:00.000Z');
+
+			const entry = await end(setup, id, 2);
+
+			expect(entry.weekly?.periods).toStrictEqual([{ from: '2026-11-02', to: '2026-12-28' }]);
+			expect(entry.history.map(({ kind }) => kind)).toStrictEqual(['ended', 'created']);
+		});
+	});
+
 	describe('resuming', () => {
 		it.each([
 			['a day before the end', '2026-12-01', '2027-01-04'],
@@ -361,6 +386,26 @@ describe('weekly entries of the maintenance', () => {
 			['state', 'confirmed without a confirmation', () => ({ result: 'no_findings' })],
 			['state', 'dropped without a reason', () => ({ state: 'dropped' })],
 			[
+				'state',
+				'dropped with a result',
+				() => ({ reason: 'Feiertage', result: 'no_findings', state: 'dropped' }),
+			],
+			[
+				'state',
+				'dropped with a note',
+				() => ({ note: 'Laub', reason: 'Feiertage', state: 'dropped' }),
+			],
+			[
+				'state',
+				'dropped with a confirmation',
+				(confirmationId) => ({ confirmationId, reason: 'Feiertage', state: 'dropped' }),
+			],
+			[
+				'state',
+				'confirmed with a reason',
+				(confirmationId) => ({ confirmationId, reason: 'Feiertage', result: 'no_findings' }),
+			],
+			[
 				'defect',
 				'a defect without a note',
 				(confirmationId) => ({ confirmationId, result: 'defect' }),
@@ -381,6 +426,42 @@ describe('weekly entries of the maintenance', () => {
 			await expect(
 				failureOf(async () => setup.db.insert(maintenanceWeeks).values(row)),
 			).resolves.toContain(`maintenance_weeks_${name}_check`);
+		});
+
+		it('refuse a result that is none', async () => {
+			const setup = await start();
+			const entryId = await createWeekly(setup);
+			await addMarks(setup, entryId);
+
+			await expect(
+				failureOf(async () =>
+					setup.db
+						.update(maintenanceWeeks)
+						.set({ result: sql`'unknown'` })
+						.where(eq(maintenanceWeeks.state, 'confirmed')),
+				),
+			).resolves.toContain('maintenance_weeks_result_check');
+		});
+
+		it('refuse a file of both a date and a confirmation', async () => {
+			const setup = await start();
+			const dated = await create(setup);
+			const { dates } = await read(setup, dated);
+			const confirmationId = await addMarks(setup, await createWeekly(setup));
+
+			await expect(
+				failureOf(async () =>
+					setup.db.insert(maintenanceFiles).values({
+						confirmationId,
+						contentType: 'application/pdf',
+						dateId: dates[0].id,
+						name: 'Liste.pdf',
+						size: 8,
+						storageKey: 'attachments/both',
+						uploaderId: setup.board.id,
+					}),
+				),
+			).resolves.toContain('maintenance_files_owner_check');
 		});
 
 		it('refuse a file of neither a date nor a confirmation', async () => {

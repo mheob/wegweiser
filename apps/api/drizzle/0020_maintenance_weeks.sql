@@ -46,4 +46,18 @@ CREATE UNIQUE INDEX "maintenance_week_periods_open_idx" ON "maintenance_week_per
 CREATE INDEX "maintenance_weeks_confirmation_id_idx" ON "maintenance_weeks" USING btree ("confirmation_id");--> statement-breakpoint
 ALTER TABLE "maintenance_files" ADD CONSTRAINT "maintenance_files_confirmation_id_maintenance_confirmations_id_fk" FOREIGN KEY ("confirmation_id") REFERENCES "public"."maintenance_confirmations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "maintenance_files_confirmation_id_idx" ON "maintenance_files" USING btree ("confirmation_id","created_at");--> statement-breakpoint
-ALTER TABLE "maintenance_files" ADD CONSTRAINT "maintenance_files_owner_check" CHECK (num_nonnulls("maintenance_files"."date_id", "maintenance_files"."confirmation_id") = 1);
+ALTER TABLE "maintenance_files" ADD CONSTRAINT "maintenance_files_owner_check" CHECK (num_nonnulls("maintenance_files"."date_id", "maintenance_files"."confirmation_id") = 1);--> statement-breakpoint
+-- Custom SQL: weekly entries from before have single dates. They are checked by weeks from now on: one
+-- in use from the week of its open date, which goes. Closed dates stay as history.
+INSERT INTO "maintenance_week_periods" ("entry_id", "from_week")
+SELECT d."entry_id", date_trunc('week', d."due")::date
+FROM "maintenance_dates" d
+JOIN "maintenance_entries" e ON e."id" = d."entry_id"
+WHERE e."interval_unit" = 'week' AND e."interval_count" = 1 AND e."ended_at" IS NULL AND d."state" = 'open';--> statement-breakpoint
+UPDATE "maintenance_entries" e SET "rhythm_start" = p."from_week"
+FROM "maintenance_week_periods" p
+WHERE p."entry_id" = e."id";--> statement-breakpoint
+DELETE FROM "maintenance_dates" d USING "maintenance_entries" e
+WHERE e."id" = d."entry_id" AND e."interval_unit" = 'week' AND e."interval_count" = 1 AND d."state" = 'open';--> statement-breakpoint
+UPDATE "maintenance_entries" SET "report_expected" = false, "announce_days" = NULL
+WHERE "interval_unit" = 'week' AND "interval_count" = 1;

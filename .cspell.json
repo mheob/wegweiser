@@ -175,6 +175,7 @@
 		"tmpl",
 		"totp",
 		"transloco",
+		"trunc",
 		"tsconfigs",
 		"tsgolint",
 		"tsrs",
