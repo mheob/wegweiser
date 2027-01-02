@@ -10,7 +10,7 @@ import { API_PATHS, type MaintenanceDetail, type WeekMark, weeksOfYear } from '@
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { SessionStore } from '#/auth/session-store';
-import { BOARD_ME } from '#/auth/testing/example-people';
+import { ADMIN_ME, BOARD_ME } from '#/auth/testing/example-people';
 import { FakeSession } from '#/auth/testing/fake-session-store';
 import { AttachmentUploads } from '#/files/attachment-uploads';
 import { exampleFile } from '#/files/testing/fake-attachments-api';
@@ -26,6 +26,24 @@ const WEEKS = weeksOfYear(2027);
 const week = (number: number): string => WEEKS[number - 1] ?? '';
 const DETAIL = { ...exampleWeekly(2027), revision: 4 };
 const LOG = DETAIL.weekly ?? { marks: [], periods: [] };
+/** Week 9 is entered too. */
+const DETAIL_WITHOUT_MISSING = {
+	...DETAIL,
+	weekly: {
+		...LOG,
+		marks: [
+			...LOG.marks,
+			{
+				confirmationId: null,
+				note: null,
+				reason: 'Urlaub',
+				result: null,
+				state: 'dropped' as const,
+				week: week(9),
+			},
+		],
+	},
+};
 const [FIRST, SECOND] = DETAIL.confirmations.map(({ id }) => id);
 const ADDED = '44444444-0000-4000-8000-000000000009';
 const URL = `${API_PATHS.maintenance}/${DETAIL.id}`;
@@ -93,8 +111,10 @@ const textOf = (element: Element | null): string =>
 describe('the page of a weekly entry', () => {
 	let http: HttpTestingController;
 	let host: HTMLElement;
+	let session: FakeSession;
 
 	beforeEach(() => {
+		session = new FakeSession(BOARD_ME);
 		vi.useFakeTimers({ toFake: ['Date'] });
 		vi.setSystemTime(NOW);
 		HTMLDialogElement.prototype.showModal = showModal;
@@ -107,7 +127,7 @@ describe('the page of a weekly entry', () => {
 					{ component: MaintenanceEntryPage, path: 'wartung/:id' },
 					{ component: Stub, path: 'wartung' },
 				]),
-				{ provide: SessionStore, useValue: new FakeSession(BOARD_ME) },
+				{ provide: SessionStore, useValue: session },
 			],
 		});
 		http = TestBed.inject(HttpTestingController);
@@ -172,6 +192,18 @@ describe('the page of a weekly entry', () => {
 		assert(input instanceof HTMLInputElement);
 		return input;
 	};
+	const shownYear = (): HTMLSelectElement => {
+		const year = find('#weeks-year');
+		assert(year instanceof HTMLSelectElement);
+		return year;
+	};
+	async function showYear(value: string): Promise<void> {
+		const year = shownYear();
+		year.value = value;
+		year.dispatchEvent(new Event('change'));
+		await turn();
+	}
+
 	const dialog = (): Element | null => find('#entry-dialog');
 	const status = (): string => textOf(find('#entry-status'));
 	const sent = (action: string): ReturnType<HttpTestingController['expectOne']> =>
@@ -271,7 +303,7 @@ describe('the page of a weekly entry', () => {
 		await turn();
 
 		expect(dialog()).toBeNull();
-		expect(status()).toBe('Die Wochen sind bestätigt.');
+		expect(status()).toBe('Die Bestätigung ist gespeichert.');
 		expect(document.activeElement?.id).toBe(`confirmation-${ADDED}`);
 		expect(ticked()).toBe(0);
 	});
@@ -344,7 +376,7 @@ describe('the page of a weekly entry', () => {
 		await turn();
 
 		expect(textOf(find('#weeks-summary'))).toBe('10 von 10 Wochen');
-		expect(status()).toBe('Die Wochen sind als entfallen eingetragen.');
+		expect(status()).toBe('Als entfallen eingetragen.');
 		expect(document.activeElement?.id).toBe('weeks-title');
 	});
 
@@ -358,6 +390,7 @@ describe('the page of a weekly entry', () => {
 
 		expect(textOf(find('dialog'))).toContain('KW 10–12');
 		expect(textOf(find('dialog'))).toMatch(/Notizen.*gelöscht.*Foto/u);
+		expect(textOf(find('dialog'))).toContain('soweit sie noch zählen, wieder offen');
 
 		await click('#confirm-action');
 		const request = sent('reset');
@@ -380,7 +413,7 @@ describe('the page of a weekly entry', () => {
 
 		expect(discard).toHaveBeenCalledExactlyOnceWith({ id: SECOND, kind: 'confirmation' });
 		expect(giveUp).not.toHaveBeenCalled();
-		expect(status()).toBe('Die Wochen sind zurückgenommen.');
+		expect(status()).toBe('Die Eintragung ist zurückgenommen.');
 		expect(ticked()).toBe(0);
 	});
 
@@ -406,25 +439,143 @@ describe('the page of a weekly entry', () => {
 		expect(textOf(dialog())).not.toContain('KW 8');
 	});
 
-	it('shows another year and forgets the choice', async () => {
-		await open({
+	describe('across the turn of a year', () => {
+		/** Week 53/2026 has its Sunday in January, so its month is the one of week 1/2027. */
+		const LAST_OF_2026 = '2026-12-28';
+		const SINCE_2026 = {
 			...DETAIL,
 			weekly: { ...LOG, periods: [{ from: '2026-12-21', to: null }] },
+		};
+		const NEW_ENTRY = {
+			...DETAIL,
+			confirmations: [],
+			weekly: { marks: [], periods: [{ from: LAST_OF_2026, to: null }] },
+		};
+
+		it('opens the year of the oldest missing week, and stays there', async () => {
+			await open(SINCE_2026);
+
+			expect([...shownYear().options].map(({ value }) => value)).toStrictEqual(['2027', '2026']);
+			expect(shownYear().value).toBe('2026');
+			expect(host.querySelectorAll('app-week-strip input')).toHaveLength(53);
+			expect(textOf(find('#weeks-summary'))).toBe('0 von 2 Wochen, es fehlen KW 52–53');
+			expect(find('app-weekly-section article')).toBeNull();
+
+			TestBed.inject(MaintenanceApi).reload();
+			const { marks } = DETAIL_WITHOUT_MISSING.weekly;
+			const entered = ['2026-12-21', LAST_OF_2026].map((start) => confirmed(1, { week: start }));
+			await answer({
+				...SINCE_2026,
+				revision: 5,
+				weekly: { ...SINCE_2026.weekly, marks: [...marks, ...entered] },
+			});
+
+			expect(textOf(find('#weeks-summary'))).toBe('2 von 2 Wochen');
+			expect(shownYear().value).toBe('2026');
 		});
-		await choose(13);
-		const year = find('#weeks-year');
-		assert(year instanceof HTMLSelectElement);
 
-		expect([...year.options].map(({ value }) => value)).toStrictEqual(['2027', '2026']);
+		it('opens the running year when no week is missing', async () => {
+			await open(DETAIL_WITHOUT_MISSING);
 
-		year.value = '2026';
-		year.dispatchEvent(new Event('change'));
-		await turn();
+			expect(shownYear().value).toBe('2027');
+		});
 
-		expect(host.querySelectorAll('app-week-strip input')).toHaveLength(53);
-		expect(textOf(find('#weeks-summary'))).toBe('0 von 2 Wochen, es fehlen KW 52–53');
-		expect(ticked()).toBe(0);
-		expect(find('app-weekly-section article')).toBeNull();
+		it('keeps the choice, names the weeks of both years and lets it be cleared', async () => {
+			await open(SINCE_2026);
+			await click(`#week-${LAST_OF_2026}`);
+
+			expect(textOf(find('#weeks-chosen'))).toBe('1 Woche ausgewählt');
+			expect(find('#weeks-clear')).toBeNull();
+
+			await showYear('2027');
+
+			expect(ticked()).toBe(0);
+			expect(textOf(find('#weeks-chosen'))).toBe('1 Woche ausgewählt: KW 53/2026');
+
+			await choose(13);
+
+			expect(textOf(find('#weeks-chosen'))).toBe('2 Wochen ausgewählt: KW 53/2026, KW 13/2027');
+
+			await click('#weeks-clear');
+
+			expect(ticked()).toBe(0);
+			expect(textOf(find('#weeks-chosen'))).toBe('');
+			expect(find('#weeks-clear')).toBeNull();
+			expect(document.activeElement?.id).toBe('weeks-title');
+
+			await showYear('2026');
+
+			expect(ticked()).toBe(0);
+		});
+
+		it('confirms week 53/2026 together with week 1/2027 and one photo', async () => {
+			await open(NEW_ENTRY);
+			await click(`#week-${LAST_OF_2026}`);
+			await showYear('2027');
+			await choose(1);
+			await click('#weeks-confirm');
+
+			expect(textOf(dialog())).toContain('KW 53, 28.12.2026 bis 03.01.2027');
+			expect(textOf(dialog())).toContain('KW 1, 04.01.2027 bis 10.01.2027');
+
+			await chooseFile(exampleFile('Liste.jpg'));
+			await click('#entry-dialog-submit');
+			const request = sent('confirm');
+
+			expect(request.request.body).toMatchObject({
+				weeks: [{ week: LAST_OF_2026 }, { week: week(1) }],
+			});
+
+			const after = {
+				...withMarks([]),
+				confirmationId: ADDED,
+				weekly: {
+					...NEW_ENTRY.weekly,
+					marks: [confirmed(1, { week: LAST_OF_2026 }), confirmed(1)],
+				},
+			};
+			request.flush(after);
+			await turn();
+
+			expect(document.activeElement?.id).toBe(`confirmation-${ADDED}`);
+			expect(textOf(document.activeElement)).toBe('KW 53/2026, KW 1/2027');
+
+			http.expectOne({
+				method: 'POST',
+				url: `${API_PATHS.maintenance}/confirmations/${ADDED}/files`,
+			});
+		});
+
+		it('shows the year of the chosen weeks when none is in the shown one', async () => {
+			await open(SINCE_2026);
+			await click(`#week-${LAST_OF_2026}`);
+			await showYear('2027');
+			await click('#weeks-drop');
+
+			expect(textOf(dialog())).toContain('KW 53');
+			expect(shownYear().value).toBe('2026');
+		});
+
+		it('takes no more weeks at once than the API', async () => {
+			const first = '2024-01-01';
+			await open({
+				...NEW_ENTRY,
+				weekly: { marks: [], periods: [{ from: first, to: null }] },
+			});
+			for (const year of ['2024', '2025', '2026']) {
+				// oxlint-disable-next-line no-await-in-loop -- one year after the other
+				await showYear(year);
+				for (const input of host.querySelectorAll<HTMLInputElement>('app-week-strip input')) {
+					input.click();
+				}
+				// oxlint-disable-next-line no-await-in-loop -- as above
+				await turn();
+			}
+			await click('#weeks-confirm');
+
+			expect(dialog()).toBeNull();
+			expect(textOf(find('#weeks-chosen'))).toBe('Wähle höchstens 106 Wochen auf einmal.');
+		});
 	});
 
 	it('uploads the photo to the confirmation and lets a failed one be sent again', async () => {
@@ -488,9 +639,68 @@ describe('the page of a weekly entry', () => {
 		await turn();
 
 		expect(TestBed.inject(LostSaves).own()).toMatchObject([
-			{ field: 'Wochen bestätigen', text: 'KW 13/2027: Licht defekt · Liste.jpg' },
+			{ field: 'Wochen bestätigen', text: 'KW 13/2027 · KW 13/2027: Licht defekt · Liste.jpg' },
 		]);
 	});
+
+	it('names the weeks of a refused drop when the page was left', async () => {
+		await open();
+		await choose(9, 13);
+		await click('#weeks-drop');
+		await type('#drop-weeks-reason', 'Urlaub');
+		await click('#entry-dialog-submit');
+		const drop = sent('drop');
+		await TestBed.inject(Router).navigateByUrl('/wartung');
+		await turn();
+		drop.flush({ error: 'maintenance_changed' }, CONFLICT);
+		await turn();
+
+		expect(TestBed.inject(LostSaves).own()).toMatchObject([
+			{ field: 'Wochen als entfallen eintragen', text: 'KW 9, 13/2027: Urlaub' },
+		]);
+	});
+
+	it('names the weeks of a refused taking back when the page was left', async () => {
+		await open();
+		await choose(10, 11);
+		await click('#weeks-reset');
+		await click('#confirm-action');
+		const reset = sent('reset');
+		await TestBed.inject(Router).navigateByUrl('/wartung');
+		await turn();
+		reset.flush({ error: 'maintenance_changed' }, CONFLICT);
+		await turn();
+
+		expect(TestBed.inject(LostSaves).own()).toMatchObject([{ text: 'KW 10–11/2027' }]);
+	});
+
+	it.each([null, ADMIN_ME])(
+		'keeps each chosen photo for its owner when the account changes meanwhile',
+		async (next) => {
+			await open();
+			await choose(13);
+			await click('#weeks-confirm');
+			await chooseFile(exampleFile('Liste.jpg'));
+			await chooseFile(exampleFile('Rückseite.jpg'));
+			await click('#entry-dialog-submit');
+			const request = sent('confirm');
+			session.set(next);
+			await turn();
+			request.flush(withMarks([confirmed(13)], { confirmationId: ADDED }));
+			await turn();
+			http.expectNone(({ url }) => url.includes('/files'));
+			const lost = TestBed.inject(LostSaves);
+
+			expect(lost.own()).toStrictEqual([]);
+
+			session.set(BOARD_ME);
+
+			expect(lost.own()).toMatchObject([
+				{ code: 'unauthenticated', name: 'Kontrolle Aufzug 1', text: 'Liste.jpg' },
+				{ code: 'unauthenticated', name: 'Kontrolle Aufzug 1', text: 'Rückseite.jpg' },
+			]);
+		},
+	);
 
 	it('refuses a file of another type before anything is confirmed', async () => {
 		await open();

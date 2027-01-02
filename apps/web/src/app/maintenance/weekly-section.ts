@@ -3,17 +3,19 @@ import {
 	ChangeDetectionStrategy,
 	Component,
 	computed,
+	ElementRef,
 	inject,
 	input,
 	linkedSignal,
 	output,
-	signal,
 } from '@angular/core';
 import {
 	formatBerlinDate,
 	isoWeekOf,
+	MAX_WEEKS_AT_ONCE,
 	type MaintenanceDetail,
 	type MessageKey,
+	missingWeeks,
 	type Translator,
 	type WeekMark,
 	yearSummary,
@@ -25,7 +27,7 @@ import { TPipe } from '#/i18n/t-pipe';
 import { RESULT_KEYS } from '#/maintenance/record-texts';
 import { logOf, useOf, type WeekUse, yearsOf } from '#/maintenance/week-choice';
 import { WeekStripComponent } from '#/maintenance/week-strip';
-import { summaryText, weeksText } from '#/maintenance/weeks-text';
+import { summaryText, weeksList, weeksText } from '#/maintenance/weeks-text';
 import { todayInBerlin } from '#/tasks/due-date';
 import { IconComponent } from '#/ui/icon';
 
@@ -43,10 +45,22 @@ const NEEDS: Readonly<Record<WeeksAction, WeekUse>> = {
 	reset: 'takeBack',
 };
 
-const HINTS: Readonly<Record<WeekUse, MessageKey>> = {
+/** Why an action was not done: no week is chosen that it is for, or too many are. */
+type Missed = WeekUse | 'tooMany';
+
+const HINTS: Readonly<Record<Missed, MessageKey>> = {
 	enter: 'maintenance.weeks.chooseOpen',
 	takeBack: 'maintenance.weeks.chooseMarked',
+	tooMany: 'maintenance.weeks.chooseFewer',
 };
+
+const yearOf = (week: string): number => isoWeekOf(week).year;
+
+/** What the choice depends on. */
+interface Weeks {
+	readonly log: ReturnType<typeof logOf>;
+	readonly today: string;
+}
 
 /** What can be done with each chosen week, by its Monday. */
 type Choice = ReadonlyMap<string, WeekUse>;
@@ -68,6 +82,7 @@ class WeeklySectionComponent {
 
 	public readonly action = output<WeeksRequest>();
 
+	private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 	private readonly i18n = inject(I18n);
 	private readonly translator: Translator = (key, params) => this.i18n.translate(key, params);
 
@@ -78,46 +93,61 @@ class WeeklySectionComponent {
 		return todayInBerlin(new Date());
 	});
 	protected readonly years = computed(() => yearsOf(this.log(), this.today()));
-	private readonly chosenYear = signal<number | null>(null);
-	/** The chosen year, else the running one, else the last one that has weeks; null without any. */
+	/** It opens on the year of the oldest missing week, else on the running one, and stays there. */
+	private readonly chosenYear = linkedSignal<Weeks, number>({
+		computation: ({ log, today }, previous) =>
+			previous?.value ?? yearOf(missingWeeks(log, today).at(0) ?? today),
+		source: () => ({ log: this.log(), today: this.today() }),
+	});
+	/** The chosen year, else the last one that has weeks; null without any. */
 	protected readonly year = computed<number | null>(() => {
 		const years = this.years();
-		const wanted = this.chosenYear() ?? isoWeekOf(this.today()).year;
+		const wanted = this.chosenYear();
 		return years.includes(wanted) ? wanted : (years.at(0) ?? null);
 	});
 
 	/**
 	 * A week stays chosen only as long as the same can be done with it, so nothing stays chosen after
-	 * an action, and a reload for a file leaves the choice alone.
+	 * an action, and a reload for a file leaves the choice alone. It is kept in another year: the
+	 * weeks around the turn of a year are confirmed together.
 	 */
-	private readonly choice = linkedSignal<
-		{ log: ReturnType<typeof logOf>; today: string; year: number | null },
-		Choice
-	>({
-		computation: ({ log, today, year }, previous) =>
-			previous?.source.year === year
-				? new Map([...previous.value].filter(([week, use]) => useOf(week, log, today) === use))
-				: new Map(),
-		source: () => ({ log: this.log(), today: this.today(), year: this.year() }),
+	private readonly choice = linkedSignal<Weeks, Choice>({
+		computation: ({ log, today }, previous) =>
+			new Map(
+				[...(previous?.value ?? [])].filter(([week, use]) => useOf(week, log, today) === use),
+			),
+		source: () => ({ log: this.log(), today: this.today() }),
 	});
 	protected readonly chosen = computed<ReadonlySet<string>>(() => new Set(this.choice().keys()));
-	/** An action was pressed without a week it is for. */
-	private readonly missed = linkedSignal<Choice, WeekUse | null>({
+	/** Weeks are chosen that the strip does not show. */
+	protected readonly choseElsewhere = computed(() =>
+		[...this.chosen()].some((week) => yearOf(week) !== this.year()),
+	);
+	/** An action was pressed and could not be done. */
+	private readonly missed = linkedSignal<Choice, Missed | null>({
 		computation: () => null,
 		source: this.choice,
 	});
 	protected readonly chosenText = computed(() => {
 		const missed = this.missed();
-		if (missed !== null) return this.i18n.translate(HINTS[missed]);
+		if (missed !== null) {
+			return this.i18n.translate(HINTS[missed], { max: String(MAX_WEEKS_AT_ONCE) });
+		}
 		const count = this.chosen().size;
-		return count === 0 ? '' : this.i18n.translate('maintenance.weeks.chosen', { count });
+		if (count === 0) return '';
+		return this.choseElsewhere()
+			? this.i18n.translate('maintenance.weeks.chosenWeeks', {
+					count,
+					weeks: weeksList([...this.chosen()], this.translator),
+				})
+			: this.i18n.translate('maintenance.weeks.chosen', { count });
 	});
 
 	protected readonly summary = computed(() => {
 		const year = this.year();
 		return year === null
 			? ''
-			: summaryText(yearSummary(this.log(), year, this.today()), year, this.translator);
+			: summaryText(yearSummary(this.log(), year, this.today()), this.translator);
 	});
 
 	/** All marks, oldest first. */
@@ -127,7 +157,7 @@ class WeeklySectionComponent {
 		return marks.sort((one, other) => one.week.localeCompare(other.week));
 	});
 	private readonly marksOfYear = computed(() =>
-		this.marks().filter(({ week }) => isoWeekOf(week).year === this.year()),
+		this.marks().filter(({ week }) => yearOf(week) === this.year()),
 	);
 	/** Those with a week of the year, newest first, with all their weeks. */
 	protected readonly confirmations = computed(() => {
@@ -176,6 +206,12 @@ class WeeklySectionComponent {
 		});
 	}
 
+	protected clear(): void {
+		this.choice.set(new Map());
+		// The button goes away with the choice.
+		this.host.nativeElement.querySelector<HTMLElement>('#weeks-title')?.focus();
+	}
+
 	protected press(action: WeeksAction): void {
 		if (this.busy()) return;
 		const weeks = [...this.choice()]
@@ -183,8 +219,15 @@ class WeeklySectionComponent {
 			.map(([week]) => week);
 		// oxlint-disable-next-line unicorn/no-array-sort -- as above
 		weeks.sort();
-		this.missed.set(weeks.length === 0 ? NEEDS[action] : null);
-		if (weeks.length > 0) this.action.emit({ action, weeks });
+		const first = weeks.at(0);
+		if (first === undefined || weeks.length > MAX_WEEKS_AT_ONCE) {
+			this.missed.set(first === undefined ? NEEDS[action] : 'tooMany');
+			return;
+		}
+		this.missed.set(null);
+		// What comes of it is then on the page.
+		if (!weeks.some((week) => yearOf(week) === this.year())) this.chosenYear.set(yearOf(first));
+		this.action.emit({ action, weeks });
 	}
 
 	private weeksText(weeks: readonly string[]): string {

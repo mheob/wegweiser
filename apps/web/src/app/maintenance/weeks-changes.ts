@@ -55,31 +55,46 @@ function confirmWeeksChange(
 			}
 			return result;
 		},
-		text: [...notes, ...files.map(({ name }) => name)].join(' · '),
+		text: [
+			weeksText(
+				weeks.map(({ week }) => week),
+				t,
+			),
+			...notes,
+			...files.map(({ name }) => name),
+		].join(' · '),
 	};
 }
 
-function dropWeeksChange(api: MaintenanceApi, entryId: string, body: DropWeeksBody): EntryChange {
+// oxlint-disable-next-line max-params -- where, what and how
+function dropWeeksChange(
+	api: MaintenanceApi,
+	entryId: string,
+	body: DropWeeksBody,
+	t: Translator,
+): EntryChange {
 	return {
 		done: 'maintenance.weeks.dropped',
 		field: 'maintenance.weeks.dropTitle',
 		focus: focusTitle,
 		send: async (revision) => api.dropWeeks(entryId, { ...body, revision }),
-		text: body.reason,
+		text: t('maintenance.weeks.lineOf', { text: body.reason, week: weeksText(body.weeks, t) }),
 	};
 }
 
+// oxlint-disable-next-line max-params -- where, what and how
 function resetWeeksChange(
 	api: MaintenanceApi,
 	entryId: string,
 	weeks: readonly string[],
+	t: Translator,
 ): EntryChange {
 	return {
 		done: 'maintenance.weeks.resetDone',
 		field: 'maintenance.weeks.reset',
 		focus: focusTitle,
 		send: async (revision) => api.resetWeeks(entryId, { revision, weeks: [...weeks] }),
-		text: '',
+		text: weeksText(weeks, t),
 	};
 }
 

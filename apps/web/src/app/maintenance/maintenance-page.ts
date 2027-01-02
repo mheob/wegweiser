@@ -16,7 +16,6 @@ import {
 import { RouterLink } from '@angular/router';
 import {
 	type ApiErrorCode,
-	isoWeekOf,
 	type MaintenanceDate,
 	type MaintenanceInput,
 	MAINTENANCE_KINDS,
@@ -171,15 +170,14 @@ class MaintenancePage {
 			status: dateStatus(entry, { ...date, appointment }),
 		})),
 	);
-	protected readonly weekly = computed(() => {
-		const { year } = isoWeekOf(this.today());
-		return this.groups().weekly.map(({ entry, summary }) => ({
+	protected readonly weekly = computed(() =>
+		this.groups().weekly.map(({ entry, summary }) => ({
 			entryId: entry.id,
 			name: entry.name,
 			performer: performerText(entry, this.translator),
-			summary: summaryText(summary, year, this.translator),
-		}));
-	});
+			summary: summaryText(summary, this.translator),
+		})),
+	);
 	protected readonly places = computed(() =>
 		this.groups().byPlace.map(({ place, rows }) => ({
 			place,
@@ -314,10 +312,6 @@ class MaintenancePage {
 			performer: performerText(entry, this.translator),
 			weekly: entry.weekly !== null,
 		};
-	}
-
-	private today(): string {
-		return todayInBerlin(new Date());
 	}
 
 	private day(key: MessageKey, day: string): string {

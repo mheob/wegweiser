@@ -144,7 +144,7 @@ test('weeks are confirmed with a photo, dropped and taken back with the keyboard
 
 	await press(page, dialog.getByRole('button', { name: 'Bestätigen' }));
 
-	await expect(page.locator('#entry-status')).toContainText('Die Wochen sind bestätigt.');
+	await expect(page.locator('#entry-status')).toContainText('Die Bestätigung ist gespeichert.');
 	await expect(cell(first)).toContainText('bestätigt');
 	await expect(cell(second)).toContainText('mit Mangel');
 

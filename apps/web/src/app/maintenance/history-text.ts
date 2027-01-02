@@ -8,7 +8,7 @@ import type {
 	Translator,
 } from '@wegweiser/shared';
 
-import { weeksText } from '#/maintenance/weeks-text';
+import { weeksList } from '#/maintenance/weeks-text';
 import { formatDue } from '#/tasks/due-date';
 
 const KIND_KEYS: Readonly<
@@ -70,7 +70,7 @@ function whatText(event: MaintenanceEvent, t: Translator): string {
 	return t(KIND_KEYS[kind], {
 		count: weeks.length,
 		fields: names.join(', '),
-		weeks: weeksText(weeks, t),
+		weeks: weeksList(weeks, t),
 	});
 }
 

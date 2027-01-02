@@ -27,7 +27,7 @@ import { type FileOwner, isSameOwner, OWNER_TEXTS } from '#/files/file-owner';
 import { fileProblemReason } from '#/files/file-problem-text';
 import { FileReloads } from '#/files/file-reloads';
 import { I18n } from '#/i18n/i18n';
-import { LostSaves } from '#/tasks/lost-saves';
+import { type LostSave, LostSaves } from '#/tasks/lost-saves';
 
 /** Why a file never went to the server. */
 type FileProblem = 'empty' | 'tooLarge' | 'type';
@@ -255,6 +255,23 @@ class AttachmentUploads {
 	}
 
 	/**
+	 * Names files that were chosen by someone who is no longer signed in: none is sent.
+	 *
+	 * @param chosen - For what.
+	 * @param chosen.account - Who chose them.
+	 * @param chosen.name - The name of what they were for.
+	 * @param files - The files.
+	 */
+	public refuse(
+		{ account, name }: { readonly account: string; readonly name: string },
+		files: readonly File[],
+	): void {
+		for (const file of files) {
+			this.lose({ account, code: 'unauthenticated', name, text: cleanFileName(file.name) });
+		}
+	}
+
+	/**
 	 * Notes which files a loaded owner lists. An upload among them has arrived, although the answer to
 	 * its confirmation was lost or is still on its way: it goes, and its file stays.
 	 *
@@ -437,18 +454,17 @@ class AttachmentUploads {
 		unclear?: MessageKey,
 	): void {
 		const name = this.shown.get(this.key(account, owner))?.name ?? '';
+		this.lose({ account, code, name, text }, unclear);
+	}
+
+	private lose(
+		lost: Readonly<Pick<LostSave, 'account' | 'code' | 'name' | 'text'>>,
+		unclear?: MessageKey,
+	): void {
 		const field = this.i18n.translate('tasks.attachments.heading');
 		// A text given here is for a file that may be attached.
-		const reason = unclear ?? fileProblemReason(code);
-		this.lostSaves.add({
-			account,
-			code,
-			field,
-			name,
-			reason,
-			text,
-			unclear: unclear !== undefined,
-		});
+		const reason = unclear ?? fileProblemReason(lost.code);
+		this.lostSaves.add({ ...lost, field, reason, unclear: unclear !== undefined });
 	}
 
 	private isOwn(entry: Entry, owner = entry.owner): boolean {

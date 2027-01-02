@@ -50,6 +50,19 @@ function byYear(weeks: readonly string[]): Map<number, number[]> {
 /**
  * @param weeks - The Mondays of weeks.
  * @param t - The translator.
+ * @returns The weeks with their years, for a text that already says that they are weeks.
+ */
+function weeksList(weeks: readonly string[], t: Translator): string {
+	return [...byYear(weeks)]
+		.map(([year, numbers]) =>
+			t('maintenance.history.week', { week: rangesOf(numbers), year: String(year) }),
+		)
+		.join(', ');
+}
+
+/**
+ * @param weeks - The Mondays of weeks.
+ * @param t - The translator.
  * @param shownYear - The year a page shows; without it, or with weeks of another one, each year is
  *   named.
  * @returns The weeks in words.
@@ -65,7 +78,11 @@ function weeksText(weeks: readonly string[], t: Translator, shownYear?: number):
 	}
 	return years
 		.map(([year, numbers]) =>
-			t('maintenance.history.week', { week: rangesOf(numbers), year: String(year) }),
+			t('maintenance.weeks.numbersOfYear', {
+				count: numbers.length,
+				weeks: rangesOf(numbers),
+				year: String(year),
+			}),
 		)
 		.join(', ');
 }
@@ -89,15 +106,10 @@ function weekPeriodText(week: string, t: Translator, locale: Locale): string {
  * @param summary.confirmed - How many are confirmed.
  * @param summary.missing - The Mondays of the missing ones.
  * @param summary.total - How many count.
- * @param year - The year.
  * @param t - The translator.
  * @returns It in words, with the missing weeks.
  */
-function summaryText(
-	{ confirmed, missing, total }: YearSummary,
-	year: number,
-	t: Translator,
-): string {
+function summaryText({ confirmed, missing, total }: YearSummary, t: Translator): string {
 	if (total === 0) return t('maintenance.weeks.summaryNone');
 	const summary = t('maintenance.weeks.summary', { confirmed: String(confirmed), total });
 	return missing.length === 0
@@ -105,8 +117,8 @@ function summaryText(
 		: t('maintenance.weeks.summaryMissing', {
 				count: missing.length,
 				summary,
-				weeks: weeksText(missing, t, year),
+				weeks: rangesOf(missing.map((week) => isoWeekOf(week).week)),
 			});
 }
 
-export { summaryText, weekPeriodText, weeksText };
+export { summaryText, weekPeriodText, weeksList, weeksText };

@@ -321,7 +321,7 @@ class MaintenanceEntryPage {
 		if (question.kind === 'delete') await this.remove();
 		else if (question.kind === 'end') await this.act(endChange(this.api, this.id()));
 		else if (question.kind === 'reset') {
-			await this.act(resetWeeksChange(this.api, this.id(), question.weeks));
+			await this.act(resetWeeksChange(this.api, this.id(), question.weeks, this.translator));
 		} else await this.act(reopenChange(this.api, question.dateId));
 	}
 
@@ -331,6 +331,7 @@ class MaintenanceEntryPage {
 	 */
 	protected resetText(weeks: readonly string[]): string {
 		return this.i18n.translate('maintenance.weeks.resetText', {
+			count: weeks.length,
 			weeks: weeksText(weeks, this.translator),
 		});
 	}
@@ -340,8 +341,11 @@ class MaintenanceEntryPage {
 		if (entry === undefined) return;
 		const account = this.session.me()?.id;
 		const attach = (id: string, files: readonly File[]): void => {
-			// Uploads belong to the one who is signed in.
-			if (account !== this.session.me()?.id) return;
+			// Uploads belong to the one who is signed in: the one who chose the files learns of it.
+			if (account !== this.session.me()?.id) {
+				if (account !== undefined) this.uploads.refuse({ account, name: entry.name }, files);
+				return;
+			}
 			const owner = { id, kind: 'confirmation' as const };
 			this.uploads.introduce({ ...owner, name: entry.name });
 			this.uploads.add(owner, files);
@@ -351,7 +355,8 @@ class MaintenanceEntryPage {
 
 	protected async submitDrop(body: DropWeeksBody): Promise<void> {
 		const entry = this.target()?.entry;
-		if (entry !== undefined) await this.submit(dropWeeksChange(this.api, entry.id, body));
+		if (entry === undefined) return;
+		await this.submit(dropWeeksChange(this.api, entry.id, body, this.translator));
 	}
 
 	protected async submitClose(body: CloseBody): Promise<void> {
@@ -510,7 +515,12 @@ class MaintenanceEntryPage {
 		const selector = change.focus(entry);
 		afterNextRender(
 			() => {
-				this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus();
+				const { nativeElement: page } = this.host;
+				// A confirmation may hold no week of the shown year.
+				const target =
+					page.querySelector<HTMLElement>(selector) ??
+					page.querySelector<HTMLElement>('#weeks-title');
+				target?.focus();
 			},
 			{ injector: this.injector },
 		);
